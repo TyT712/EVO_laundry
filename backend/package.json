@@ -1,0 +1,20 @@
+{
+  "name": "evo-laundry-backend",
+  "version": "1.0.0",
+  "description": "Backend REST API for EVO Laundry POS & Management System (Express + MSSQL)",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.2",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.2",
+    "msnodesqlv8": "^4.4.3",
+    "mssql": "^11.0.1"
+  }
+}

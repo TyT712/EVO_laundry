@@ -1,0 +1,318 @@
+import { getPool, sql } from '../config/db.js';
+import { handleControllerError } from '../middlewares/error.middleware.js';
+import { generateCode, toNullableString } from '../utils/helpers.js';
+
+export async function listMaterials(req, res, next) {
+  try {
+    const pool = await getPool();
+    const result = await pool
+      .request()
+      .query('SELECT * FROM dbo.vw_CanhBaoTonKhoVatTu ORDER BY MaVatTu');
+
+    return res.json({
+      success: true,
+      data: result.recordset ?? [],
+    });
+  } catch (err) {
+    return handleControllerError(err, res, next);
+  }
+}
+
+export async function createMaterial(req, res, next) {
+  try {
+    const maVatTu =
+      toNullableString(req.body.maVatTu ?? req.body.MaVatTu) || generateCode('VT');
+    const tenVatTu = (req.body.tenVatTu ?? req.body.TenVatTu ?? '').trim();
+    const donViTinh = (req.body.donViTinh ?? req.body.DonViTinh ?? '').trim();
+    const mucTonToiThieu = Number(
+      req.body.mucTonToiThieu ?? req.body.MucTonToiThieu ?? 1
+    );
+
+    if (!tenVatTu || !donViTinh || Number.isNaN(mucTonToiThieu)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Vui lòng nhập đầy đủ tên vật tư, đơn vị tính và mức tồn tối thiểu.',
+      });
+    }
+
+    const pool = await getPool();
+    const result = await pool
+      .request()
+      .input('MaVatTu', sql.VarChar(20), maVatTu)
+      .input('TenVatTu', sql.NVarChar(100), tenVatTu)
+      .input('DonViTinh', sql.NVarChar(30), donViTinh)
+      .input('MucTonToiThieu', sql.Decimal(10, 2), mucTonToiThieu)
+      .input('MaChuTiem', sql.VarChar(20), req.user.MaNhanVien)
+      .execute('dbo.sp_ThemVatTuMoi');
+
+    return res.status(201).json({
+      success: true,
+      data: result.recordset?.[0] ?? null,
+    });
+  } catch (err) {
+    return handleControllerError(err, res, next);
+  }
+}
+
+export async function listMaterialUsage(req, res, next) {
+  try {
+    const pool = await getPool();
+    const result = await pool.request().query(
+      `SELECT TOP 50
+          sd.MaLanSuDung,
+          sd.SoLuongXuatDung,
+          sd.ThoiDiemCapNhat,
+          sd.MaVatTu,
+          vt.TenVatTu,
+          vt.DonViTinh,
+          sd.MaNhanVien,
+          nv.HoTen AS TenNhanVien
+       FROM dbo.SUDUNGVATTU sd
+       INNER JOIN dbo.VATTU vt ON sd.MaVatTu = vt.MaVatTu
+       INNER JOIN dbo.NHANVIEN nv ON sd.MaNhanVien = nv.MaNhanVien
+       ORDER BY sd.ThoiDiemCapNhat DESC`
+    );
+
+    return res.json({
+      success: true,
+      data: result.recordset ?? [],
+    });
+  } catch (err) {
+    return handleControllerError(err, res, next);
+  }
+}
+
+export async function recordMaterialUsage(req, res, next) {
+  try {
+    const maVatTu = req.body.maVatTu ?? req.body.MaVatTu;
+    const soLuongXuatDung = Number(
+      req.body.soLuongXuatDung ?? req.body.SoLuongXuatDung ?? 1
+    );
+
+    if (!maVatTu || Number.isNaN(soLuongXuatDung)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Vui lòng chọn vật tư và số lượng xuất dùng hợp lệ.',
+      });
+    }
+
+    const pool = await getPool();
+    const result = await pool
+      .request()
+      .input('MaLanSuDung', sql.VarChar(20), null)
+      .input('MaVatTu', sql.VarChar(20), maVatTu)
+      .input('SoLuongXuatDung', sql.Decimal(10, 2), soLuongXuatDung)
+      .input('MaNhanVien', sql.VarChar(20), req.user.MaNhanVien)
+      .execute('dbo.sp_GhiNhanSuDungVatTu');
+
+    return res.status(201).json({
+      success: true,
+      data: result.recordset?.[0] ?? null,
+    });
+  } catch (err) {
+    return handleControllerError(err, res, next);
+  }
+}
+
+export async function listSuppliers(req, res, next) {
+  try {
+    const pool = await getPool();
+    const result = await pool
+      .request()
+      .query('SELECT * FROM dbo.NHACUNGCAP ORDER BY MaNhaCungCap');
+
+    return res.json({
+      success: true,
+      data: result.recordset ?? [],
+    });
+  } catch (err) {
+    return handleControllerError(err, res, next);
+  }
+}
+
+export async function createSupplier(req, res, next) {
+  try {
+    const maNhaCungCap =
+      toNullableString(req.body.maNhaCungCap ?? req.body.MaNhaCungCap) || generateCode('NCC');
+    const tenNhaCungCap = (req.body.tenNhaCungCap ?? req.body.TenNhaCungCap ?? '').trim();
+    const soDienThoai = (req.body.soDienThoai ?? req.body.SoDienThoai ?? '').trim();
+    const diaChi = toNullableString(req.body.diaChi ?? req.body.DiaChi);
+    const ghiChu = toNullableString(req.body.ghiChu ?? req.body.GhiChu);
+
+    if (!tenNhaCungCap || !soDienThoai) {
+      return res.status(400).json({
+        success: false,
+        message: 'Vui lòng nhập tên nhà cung cấp và số điện thoại.',
+      });
+    }
+
+    const pool = await getPool();
+    const result = await pool
+      .request()
+      .input('MaNhaCungCap', sql.VarChar(20), maNhaCungCap)
+      .input('TenNhaCungCap', sql.NVarChar(150), tenNhaCungCap)
+      .input('SoDienThoai', sql.VarChar(15), soDienThoai)
+      .input('DiaChi', sql.NVarChar(255), diaChi)
+      .input('GhiChu', sql.NVarChar(255), ghiChu)
+      .input('MaNhanVien', sql.VarChar(20), req.user.MaNhanVien)
+      .execute('dbo.sp_ThemNhaCungCap');
+
+    return res.status(201).json({
+      success: true,
+      data: result.recordset?.[0] ?? null,
+    });
+  } catch (err) {
+    return handleControllerError(err, res, next);
+  }
+}
+
+export async function listImports(req, res, next) {
+  try {
+    const pool = await getPool();
+    const [headersRes, itemsRes] = await Promise.all([
+      pool.request().query(
+        `SELECT
+            pn.MaPhieuNhap,
+            pn.ThoiDiemNhap,
+            pn.TrangThaiDuyet,
+            pn.MaNhaCungCap,
+            ncc.TenNhaCungCap
+         FROM dbo.PHIEUNHAPVATTU pn
+         INNER JOIN dbo.NHACUNGCAP ncc ON pn.MaNhaCungCap = ncc.MaNhaCungCap
+         ORDER BY pn.ThoiDiemNhap DESC`
+      ),
+      pool.request().query(
+        `SELECT
+            ct.MaPhieuNhap,
+            ct.MaVatTu,
+            vt.TenVatTu,
+            vt.DonViTinh,
+            ct.SoLuongNhap,
+            ct.DonGiaNhap,
+            ROUND(ct.SoLuongNhap * ct.DonGiaNhap, 0) AS ThanhTien
+         FROM dbo.CHITIETPHIEUNHAP ct
+         INNER JOIN dbo.VATTU vt ON ct.MaVatTu = vt.MaVatTu
+         ORDER BY ct.MaPhieuNhap, ct.MaVatTu`
+      ),
+    ]);
+
+    const itemsByImport = new Map();
+    for (const item of itemsRes.recordset ?? []) {
+      if (!itemsByImport.has(item.MaPhieuNhap)) {
+        itemsByImport.set(item.MaPhieuNhap, []);
+      }
+      itemsByImport.get(item.MaPhieuNhap).push(item);
+    }
+
+    const imports = (headersRes.recordset ?? []).map((pn) => {
+      const items = itemsByImport.get(pn.MaPhieuNhap) || [];
+      const tongTienNhap = items.reduce((sum, it) => sum + Number(it.ThanhTien || 0), 0);
+      return {
+        ...pn,
+        TongTienPhieuNhap: tongTienNhap,
+        items,
+      };
+    });
+
+    return res.json({
+      success: true,
+      data: imports,
+    });
+  } catch (err) {
+    return handleControllerError(err, res, next);
+  }
+}
+
+export async function createImport(req, res, next) {
+  try {
+    const maPhieuNhap =
+      toNullableString(req.body.maPhieuNhap ?? req.body.MaPhieuNhap) || generateCode('PN');
+    const maNhaCungCap = req.body.maNhaCungCap ?? req.body.MaNhaCungCap;
+    const rawItems = req.body.items ?? req.body.chiTietNhap ?? req.body.ChiTietNhapJson;
+
+    let chiTietNhapJson = '';
+    if (typeof rawItems === 'string') {
+      chiTietNhapJson = rawItems;
+    } else if (Array.isArray(rawItems)) {
+      const normalized = rawItems.map((it) => ({
+        MaVatTu: it.MaVatTu ?? it.maVatTu,
+        SoLuongNhap: Number(it.SoLuongNhap ?? it.soLuongNhap),
+        DonGiaNhap: Number(it.DonGiaNhap ?? it.donGiaNhap),
+      }));
+      chiTietNhapJson = JSON.stringify(normalized);
+    }
+
+    if (!maNhaCungCap || !chiTietNhapJson) {
+      return res.status(400).json({
+        success: false,
+        message: 'Vui lòng chọn nhà cung cấp và danh sách vật tư nhập kho.',
+      });
+    }
+
+    const pool = await getPool();
+    const result = await pool
+      .request()
+      .input('MaPhieuNhap', sql.VarChar(20), maPhieuNhap)
+      .input('MaNhaCungCap', sql.VarChar(20), maNhaCungCap)
+      .input('ChiTietNhapJson', sql.NVarChar(sql.MAX), chiTietNhapJson)
+      .input('MaNhanVienLap', sql.VarChar(20), req.user.MaNhanVien)
+      .execute('dbo.sp_TaoPhieuNhapVatTu');
+
+    return res.status(201).json({
+      success: true,
+      data: result.recordset?.[0] ?? null,
+    });
+  } catch (err) {
+    return handleControllerError(err, res, next);
+  }
+}
+
+export async function approveImport(req, res, next) {
+  try {
+    const { maPhieuNhap } = req.params;
+    const pool = await getPool();
+
+    await pool
+      .request()
+      .input('MaPhieuNhap', sql.VarChar(20), maPhieuNhap)
+      .input('MaChuTiem', sql.VarChar(20), req.user.MaNhanVien)
+      .execute('dbo.sp_DuyetPhieuNhapVatTu');
+
+    const check = await pool
+      .request()
+      .input('MaPhieuNhap', sql.VarChar(20), maPhieuNhap)
+      .query('SELECT * FROM dbo.PHIEUNHAPVATTU WHERE MaPhieuNhap = @MaPhieuNhap');
+
+    return res.json({
+      success: true,
+      data: check.recordset?.[0] ?? null,
+    });
+  } catch (err) {
+    return handleControllerError(err, res, next);
+  }
+}
+
+export async function cancelImport(req, res, next) {
+  try {
+    const { maPhieuNhap } = req.params;
+    const pool = await getPool();
+
+    await pool
+      .request()
+      .input('MaPhieuNhap', sql.VarChar(20), maPhieuNhap)
+      .input('MaChuTiem', sql.VarChar(20), req.user.MaNhanVien)
+      .execute('dbo.sp_HuyPhieuNhapVatTu');
+
+    const check = await pool
+      .request()
+      .input('MaPhieuNhap', sql.VarChar(20), maPhieuNhap)
+      .query('SELECT * FROM dbo.PHIEUNHAPVATTU WHERE MaPhieuNhap = @MaPhieuNhap');
+
+    return res.json({
+      success: true,
+      data: check.recordset?.[0] ?? null,
+    });
+  } catch (err) {
+    return handleControllerError(err, res, next);
+  }
+}

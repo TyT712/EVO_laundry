@@ -1,0 +1,94 @@
+-- ============================================================================
+-- DỰ ÁN: HỆ THỐNG QUẢN LÝ CỬA HÀNG GIẶT SẤY EVO LAUNDRY
+-- FILE 06: PHÂN QUYỀN NGƯỜI DÙNG MỨC CƠ SỞ DỮ LIỆU (DATABASE ROLES - CÂU 19)
+-- ============================================================================
+USE [EVO_Laundry];
+GO
+SET NOCOUNT ON;
+GO
+
+IF DATABASE_PRINCIPAL_ID(N'Role_ChuTiem') IS NULL
+    CREATE ROLE [Role_ChuTiem];
+IF DATABASE_PRINCIPAL_ID(N'Role_NhanVienQuay') IS NULL
+    CREATE ROLE [Role_NhanVienQuay];
+IF DATABASE_PRINCIPAL_ID(N'Role_NhanVienGiaoHang') IS NULL
+    CREATE ROLE [Role_NhanVienGiaoHang];
+GO
+
+-- 1. Role_ChuTiem: Toàn quyền quản trị, duyệt kho, sửa bảng giá, xem báo cáo tài chính & nhật ký
+GRANT SELECT, INSERT, UPDATE, DELETE ON SCHEMA::dbo TO [Role_ChuTiem];
+GRANT EXECUTE ON SCHEMA::dbo TO [Role_ChuTiem];
+GO
+
+-- 2. Role_NhanVienQuay: Thao tác đơn giặt, khách hàng, ca làm việc, ghi nhận tiêu hao vật tư; KHÔNG được sửa bảng giá hoặc xem báo cáo lợi nhuận tổng
+GRANT SELECT ON dbo.KHACHHANG TO [Role_NhanVienQuay];
+GRANT INSERT, UPDATE ON dbo.KHACHHANG TO [Role_NhanVienQuay];
+GRANT SELECT ON dbo.DICHVU TO [Role_NhanVienQuay];
+GRANT SELECT, INSERT, UPDATE ON dbo.DONGIATSAY TO [Role_NhanVienQuay];
+GRANT SELECT, INSERT, UPDATE ON dbo.CHITIETDONGIAT TO [Role_NhanVienQuay];
+GRANT SELECT, INSERT, UPDATE ON dbo.YEUCAUGIAONHAN TO [Role_NhanVienQuay];
+GRANT SELECT, INSERT ON dbo.SUCOBOITHUONG TO [Role_NhanVienQuay];
+GRANT SELECT ON dbo.VATTU TO [Role_NhanVienQuay];
+GRANT SELECT, INSERT ON dbo.SUDUNGVATTU TO [Role_NhanVienQuay];
+GRANT SELECT, INSERT ON dbo.NHACUNGCAP TO [Role_NhanVienQuay];
+GRANT SELECT, INSERT ON dbo.PHIEUNHAPVATTU TO [Role_NhanVienQuay];
+GRANT SELECT, INSERT ON dbo.CHITIETPHIEUNHAP TO [Role_NhanVienQuay];
+GRANT SELECT ON dbo.CA TO [Role_NhanVienQuay];
+GRANT SELECT, INSERT, UPDATE ON dbo.CALAMVIEC TO [Role_NhanVienQuay];
+
+GRANT SELECT ON dbo.vw_DonGiatSay_TongHop TO [Role_NhanVienQuay];
+GRANT SELECT ON dbo.vw_ChiTietDonGiat_ThanhTien TO [Role_NhanVienQuay];
+GRANT SELECT ON dbo.vw_CanhBaoTonKhoVatTu TO [Role_NhanVienQuay];
+GRANT SELECT ON dbo.vw_LichGiaoNhanShipper TO [Role_NhanVienQuay];
+GRANT SELECT ON dbo.vw_DoiSoatCaLamViec TO [Role_NhanVienQuay];
+
+GRANT EXECUTE ON dbo.sp_TiepNhanDonGiat TO [Role_NhanVienQuay];
+GRANT EXECUTE ON dbo.sp_CapNhatKhoiLuongSauGiat TO [Role_NhanVienQuay];
+GRANT EXECUTE ON dbo.sp_ChuyenTrangThaiDon TO [Role_NhanVienQuay];
+GRANT EXECUTE ON dbo.sp_ThanhToanDonGiat TO [Role_NhanVienQuay];
+GRANT EXECUTE ON dbo.sp_TraCuuDonTheoSDT TO [Role_NhanVienQuay];
+GRANT EXECUTE ON dbo.sp_TaoYeuCauGiaoNhan TO [Role_NhanVienQuay];
+GRANT EXECUTE ON dbo.sp_ChotVaBanGiaoCa TO [Role_NhanVienQuay];
+GRANT EXECUTE ON dbo.sp_MoCaLamViec TO [Role_NhanVienQuay];
+GRANT EXECUTE ON dbo.sp_CapNhatTrangThaiGiaoNhan TO [Role_NhanVienQuay];
+GRANT EXECUTE ON dbo.sp_TaoPhieuNhapVatTu TO [Role_NhanVienQuay];
+GRANT EXECUTE ON dbo.sp_GhiNhanSuDungVatTu TO [Role_NhanVienQuay];
+GRANT EXECUTE ON dbo.sp_LapHoSoSuCoBoiThuong TO [Role_NhanVienQuay];
+GRANT EXECUTE ON dbo.sp_ThemNhaCungCap TO [Role_NhanVienQuay];
+
+DENY UPDATE, INSERT, DELETE ON dbo.DICHVU TO [Role_NhanVienQuay];
+DENY EXECUTE ON dbo.sp_CapNhatBangGiaDichVu TO [Role_NhanVienQuay];
+DENY EXECUTE ON dbo.sp_DuyetPhieuNhapVatTu TO [Role_NhanVienQuay];
+DENY EXECUTE ON dbo.sp_HuyPhieuNhapVatTu TO [Role_NhanVienQuay];
+DENY EXECUTE ON dbo.sp_DoiSoatCaChuTiem TO [Role_NhanVienQuay];
+DENY EXECUTE ON dbo.sp_XuLySuCoBoiThuong TO [Role_NhanVienQuay];
+DENY EXECUTE ON dbo.sp_ThemDichVuMoi TO [Role_NhanVienQuay];
+DENY EXECUTE ON dbo.sp_DoiTrangThaiDichVu TO [Role_NhanVienQuay];
+DENY EXECUTE ON dbo.sp_ThemVatTuMoi TO [Role_NhanVienQuay];
+DENY EXECUTE ON dbo.sp_ThemNhanVien TO [Role_NhanVienQuay];
+DENY EXECUTE ON dbo.sp_DoiTrangThaiNhanVien TO [Role_NhanVienQuay];
+DENY SELECT ON dbo.vw_BaoCaoTaiChinhTheoNgay TO [Role_NhanVienQuay];
+GO
+
+-- 3. Role_NhanVienGiaoHang: Chỉ xem View lịch giao nhận (Tên, SĐT, Địa chỉ, Tiền cần thu hộ) và cập nhật trạng thái giao nhận
+GRANT SELECT ON dbo.vw_LichGiaoNhanShipper TO [Role_NhanVienGiaoHang];
+GRANT UPDATE (TrangThaiGiaoNhan, ThoiDiemCapNhat, GhiChu) ON dbo.YEUCAUGIAONHAN TO [Role_NhanVienGiaoHang];
+GRANT EXECUTE ON dbo.sp_CapNhatTrangThaiGiaoNhan TO [Role_NhanVienGiaoHang];
+
+DENY SELECT ON dbo.NHANVIEN TO [Role_NhanVienGiaoHang];
+DENY SELECT ON dbo.vw_BaoCaoTaiChinhTheoNgay TO [Role_NhanVienGiaoHang];
+DENY SELECT ON dbo.NHATKYTHAOTAC TO [Role_NhanVienGiaoHang];
+DENY EXECUTE ON dbo.sp_CapNhatBangGiaDichVu TO [Role_NhanVienGiaoHang];
+DENY EXECUTE ON dbo.sp_DuyetPhieuNhapVatTu TO [Role_NhanVienGiaoHang];
+DENY EXECUTE ON dbo.sp_HuyPhieuNhapVatTu TO [Role_NhanVienGiaoHang];
+DENY EXECUTE ON dbo.sp_DoiSoatCaChuTiem TO [Role_NhanVienGiaoHang];
+DENY EXECUTE ON dbo.sp_XuLySuCoBoiThuong TO [Role_NhanVienGiaoHang];
+DENY EXECUTE ON dbo.sp_ThemDichVuMoi TO [Role_NhanVienGiaoHang];
+DENY EXECUTE ON dbo.sp_DoiTrangThaiDichVu TO [Role_NhanVienGiaoHang];
+DENY EXECUTE ON dbo.sp_ThemVatTuMoi TO [Role_NhanVienGiaoHang];
+DENY EXECUTE ON dbo.sp_ThemNhanVien TO [Role_NhanVienGiaoHang];
+DENY EXECUTE ON dbo.sp_DoiTrangThaiNhanVien TO [Role_NhanVienGiaoHang];
+GO
+
+PRINT N'==> [06] Đã cấu hình phân quyền 3 Database Roles (Chủ tiệm, Nhân viên quầy, Nhân viên giao hàng).';
+GO
