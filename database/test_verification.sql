@@ -168,7 +168,7 @@ DECLARE @CCCDTest VARCHAR(20) = '001204' + @Suf;
 EXEC dbo.sp_ThemDichVuMoi @MaDichVu = @MaDVTest, @NhomDichVu = N'Áo quần', @TenDichVu = N'Giặt test', @DonViTinh = N'Kg', @DonGiaNiemYet = 15000, @MucGiaToiThieu = 30000, @MaChuTiem = 'NV001';
 EXEC dbo.sp_DoiTrangThaiDichVu @MaDichVu = @MaDVTest, @TrangThaiApDung = N'Ngừng áp dụng', @MaChuTiem = 'NV001';
 EXEC dbo.sp_ThemVatTuMoi @MaVatTu = @MaVTTest, @TenVatTu = @MaVTTest, @DonViTinh = N'Chai', @MucTonToiThieu = 2, @MaChuTiem = 'NV001';
-EXEC dbo.sp_ThemNhaCungCap @MaNhaCungCap = @MaNCCTest, @TenNhaCungCap = N'NCC Test', @SoDienThoai = '0909888777', @DiaChi = N'Hà Nội', @MaNhanVien = 'NV002';
+EXEC dbo.sp_ThemNhaCungCap @MaNhaCungCap = @MaNCCTest, @TenNhaCungCap = N'NCC Test', @SoDienThoai = '0909888777', @DiaChi = N'TP. Huế', @MaNhanVien = 'NV002';
 EXEC dbo.sp_ThemNhanVien @MaNhanVien = @MaNVTest, @HoTen = N'Nhân viên Test', @SoDienThoai = @SDTTest, @SoCCCD = @CCCDTest, @TenDangNhap = @MaNVTest, @MatKhau = '123456', @VaiTro = N'Nhân viên tại quầy', @MaChuTiem = 'NV001';
 EXEC dbo.sp_DoiTrangThaiNhanVien @MaNhanVien = @MaNVTest, @TrangThaiLamViec = N'Đã nghỉ/Khóa', @MaChuTiem = 'NV001';
 PRINT N'PASS: Các SP giao nhận, phiếu nhập và quản trị danh mục chạy thành công.';

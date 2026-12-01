@@ -59,6 +59,7 @@ Giữ nguyên **chính xác tên 15 bảng và tên các cột** đã chốt tro
 ## 4. Quy Ước Kỹ Thuật & Môi Trường Máy Trạm
 
 - **SQL Server Instance mặc định:** `.\SQLEXPRESS` (Windows Authentication `-E`, TrustServerCertificate `-C`).
+- **Địa chỉ mô phỏng:** Mọi dữ liệu mẫu, địa chỉ khách hàng, địa chỉ nhà cung cấp, kịch bản kiểm thử hoặc ví dụ minh họa dính tới địa chỉ trong dự án **bắt buộc lấy ví dụ tại Thành phố Huế** (VD: đường Lê Lợi, Hùng Vương, Nguyễn Huệ, Bà Triệu, Đống Đa, Phan Chu Trinh, KTX Trường Bia, An Cựu City, TP. Huế).
 - **Chuỗi tiếng Việt trong T-SQL:** Luôn dùng kiểu `NVARCHAR` và đặt tiền tố **`N'...'`** trước mọi hằng chuỗi tiếng Việt. Khi chạy `sqlcmd`, bắt buộc truyền cờ **`-f 65001`** để đọc/ghi UTF-8 chính xác.
 - **Truy vết người thao tác (`NHATKYTHAOTAC`):** Trước khi gọi SP thay đổi dữ liệu từ Backend, truyền `EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = @MaNhanVien;` để Trigger đọc được `CAST(SESSION_CONTEXT(N'MaNhanVien') AS VARCHAR(20))`.
 

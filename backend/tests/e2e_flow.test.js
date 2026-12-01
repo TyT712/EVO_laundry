@@ -135,12 +135,12 @@ async function runE2E() {
         body: {
           hoTenKhach: 'Trần Văn Kiểm Thử E2E',
           soDienThoaiKhach: '0919888777',
-          diaChiKhach: 'Số 99 Đại Cồ Việt, Hai Bà Trưng, Hà Nội',
+          diaChiKhach: 'Số 99 Hùng Vương, Phú Hội, TP. Huế',
           ghiChuDon: 'Đơn kiểm thử E2E tự động',
           chiTietDichVu: [{ MaDichVu: 'DV_AQ_GIAT', SoLuong: 0 }],
           yeuCauGiaoNhan: {
             loaiLuot: 'Giao trả tận nơi',
-            diaChiLayGiao: 'Số 99 Đại Cồ Việt, Hai Bà Trưng, Hà Nội',
+            diaChiLayGiao: 'Số 99 Hùng Vương, Phú Hội, TP. Huế',
             soDienThoaiNhan: '0919888777',
             maNhanVienShipper: 'NV004',
             thuHoTienDon: true,
