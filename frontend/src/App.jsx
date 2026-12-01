@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import AppLayout from './components/AppLayout';
 import { AuthProvider, getDefaultRouteByRole, useAuth } from './context/AuthContext';
 import LoginPage from './pages/LoginPage';
+import CustomersPage from './pages/CustomersPage';
 import OwnerRoutes from './pages/owner/OwnerRoutes';
 import PosCreateOrderPage from './pages/pos/PosCreateOrderPage';
 import PosInventoryPage from './pages/pos/PosInventoryPage';
@@ -69,6 +70,7 @@ export default function App() {
           >
             <Route index element={<PosOrdersPage />} />
             <Route path="new" element={<PosCreateOrderPage />} />
+            <Route path="customers" element={<CustomersPage />} />
             <Route path="shifts" element={<PosShiftsPage />} />
             <Route path="inventory" element={<PosInventoryPage />} />
           </Route>

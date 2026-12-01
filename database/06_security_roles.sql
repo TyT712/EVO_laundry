@@ -55,6 +55,8 @@ GRANT EXECUTE ON dbo.sp_TaoPhieuNhapVatTu TO [Role_NhanVienQuay];
 GRANT EXECUTE ON dbo.sp_GhiNhanSuDungVatTu TO [Role_NhanVienQuay];
 GRANT EXECUTE ON dbo.sp_LapHoSoSuCoBoiThuong TO [Role_NhanVienQuay];
 GRANT EXECUTE ON dbo.sp_ThemNhaCungCap TO [Role_NhanVienQuay];
+GRANT EXECUTE ON dbo.sp_ThemKhachHang TO [Role_NhanVienQuay];
+GRANT EXECUTE ON dbo.sp_CapNhatKhachHang TO [Role_NhanVienQuay];
 
 DENY UPDATE, INSERT, DELETE ON dbo.DICHVU TO [Role_NhanVienQuay];
 DENY EXECUTE ON dbo.sp_CapNhatBangGiaDichVu TO [Role_NhanVienQuay];

@@ -1278,5 +1278,120 @@ BEGIN
 END;
 GO
 
+-- ----------------------------------------------------------------------------
+-- 24. Thêm Khách hàng mới (hỗ trợ khách vãng lai SoDienThoai IS NULL)
+-- ----------------------------------------------------------------------------
+CREATE OR ALTER PROCEDURE dbo.sp_ThemKhachHang
+    @MaKhachHang        VARCHAR(20)     = NULL,
+    @HoTen              NVARCHAR(100),
+    @SoDienThoai        VARCHAR(15)     = NULL,
+    @DiaChi             NVARCHAR(255)   = NULL,
+    @GhiChu             NVARCHAR(255)   = NULL,
+    @MaNhanVienThucHien VARCHAR(20)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    BEGIN TRY
+        EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = @MaNhanVienThucHien;
+        BEGIN TRANSACTION;
+
+        SET @SoDienThoai = NULLIF(LTRIM(RTRIM(@SoDienThoai)), '');
+        SET @DiaChi      = NULLIF(LTRIM(RTRIM(@DiaChi)), N'');
+        SET @GhiChu      = NULLIF(LTRIM(RTRIM(@GhiChu)), N'');
+
+        IF @SoDienThoai IS NOT NULL AND EXISTS (
+            SELECT 1 FROM dbo.KHACHHANG WHERE SoDienThoai = @SoDienThoai
+        )
+            THROW 50250, N'Số điện thoại này đã tồn tại trên hệ thống khách hàng.', 1;
+
+        IF @MaKhachHang IS NULL OR LTRIM(RTRIM(@MaKhachHang)) = ''
+            SET @MaKhachHang = 'KH' + FORMAT(SYSDATETIME(), 'yyMMddHHmmss') + RIGHT(CAST(ABS(CHECKSUM(NEWID())) AS VARCHAR(10)), 2);
+
+        INSERT INTO dbo.KHACHHANG (MaKhachHang, HoTen, SoDienThoai, DiaChi, GhiChu)
+        VALUES (@MaKhachHang, LTRIM(RTRIM(@HoTen)), @SoDienThoai, @DiaChi, @GhiChu);
+
+        INSERT INTO dbo.NHATKYTHAOTAC (HanhDong, DoiTuongTacDong, ChiTietThayDoi, MaNhanVien)
+        VALUES (
+            N'Thêm khách hàng mới',
+            CONCAT(N'KHACHHANG:', @MaKhachHang),
+            CONCAT(N'Thêm khách hàng [', LTRIM(RTRIM(@HoTen)), N'] - SĐT: ', ISNULL(@SoDienThoai, N'Khách vãng lai')),
+            @MaNhanVienThucHien
+        );
+
+        COMMIT TRANSACTION;
+
+        SELECT kh.*, CAST(0 AS INT) AS SoDonDaGui, CAST(0 AS DECIMAL(14, 0)) AS TongChiTieu
+        FROM dbo.KHACHHANG kh
+        WHERE kh.MaKhachHang = @MaKhachHang;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END;
+GO
+
+-- ----------------------------------------------------------------------------
+-- 25. Cập nhật thông tin Khách hàng
+-- ----------------------------------------------------------------------------
+CREATE OR ALTER PROCEDURE dbo.sp_CapNhatKhachHang
+    @MaKhachHang        VARCHAR(20),
+    @HoTen              NVARCHAR(100),
+    @SoDienThoai        VARCHAR(15)     = NULL,
+    @DiaChi             NVARCHAR(255)   = NULL,
+    @GhiChu             NVARCHAR(255)   = NULL,
+    @MaNhanVienThucHien VARCHAR(20)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    BEGIN TRY
+        EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = @MaNhanVienThucHien;
+        BEGIN TRANSACTION;
+
+        IF NOT EXISTS (SELECT 1 FROM dbo.KHACHHANG WHERE MaKhachHang = @MaKhachHang)
+            THROW 50251, N'Không tìm thấy mã khách hàng cần cập nhật.', 1;
+
+        SET @SoDienThoai = NULLIF(LTRIM(RTRIM(@SoDienThoai)), '');
+        SET @DiaChi      = NULLIF(LTRIM(RTRIM(@DiaChi)), N'');
+        SET @GhiChu      = NULLIF(LTRIM(RTRIM(@GhiChu)), N'');
+
+        IF @SoDienThoai IS NOT NULL AND EXISTS (
+            SELECT 1 FROM dbo.KHACHHANG WHERE SoDienThoai = @SoDienThoai AND MaKhachHang <> @MaKhachHang
+        )
+            THROW 50250, N'Số điện thoại này đã tồn tại trên hệ thống khách hàng.', 1;
+
+        UPDATE dbo.KHACHHANG
+        SET HoTen       = LTRIM(RTRIM(@HoTen)),
+            SoDienThoai = @SoDienThoai,
+            DiaChi      = @DiaChi,
+            GhiChu      = @GhiChu
+        WHERE MaKhachHang = @MaKhachHang;
+
+        INSERT INTO dbo.NHATKYTHAOTAC (HanhDong, DoiTuongTacDong, ChiTietThayDoi, MaNhanVien)
+        VALUES (
+            N'Cập nhật thông tin khách hàng',
+            CONCAT(N'KHACHHANG:', @MaKhachHang),
+            CONCAT(N'Cập nhật hồ sơ [', LTRIM(RTRIM(@HoTen)), N'] - SĐT: ', ISNULL(@SoDienThoai, N'Khách vãng lai')),
+            @MaNhanVienThucHien
+        );
+
+        COMMIT TRANSACTION;
+
+        SELECT kh.*,
+               (SELECT COUNT(*) FROM dbo.DONGIATSAY dg WHERE dg.MaKhachHang = kh.MaKhachHang) AS SoDonDaGui
+        FROM dbo.KHACHHANG kh
+        WHERE kh.MaKhachHang = @MaKhachHang;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END;
+GO
+
 PRINT N'==> [05] Đã tạo thành công toàn bộ bộ Stored Procedures giao dịch và quản trị danh mục.';
 GO

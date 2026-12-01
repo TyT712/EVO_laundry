@@ -47,6 +47,8 @@ const TSQL_ERROR_MESSAGES = {
   50197: 'Chỉ Chủ tiệm mới có quyền thay đổi trạng thái làm việc của nhân viên.',
   50198: 'Không thể tự khóa tài khoản Chủ tiệm đang thao tác.',
   50199: 'Không tìm thấy mã nhân viên cần cập nhật.',
+  50250: 'Số điện thoại này đã tồn tại trên hệ thống khách hàng.',
+  50251: 'Không tìm thấy mã khách hàng cần cập nhật.',
 };
 
 export function extractSqlErrorNumber(err) {

@@ -23,6 +23,7 @@ export default function OwnerDashboardPage() {
   const [reports, setReports] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [customerSearch, setCustomerSearch] = useState('');
+  const [reportMode, setReportMode] = useState('day'); // 'day' | 'week' | 'month'
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -136,16 +137,93 @@ export default function OwnerDashboardPage() {
     },
   ];
 
-  // Chuẩn bị dữ liệu biểu đồ 14 ngày gần nhất (sắp xếp tăng dần theo ngày để dễ nhìn)
-  const chartData = useMemo(() => {
+  // Gom nhóm dữ liệu báo cáo theo Ngày / Tuần / Tháng từ vw_BaoCaoTaiChinhTheoNgay
+  const aggregatedReports = useMemo(() => {
     const source =
       reports.length > 0
-        ? reports.slice(0, 14)
+        ? reports
         : Array.isArray(dashboard?.BaoCao14Ngay)
         ? dashboard.BaoCao14Ngay
         : [];
-    return [...source].reverse();
-  }, [reports, dashboard]);
+
+    if (reportMode === 'day') {
+      return source.map((r) => ({
+        key: String(r.NgayBaoCao),
+        shortLabel: formatDate(r.NgayBaoCao).slice(0, 5),
+        fullLabel: formatDate(r.NgayBaoCao),
+        SoDonDaThanhToan: Number(r.SoDonDaThanhToan || 0),
+        DoanhThuDichVu: Number(r.DoanhThuDichVu || 0),
+        DoanhThuGiaoNhan: Number(r.DoanhThuGiaoNhan || 0),
+        TongDoanhThu: Number(r.TongDoanhThu || 0),
+        ChiPhiNhapVatTu: Number(r.ChiPhiNhapVatTu || 0),
+        ChiPhiBoiThuong: Number(r.ChiPhiBoiThuong || 0),
+        LoiNhuanThuan: Number(r.LoiNhuanThuan || 0),
+      }));
+    }
+
+    const groups = new Map();
+    const pad2 = (n) => String(n).padStart(2, '0');
+
+    for (const r of source) {
+      const d = new Date(r.NgayBaoCao);
+      if (Number.isNaN(d.getTime())) continue;
+
+      let key = '';
+      let shortLabel = '';
+      let fullLabel = '';
+
+      if (reportMode === 'month') {
+        const y = d.getUTCFullYear();
+        const m = d.getUTCMonth() + 1;
+        key = `${y}-${pad2(m)}`;
+        shortLabel = `T${pad2(m)}/${y}`;
+        fullLabel = `Tháng ${pad2(m)}/${y}`;
+      } else {
+        // Gom theo tuần (Thứ 2 -> Chủ nhật)
+        const dayOfWeek = d.getUTCDay(); // 0=CN, 1=T2..6=T7
+        const diffToMon = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+        const mon = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + diffToMon));
+        const sun = new Date(Date.UTC(mon.getUTCFullYear(), mon.getUTCMonth(), mon.getUTCDate() + 6));
+        key = `${mon.getUTCFullYear()}-${pad2(mon.getUTCMonth() + 1)}-${pad2(mon.getUTCDate())}`;
+        const monStr = `${pad2(mon.getUTCDate())}/${pad2(mon.getUTCMonth() + 1)}`;
+        const sunStr = `${pad2(sun.getUTCDate())}/${pad2(sun.getUTCMonth() + 1)}`;
+        shortLabel = `${monStr}-${sunStr}`;
+        fullLabel = `Tuần ${monStr} – ${sunStr}/${sun.getUTCFullYear()}`;
+      }
+
+      if (!groups.has(key)) {
+        groups.set(key, {
+          key,
+          shortLabel,
+          fullLabel,
+          SoDonDaThanhToan: 0,
+          DoanhThuDichVu: 0,
+          DoanhThuGiaoNhan: 0,
+          TongDoanhThu: 0,
+          ChiPhiNhapVatTu: 0,
+          ChiPhiBoiThuong: 0,
+          LoiNhuanThuan: 0,
+        });
+      }
+
+      const acc = groups.get(key);
+      acc.SoDonDaThanhToan += Number(r.SoDonDaThanhToan || 0);
+      acc.DoanhThuDichVu += Number(r.DoanhThuDichVu || 0);
+      acc.DoanhThuGiaoNhan += Number(r.DoanhThuGiaoNhan || 0);
+      acc.TongDoanhThu += Number(r.TongDoanhThu || 0);
+      acc.ChiPhiNhapVatTu += Number(r.ChiPhiNhapVatTu || 0);
+      acc.ChiPhiBoiThuong += Number(r.ChiPhiBoiThuong || 0);
+      acc.LoiNhuanThuan += Number(r.LoiNhuanThuan || 0);
+    }
+
+    return Array.from(groups.values()).sort((a, b) => b.key.localeCompare(a.key));
+  }, [reports, dashboard, reportMode]);
+
+  // Dữ liệu vẽ biểu đồ (tối đa 30 mốc gần nhất theo chiều thời gian tăng dần)
+  const chartData = useMemo(() => {
+    const limit = reportMode === 'day' ? 30 : 12;
+    return [...aggregatedReports.slice(0, limit)].reverse();
+  }, [aggregatedReports, reportMode]);
 
   const maxChartAmount = useMemo(() => {
     if (chartData.length === 0) return 1;
@@ -264,22 +342,52 @@ export default function OwnerDashboardPage() {
             <BarChart3 className="h-5 w-5 text-sky-600" />
             <div>
               <h2 className="text-base font-bold text-slate-900">
-                Biểu đồ Doanh thu & Chi phí theo ngày (14 ngày gần nhất)
+                Biểu đồ Doanh thu & Chi phí{' '}
+                {reportMode === 'day'
+                  ? 'theo Ngày (30 ngày gần nhất)'
+                  : reportMode === 'week'
+                  ? 'theo Tuần'
+                  : 'theo Tháng'}
               </h2>
               <p className="text-xs text-slate-500">
                 Nguồn: dbo.vw_BaoCaoTaiChinhTheoNgay
               </p>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-4 text-xs font-medium text-slate-600">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-3 w-3 rounded-xs bg-sky-600" />
-              Tổng doanh thu
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-3 w-3 rounded-xs bg-rose-500" />
-              Tổng chi phí (Nhập kho + Đền bù)
-            </span>
+
+          <div className="flex flex-wrap items-center gap-3">
+            {/* Bộ chọn Theo ngày / Theo tuần / Theo tháng */}
+            <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-0.5">
+              {[
+                { id: 'day', label: 'Theo ngày' },
+                { id: 'week', label: 'Theo tuần' },
+                { id: 'month', label: 'Theo tháng' },
+              ].map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setReportMode(m.id)}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                    reportMode === m.id
+                      ? 'bg-sky-600 text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-slate-600">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-3 w-3 rounded-xs bg-sky-600" />
+                Doanh thu
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-3 w-3 rounded-xs bg-rose-400" />
+                Chi phí
+              </span>
+            </div>
           </div>
         </div>
 
@@ -289,7 +397,7 @@ export default function OwnerDashboardPage() {
           </p>
         ) : (
           <div className="overflow-x-auto pb-2">
-            <div className="min-w-[540px] flex items-end gap-3 h-56 pt-6 px-2 border-b border-slate-200">
+            <div className="min-w-[540px] flex items-end gap-2 sm:gap-3 h-64 pt-8 px-2 border-b border-slate-200">
               {chartData.map((row) => {
                 const rev = Number(row.TongDoanhThu || 0);
                 const cost =
@@ -297,25 +405,33 @@ export default function OwnerDashboardPage() {
                   Number(row.ChiPhiBoiThuong || 0);
                 const revPct = rev > 0 ? Math.max(6, Math.round((rev / maxChartAmount) * 100)) : 2;
                 const costPct = cost > 0 ? Math.max(6, Math.round((cost / maxChartAmount) * 100)) : 2;
-                const dateLabel = formatDate(row.NgayBaoCao).slice(0, 5);
                 return (
                   <div
-                    key={String(row.NgayBaoCao)}
-                    className="flex-1 min-w-[44px] flex flex-col items-center gap-1.5 h-full justify-end group"
-                    title={`${formatDate(row.NgayBaoCao)} | Thu: ${formatCurrency(rev)} | Chi: ${formatCurrency(cost)} | Lãi: ${formatCurrency(row.LoiNhuanThuan)}`}
+                    key={row.key}
+                    className="flex-1 min-w-[38px] flex flex-col items-center gap-1.5 h-full justify-end group"
+                    title={`${row.fullLabel} | Thu: ${formatCurrency(rev)} | Chi: ${formatCurrency(cost)} | Lãi: ${formatCurrency(row.LoiNhuanThuan)}`}
                   >
+                    {reportMode !== 'day' && (
+                      <span className="text-[10px] font-bold text-emerald-700 whitespace-nowrap">
+                        +{formatCurrency(row.LoiNhuanThuan)}
+                      </span>
+                    )}
                     <div className="w-full flex items-end justify-center gap-1 h-40">
                       <div
                         style={{ height: `${revPct}%` }}
-                        className="w-3.5 sm:w-4 rounded-t-md bg-sky-600 transition-all group-hover:bg-blue-700"
+                        className={`${
+                          reportMode === 'day' ? 'w-2.5 sm:w-3.5' : 'w-6 sm:w-8'
+                        } rounded-t-md bg-sky-600 transition-all group-hover:bg-blue-700`}
                       />
                       <div
                         style={{ height: `${costPct}%` }}
-                        className="w-3.5 sm:w-4 rounded-t-md bg-rose-400 transition-all group-hover:bg-rose-600"
+                        className={`${
+                          reportMode === 'day' ? 'w-2.5 sm:w-3.5' : 'w-6 sm:w-8'
+                        } rounded-t-md bg-rose-400 transition-all group-hover:bg-rose-600`}
                       />
                     </div>
-                    <span className="text-[11px] font-semibold text-slate-600">
-                      {dateLabel}
+                    <span className="text-[11px] font-semibold text-slate-600 whitespace-nowrap">
+                      {row.shortLabel}
                     </span>
                   </div>
                 );
@@ -325,11 +441,16 @@ export default function OwnerDashboardPage() {
         )}
       </div>
 
-      {/* Bảng chi tiết Báo cáo Tài chính theo ngày */}
+      {/* Bảng chi tiết Báo cáo Tài chính theo chế độ đang chọn */}
       <div className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-slate-200 bg-slate-50">
           <h2 className="text-base font-bold text-slate-900">
-            Báo cáo Tài chính Chi tiết Theo ngày ({reports.length} ngày)
+            Báo cáo Tài chính Chi tiết{' '}
+            {reportMode === 'day'
+              ? `Theo ngày (${aggregatedReports.length} ngày)`
+              : reportMode === 'week'
+              ? `Theo tuần (${aggregatedReports.length} tuần)`
+              : `Theo tháng (${aggregatedReports.length} tháng)`}
           </h2>
           <span className="text-xs font-semibold text-slate-600">
             Lợi nhuận thuần lũy kế:{' '}
@@ -343,11 +464,17 @@ export default function OwnerDashboardPage() {
           </span>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto max-h-[420px] overflow-y-auto">
           <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
+            <thead className="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200 sticky top-0">
               <tr>
-                <th className="px-4 py-3 font-semibold">Ngày báo cáo</th>
+                <th className="px-4 py-3 font-semibold">
+                  {reportMode === 'day'
+                    ? 'Ngày báo cáo'
+                    : reportMode === 'week'
+                    ? 'Tuần báo cáo'
+                    : 'Tháng báo cáo'}
+                </th>
                 <th className="px-4 py-3 font-semibold text-right">Số đơn đã thu</th>
                 <th className="px-4 py-3 font-semibold text-right">DT Dịch vụ</th>
                 <th className="px-4 py-3 font-semibold text-right">DT Giao nhận</th>
@@ -358,19 +485,19 @@ export default function OwnerDashboardPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {reports.length === 0 ? (
+              {aggregatedReports.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="px-4 py-8 text-center text-slate-500">
-                    Chưa có dữ liệu báo cáo tài chính theo ngày.
+                    Chưa có dữ liệu báo cáo tài chính.
                   </td>
                 </tr>
               ) : (
-                reports.map((r) => {
+                aggregatedReports.map((r) => {
                   const profit = Number(r.LoiNhuanThuan || 0);
                   return (
-                    <tr key={String(r.NgayBaoCao)} className="hover:bg-slate-50/70">
+                    <tr key={r.key} className="hover:bg-slate-50/70">
                       <td className="px-4 py-3 font-semibold text-slate-900">
-                        {formatDate(r.NgayBaoCao)}
+                        {r.fullLabel}
                       </td>
                       <td className="px-4 py-3 text-right font-medium text-slate-700">
                         {r.SoDonDaThanhToan}
@@ -448,15 +575,24 @@ export default function OwnerDashboardPage() {
               Danh sách Khách hàng & Tổng số đơn đã gửi ({filteredCustomers.length})
             </h2>
           </div>
-          <div className="relative w-full sm:w-72">
-            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-            <input
-              type="text"
-              value={customerSearch}
-              onChange={(e) => setCustomerSearch(e.target.value)}
-              placeholder="Tìm tên, SĐT, mã khách..."
-              className="w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 py-1.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-sky-500 focus:outline-none"
-            />
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative w-full sm:w-64">
+              <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              <input
+                type="text"
+                value={customerSearch}
+                onChange={(e) => setCustomerSearch(e.target.value)}
+                placeholder="Tìm tên, SĐT, mã khách..."
+                className="w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 py-1.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-sky-500 focus:outline-none"
+              />
+            </div>
+            <Link
+              to="/owner/customers"
+              className="inline-flex items-center gap-1 rounded-xl bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-700"
+            >
+              Quản lý chi tiết
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
           </div>
         </div>
 

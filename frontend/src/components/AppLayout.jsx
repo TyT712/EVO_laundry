@@ -87,6 +87,7 @@ export default function AppLayout() {
 
   const ownerNav = [
     { to: '/owner', label: 'Tổng quan & Tài chính', icon: LayoutDashboard, end: true },
+    { to: '/owner/customers', label: 'Quản lý khách hàng', icon: Users },
     { to: '/owner/services', label: 'Bảng giá dịch vụ', icon: Tags },
     { to: '/owner/inventory', label: 'Duyệt kho & NCC', icon: Boxes },
     { to: '/owner/incidents', label: 'Sự cố & Đồ quá hạn', icon: AlertTriangle },
@@ -97,6 +98,7 @@ export default function AppLayout() {
   const posNav = [
     { to: '/pos', label: 'Quản lý đơn giặt', icon: ClipboardList, end: true },
     { to: '/pos/new', label: 'Lập đơn mới', icon: PlusCircle },
+    { to: '/pos/customers', label: 'Khách hàng', icon: Users },
     { to: '/pos/shifts', label: 'Mở & Chốt ca', icon: Clock },
     { to: '/pos/inventory', label: 'Vật tư tiêu hao', icon: PackagePlus },
   ];
