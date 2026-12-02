@@ -77,7 +77,11 @@ export default function LoginPage() {
         <div className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm">
           <form onSubmit={handleSubmit} className="space-y-4">
             {error && (
-              <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">
+              <div
+                role="alert"
+                aria-live="polite"
+                className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700"
+              >
                 {error}
               </div>
             )}
@@ -90,15 +94,17 @@ export default function LoginPage() {
                 Tên đăng nhập
               </label>
               <div className="relative">
-                <User className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                <User aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                 <input
                   id="tenDangNhap"
+                  name="tenDangNhap"
                   type="text"
                   autoComplete="username"
+                  spellCheck={false}
                   value={tenDangNhap}
                   onChange={(e) => setTenDangNhap(e.target.value)}
-                  placeholder="Nhập tên đăng nhập..."
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 py-2.5 text-sm text-slate-900 focus:border-sky-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/20"
+                  placeholder="Nhập tên đăng nhập…"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 py-2.5 text-sm text-slate-900 focus:border-sky-500 focus:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/25"
                 />
               </div>
             </div>
@@ -111,15 +117,16 @@ export default function LoginPage() {
                 Mật khẩu
               </label>
               <div className="relative">
-                <Lock className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                <Lock aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                 <input
                   id="matKhau"
+                  name="matKhau"
                   type="password"
                   autoComplete="current-password"
                   value={matKhau}
                   onChange={(e) => setMatKhau(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 py-2.5 text-sm text-slate-900 focus:border-sky-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/20"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 py-2.5 text-sm text-slate-900 focus:border-sky-500 focus:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/25"
                 />
               </div>
             </div>
@@ -127,10 +134,10 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-sky-600 to-blue-700 px-4 py-3 text-sm font-semibold text-white shadow-sm hover:from-sky-700 hover:to-blue-800 focus:outline-none focus:ring-2 focus:ring-sky-500/40 disabled:opacity-60 cursor-pointer transition-all"
+              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-sky-600 to-blue-700 px-4 py-3 text-sm font-semibold text-white shadow-sm hover:from-sky-700 hover:to-blue-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/50 disabled:opacity-60 cursor-pointer transition-colors"
             >
-              <LogIn className="h-4 w-4" />
-              {submitting ? 'Đang đăng nhập...' : 'Đăng nhập hệ thống'}
+              <LogIn aria-hidden="true" className="h-4 w-4" />
+              {submitting ? 'Đang đăng nhập…' : 'Đăng nhập hệ thống'}
             </button>
           </form>
 

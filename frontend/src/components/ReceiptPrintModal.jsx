@@ -1,7 +1,17 @@
+import { useEffect } from 'react';
 import { Printer, X } from 'lucide-react';
 import { formatCurrency, formatDateTime } from '../utils/format';
 
 export default function ReceiptPrintModal({ open, onClose, order, items = [], deliveries = [] }) {
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
   if (!open || !order) return null;
 
   const handlePrint = () => {
@@ -9,11 +19,16 @@ export default function ReceiptPrintModal({ open, onClose, order, items = [], de
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="k80-modal-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs overscroll-contain"
+    >
       <div className="flex max-h-[92vh] w-full max-w-md flex-col rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5 bg-slate-50">
           <div>
-            <h3 className="text-base font-bold text-slate-900">
+            <h3 id="k80-modal-title" className="text-base font-bold text-slate-900">
               Phiếu Biên Nhận & Dán Giỏ (K80)
             </h3>
             <p className="text-xs text-slate-500">
@@ -23,13 +38,14 @@ export default function ReceiptPrintModal({ open, onClose, order, items = [], de
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700 cursor-pointer"
+            aria-label="Đóng"
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/40 cursor-pointer"
           >
-            <X className="h-5 w-5" />
+            <X aria-hidden="true" className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="overflow-y-auto bg-slate-100 p-4 flex justify-center">
+        <div className="overflow-y-auto overscroll-contain bg-slate-100 p-4 flex justify-center">
           <div
             id="k80-receipt-print"
             className="w-[80mm] bg-white p-4 text-slate-900 shadow-sm border border-slate-200 font-mono text-[12px] leading-snug"

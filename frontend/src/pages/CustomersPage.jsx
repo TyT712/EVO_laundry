@@ -66,6 +66,18 @@ export default function CustomersPage() {
     loadCustomers();
   }, [loadCustomers]);
 
+  useEffect(() => {
+    if (!modalOpen && !historyOpen) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setModalOpen(false);
+        setHistoryOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [modalOpen, historyOpen]);
+
   const stats = useMemo(() => {
     const total = customers.length;
     const withPhone = customers.filter((c) => Boolean(c.SoDienThoai)).length;
@@ -181,9 +193,9 @@ export default function CustomersPage() {
           <button
             type="button"
             onClick={loadCustomers}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/40 cursor-pointer"
           >
-            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw aria-hidden="true" className={`h-4 w-4 ${loading ? 'animate-spin motion-reduce:animate-none' : ''}`} />
             Làm mới
           </button>
           <button
@@ -261,13 +273,16 @@ export default function CustomersPage() {
           </div>
 
           <div className="relative w-full sm:w-80">
-            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+            <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
             <input
-              type="text"
+              type="search"
+              name="customerSearch"
+              autoComplete="off"
+              aria-label="Tìm kiếm khách hàng theo tên, SĐT, mã khách hàng hoặc địa chỉ"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Tìm tên, SĐT, mã KH, địa chỉ Huế..."
-              className="w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:border-sky-500 focus:outline-none"
+              placeholder="Tìm tên, SĐT, mã KH, địa chỉ Huế…"
+              className="w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:border-sky-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/25"
             />
           </div>
         </div>
@@ -290,7 +305,7 @@ export default function CustomersPage() {
               {filteredCustomers.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="px-4 py-10 text-center text-slate-500">
-                    {loading ? 'Đang tải danh sách khách hàng...' : 'Không tìm thấy khách hàng phù hợp.'}
+                    {loading ? 'Đang tải danh sách khách hàng…' : 'Không tìm thấy khách hàng phù hợp.'}
                   </td>
                 </tr>
               ) : (
@@ -304,9 +319,9 @@ export default function CustomersPage() {
                       {c.SoDienThoai ? (
                         <a
                           href={`tel:${c.SoDienThoai}`}
-                          className="inline-flex items-center gap-1 font-medium text-sky-700 hover:underline"
+                          className="inline-flex items-center gap-1 font-medium text-sky-700 hover:underline tabular-nums"
                         >
-                          <Phone className="h-3.5 w-3.5" />
+                          <Phone aria-hidden="true" className="h-3.5 w-3.5" />
                           {c.SoDienThoai}
                         </a>
                       ) : (
@@ -318,7 +333,7 @@ export default function CustomersPage() {
                     <td className="px-4 py-3 text-slate-600 max-w-xs">
                       {c.DiaChi ? (
                         <span className="inline-flex items-start gap-1">
-                          <MapPin className="h-3.5 w-3.5 shrink-0 mt-0.5 text-slate-400" />
+                          <MapPin aria-hidden="true" className="h-3.5 w-3.5 shrink-0 mt-0.5 text-slate-400" />
                           <span>{c.DiaChi}</span>
                         </span>
                       ) : (
@@ -328,12 +343,12 @@ export default function CustomersPage() {
                     <td className="px-4 py-3 text-xs text-slate-500 max-w-[180px] truncate">
                       {c.GhiChu || '—'}
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-4 py-3 text-right tabular-nums">
                       <span className="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-bold text-sky-700">
                         {c.SoDonDaGui || 0} đơn
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-right font-semibold text-slate-800">
+                    <td className="px-4 py-3 text-right font-semibold text-slate-800 tabular-nums">
                       {formatCurrency(c.TongChiTieu || 0)}
                     </td>
                     <td className="px-4 py-3 text-right">
@@ -368,10 +383,15 @@ export default function CustomersPage() {
 
       {/* Modal Thêm / Sửa Khách hàng */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="customer-modal-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 overscroll-contain"
+        >
           <div className="w-full max-w-lg rounded-2xl bg-white shadow-xl overflow-hidden">
             <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
-              <h3 className="text-lg font-bold text-slate-900">
+              <h3 id="customer-modal-title" className="text-lg font-bold text-slate-900">
                 {editingCustomer
                   ? `Cập nhật khách hàng (${editingCustomer.MaKhachHang})`
                   : 'Thêm khách hàng mới'}
@@ -379,51 +399,63 @@ export default function CustomersPage() {
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 cursor-pointer"
+                aria-label="Đóng"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/40 cursor-pointer"
               >
-                <X className="h-5 w-5" />
+                <X aria-hidden="true" className="h-5 w-5" />
               </button>
             </div>
 
             <form onSubmit={handleSaveCustomer} className="p-5 space-y-4">
               {formError && (
-                <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
+                <div
+                  role="alert"
+                  aria-live="polite"
+                  className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700"
+                >
                   {formError}
                 </div>
               )}
 
               {!editingCustomer && (
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label htmlFor="cust-ma" className="block text-xs font-semibold text-slate-700 mb-1">
                     Mã khách hàng (tuỳ chọn)
                   </label>
                   <input
+                    id="cust-ma"
+                    name="maKhachHang"
                     type="text"
+                    autoComplete="off"
+                    spellCheck={false}
                     value={form.maKhachHang}
                     onChange={(e) => setForm((p) => ({ ...p, maKhachHang: e.target.value }))}
-                    placeholder="Để trống để hệ thống tự sinh (VD: KH...)"
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none"
+                    placeholder="Để trống để hệ thống tự sinh (VD: KH…)"
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-sky-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/25"
                   />
                 </div>
               )}
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label htmlFor="cust-hoten" className="block text-xs font-semibold text-slate-700 mb-1">
                   Họ và tên <span className="text-rose-500">*</span>
                 </label>
                 <input
+                  id="cust-hoten"
+                  name="hoTen"
                   type="text"
+                  autoComplete="off"
                   required
                   value={form.hoTen}
                   onChange={(e) => setForm((p) => ({ ...p, hoTen: e.target.value }))}
                   placeholder="VD: Nguyễn Thị Thanh Tâm"
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-sky-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/25"
                 />
               </div>
 
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs font-semibold text-slate-700">
+                  <label htmlFor="cust-sdt" className="block text-xs font-semibold text-slate-700">
                     Số điện thoại {!form.isWalkIn && <span className="text-rose-500">*</span>}
                   </label>
                   <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 cursor-pointer">
@@ -443,36 +475,47 @@ export default function CustomersPage() {
                   </label>
                 </div>
                 <input
-                  type="text"
+                  id="cust-sdt"
+                  name="soDienThoai"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="off"
                   disabled={form.isWalkIn}
                   value={form.soDienThoai}
                   onChange={(e) => setForm((p) => ({ ...p, soDienThoai: e.target.value }))}
                   placeholder={form.isWalkIn ? 'Không cung cấp SĐT' : 'VD: 0914123456'}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm disabled:bg-slate-100 disabled:text-slate-400 focus:border-sky-500 focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm disabled:bg-slate-100 disabled:text-slate-400 focus:border-sky-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/25"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label htmlFor="cust-diachi" className="block text-xs font-semibold text-slate-700 mb-1">
                   Địa chỉ (TP. Huế)
                 </label>
                 <input
+                  id="cust-diachi"
+                  name="diaChi"
                   type="text"
+                  autoComplete="off"
                   value={form.diaChi}
                   onChange={(e) => setForm((p) => ({ ...p, diaChi: e.target.value }))}
                   placeholder="VD: 12 Lê Lợi, Vĩnh Ninh, TP. Huế"
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-sky-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/25"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Ghi chú</label>
+                <label htmlFor="cust-ghichu" className="block text-xs font-semibold text-slate-700 mb-1">
+                  Ghi chú
+                </label>
                 <textarea
+                  id="cust-ghichu"
+                  name="ghiChu"
                   rows={2}
                   value={form.ghiChu}
                   onChange={(e) => setForm((p) => ({ ...p, ghiChu: e.target.value }))}
-                  placeholder="VD: Khách quen, hay giặt riêng đồ trắng..."
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none"
+                  placeholder="VD: Khách quen, hay giặt riêng đồ trắng…"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-sky-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/25"
                 />
               </div>
 
@@ -489,8 +532,8 @@ export default function CustomersPage() {
                   disabled={saving}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-700 disabled:opacity-60 cursor-pointer"
                 >
-                  <Plus className="h-4 w-4" />
-                  {saving ? 'Đang lưu...' : editingCustomer ? 'Lưu thay đổi' : 'Tạo khách hàng'}
+                  <Plus aria-hidden="true" className="h-4 w-4" />
+                  {saving ? 'Đang lưu…' : editingCustomer ? 'Lưu thay đổi' : 'Tạo khách hàng'}
                 </button>
               </div>
             </form>
@@ -500,11 +543,16 @@ export default function CustomersPage() {
 
       {/* Modal Lịch sử đơn hàng của khách */}
       {historyOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="history-modal-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 overscroll-contain"
+        >
           <div className="w-full max-w-3xl max-h-[85vh] flex flex-col rounded-2xl bg-white shadow-xl overflow-hidden">
             <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
               <div>
-                <h3 className="text-lg font-bold text-slate-900">
+                <h3 id="history-modal-title" className="text-lg font-bold text-slate-900">
                   Lịch sử Đơn giặt — {historyData.customer?.HoTen}
                 </h3>
                 <p className="text-xs text-slate-500">
@@ -516,15 +564,16 @@ export default function CustomersPage() {
               <button
                 type="button"
                 onClick={() => setHistoryOpen(false)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 cursor-pointer"
+                aria-label="Đóng"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/40 cursor-pointer"
               >
-                <X className="h-5 w-5" />
+                <X aria-hidden="true" className="h-5 w-5" />
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-5">
+            <div className="flex-1 overflow-y-auto overscroll-contain p-5">
               {historyLoading ? (
-                <p className="py-10 text-center text-sm text-slate-500">Đang tải lịch sử đơn...</p>
+                <p className="py-10 text-center text-sm text-slate-500">Đang tải lịch sử đơn…</p>
               ) : historyData.orders.length === 0 ? (
                 <p className="py-10 text-center text-sm text-slate-500">
                   Khách hàng này chưa có đơn giặt nào.

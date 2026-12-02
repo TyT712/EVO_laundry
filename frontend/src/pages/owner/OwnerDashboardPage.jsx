@@ -289,7 +289,7 @@ export default function OwnerDashboardPage() {
           onClick={loadData}
           className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
         >
-          <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+          <RefreshCw aria-hidden="true" className={`h-4 w-4 ${loading ? 'animate-spin motion-reduce:animate-none' : ''}`} />
           Làm mới
         </button>
       </div>
@@ -308,7 +308,7 @@ export default function OwnerDashboardPage() {
             <Link
               key={card.label}
               to={card.to}
-              className={`group rounded-2xl border p-4 shadow-xs transition-all hover:shadow-md ${card.tone}`}
+              className={`group rounded-2xl border p-4 shadow-xs transition-shadow hover:shadow-md ${card.tone}`}
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
@@ -499,26 +499,26 @@ export default function OwnerDashboardPage() {
                       <td className="px-4 py-3 font-semibold text-slate-900">
                         {r.fullLabel}
                       </td>
-                      <td className="px-4 py-3 text-right font-medium text-slate-700">
+                      <td className="px-4 py-3 text-right font-medium text-slate-700 tabular-nums">
                         {r.SoDonDaThanhToan}
                       </td>
-                      <td className="px-4 py-3 text-right text-slate-700">
+                      <td className="px-4 py-3 text-right text-slate-700 tabular-nums">
                         {formatCurrency(r.DoanhThuDichVu)}
                       </td>
-                      <td className="px-4 py-3 text-right text-slate-700">
+                      <td className="px-4 py-3 text-right text-slate-700 tabular-nums">
                         {formatCurrency(r.DoanhThuGiaoNhan)}
                       </td>
-                      <td className="px-4 py-3 text-right font-bold text-blue-700">
+                      <td className="px-4 py-3 text-right font-bold text-blue-700 tabular-nums">
                         {formatCurrency(r.TongDoanhThu)}
                       </td>
-                      <td className="px-4 py-3 text-right text-rose-600">
+                      <td className="px-4 py-3 text-right text-rose-600 tabular-nums">
                         {formatCurrency(r.ChiPhiNhapVatTu)}
                       </td>
-                      <td className="px-4 py-3 text-right text-rose-600">
+                      <td className="px-4 py-3 text-right text-rose-600 tabular-nums">
                         {formatCurrency(r.ChiPhiBoiThuong)}
                       </td>
                       <td
-                        className={`px-4 py-3 text-right font-extrabold ${
+                        className={`px-4 py-3 text-right font-extrabold tabular-nums ${
                           profit >= 0 ? 'text-emerald-600' : 'text-rose-600'
                         }`}
                       >
@@ -577,13 +577,16 @@ export default function OwnerDashboardPage() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative w-full sm:w-64">
-              <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
               <input
-                type="text"
+                type="search"
+                name="dashboardCustomerSearch"
+                autoComplete="off"
+                aria-label="Tìm kiếm khách hàng theo tên, SĐT hoặc mã khách"
                 value={customerSearch}
                 onChange={(e) => setCustomerSearch(e.target.value)}
-                placeholder="Tìm tên, SĐT, mã khách..."
-                className="w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 py-1.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-sky-500 focus:outline-none"
+                placeholder="Tìm tên, SĐT, mã khách…"
+                className="w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 py-1.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-sky-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/25"
               />
             </div>
             <Link

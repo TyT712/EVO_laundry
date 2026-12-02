@@ -180,9 +180,10 @@ export default function AppLayout() {
             type="button"
             onClick={handleLogout}
             title="Đăng xuất"
-            className="rounded-lg p-2 text-slate-500 hover:bg-rose-50 hover:text-rose-600 transition-colors cursor-pointer"
+            aria-label="Đăng xuất"
+            className="rounded-lg p-2 text-slate-500 hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40 transition-colors cursor-pointer"
           >
-            <LogOut className="h-4 w-4" />
+            <LogOut aria-hidden="true" className="h-4 w-4" />
           </button>
         </div>
       </div>
@@ -191,6 +192,13 @@ export default function AppLayout() {
 
   return (
     <div className="min-h-screen bg-slate-50 flex">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-xl focus:bg-sky-600 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg"
+      >
+        Chuyển đến nội dung chính
+      </a>
+
       {/* Sidebar Desktop */}
       <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen">
         <SidebarContent />
@@ -203,13 +211,14 @@ export default function AppLayout() {
             className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <div className="relative w-72 max-w-[85vw] h-full bg-white shadow-xl z-10">
+          <div className="relative w-72 max-w-[85vw] h-full bg-white shadow-xl z-10 overscroll-contain">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(false)}
-              className="absolute right-3 top-3 rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+              aria-label="Đóng menu"
+              className="absolute right-3 top-3 rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/40"
             >
-              <X className="h-5 w-5" />
+              <X aria-hidden="true" className="h-5 w-5" />
             </button>
             <SidebarContent />
           </div>
@@ -225,16 +234,21 @@ export default function AppLayout() {
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
-                className="lg:hidden rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100"
+                aria-label="Mở menu"
+                className="lg:hidden rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/40"
               >
-                <Menu className="h-5 w-5" />
+                <Menu aria-hidden="true" className="h-5 w-5" />
               </button>
 
               {canSearchPhone && (
                 <div className="relative w-64 sm:w-80 md:w-96">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                  <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                   <input
-                    type="text"
+                    type="search"
+                    name="quickSearchPhone"
+                    inputMode="tel"
+                    autoComplete="off"
+                    aria-label="Tra cứu nhanh đơn giặt theo số điện thoại khách hàng"
                     value={phoneQuery}
                     onChange={(e) => {
                       setPhoneQuery(e.target.value);
@@ -243,29 +257,30 @@ export default function AppLayout() {
                     onFocus={() => {
                       if (searchResults.length > 0) setSearchOpen(true);
                     }}
-                    placeholder="Tra cứu nhanh SĐT khách (VD: 0988)..."
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-8 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:border-sky-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/20"
+                    placeholder="Tra cứu nhanh SĐT khách (VD: 0988)…"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-8 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:border-sky-500 focus:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/25"
                   />
                   {phoneQuery && (
                     <button
                       type="button"
+                      aria-label="Xóa tìm kiếm"
                       onClick={() => {
                         setPhoneQuery('');
                         setSearchResults([]);
                         setSearchOpen(false);
                       }}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/40 rounded"
                     >
-                      <X className="h-4 w-4" />
+                      <X aria-hidden="true" className="h-4 w-4" />
                     </button>
                   )}
 
                   {searchOpen && phoneQuery.trim().length >= 3 && (
-                    <div className="absolute left-0 right-0 mt-1.5 max-h-96 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl z-50 p-2">
+                    <div className="absolute left-0 right-0 mt-1.5 max-h-96 overflow-y-auto overscroll-contain rounded-xl border border-slate-200 bg-white shadow-xl z-50 p-2">
                       <div className="flex items-center justify-between px-2 py-1 text-xs font-medium text-slate-500">
-                        <span>
+                        <span aria-live="polite">
                           {searching
-                            ? 'Đang tìm đơn theo SĐT...'
+                            ? 'Đang tìm đơn theo SĐT…'
                             : `Tìm thấy ${searchResults.length} đơn`}
                         </span>
                         <button
@@ -369,7 +384,7 @@ export default function AppLayout() {
         </header>
 
         {/* Page Body */}
-        <main className="flex-1 p-4 sm:p-6">
+        <main id="main-content" className="flex-1 p-4 sm:p-6">
           <Outlet />
         </main>
       </div>
