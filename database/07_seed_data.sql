@@ -1,6 +1,7 @@
 -- ============================================================================
--- DỰ ÁN: HỆ THỐNG QUẢN LÝ CỬA HÀNG GIẶT SẤY EVO LAUNDRY
--- FILE 07: DỮ LIỆU MẪU THỰC TẾ (SEED DATA CHUẨN BẢNG GIÁ 10/07/2025)
+-- DỰ ÁN: HỆ THỐNG QUẢN LÝ CỬA HÀNG GIẶT SẤY EVO LAUNDRY (TP. HUẾ)
+-- FILE 07: DỮ LIỆU MẪU THỰC TẾ (105 KHÁCH HÀNG, ĐƠN BIẾN THIÊN TỰ NHIÊN)
+-- Sinh tự động bởi skill: evo-realistic-seed-generator
 -- ============================================================================
 USE [EVO_Laundry];
 GO
@@ -15,421 +16,1304 @@ INSERT INTO dbo.CA (MaCa, TenCa, GioBatDau, GioKetThuc) VALUES
 ('CA_CHIEU', N'Ca chiều', '12:00:00', '17:00:00'),
 ('CA_TOI',   N'Ca tối',   '17:00:00', '22:00:00');
 
--- 2. Nhân sự mẫu đại diện đủ 3 vai trò (Mật khẩu mẫu: 123456)
+-- 2. Nhân sự cửa hàng (SĐT thực tế miền Trung/Huế & CCCD mã tỉnh 046)
 INSERT INTO dbo.NHANVIEN (MaNhanVien, HoTen, SoDienThoai, SoCCCD, TenDangNhap, MatKhau, VaiTro, TrangThaiLamViec) VALUES
-('NV001', N'Nguyễn Văn Thắng',     '0901000001', '001204000001', 'chutiem',   '123456', N'Chủ tiệm',            N'Đang làm việc'),
-('NV002', N'Lê Khánh Linh',        '0901000002', '001204000002', 'nvquay01',  '123456', N'Nhân viên tại quầy',  N'Đang làm việc'),
-('NV003', N'Trần Thị Cẩm Nhung',   '0901000003', '001204000003', 'nvquay02',  '123456', N'Nhân viên tại quầy',  N'Đang làm việc'),
-('NV004', N'Nguyễn Thúy Anh',      '0901000004', '001204000004', 'shipper01', '123456', N'Nhân viên giao hàng', N'Đang làm việc'),
-('NV005', N'Đặng Nguyễn Như Quỳnh','0901000005', '001204000005', 'nvquay03',  '123456', N'Nhân viên tại quầy',  N'Đang làm việc'),
-('NV006', N'Phan Thị Thùy Linh',   '0901000006', '001204000006', 'shipper02', '123456', N'Nhân viên giao hàng', N'Đang làm việc');
+('NV001', N'Nguyễn Văn Thắng', '0905482719', '046099004729', 'chutiem', '123456', N'Chủ tiệm', N'Đang làm việc'),
+('NV002', N'Lê Khánh Linh', '0935719462', '046103008361', 'nvquay01', '123456', N'Nhân viên tại quầy', N'Đang làm việc'),
+('NV003', N'Trần Thị Cẩm Nhung', '0779384615', '046104012947', 'nvquay02', '123456', N'Nhân viên tại quầy', N'Đang làm việc'),
+('NV004', N'Nguyễn Thúy Anh', '0983629174', '046102005813', 'shipper01', '123456', N'Nhân viên giao hàng', N'Đang làm việc'),
+('NV005', N'Đặng Nguyễn Như Quỳnh', '0914853296', '046104009472', 'nvquay03', '123456', N'Nhân viên tại quầy', N'Đang làm việc'),
+('NV006', N'Phan Thị Thùy Linh', '0368491725', '046103016284', 'shipper02', '123456', N'Nhân viên giao hàng', N'Đang làm việc');
 
--- 3. Danh mục Dịch vụ chuẩn Bảng giá EVO Laundry ngày 10/07/2025 (Câu 5 Khảo sát)
+-- 3. Danh mục Dịch vụ chuẩn Bảng giá EVO Laundry ngày 10/07/2025
 INSERT INTO dbo.DICHVU (MaDichVu, NhomDichVu, TenDichVu, DonViTinh, DonGiaNiemYet, MucGiaToiThieu, NgayHieuLuc, TrangThaiApDung) VALUES
--- Áo quần (Kg)
-('DV_AQ_GIAT',    N'Áo quần', N'Giặt áo quần',                    N'Kg',    7000,  25000, '2025-07-10', N'Đang áp dụng'),
-('DV_AQ_SAY',     N'Áo quần', N'Sấy áo quần',                     N'Kg',    12000, 30000, '2025-07-10', N'Đang áp dụng'),
-('DV_AQ_GS',      N'Áo quần', N'Giặt và Sấy áo quần',             N'Kg',    17000, 50000, '2025-07-10', N'Đang áp dụng'),
-('DV_AQ_NHANH',   N'Áo quần', N'Giặt Sấy NHANH < 4H (Áo quần)',   N'Kg',    25000, 60000, '2025-07-10', N'Đang áp dụng'),
--- Chăn ga (Kg)
-('DV_CG_GIAT',    N'Chăn ga', N'Giặt chăn ga',                    N'Kg',    10000, 30000, '2025-07-10', N'Đang áp dụng'),
-('DV_CG_SAY',     N'Chăn ga', N'Sấy chăn ga',                     N'Kg',    15000, 35000, '2025-07-10', N'Đang áp dụng'),
-('DV_CG_GS_MONG', N'Chăn ga', N'Giặt và Sấy chăn ga mỏng',        N'Kg',    20000, 50000, '2025-07-10', N'Đang áp dụng'),
-('DV_CG_GS_DAY',  N'Chăn ga', N'Giặt và Sấy chăn ga dày/ruột bông',N'Kg',   25000, 50000, '2025-07-10', N'Đang áp dụng'),
-('DV_CG_NHANH',   N'Chăn ga', N'Giặt Sấy NHANH < 4H (Chăn ga)',   N'Kg',    30000, 60000, '2025-07-10', N'Đang áp dụng'),
--- Là hơi (Chiếc)
-('DV_LH_SOMI',    N'Là hơi',  N'Là hơi Áo sơ mi',                 N'Chiếc', 15000, 0,     '2025-07-10', N'Đang áp dụng'),
-('DV_LH_PHONG',   N'Là hơi',  N'Là hơi Áo phông',                 N'Chiếc', 15000, 0,     '2025-07-10', N'Đang áp dụng'),
-('DV_LH_VEST',    N'Là hơi',  N'Là hơi Áo vest / Áo khoác',       N'Chiếc', 30000, 0,     '2025-07-10', N'Đang áp dụng'),
-('DV_LH_QUAN',    N'Là hơi',  N'Là hơi Quần vest / kaki / jeans', N'Chiếc', 25000, 0,     '2025-07-10', N'Đang áp dụng'),
-('DV_LH_SHORT',   N'Là hơi',  N'Là hơi Quần short',               N'Chiếc', 20000, 0,     '2025-07-10', N'Đang áp dụng');
+('DV_AQ_GIAT',    N'Áo quần', N'Giặt áo quần',                     N'Kg',    7000,  25000, '2025-07-10', N'Đang áp dụng'),
+('DV_AQ_SAY',     N'Áo quần', N'Sấy áo quần',                      N'Kg',    12000, 30000, '2025-07-10', N'Đang áp dụng'),
+('DV_AQ_GS',      N'Áo quần', N'Giặt và Sấy áo quần',              N'Kg',    17000, 50000, '2025-07-10', N'Đang áp dụng'),
+('DV_AQ_NHANH',   N'Áo quần', N'Giặt Sấy NHANH < 4H (Áo quần)',    N'Kg',    25000, 60000, '2025-07-10', N'Đang áp dụng'),
+('DV_CG_GIAT',    N'Chăn ga', N'Giặt chăn ga',                     N'Kg',    10000, 30000, '2025-07-10', N'Đang áp dụng'),
+('DV_CG_SAY',     N'Chăn ga', N'Sấy chăn ga',                      N'Kg',    15000, 35000, '2025-07-10', N'Đang áp dụng'),
+('DV_CG_GS_MONG', N'Chăn ga', N'Giặt và Sấy chăn ga mỏng',         N'Kg',    20000, 50000, '2025-07-10', N'Đang áp dụng'),
+('DV_CG_GS_DAY',  N'Chăn ga', N'Giặt và Sấy chăn ga dày/ruột bông',N'Kg',    25000, 50000, '2025-07-10', N'Đang áp dụng'),
+('DV_CG_NHANH',   N'Chăn ga', N'Giặt Sấy NHANH < 4H (Chăn ga)',    N'Kg',    30000, 60000, '2025-07-10', N'Đang áp dụng'),
+('DV_LH_SOMI',    N'Là hơi',  N'Là hơi Áo sơ mi',                  N'Chiếc', 15000, 0,     '2025-07-10', N'Đang áp dụng'),
+('DV_LH_PHONG',   N'Là hơi',  N'Là hơi Áo phông',                  N'Chiếc', 15000, 0,     '2025-07-10', N'Đang áp dụng'),
+('DV_LH_VEST',    N'Là hơi',  N'Là hơi Áo vest / Áo khoác',        N'Chiếc', 30000, 0,     '2025-07-10', N'Đang áp dụng'),
+('DV_LH_QUAN',    N'Là hơi',  N'Là hơi Quần vest / kaki / jeans',  N'Chiếc', 25000, 0,     '2025-07-10', N'Đang áp dụng'),
+('DV_LH_SHORT',   N'Là hơi',  N'Là hơi Quần short',                N'Chiếc', 20000, 0,     '2025-07-10', N'Đang áp dụng');
 
--- 4. Danh mục 7 Vật tư tiêu hao thiết yếu (Câu 13 Khảo sát)
+-- 4. Danh mục 7 Vật tư tiêu hao thiết yếu
 INSERT INTO dbo.VATTU (MaVatTu, TenVatTu, DonViTinh, SoLuongTon, MucTonToiThieu) VALUES
 ('VT001', N'Nước giặt chuyên dụng',       N'Túi 3.6L',  8,  3),
-('VT002', N'Nước xả vải hương hoa',       N'Túi 3.5L',  3,  3), -- Chạm ngưỡng cảnh báo
+('VT002', N'Nước xả vải hương hoa',       N'Túi 3.5L',  3,  3),
 ('VT003', N'Thuốc tẩy trắng quần áo',     N'Chai 1L',   5,  2),
 ('VT004', N'Túi nilon đựng đồ sau giặt',  N'Kg',        6,  2),
-('VT005', N'Màng bọc PE cỡ lớn (chăn ga)',N'Cuộn',      1,  2), -- Dưới ngưỡng cảnh báo
+('VT005', N'Màng bọc PE cỡ lớn (chăn ga)',N'Cuộn',      1,  2),
 ('VT006', N'Găng tay cao su bảo hộ',      N'Đôi',       10, 3),
 ('VT007', N'Nước vệ sinh lồng giặt',      N'Chai 500ml',4,  2);
 
--- 5. Nhà cung cấp & Phiếu nhập vật tư mẫu
+-- 5. Nhà cung cấp tại TP. Huế & Phiếu nhập kho
 INSERT INTO dbo.NHACUNGCAP (MaNhaCungCap, TenNhaCungCap, SoDienThoai, DiaChi, GhiChu) VALUES
-('NCC01', N'Đại lý Hóa phẩm Giặt là Minh Tâm', '0912345678', N'120 Hùng Vương, Phú Hội, TP. Huế',      N'Chuyên nước giặt, nước xả, tẩy'),
-('NCC02', N'Xưởng Bao bì Nhựa Thành Công',     '0987654321', N'45 An Dương Vương, An Đông, TP. Huế', N'Chuyên túi nilon, màng PE cỡ lớn');
+('NCC01', N'Đại lý Hóa phẩm Giặt là Minh Tâm', '0905371846', N'120 Hùng Vương, Phú Hội, TP. Huế', N'Chuyên nước giặt, nước xả, tẩy chuyên dụng'),
+('NCC02', N'Xưởng Bao bì Nhựa Thành Công', '0914628395', N'45 An Dương Vương, An Đông, TP. Huế', N'Chuyên túi nilon, màng bọc PE cỡ lớn'),
+('NCC03', N'Công ty Vật tư Vệ sinh Cố Đô', '0935814279', N'86 Điện Biên Phủ, Trường An, TP. Huế', N'Cung cấp găng tay cao su, dung dịch vệ sinh lồng giặt');
 
 INSERT INTO dbo.PHIEUNHAPVATTU (MaPhieuNhap, ThoiDiemNhap, TrangThaiDuyet, MaNhaCungCap) VALUES
 ('PN001', DATEADD(HOUR, -3, SYSDATETIME()), N'Chờ duyệt', 'NCC01'),
-('PN002', DATEADD(DAY,  -1, SYSDATETIME()), N'Chờ duyệt', 'NCC02');
+('PN002', DATEADD(DAY,  -1, SYSDATETIME()), N'Chờ duyệt', 'NCC02'),
+('PN1101', '2026-11-02 09:24:18', N'Chờ duyệt', 'NCC01'),
+('PN1102', '2026-11-10 14:38:05', N'Chờ duyệt', 'NCC02'),
+('PN1103', '2026-11-18 10:12:49', N'Chờ duyệt', 'NCC01'),
+('PN1104', '2026-11-25 16:07:33', N'Chờ duyệt', 'NCC03');
 
 INSERT INTO dbo.CHITIETPHIEUNHAP (MaVatTu, MaPhieuNhap, SoLuongNhap, DonGiaNhap) VALUES
 ('VT001', 'PN001', 10, 145000),
 ('VT002', 'PN001', 10, 135000),
-('VT005', 'PN002', 5,  95000);
+('VT005', 'PN002', 5,  95000),
+('VT001', 'PN1101', 14, 145000),
+('VT002', 'PN1101', 9, 135000),
+('VT003', 'PN1101', 5, 48000),
+('VT004', 'PN1102', 12, 52000),
+('VT005', 'PN1102', 5, 95000),
+('VT001', 'PN1103', 12, 145000),
+('VT002', 'PN1103', 7, 135000),
+('VT007', 'PN1103', 4, 65000),
+('VT006', 'PN1104', 8, 35000),
+('VT004', 'PN1104', 6, 52000),
+('VT005', 'PN1104', 3, 95000);
 
--- Chủ tiệm duyệt PN002 để Trigger cộng 5 cuộn Màng PE vào kho tự động
 EXEC dbo.sp_DuyetPhieuNhapVatTu @MaPhieuNhap = 'PN002', @MaChuTiem = 'NV001';
-
--- 6. Khách hàng mẫu (bao gồm cả khách vãng lai không để lại SĐT - Câu 1)
-INSERT INTO dbo.KHACHHANG (MaKhachHang, HoTen, SoDienThoai, DiaChi, GhiChu) VALUES
-('KH0001', N'Phạm Minh Tuấn',    '0988111222', N'Số 18 Kiệt 42 Nguyễn Huệ, Vĩnh Ninh, TP. Huế', N'Khách quen sinh viên'),
-('KH0002', N'Hoàng Thu Trang',   '0977333444', N'P502 Chung cư Aranya, Xuân Phú, TP. Huế',       N'Hay đặt lấy giao tận nơi'),
-('KH0003', N'Khách vãng lai #1', NULL,         NULL, N'Khách gửi tại quầy không dùng SĐT'),
-('KH0004', N'Lê Hoàng Nam',      '0966555666', N'KTX Trường Bia, Trường An, TP. Huế',            N'Đồ tồn quá hạn 15 ngày'),
-('KH0005', N'Vũ Thị Mai',        '0955777888', N'88 Bà Triệu, Xuân Phú, TP. Huế',                N'Đồ tồn quá hạn hơn 1 năm');
-
--- 7. Ca làm việc mẫu hôm nay (Ca sáng đã chốt, Ca chiều đang mở)
-INSERT INTO dbo.CALAMVIEC (MaCaLamViec, NgayLamViec, SoTienTheoSo, TrangThaiChotCa, MaNhanVien, MaCa) VALUES
-('CLV_HOMNAY_S', CAST(SYSDATETIME() AS DATE), 0, N'Đang mở ca', 'NV002', 'CA_SANG'),
-('CLV_HOMNAY_C', CAST(SYSDATETIME() AS DATE), 0, N'Đang mở ca', 'NV003', 'CA_CHIEU');
-
--- 8. Tạo các Đơn giặt sấy mẫu đa dạng tình huống
-EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = 'NV002';
-
--- Đơn 1: Giặt áo quần 2.0kg (áp giá sàn 25.000đ thay vì 14.000đ) + 2 Áo sơ mi là hơi (30.000đ) = 55.000đ, thanh toán Tiền mặt Ca sáng
-INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, TrangThaiDon, TrangThaiThanhToan, MaKhachHang, MaNhanVien)
-VALUES ('DG0001', DATEADD(HOUR, -6, SYSDATETIME()), DATEADD(HOUR, -1, SYSDATETIME()), N'Chờ trả hàng', N'Chưa thanh toán', 'KH0001', 'NV002');
-
-INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALUES
-('DG0001', 'DV_AQ_GIAT', 2.0, 7000),  -- 2 * 7000 = 14000 < 25000 -> Thành tiền = 25,000đ
-('DG0001', 'DV_LH_SOMI', 2.0, 15000); -- 2 * 15000 = 30,000đ -> Tổng dịch vụ = 55,000đ
-
-EXEC dbo.sp_ThanhToanDonGiat
-    @MaDonGiat = 'DG0001',
-    @PhuongThucThanhToan = N'Tiền mặt',
-    @MaCaLamViec = 'CLV_HOMNAY_S',
-    @MaNhanVienThucHien = 'NV002',
-    @TraDoNgay = 1;
-
--- Chốt ca sáng: tiền mặt theo sổ = 55.000đ, thực nhận = 55.000đ (khớp sổ 100%)
-EXEC dbo.sp_ChotVaBanGiaoCa
-    @MaCaLamViec = 'CLV_HOMNAY_S',
-    @SoTienThucNhan = 55000,
-    @MaNhanVienThucHien = 'NV002';
-
--- Đơn 2: Khách đặt lấy & giao tận nơi, đang giặt chưa cân Kg (SoLuong = 0)
-INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, TrangThaiDon, TrangThaiThanhToan, GhiChu, MaKhachHang, MaNhanVien)
-VALUES ('DG0002', DATEADD(HOUR, -2, SYSDATETIME()), DATEADD(HOUR, 4, SYSDATETIME()), N'Thực hiện dịch vụ', N'Chưa thanh toán', N'Chăn lông cừu giặt riêng túi lưới', 'KH0002', 'NV003');
-
-INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALUES
-('DG0002', 'DV_CG_GS_DAY', 0, 25000); -- Chờ giặt xong mới cân
-
-INSERT INTO dbo.YEUCAUGIAONHAN (MaYeuCauGiaoNhan, LoaiLuot, DiaChiLayGiao, SoDienThoaiNhan, ThoiGianHen, PhiGiaoNhan, SoTienThuHo, TrangThaiGiaoNhan, MaDonGiat, MaNhanVien)
-VALUES ('YC0001', N'Lấy đồ tận nơi', N'P502 Chung cư Aranya, Xuân Phú, TP. Huế', '0977333444', DATEADD(HOUR, -2, SYSDATETIME()), 20000, 0, N'Đã lấy đồ', 'DG0002', 'NV004');
-
--- Đơn 3: Đơn quá hạn 15 ngày chưa đến nhận (Mốc 10 ngày)
-INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, TrangThaiDon, TrangThaiThanhToan, MaKhachHang, MaNhanVien)
-VALUES ('DG0003', DATEADD(DAY, -15, SYSDATETIME()), DATEADD(DAY, -14, SYSDATETIME()), N'Chờ trả hàng', N'Chưa thanh toán', 'KH0004', 'NV002');
-INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALUES
-('DG0003', 'DV_AQ_GS', 4.0, 17000); -- 68,000đ
-
--- Đơn 4: Đơn quá hạn 400 ngày không lấy (Mốc > 1 năm chuyển từ thiện)
-INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, TrangThaiDon, TrangThaiThanhToan, MaKhachHang, MaNhanVien)
-VALUES ('DG0004', DATEADD(DAY, -400, SYSDATETIME()), DATEADD(DAY, -399, SYSDATETIME()), N'Chờ trả hàng', N'Chưa thanh toán', 'KH0005', 'NV002');
-INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALUES
-('DG0004', 'DV_AQ_GS', 3.0, 17000); -- 3*17000 = 51,000đ
-
--- ============================================================================
--- 9. DỮ LIỆU MÔ PHỎNG TOÀN BỘ HOẠT ĐỘNG CỬA HÀNG TRONG THÁNG 11/2026
---    (01/11/2026 - 30/11/2026: 15 Khách mới, 90 Ca làm việc, 60 Đơn giặt sấy,
---     18 Lượt giao nhận, 4 Đợt nhập kho, 20 Lần xuất vật tư, 3 Hồ sơ sự cố)
--- ============================================================================
-
--- 9.1. Bổ sung 15 Khách hàng phát sinh trong tháng 11/2026
-INSERT INTO dbo.KHACHHANG (MaKhachHang, HoTen, SoDienThoai, DiaChi, GhiChu) VALUES
-('KH0006', N'Nguyễn Hải Đăng',     '0911223301', N'Số 12 Lê Lợi, Vĩnh Ninh, TP. Huế',                 N'Khách gửi đồ hàng tuần'),
-('KH0007', N'Trần Minh Anh',       '0911223302', N'P304 Chung cư The Manor Crown, Xuân Phú, TP. Huế', N'Hay giặt chăn ga định kỳ'),
-('KH0008', N'Lê Quang Huy',        '0911223303', N'KTX Đống Đa, Phú Nhuận, TP. Huế',                  N'Sinh viên'),
-('KH0009', N'Phạm Thảo Vy',        '0911223304', N'45 Bến Nghé, Phú Hội, TP. Huế',                    N'Là hơi đồ công sở'),
-('KH0010', N'Hoàng Đức Mạnh',      '0911223305', N'102 Phan Chu Trinh, Phước Vĩnh, TP. Huế',          N'Khách gói giặt nhanh < 4H'),
-('KH0011', N'Vũ Ngọc Diệp',        '0911223306', N'Kiệt 15 Đống Đa, Phú Nhuận, TP. Huế',              N'Yêu cầu dùng ít nước xả'),
-('KH0012', N'Đỗ Tuấn Kiệt',        '0911223307', N'Số 8 Chu Văn An, Phú Hội, TP. Huế',                N'Gửi áo vest thường xuyên'),
-('KH0013', N'Bùi Khánh Huyền',     '0911223308', N'B12 Khu đô thị An Cựu City, TP. Huế',              N'Khách đặt giao nhận tận nơi'),
-('KH0014', N'Ngô Bảo Châu',        '0911223309', N'77 Mai Thúc Loan, Thuận Thành, TP. Huế',           N'Khách quen chuyển khoản'),
-('KH0015', N'Đinh Gia Bảo',        '0911223310', N'KTX Tây Lộc, Tây Lộc, TP. Huế',                    N'Sinh viên'),
-('KH0016', N'Phan Quỳnh Chi',      '0911223311', N'210 Phan Bội Châu, Trường An, TP. Huế',            N'Giặt sấy chăn mỏng'),
-('KH0017', N'Trịnh Công Sơn',      '0911223312', N'Số 5 Kiệt 105 Trần Hưng Đạo, Phú Hòa, TP. Huế',    N'Thanh toán tiền mặt'),
-('KH0018', N'Dương Tú Anh',        '0911223313', N'33 Hai Bà Trưng, Vĩnh Ninh, TP. Huế',              N'Là hơi sơ mi & quần tây'),
-('KH0019', N'Lý Thành Đạt',        '0911223314', N'KTX ĐH Khoa học Huế, Phú Nhuận, TP. Huế',          N'Gửi nhiều đồ cuối tuần'),
-('KH0020', N'Khách vãng lai T11',  NULL,         NULL,                                                N'Khách lẻ không để lại SĐT');
-
--- 9.2. Tạo 90 Ca làm việc cho đủ 30 ngày tháng 11/2026 (01/11 -> 30/11)
-DECLARE @Day INT = 1;
-WHILE @Day <= 30
-BEGIN
-    DECLARE @Ngay DATE = DATEFROMPARTS(2026, 11, @Day);
-    DECLARE @NgayStr VARCHAR(2) = RIGHT('0' + CAST(@Day AS VARCHAR(2)), 2);
-
-    DECLARE @NvSang VARCHAR(20)  = CASE (@Day % 3) WHEN 1 THEN 'NV002' WHEN 2 THEN 'NV003' ELSE 'NV005' END;
-    DECLARE @NvChieu VARCHAR(20) = CASE (@Day % 3) WHEN 1 THEN 'NV003' WHEN 2 THEN 'NV005' ELSE 'NV002' END;
-    DECLARE @NvToi VARCHAR(20)   = CASE (@Day % 3) WHEN 1 THEN 'NV005' WHEN 2 THEN 'NV002' ELSE 'NV003' END;
-
-    INSERT INTO dbo.CALAMVIEC (MaCaLamViec, NgayLamViec, SoTienTheoSo, SoTienThucNhan, ThoiGianBanGiao, TrangThaiChotCa, MaNhanVien, MaCa)
-    VALUES
-    ('CLV11' + @NgayStr + '_S', @Ngay, 0, 0, DATEADD(HOUR, 12, CAST(@Ngay AS DATETIME2(0))), N'Đã đối soát', @NvSang,  'CA_SANG'),
-    ('CLV11' + @NgayStr + '_C', @Ngay, 0, 0, DATEADD(HOUR, 17, CAST(@Ngay AS DATETIME2(0))), N'Đã đối soát', @NvChieu, 'CA_CHIEU'),
-    ('CLV11' + @NgayStr + '_T', @Ngay, 0, 0, DATEADD(HOUR, 22, CAST(@Ngay AS DATETIME2(0))),
-        CASE WHEN @Day = 30 THEN N'Đã chốt ca' ELSE N'Đã đối soát' END, @NvToi, 'CA_TOI');
-
-    SET @Day = @Day + 1;
-END;
-
--- 9.3. Nhập kho & Sử dụng vật tư trong tháng 11/2026 (cân bằng xuất = nhập để giữ nguyên tồn kho hiện tại)
-INSERT INTO dbo.PHIEUNHAPVATTU (MaPhieuNhap, ThoiDiemNhap, TrangThaiDuyet, MaNhaCungCap) VALUES
-('PN1101', '2026-11-02 09:30:00', N'Chờ duyệt', 'NCC01'),
-('PN1102', '2026-11-10 14:15:00', N'Chờ duyệt', 'NCC02'),
-('PN1103', '2026-11-18 10:00:00', N'Chờ duyệt', 'NCC01'),
-('PN1104', '2026-11-26 15:45:00', N'Chờ duyệt', 'NCC02');
-
-INSERT INTO dbo.CHITIETPHIEUNHAP (MaVatTu, MaPhieuNhap, SoLuongNhap, DonGiaNhap) VALUES
-('VT001', 'PN1101', 12, 145000),
-('VT002', 'PN1101', 8,  135000),
-('VT003', 'PN1101', 4,  48000),
-('VT007', 'PN1101', 3,  65000),
-('VT004', 'PN1102', 10, 52000),
-('VT005', 'PN1102', 4,  95000),
-('VT006', 'PN1102', 6,  35000),
-('VT001', 'PN1103', 10, 145000),
-('VT002', 'PN1103', 6,  135000),
-('VT003', 'PN1103', 3,  48000),
-('VT004', 'PN1104', 8,  52000),
-('VT005', 'PN1104', 4,  95000);
-
 EXEC dbo.sp_DuyetPhieuNhapVatTu @MaPhieuNhap = 'PN1101', @MaChuTiem = 'NV001';
 EXEC dbo.sp_DuyetPhieuNhapVatTu @MaPhieuNhap = 'PN1102', @MaChuTiem = 'NV001';
 EXEC dbo.sp_DuyetPhieuNhapVatTu @MaPhieuNhap = 'PN1103', @MaChuTiem = 'NV001';
 EXEC dbo.sp_DuyetPhieuNhapVatTu @MaPhieuNhap = 'PN1104', @MaChuTiem = 'NV001';
 
--- Ghi nhận xuất dùng vật tư rải đều trong tháng 11 (tổng xuất đúng bằng tổng nhập tháng 11)
+-- Ghi nhận xuất dùng vật tư rải đều theo hoạt động thực tế
 INSERT INTO dbo.SUDUNGVATTU (MaLanSuDung, SoLuongXuatDung, ThoiDiemCapNhat, MaVatTu, MaNhanVien) VALUES
-('SD1101', 5, '2026-11-04 11:00:00', 'VT001', 'NV002'),
-('SD1102', 4, '2026-11-05 16:30:00', 'VT002', 'NV003'),
-('SD1103', 4, '2026-11-07 19:00:00', 'VT004', 'NV005'),
-('SD1104', 2, '2026-11-08 10:20:00', 'VT003', 'NV002'),
-('SD1105', 2, '2026-11-09 20:10:00', 'VT007', 'NV005'),
-('SD1106', 6, '2026-11-11 15:00:00', 'VT001', 'NV003'),
-('SD1107', 4, '2026-11-12 18:40:00', 'VT002', 'NV002'),
-('SD1108', 4, '2026-11-14 14:15:00', 'VT005', 'NV003'),
-('SD1109', 6, '2026-11-15 21:00:00', 'VT004', 'NV005'),
-('SD1110', 3, '2026-11-16 11:30:00', 'VT006', 'NV002'),
-('SD1111', 2, '2026-11-17 16:00:00', 'VT003', 'NV003'),
-('SD1112', 6, '2026-11-20 10:45:00', 'VT001', 'NV002'),
-('SD1113', 3, '2026-11-21 19:20:00', 'VT002', 'NV005'),
-('SD1114', 4, '2026-11-23 15:10:00', 'VT004', 'NV003'),
-('SD1115', 3, '2026-11-24 11:50:00', 'VT006', 'NV002'),
-('SD1116', 1, '2026-11-25 20:30:00', 'VT007', 'NV005'),
-('SD1117', 5, '2026-11-27 14:00:00', 'VT001', 'NV003'),
-('SD1118', 3, '2026-11-28 18:15:00', 'VT002', 'NV002'),
-('SD1119', 3, '2026-11-29 10:00:00', 'VT003', 'NV005'),
-('SD1120', 4, '2026-11-29 16:40:00', 'VT004', 'NV003'),
-('SD1121', 4, '2026-11-30 15:20:00', 'VT005', 'NV002');
+('SD11036', 3, '2026-11-01 15:33:33', 'VT007', 'NV005'),
+('SD11022', 1, '2026-11-01 16:48:59', 'VT003', 'NV002'),
+('SD11040', 3, '2026-11-01 19:46:12', 'VT006', 'NV005'),
+('SD11034', 3, '2026-11-01 20:43:22', 'VT005', 'NV002'),
+('SD11037', 1, '2026-11-03 11:22:55', 'VT007', 'NV002'),
+('SD11016', 2, '2026-11-03 16:44:01', 'VT002', 'NV003'),
+('SD11015', 3, '2026-11-03 19:52:01', 'VT002', 'NV003'),
+('SD11021', 2, '2026-11-04 13:31:13', 'VT003', 'NV005'),
+('SD11039', 1, '2026-11-04 16:57:09', 'VT006', 'NV003'),
+('SD11013', 2, '2026-11-05 20:18:37', 'VT001', 'NV003'),
+('SD11010', 3, '2026-11-06 15:34:52', 'VT001', 'NV005'),
+('SD11007', 1, '2026-11-07 14:55:58', 'VT001', 'NV005'),
+('SD11017', 3, '2026-11-07 18:20:16', 'VT002', 'NV002'),
+('SD11041', 3, '2026-11-07 19:08:47', 'VT006', 'NV002'),
+('SD11008', 3, '2026-11-07 20:11:09', 'VT001', 'NV003'),
+('SD11024', 2, '2026-11-07 21:24:07', 'VT004', 'NV002'),
+('SD11027', 2, '2026-11-08 12:39:17', 'VT004', 'NV005'),
+('SD11020', 2, '2026-11-08 14:35:54', 'VT002', 'NV005'),
+('SD11019', 1, '2026-11-10 18:40:34', 'VT002', 'NV002'),
+('SD11025', 3, '2026-11-11 10:17:14', 'VT004', 'NV003'),
+('SD11032', 2, '2026-11-11 10:54:34', 'VT005', 'NV005'),
+('SD11009', 3, '2026-11-12 21:39:34', 'VT001', 'NV005'),
+('SD11003', 1, '2026-11-13 15:48:44', 'VT001', 'NV003'),
+('SD11005', 2, '2026-11-16 13:47:57', 'VT001', 'NV003'),
+('SD11026', 2, '2026-11-16 21:24:11', 'VT004', 'NV003'),
+('SD11001', 2, '2026-11-17 10:18:27', 'VT001', 'NV005'),
+('SD11023', 2, '2026-11-19 17:37:06', 'VT003', 'NV005'),
+('SD11033', 1, '2026-11-19 19:28:19', 'VT005', 'NV003'),
+('SD11004', 2, '2026-11-21 20:37:16', 'VT001', 'NV003'),
+('SD11038', 1, '2026-11-22 18:31:02', 'VT006', 'NV003'),
+('SD11031', 2, '2026-11-24 14:01:17', 'VT004', 'NV003'),
+('SD11014', 3, '2026-11-24 18:46:22', 'VT002', 'NV002'),
+('SD11012', 2, '2026-11-24 18:50:38', 'VT001', 'NV005'),
+('SD11018', 2, '2026-11-24 21:11:23', 'VT002', 'NV002'),
+('SD11006', 1, '2026-11-25 12:28:20', 'VT001', 'NV002'),
+('SD11028', 3, '2026-11-26 13:21:23', 'VT004', 'NV003'),
+('SD11011', 1, '2026-11-26 16:12:04', 'VT001', 'NV005'),
+('SD11030', 3, '2026-11-26 18:26:43', 'VT004', 'NV003'),
+('SD11035', 2, '2026-11-27 16:54:28', 'VT005', 'NV003'),
+('SD11029', 1, '2026-11-28 13:20:31', 'VT004', 'NV002'),
+('SD11002', 3, '2026-11-30 12:02:05', 'VT001', 'NV003');
 
--- 9.4. Sinh 60 Đơn giặt sấy mô phỏng toàn bộ 30 ngày tháng 11/2026 (2 đơn/ngày)
+-- 6. Danh sách 105 Khách hàng tại TP. Huế (SĐT ngẫu nhiên thực tế + Khách vãng lai)
+INSERT INTO dbo.KHACHHANG (MaKhachHang, HoTen, SoDienThoai, DiaChi, GhiChu) VALUES
+('KH0001', N'Phạm Minh Tuấn', '0988861773', N'Số 18 Kiệt 42 Nguyễn Huệ, Vĩnh Ninh, TP. Huế', N'Khách quen sinh viên ĐH Khoa học Huế'),
+('KH0002', N'Hoàng Thu Trang', '0974758454', N'P502 Chung cư Aranya, Xuân Phú, TP. Huế', N'Hay đặt lấy & giao tận nơi'),
+('KH0003', N'Khách vãng lai #1', NULL, NULL, N'Khách gửi trực tiếp tại quầy không lưu SĐT'),
+('KH0004', N'Lê Hoàng Nam', '0935135700', N'Phòng 208 KTX Trường Bia, Trường An, TP. Huế', N'Sinh viên trọ xa'),
+('KH0005', N'Vũ Thị Mai', '0914075588', N'88 Bà Triệu, Xuân Phú, TP. Huế', N'Chuyển công tác chưa nhận đồ cũ'),
+('KH0006', N'Phạm Gia Anh (Khách lẻ #2)', NULL, NULL, N'Khách vãng lai tại quầy không cung cấp SĐT'),
+('KH0007', N'Phạm Hoài Nghĩa (Khách lẻ #3)', NULL, NULL, N'Khách vãng lai tại quầy không cung cấp SĐT'),
+('KH0008', N'Vũ Đình Tú', '0855450404', N'Số 29 Kiệt 178 Bà Triệu, Xuân Phú, TP. Huế', NULL),
+('KH0009', N'Hoàng Thảo Châu', '0935086927', N'Phòng 211 KTX Tây Lộc, Tây Lộc, TP. Huế', N'Khách quen gửi đồ hàng tuần'),
+('KH0010', N'Đinh Đình Cường (Khách lẻ #4)', NULL, N'Số 31 Kiệt 172 Mai Thúc Loan, Thuận Thành, TP. Huế', N'Khách vãng lai tại quầy không cung cấp SĐT'),
+('KH0011', N'Lý Thị My', '0968525540', N'Số 44 Kiệt 104 Lê Lợi, Vĩnh Ninh, TP. Huế', N'Sinh viên trọ gần tiệm'),
+('KH0012', N'Huỳnh Hoài Anh (Khách lẻ #5)', NULL, NULL, N'Khách vãng lai tại quầy không cung cấp SĐT'),
+('KH0013', N'Huỳnh Phương Lan', '0702485537', N'198 Đinh Tiên Hoàng, Thuận Thành, TP. Huế', N'Hay gọi lấy & giao tận nơi giờ chiều'),
+('KH0014', N'Lê Thu Nghĩa', '0974900430', N'Số 20 Kiệt 171 Điện Biên Phủ, Trường An, TP. Huế', N'Khách quen gửi đồ hàng tuần'),
+('KH0015', N'Võ Hữu Vân', '0905513644', N'Số 34 Kiệt 176 Hai Bà Trưng, Vĩnh Ninh, TP. Huế', N'Nhân viên văn phòng hay là hơi đồ âu'),
+('KH0016', N'Tôn Xuân Ngân', '0846213577', N'Số 6 Kiệt 118 Phan Bội Châu, Trường An, TP. Huế', N'Khách ưu tiên chuyển khoản QR'),
+('KH0017', N'Võ Đình Thắng', '0395125710', NULL, N'Dặn giặt riêng áo sơ mi trắng'),
+('KH0018', N'Dương Đình Hân (Khách lẻ #6)', NULL, NULL, N'Khách vãng lai tại quầy không cung cấp SĐT'),
+('KH0019', N'Đoàn Thu Mạnh', '0368497024', N'5 An Dương Vương, An Cựu, TP. Huế', N'Khách ưu tiên chuyển khoản QR'),
+('KH0020', N'Hoàng Đình Khánh', '0988976646', N'Số 36 KQH Kiểm Huệ, Xuân Phú, TP. Huế', NULL),
+('KH0021', N'Ngô Đức Phương', '0389854612', NULL, NULL),
+('KH0022', N'Đỗ Ngọc Oanh', '0945627873', N'Số 3 Kiệt 104 Hai Bà Trưng, Vĩnh Ninh, TP. Huế', N'Hay gọi lấy & giao tận nơi giờ chiều'),
+('KH0023', N'Đoàn Xuân Nam', '0914671683', N'Số 9 Kiệt 114 Ngự Bình, An Cựu, TP. Huế', N'Dùng ít nước xả vải, dị ứng mùi đậm'),
+('KH0024', N'Võ Phương Hà', '0389370851', N'196 Bà Triệu, Xuân Phú, TP. Huế', NULL),
+('KH0025', N'Nguyễn Đình Duy', '0968592109', NULL, NULL),
+('KH0026', N'Lê Quốc Chi', '0905302710', NULL, N'Nhân viên văn phòng hay là hơi đồ âu'),
+('KH0027', N'Tôn Nữ Phương Khánh', '0886895945', N'177 Lý Thường Kiệt, Phú Nhuận, TP. Huế', N'Chủ homestay gửi ga giường định kỳ'),
+('KH0028', N'Ngô Bảo Sơn', '0777186717', N'209 Hùng Vương, Phú Hội, TP. Huế', NULL),
+('KH0029', N'Võ Phúc Anh', '0914022740', NULL, N'Hay gọi lấy & giao tận nơi giờ chiều'),
+('KH0030', N'Ngô Hữu Vy (Khách lẻ #7)', NULL, N'219 Kim Long, Kim Long, TP. Huế', N'Khách vãng lai tại quầy không cung cấp SĐT'),
+('KH0031', N'Đỗ Đức Nam', '0834292049', N'161 Nguyễn Trãi, Tây Lộc, TP. Huế', NULL),
+('KH0032', N'Trương Quốc Sơn', '0389623661', N'P608 Chung cư The Manor Crown, Xuân Phú, TP. Huế', N'Khách ưu tiên chuyển khoản QR'),
+('KH0033', N'Dương Khánh Mai', '0983149091', NULL, N'Nhân viên văn phòng hay là hơi đồ âu'),
+('KH0034', N'Phan Thị Vân', '0905318599', N'Số 40 Kiệt 173 Lê Lợi, Vĩnh Ninh, TP. Huế', N'Khách quen gửi đồ hàng tuần'),
+('KH0035', N'Hồ Minh Dũng', '0702091030', N'Số 17 Kiệt 138 Nguyễn Huệ, Vĩnh Ninh, TP. Huế', N'Khách ưu tiên chuyển khoản QR'),
+('KH0036', N'Đặng Phương Thủy', '0796730366', N'241 Kim Long, Kim Long, TP. Huế', N'Hay gọi lấy & giao tận nơi giờ chiều'),
+('KH0037', N'Huỳnh Đức Linh', '0983747130', NULL, N'Chủ homestay gửi ga giường định kỳ'),
+('KH0038', N'Nguyễn Thanh Tùng', '0913775761', N'Số 18 Kiệt 18 Hàn Mặc Tử, Vỹ Dạ, TP. Huế', N'Dặn giặt riêng áo sơ mi trắng'),
+('KH0039', N'Lý Gia Trí', '0796984545', N'226 Trường Chinh, An Đông, TP. Huế', N'Nhân viên văn phòng hay là hơi đồ âu'),
+('KH0040', N'Hoàng Ngọc Long', '0389714492', NULL, NULL),
+('KH0041', N'Phan Văn Tùng', '0796722518', N'Số 10 Kiệt 129 Lý Thường Kiệt, Phú Nhuận, TP. Huế', NULL),
+('KH0042', N'Phạm Thị Toàn', '0846633690', N'P214 Chung cư The Manor Crown, Xuân Phú, TP. Huế', NULL),
+('KH0043', N'Đoàn Thanh Ngọc', '0855236117', N'29 Bà Triệu, Xuân Phú, TP. Huế', N'Khách quen gửi đồ hàng tuần'),
+('KH0044', N'Lý Thảo Linh', '0356793142', N'Số 18 Kiệt 128 Trần Hưng Đạo, Phú Hòa, TP. Huế', N'Khách ưu tiên chuyển khoản QR'),
+('KH0045', N'Hồ Thu Khánh', '0395665288', N'Số 35 Kiệt 6 Nguyễn Công Trứ, Phú Hội, TP. Huế', N'Dặn giặt riêng áo sơ mi trắng'),
+('KH0046', N'Đặng Nhật An (Khách lẻ #8)', NULL, NULL, N'Khách vãng lai tại quầy không cung cấp SĐT'),
+('KH0047', N'Võ Gia Giang', '0846304542', N'249 Trường Chinh, An Đông, TP. Huế', N'Khách quen gửi đồ hàng tuần'),
+('KH0048', N'Lê Ngọc Quang', '0846257801', N'P1102 Chung cư Vicoland, Xuân Phú, TP. Huế', N'Dặn giặt riêng áo sơ mi trắng'),
+('KH0049', N'Lý Thanh Phương', '0389119147', N'Số 38 Kiệt 100 Phạm Ngũ Lão, Phú Hội, TP. Huế', N'Khách ưu tiên chuyển khoản QR'),
+('KH0050', N'Dương Hữu Anh', '0846184540', N'Số 66 KQH Kiểm Huệ, Xuân Phú, TP. Huế', N'Dặn giặt riêng áo sơ mi trắng');
+
+INSERT INTO dbo.KHACHHANG (MaKhachHang, HoTen, SoDienThoai, DiaChi, GhiChu) VALUES
+('KH0051', N'Lý Bảo Đăng', '0968831534', N'Số 23 Kiệt 64 Phạm Văn Đồng, Vỹ Dạ, TP. Huế', N'Gấp gọn bỏ túi riêng từng bộ'),
+('KH0052', N'Đinh Phúc Khánh', '0846320742', N'Số 31 KQH Kiểm Huệ, Xuân Phú, TP. Huế', NULL),
+('KH0053', N'Dương Ngọc Tiến (Khách lẻ #9)', NULL, N'Số 18 Kiệt 172 Duy Tân, An Cựu, TP. Huế', N'Khách vãng lai tại quầy không cung cấp SĐT'),
+('KH0054', N'Vũ Ngọc Trinh', '0834639957', N'Số 9 Kiệt 13 An Dương Vương, An Cựu, TP. Huế', NULL),
+('KH0055', N'Phan Đình Hùng', '0974508612', N'P1111 Chung cư Xuân Phú, Xuân Phú, TP. Huế', N'Dùng ít nước xả vải, dị ứng mùi đậm'),
+('KH0056', N'Huỳnh Đức Khoa', '0945781371', N'Số 17 Kiệt 76 An Dương Vương, An Cựu, TP. Huế', N'Hay gọi lấy & giao tận nơi giờ chiều'),
+('KH0057', N'Trương Bảo Quang', '0905051882', N'Số 13 Kiệt 87 Duy Tân, An Cựu, TP. Huế', N'Gấp gọn bỏ túi riêng từng bộ'),
+('KH0058', N'Lý Đình Nam', '0389368798', N'Phòng 206 KTX Đống Đa, Phú Nhuận, TP. Huế', NULL),
+('KH0059', N'Đỗ Gia Hùng', '0368060545', N'Số 44 Kiệt 36 Hoàng Hoa Thám, Vĩnh Ninh, TP. Huế', NULL),
+('KH0060', N'Trần Văn Oanh', '0886746379', N'Số 4 Kiệt 107 Đinh Tiên Hoàng, Thuận Thành, TP. Huế', NULL),
+('KH0061', N'Đoàn Minh Khang', '0395336292', NULL, N'Dùng ít nước xả vải, dị ứng mùi đậm'),
+('KH0062', N'Nguyễn Thảo Lan', '0702609348', NULL, N'Chủ homestay gửi ga giường định kỳ'),
+('KH0063', N'Ngô Xuân Vy', '0913885455', N'120 Nguyễn Trãi, Tây Lộc, TP. Huế', NULL),
+('KH0064', N'Lê Thanh Hoàng', '0834985890', N'Số 40 Kiệt 163 Lê Huân, Thuận Hòa, TP. Huế', N'Chủ homestay gửi ga giường định kỳ'),
+('KH0065', N'Bùi Hữu Lan', '0968646094', NULL, N'Chủ homestay gửi ga giường định kỳ'),
+('KH0066', N'Hồ Văn Quân', '0945014325', N'P201 Chung cư Vicoland, Xuân Phú, TP. Huế', N'Sinh viên trọ gần tiệm'),
+('KH0067', N'Đoàn Đức Nhung', '0905649539', N'190 Phan Chu Trinh, Phước Vĩnh, TP. Huế', N'Khách quen gửi đồ hàng tuần'),
+('KH0068', N'Lê Anh Trinh', '0846700213', N'Số 24 Khu đô thị An Cựu City, An Đông, TP. Huế', N'Sinh viên trọ gần tiệm'),
+('KH0069', N'Đỗ Thu Chi (Khách lẻ #10)', NULL, NULL, N'Khách vãng lai tại quầy không cung cấp SĐT'),
+('KH0070', N'Hồ Gia Quang', '0834382166', NULL, N'Khách ưu tiên chuyển khoản QR'),
+('KH0071', N'Hoàng Bảo Đạt', '0988013054', N'112 Nguyễn Khuyến, Phú Nhuận, TP. Huế', N'Nhân viên văn phòng hay là hơi đồ âu'),
+('KH0072', N'Nguyễn Đức Cường', '0913722475', N'P608 Chung cư Vicoland, Xuân Phú, TP. Huế', N'Dặn giặt riêng áo sơ mi trắng'),
+('KH0073', N'Hồ Thị Trang', '0868879285', N'128 Lý Thường Kiệt, Phú Nhuận, TP. Huế', N'Gấp gọn bỏ túi riêng từng bộ'),
+('KH0074', N'Ngô Thu Tùng', '0855530991', NULL, N'Hay gọi lấy & giao tận nơi giờ chiều'),
+('KH0075', N'Hoàng Đức Sơn', '0945692735', N'156 Phạm Văn Đồng, Vỹ Dạ, TP. Huế', N'Hay gọi lấy & giao tận nơi giờ chiều'),
+('KH0076', N'Dương Hoài Hùng', '0983141354', N'167 Phan Bội Châu, Trường An, TP. Huế', N'Dặn giặt riêng áo sơ mi trắng'),
+('KH0077', N'Đinh Thanh Hiếu', '0846344330', N'Số 43 Kiệt 75 Trần Hưng Đạo, Phú Hòa, TP. Huế', N'Dặn giặt riêng áo sơ mi trắng'),
+('KH0078', N'Nguyễn Thu Lan', '0389515310', N'Số 27 Kiệt 24 Trường Chinh, An Đông, TP. Huế', N'Hay gọi lấy & giao tận nơi giờ chiều'),
+('KH0079', N'Nguyễn Đình Phương (Khách lẻ #11)', NULL, NULL, N'Khách vãng lai tại quầy không cung cấp SĐT'),
+('KH0080', N'Trương Thảo Uyên', '0777169526', N'Phòng 217 KTX Trường Bia, Trường An, TP. Huế', N'Nhân viên văn phòng hay là hơi đồ âu'),
+('KH0081', N'Đặng Thị Huyền', '0389629264', N'P505 Chung cư Vicoland, Xuân Phú, TP. Huế', N'Nhân viên văn phòng hay là hơi đồ âu'),
+('KH0082', N'Trương Thảo Phúc', '0935477363', N'Phòng 107 KTX Trường Bia, Trường An, TP. Huế', N'Gấp gọn bỏ túi riêng từng bộ'),
+('KH0083', N'Trương Ngọc Trang', '0906245294', N'179 Phan Bội Châu, Trường An, TP. Huế', N'Chủ homestay gửi ga giường định kỳ'),
+('KH0084', N'Ngô Minh Tâm', '0777062408', N'Số 16 Kiệt 106 Phạm Văn Đồng, Vỹ Dạ, TP. Huế', N'Khách ưu tiên chuyển khoản QR'),
+('KH0085', N'Phạm Thảo Kiệt', '0974350470', N'Số 5 Kiệt 163 Trần Hưng Đạo, Phú Hòa, TP. Huế', N'Gấp gọn bỏ túi riêng từng bộ'),
+('KH0086', N'Võ Xuân Trinh', '0974532833', N'Số 41 Kiệt 13 Nguyễn Trãi, Tây Lộc, TP. Huế', NULL),
+('KH0087', N'Đỗ Thảo Trung', '0974841495', N'Số 33 Kiệt 60 Đống Đa, Phú Nhuận, TP. Huế', N'Dặn giặt riêng áo sơ mi trắng'),
+('KH0088', N'Lý Nhật Phương (Khách lẻ #12)', NULL, NULL, N'Khách vãng lai tại quầy không cung cấp SĐT'),
+('KH0089', N'Bùi Thanh Lam', '0356047060', N'Số 12 KQH Kiểm Huệ, Xuân Phú, TP. Huế', N'Khách ưu tiên chuyển khoản QR'),
+('KH0090', N'Vũ Gia Tú (Khách lẻ #13)', NULL, N'Phòng 115 KTX Tây Lộc, Tây Lộc, TP. Huế', N'Khách vãng lai tại quầy không cung cấp SĐT'),
+('KH0091', N'Lý Thanh Kiệt (Khách lẻ #14)', NULL, NULL, N'Khách vãng lai tại quầy không cung cấp SĐT'),
+('KH0092', N'Tôn Ngọc Long', '0368719272', N'Số 8 Kiệt 84 Phan Chu Trinh, Phước Vĩnh, TP. Huế', N'Dùng ít nước xả vải, dị ứng mùi đậm'),
+('KH0093', N'Đoàn Thu Hùng', '0356163542', N'65 Duy Tân, An Cựu, TP. Huế', N'Khách quen gửi đồ hàng tuần'),
+('KH0094', N'Trương Văn Khoa', '0855457319', N'Số 42 Kiệt 185 An Dương Vương, An Cựu, TP. Huế', N'Nhân viên văn phòng hay là hơi đồ âu'),
+('KH0095', N'Đặng Đức Duy', '0914901592', N'135 Bến Nghé, Phú Hội, TP. Huế', N'Nhân viên văn phòng hay là hơi đồ âu'),
+('KH0096', N'Bùi Minh Huy', '0389311952', N'79 Hoàng Hoa Thám, Vĩnh Ninh, TP. Huế', N'Khách quen gửi đồ hàng tuần'),
+('KH0097', N'Bùi Ngọc Mạnh', '0914539391', N'222 Bà Triệu, Xuân Phú, TP. Huế', N'Nhân viên văn phòng hay là hơi đồ âu'),
+('KH0098', N'Võ Phương Lam', '0702021715', N'Số 18 Kiệt 50 Ngự Bình, An Cựu, TP. Huế', N'Khách ưu tiên chuyển khoản QR'),
+('KH0099', N'Phạm Đình Quân', '0868505832', NULL, NULL),
+('KH0100', N'Tôn Nữ Phương Quân', '0766339393', N'Số 33 Kiệt 90 Điện Biên Phủ, Trường An, TP. Huế', N'Sinh viên trọ gần tiệm');
+
+INSERT INTO dbo.KHACHHANG (MaKhachHang, HoTen, SoDienThoai, DiaChi, GhiChu) VALUES
+('KH0101', N'Võ Anh Phong', '0395585940', N'Số 13 Kiệt 14 Duy Tân, An Cựu, TP. Huế', N'Sinh viên trọ gần tiệm'),
+('KH0102', N'Trương Xuân Thịnh', '0945929645', NULL, N'Nhân viên văn phòng hay là hơi đồ âu'),
+('KH0103', N'Hồ Thị Thiện', '0368565967', N'Số 21 Kiệt 150 Nguyễn Sinh Cung, Vỹ Dạ, TP. Huế', N'Gấp gọn bỏ túi riêng từng bộ'),
+('KH0104', N'Đinh Thị Huy', '0368064586', N'Số 16 Kiệt 29 Lê Lợi, Vĩnh Ninh, TP. Huế', N'Khách ưu tiên chuyển khoản QR'),
+('KH0105', N'Bùi Nhật Vân', '0868216113', N'199 Nguyễn Huệ, Vĩnh Ninh, TP. Huế', NULL);
+
+-- 7. Ca làm việc hôm nay & Lịch sử các ca trực
+INSERT INTO dbo.CALAMVIEC (MaCaLamViec, NgayLamViec, SoTienTheoSo, TrangThaiChotCa, MaNhanVien, MaCa) VALUES
+('CLV_HOMNAY_S', CAST(SYSDATETIME() AS DATE), 0, N'Đang mở ca', 'NV002', 'CA_SANG'),
+('CLV_HOMNAY_C', CAST(SYSDATETIME() AS DATE), 0, N'Đang mở ca', 'NV003', 'CA_CHIEU');
+
+INSERT INTO dbo.CALAMVIEC (MaCaLamViec, NgayLamViec, SoTienTheoSo, SoTienThucNhan, ThoiGianBanGiao, TrangThaiChotCa, MaNhanVien, MaCa) VALUES
+('CLV1101_S', '2026-11-01', 0, 0, '2026-11-01 12:12:25', N'Đã đối soát', 'NV003', 'CA_SANG'),
+('CLV1101_C', '2026-11-01', 0, 0, '2026-11-01 17:07:24', N'Đã đối soát', 'NV002', 'CA_CHIEU'),
+('CLV1101_T', '2026-11-01', 0, 0, '2026-11-01 22:09:23', N'Đã đối soát', 'NV005', 'CA_TOI'),
+('CLV1102_S', '2026-11-02', 0, 0, '2026-11-02 12:06:17', N'Đã đối soát', 'NV005', 'CA_SANG'),
+('CLV1102_C', '2026-11-02', 0, 0, '2026-11-02 17:11:59', N'Đã đối soát', 'NV002', 'CA_CHIEU'),
+('CLV1102_T', '2026-11-02', 0, 0, '2026-11-02 22:02:07', N'Đã đối soát', 'NV003', 'CA_TOI'),
+('CLV1103_S', '2026-11-03', 0, 0, '2026-11-03 12:10:50', N'Đã đối soát', 'NV002', 'CA_SANG'),
+('CLV1103_C', '2026-11-03', 0, 0, '2026-11-03 17:07:41', N'Đã đối soát', 'NV003', 'CA_CHIEU'),
+('CLV1103_T', '2026-11-03', 0, 0, '2026-11-03 22:09:17', N'Đã đối soát', 'NV005', 'CA_TOI'),
+('CLV1104_S', '2026-11-04', 0, 0, '2026-11-04 12:05:39', N'Đã đối soát', 'NV005', 'CA_SANG'),
+('CLV1104_C', '2026-11-04', 0, 0, '2026-11-04 17:12:57', N'Đã đối soát', 'NV002', 'CA_CHIEU'),
+('CLV1104_T', '2026-11-04', 0, 0, '2026-11-04 22:10:44', N'Đã đối soát', 'NV003', 'CA_TOI'),
+('CLV1105_S', '2026-11-05', 0, 0, '2026-11-05 12:01:41', N'Đã đối soát', 'NV002', 'CA_SANG'),
+('CLV1105_C', '2026-11-05', 0, 0, '2026-11-05 17:05:56', N'Đã đối soát', 'NV003', 'CA_CHIEU'),
+('CLV1105_T', '2026-11-05', 0, 0, '2026-11-05 22:12:45', N'Đã đối soát', 'NV005', 'CA_TOI'),
+('CLV1106_S', '2026-11-06', 0, 0, '2026-11-06 12:03:10', N'Đã đối soát', 'NV002', 'CA_SANG'),
+('CLV1106_C', '2026-11-06', 0, 0, '2026-11-06 17:02:50', N'Đã đối soát', 'NV003', 'CA_CHIEU'),
+('CLV1106_T', '2026-11-06', 0, 0, '2026-11-06 22:05:28', N'Đã đối soát', 'NV005', 'CA_TOI'),
+('CLV1107_S', '2026-11-07', 0, 0, '2026-11-07 12:03:16', N'Đã đối soát', 'NV002', 'CA_SANG'),
+('CLV1107_C', '2026-11-07', 0, 0, '2026-11-07 17:10:00', N'Đã đối soát', 'NV005', 'CA_CHIEU'),
+('CLV1107_T', '2026-11-07', 0, 0, '2026-11-07 22:04:00', N'Đã đối soát', 'NV003', 'CA_TOI'),
+('CLV1108_S', '2026-11-08', 0, 0, '2026-11-08 12:02:54', N'Đã đối soát', 'NV005', 'CA_SANG'),
+('CLV1108_C', '2026-11-08', 0, 0, '2026-11-08 17:11:13', N'Đã đối soát', 'NV002', 'CA_CHIEU'),
+('CLV1108_T', '2026-11-08', 0, 0, '2026-11-08 22:01:13', N'Đã đối soát', 'NV003', 'CA_TOI'),
+('CLV1109_S', '2026-11-09', 0, 0, '2026-11-09 12:05:22', N'Đã đối soát', 'NV005', 'CA_SANG'),
+('CLV1109_C', '2026-11-09', 0, 0, '2026-11-09 17:05:24', N'Đã đối soát', 'NV003', 'CA_CHIEU'),
+('CLV1109_T', '2026-11-09', 0, 0, '2026-11-09 22:09:01', N'Đã đối soát', 'NV002', 'CA_TOI'),
+('CLV1110_S', '2026-11-10', 0, 0, '2026-11-10 12:03:48', N'Đã đối soát', 'NV002', 'CA_SANG'),
+('CLV1110_C', '2026-11-10', 0, 0, '2026-11-10 17:08:25', N'Đã đối soát', 'NV005', 'CA_CHIEU'),
+('CLV1110_T', '2026-11-10', 0, 0, '2026-11-10 22:04:49', N'Đã đối soát', 'NV003', 'CA_TOI'),
+('CLV1111_S', '2026-11-11', 0, 0, '2026-11-11 12:03:58', N'Đã đối soát', 'NV005', 'CA_SANG'),
+('CLV1111_C', '2026-11-11', 0, 0, '2026-11-11 17:03:26', N'Đã đối soát', 'NV003', 'CA_CHIEU'),
+('CLV1111_T', '2026-11-11', 0, 0, '2026-11-11 22:10:34', N'Đã đối soát', 'NV002', 'CA_TOI'),
+('CLV1112_S', '2026-11-12', 0, 0, '2026-11-12 12:01:33', N'Đã đối soát', 'NV005', 'CA_SANG'),
+('CLV1112_C', '2026-11-12', 0, 0, '2026-11-12 17:14:58', N'Đã đối soát', 'NV002', 'CA_CHIEU'),
+('CLV1112_T', '2026-11-12', 0, 0, '2026-11-12 22:07:48', N'Đã đối soát', 'NV003', 'CA_TOI'),
+('CLV1113_S', '2026-11-13', 0, 0, '2026-11-13 12:07:43', N'Đã đối soát', 'NV005', 'CA_SANG'),
+('CLV1113_C', '2026-11-13', 0, 0, '2026-11-13 17:06:44', N'Đã đối soát', 'NV002', 'CA_CHIEU'),
+('CLV1113_T', '2026-11-13', 0, 0, '2026-11-13 22:01:54', N'Đã đối soát', 'NV003', 'CA_TOI'),
+('CLV1114_S', '2026-11-14', 0, 0, '2026-11-14 12:10:12', N'Đã đối soát', 'NV002', 'CA_SANG'),
+('CLV1114_C', '2026-11-14', 0, 0, '2026-11-14 17:07:05', N'Đã đối soát', 'NV003', 'CA_CHIEU'),
+('CLV1114_T', '2026-11-14', 0, 0, '2026-11-14 22:05:36', N'Đã đối soát', 'NV005', 'CA_TOI'),
+('CLV1115_S', '2026-11-15', 0, 0, '2026-11-15 12:03:18', N'Đã đối soát', 'NV005', 'CA_SANG'),
+('CLV1115_C', '2026-11-15', 0, 0, '2026-11-15 17:03:43', N'Đã đối soát', 'NV003', 'CA_CHIEU'),
+('CLV1115_T', '2026-11-15', 0, 0, '2026-11-15 22:06:59', N'Đã đối soát', 'NV002', 'CA_TOI'),
+('CLV1116_S', '2026-11-16', 0, 0, '2026-11-16 12:01:03', N'Đã đối soát', 'NV003', 'CA_SANG'),
+('CLV1116_C', '2026-11-16', 0, 0, '2026-11-16 17:10:01', N'Đã đối soát', 'NV005', 'CA_CHIEU'),
+('CLV1116_T', '2026-11-16', 0, 0, '2026-11-16 22:06:28', N'Đã đối soát', 'NV002', 'CA_TOI'),
+('CLV1117_S', '2026-11-17', 0, 0, '2026-11-17 12:14:03', N'Đã đối soát', 'NV002', 'CA_SANG'),
+('CLV1117_C', '2026-11-17', 0, 0, '2026-11-17 17:02:21', N'Đã đối soát', 'NV003', 'CA_CHIEU');
+
+INSERT INTO dbo.CALAMVIEC (MaCaLamViec, NgayLamViec, SoTienTheoSo, SoTienThucNhan, ThoiGianBanGiao, TrangThaiChotCa, MaNhanVien, MaCa) VALUES
+('CLV1117_T', '2026-11-17', 0, 0, '2026-11-17 22:02:16', N'Đã đối soát', 'NV005', 'CA_TOI'),
+('CLV1118_S', '2026-11-18', 0, 0, '2026-11-18 12:07:39', N'Đã đối soát', 'NV002', 'CA_SANG'),
+('CLV1118_C', '2026-11-18', 0, 0, '2026-11-18 17:12:03', N'Đã đối soát', 'NV003', 'CA_CHIEU'),
+('CLV1118_T', '2026-11-18', 0, 0, '2026-11-18 22:11:45', N'Đã đối soát', 'NV005', 'CA_TOI'),
+('CLV1119_S', '2026-11-19', 0, 0, '2026-11-19 12:14:43', N'Đã đối soát', 'NV003', 'CA_SANG'),
+('CLV1119_C', '2026-11-19', 0, 0, '2026-11-19 17:07:09', N'Đã đối soát', 'NV002', 'CA_CHIEU'),
+('CLV1119_T', '2026-11-19', 0, 0, '2026-11-19 22:11:05', N'Đã đối soát', 'NV005', 'CA_TOI'),
+('CLV1120_S', '2026-11-20', 0, 0, '2026-11-20 12:04:01', N'Đã đối soát', 'NV002', 'CA_SANG'),
+('CLV1120_C', '2026-11-20', 0, 0, '2026-11-20 17:08:55', N'Đã đối soát', 'NV005', 'CA_CHIEU'),
+('CLV1120_T', '2026-11-20', 0, 0, '2026-11-20 22:01:03', N'Đã đối soát', 'NV003', 'CA_TOI'),
+('CLV1121_S', '2026-11-21', 0, 0, '2026-11-21 12:09:15', N'Đã đối soát', 'NV002', 'CA_SANG'),
+('CLV1121_C', '2026-11-21', 0, 0, '2026-11-21 17:01:07', N'Đã đối soát', 'NV003', 'CA_CHIEU'),
+('CLV1121_T', '2026-11-21', 0, 0, '2026-11-21 22:11:13', N'Đã đối soát', 'NV005', 'CA_TOI'),
+('CLV1122_S', '2026-11-22', 0, 0, '2026-11-22 12:10:16', N'Đã đối soát', 'NV002', 'CA_SANG'),
+('CLV1122_C', '2026-11-22', 0, 0, '2026-11-22 17:09:15', N'Đã đối soát', 'NV005', 'CA_CHIEU'),
+('CLV1122_T', '2026-11-22', 0, 0, '2026-11-22 22:09:40', N'Đã đối soát', 'NV003', 'CA_TOI'),
+('CLV1123_S', '2026-11-23', 0, 0, '2026-11-23 12:07:49', N'Đã đối soát', 'NV002', 'CA_SANG'),
+('CLV1123_C', '2026-11-23', 0, 0, '2026-11-23 17:09:12', N'Đã đối soát', 'NV003', 'CA_CHIEU'),
+('CLV1123_T', '2026-11-23', 0, 0, '2026-11-23 22:02:37', N'Đã đối soát', 'NV005', 'CA_TOI'),
+('CLV1124_S', '2026-11-24', 0, 0, '2026-11-24 12:07:29', N'Đã đối soát', 'NV003', 'CA_SANG'),
+('CLV1124_C', '2026-11-24', 0, 0, '2026-11-24 17:07:05', N'Đã đối soát', 'NV005', 'CA_CHIEU'),
+('CLV1124_T', '2026-11-24', 0, 0, '2026-11-24 22:03:03', N'Đã đối soát', 'NV002', 'CA_TOI'),
+('CLV1125_S', '2026-11-25', 0, 0, '2026-11-25 12:07:12', N'Đã đối soát', 'NV005', 'CA_SANG'),
+('CLV1125_C', '2026-11-25', 0, 0, '2026-11-25 17:14:18', N'Đã đối soát', 'NV003', 'CA_CHIEU'),
+('CLV1125_T', '2026-11-25', 0, 0, '2026-11-25 22:05:01', N'Đã đối soát', 'NV002', 'CA_TOI'),
+('CLV1126_S', '2026-11-26', 0, 0, '2026-11-26 12:02:08', N'Đã đối soát', 'NV003', 'CA_SANG'),
+('CLV1126_C', '2026-11-26', 0, 0, '2026-11-26 17:12:17', N'Đã đối soát', 'NV002', 'CA_CHIEU'),
+('CLV1126_T', '2026-11-26', 0, 0, '2026-11-26 22:10:50', N'Đã đối soát', 'NV005', 'CA_TOI'),
+('CLV1127_S', '2026-11-27', 0, 0, '2026-11-27 12:01:12', N'Đã đối soát', 'NV002', 'CA_SANG'),
+('CLV1127_C', '2026-11-27', 0, 0, '2026-11-27 17:07:40', N'Đã đối soát', 'NV005', 'CA_CHIEU'),
+('CLV1127_T', '2026-11-27', 0, 0, '2026-11-27 22:03:02', N'Đã đối soát', 'NV003', 'CA_TOI'),
+('CLV1128_S', '2026-11-28', 0, 0, '2026-11-28 12:10:34', N'Đã đối soát', 'NV003', 'CA_SANG'),
+('CLV1128_C', '2026-11-28', 0, 0, '2026-11-28 17:14:52', N'Đã đối soát', 'NV002', 'CA_CHIEU'),
+('CLV1128_T', '2026-11-28', 0, 0, '2026-11-28 22:11:26', N'Đã đối soát', 'NV005', 'CA_TOI'),
+('CLV1129_S', '2026-11-29', 0, 0, '2026-11-29 12:07:25', N'Đã đối soát', 'NV005', 'CA_SANG'),
+('CLV1129_C', '2026-11-29', 0, 0, '2026-11-29 17:14:07', N'Đã đối soát', 'NV002', 'CA_CHIEU'),
+('CLV1129_T', '2026-11-29', 0, 0, '2026-11-29 22:09:44', N'Đã đối soát', 'NV003', 'CA_TOI'),
+('CLV1130_S', '2026-11-30', 0, 0, '2026-11-30 12:13:37', N'Đã đối soát', 'NV003', 'CA_SANG'),
+('CLV1130_C', '2026-11-30', 0, 0, '2026-11-30 17:09:40', N'Đã đối soát', 'NV002', 'CA_CHIEU'),
+('CLV1130_T', '2026-11-30', 0, 0, '2026-11-30 22:08:26', N'Đã chốt ca', 'NV005', 'CA_TOI');
+
+-- 8. Các đơn giặt neo kiểm thử hôm nay & đủ các mốc cảnh báo đồ tồn quá hạn
 EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = 'NV002';
 
-DECLARE @D INT = 1;
-WHILE @D <= 30
-BEGIN
-    DECLARE @NgayD DATE = DATEFROMPARTS(2026, 11, @D);
-    DECLARE @DStr VARCHAR(2) = RIGHT('0' + CAST(@D AS VARCHAR(2)), 2);
+INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, TrangThaiDon, TrangThaiThanhToan, MaKhachHang, MaNhanVien)
+VALUES ('DG0001', DATEADD(MINUTE, -347, SYSDATETIME()), DATEADD(MINUTE, -52, SYSDATETIME()), N'Chờ trả hàng', N'Chưa thanh toán', 'KH0001', 'NV002');
+INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALUES
+('DG0001', 'DV_AQ_GIAT', 2.0, 7000),
+('DG0001', 'DV_LH_SOMI', 2.0, 15000);
+EXEC dbo.sp_ThanhToanDonGiat @MaDonGiat = 'DG0001', @PhuongThucThanhToan = N'Tiền mặt', @MaCaLamViec = 'CLV_HOMNAY_S', @MaNhanVienThucHien = 'NV002', @TraDoNgay = 1;
+EXEC dbo.sp_ChotVaBanGiaoCa @MaCaLamViec = 'CLV_HOMNAY_S', @SoTienThucNhan = 55000, @MaNhanVienThucHien = 'NV002';
 
-    DECLARE @MaDonA VARCHAR(20) = 'DG11' + @DStr + 'A';
-    DECLARE @MaDonB VARCHAR(20) = 'DG11' + @DStr + 'B';
+INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, TrangThaiDon, TrangThaiThanhToan, GhiChu, MaKhachHang, MaNhanVien)
+VALUES ('DG0002', DATEADD(MINUTE, -118, SYSDATETIME()), DATEADD(MINUTE, 240, SYSDATETIME()), N'Thực hiện dịch vụ', N'Chưa thanh toán', N'Chăn lông cừu giặt riêng túi lưới', 'KH0002', 'NV003');
+INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALUES ('DG0002', 'DV_CG_GS_DAY', 0, 25000);
+INSERT INTO dbo.YEUCAUGIAONHAN (MaYeuCauGiaoNhan, LoaiLuot, DiaChiLayGiao, SoDienThoaiNhan, ThoiGianHen, PhiGiaoNhan, SoTienThuHo, TrangThaiGiaoNhan, MaDonGiat, MaNhanVien)
+VALUES ('YC0001', N'Lấy đồ tận nơi', N'P502 Chung cư Aranya, Xuân Phú, TP. Huế', '0974758454', DATEADD(MINUTE, -118, SYSDATETIME()), 20000, 0, N'Đã lấy đồ', 'DG0002', 'NV004');
 
-    DECLARE @KhA VARCHAR(20) = 'KH00' + RIGHT('0' + CAST(((@D - 1) % 15) + 6 AS VARCHAR(2)), 2);
-    DECLARE @KhB VARCHAR(20) = 'KH00' + RIGHT('0' + CAST(((@D + 4) % 15) + 6 AS VARCHAR(2)), 2);
+INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, TrangThaiDon, TrangThaiThanhToan, GhiChu, MaKhachHang, MaNhanVien) VALUES
+('DG0003', DATEADD(DAY, -15,  SYSDATETIME()), DATEADD(DAY, -14,  SYSDATETIME()), N'Chờ trả hàng', N'Chưa thanh toán', N'Đã gọi nhắc lần 1', 'KH0004', 'NV002'),
+('DG0004', DATEADD(DAY, -400, SYSDATETIME()), DATEADD(DAY, -399, SYSDATETIME()), N'Chờ trả hàng', N'Chưa thanh toán', N'Quá 1 năm chờ xử lý từ thiện', 'KH0005', 'NV002'),
+('DG0005', DATEADD(DAY, -38,  SYSDATETIME()), DATEADD(DAY, -37,  SYSDATETIME()), N'Chờ trả hàng', N'Chưa thanh toán', N'Khách về quê chưa lên Huế nhận', 'KH0008', 'NV003'),
+('DG0006', DATEADD(DAY, -98,  SYSDATETIME()), DATEADD(DAY, -97,  SYSDATETIME()), N'Chờ trả hàng', N'Chưa thanh toán', N'Chăn mỏng mùa hè để quên', 'KH0012', 'NV005'),
+('DG0007', DATEADD(DAY, -192, SYSDATETIME()), DATEADD(DAY, -191, SYSDATETIME()), N'Chờ trả hàng', N'Chưa thanh toán', N'Đã nhắn Zalo nhắc lần cuối', 'KH0015', 'NV002');
+INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALUES
+('DG0003', 'DV_AQ_GS',      4.2, 17000),
+('DG0004', 'DV_AQ_GS',      3.1, 17000),
+('DG0005', 'DV_CG_GS_MONG', 3.4, 20000),
+('DG0006', 'DV_AQ_GIAT',    4.8, 7000),
+('DG0007', 'DV_CG_GS_DAY',  3.6, 25000);
 
-    DECLARE @NvA VARCHAR(20) = CASE (@D % 3) WHEN 1 THEN 'NV002' WHEN 2 THEN 'NV003' ELSE 'NV005' END;
-    DECLARE @NvB VARCHAR(20) = CASE (@D % 3) WHEN 1 THEN 'NV003' WHEN 2 THEN 'NV005' ELSE 'NV002' END;
+-- 9. Dữ liệu 295 Đơn giặt biến thiên tự nhiên theo ngày (2026-11-01 -> 2026-11-30)
+INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraDo, TrangThaiDon, TrangThaiThanhToan, PhuongThucThanhToan, ThoiDiemThanhToan, GhiChu, MaKhachHang, MaNhanVien, MaCaLamViec) VALUES
+('DG1101001', '2026-11-01 07:09:31', '2026-11-01 11:09:00', '2026-11-01 09:50:57', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-01 09:50:57', NULL, 'KH0096', 'NV003', 'CLV1101_S'),
+('DG1101002', '2026-11-01 18:44:02', '2026-11-01 22:44:00', '2026-11-01 21:11:00', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-01 21:11:00', NULL, 'KH0019', 'NV005', 'CLV1101_T'),
+('DG1101003', '2026-11-01 14:57:36', '2026-11-01 18:57:00', '2026-11-01 16:10:48', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-01 16:10:48', N'Khách hẹn lấy sau giờ tan làm', 'KH0100', 'NV002', 'CLV1101_C'),
+('DG1101004', '2026-11-01 10:40:39', '2026-11-01 14:40:00', '2026-11-01 14:40:10', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-01 14:40:10', N'Không sấy nhiệt cao với áo len mỏng', 'KH0017', 'NV003', 'CLV1101_S'),
+('DG1101005', '2026-11-01 07:20:46', '2026-11-01 11:20:00', '2026-11-01 10:56:19', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-01 10:56:19', N'Khách hẹn lấy sau giờ tan làm', 'KH0103', 'NV003', 'CLV1101_S'),
+('DG1101006', '2026-11-01 17:41:17', '2026-11-01 21:41:00', '2026-11-01 21:05:56', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-01 21:05:56', N'Gấp gọn cho vào 2 túi nilon', 'KH0103', 'NV005', 'CLV1101_T'),
+('DG1101007', '2026-11-01 14:22:09', '2026-11-01 18:22:00', '2026-11-01 18:14:27', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-01 18:14:27', NULL, 'KH0009', 'NV002', 'CLV1101_C'),
+('DG1101008', '2026-11-01 12:48:47', '2026-11-01 16:48:00', '2026-11-01 14:52:16', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-01 14:52:16', N'Khách hẹn lấy sau giờ tan làm', 'KH0078', 'NV002', 'CLV1101_C'),
+('DG1101009', '2026-11-01 20:31:06', '2026-11-01 22:31:00', '2026-11-01 21:06:10', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-01 21:06:10', N'Chăn mền dày giặt túi lưới riêng', 'KH0013', 'NV005', 'CLV1101_T'),
+('DG1101010', '2026-11-01 15:56:39', '2026-11-01 19:56:00', '2026-11-01 17:49:27', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-01 17:49:27', N'Khách hẹn lấy sau giờ tan làm', 'KH0019', 'NV002', 'CLV1101_C'),
+('DG1101011', '2026-11-01 15:39:07', '2026-11-01 19:39:00', '2026-11-01 19:55:40', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-01 19:55:40', N'Gấp gọn cho vào 2 túi nilon', 'KH0022', 'NV002', 'CLV1101_C'),
+('DG1101012', '2026-11-01 19:28:17', '2026-11-01 22:28:00', '2026-11-01 21:19:12', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-01 21:19:12', N'Không sấy nhiệt cao với áo len mỏng', 'KH0095', 'NV005', 'CLV1101_T'),
+('DG1102013', '2026-11-02 20:07:22', '2026-11-02 22:07:00', '2026-11-02 21:48:18', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-02 21:48:18', NULL, 'KH0013', 'NV003', 'CLV1102_T'),
+('DG1102014', '2026-11-02 19:04:27', '2026-11-02 22:04:00', '2026-11-02 21:44:06', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-02 21:44:06', NULL, 'KH0080', 'NV003', 'CLV1102_T'),
+('DG1102015', '2026-11-02 12:51:28', '2026-11-02 16:51:00', '2026-11-02 16:50:34', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-02 16:50:34', N'Chăn mền dày giặt túi lưới riêng', 'KH0017', 'NV002', 'CLV1102_C'),
+('DG1102016', '2026-11-02 17:21:56', '2026-11-02 21:21:00', '2026-11-02 21:13:39', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-02 21:13:39', NULL, 'KH0074', 'NV003', 'CLV1102_T'),
+('DG1102017', '2026-11-02 15:27:59', '2026-11-02 19:27:00', '2026-11-02 18:44:07', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-02 18:44:07', N'Không sấy nhiệt cao với áo len mỏng', 'KH0009', 'NV002', 'CLV1102_C'),
+('DG1103018', '2026-11-03 10:33:33', '2026-11-03 14:33:00', '2026-11-03 14:18:06', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-03 14:18:06', N'Kiểm tra kỹ cổ áo sơ mi trước khi là hơi', 'KH0019', 'NV002', 'CLV1103_S'),
+('DG1103019', '2026-11-03 08:08:47', '2026-11-03 12:08:00', '2026-11-03 12:36:27', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-03 12:36:27', N'Khách hẹn lấy sau giờ tan làm', 'KH0066', 'NV002', 'CLV1103_S'),
+('DG1103020', '2026-11-03 13:37:28', '2026-11-03 17:37:00', '2026-11-03 17:19:32', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-03 17:19:32', N'Khách hẹn lấy sau giờ tan làm', 'KH0001', 'NV003', 'CLV1103_C'),
+('DG1103021', '2026-11-03 12:40:39', '2026-11-03 16:40:00', '2026-11-03 14:08:28', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-03 14:08:28', NULL, 'KH0103', 'NV003', 'CLV1103_C'),
+('DG1103022', '2026-11-03 17:43:36', '2026-11-03 21:43:00', '2026-11-03 21:03:39', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-03 21:03:39', N'Gấp gọn cho vào 2 túi nilon', 'KH0049', 'NV005', 'CLV1103_T'),
+('DG1103023', '2026-11-03 13:55:01', '2026-11-03 17:55:00', '2026-11-03 17:49:53', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-03 17:49:53', N'Gấp gọn cho vào 2 túi nilon', 'KH0019', 'NV003', 'CLV1103_C'),
+('DG1103024', '2026-11-03 14:56:33', '2026-11-03 18:56:00', '2026-11-03 16:25:22', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-03 16:25:22', N'Khách hẹn lấy sau giờ tan làm', 'KH0038', 'NV003', 'CLV1103_C'),
+('DG1104025', '2026-11-04 17:12:39', '2026-11-04 21:12:00', '2026-11-04 19:55:40', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-04 19:55:40', N'Kiểm tra kỹ cổ áo sơ mi trước khi là hơi', 'KH0101', 'NV003', 'CLV1104_T'),
+('DG1104026', '2026-11-04 18:15:09', '2026-11-04 22:15:00', '2026-11-04 21:53:01', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-04 21:53:01', N'Phân loại riêng áo màu sẫm', 'KH0031', 'NV003', 'CLV1104_T'),
+('DG1104027', '2026-11-04 07:32:38', '2026-11-04 11:32:00', '2026-11-04 10:50:16', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-04 10:50:16', N'Không sấy nhiệt cao với áo len mỏng', 'KH0062', 'NV005', 'CLV1104_S'),
+('DG1104028', '2026-11-04 12:16:12', '2026-11-04 16:16:00', '2026-11-04 14:52:18', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-04 14:52:18', N'Khách hẹn lấy sau giờ tan làm', 'KH0028', 'NV002', 'CLV1104_C'),
+('DG1104029', '2026-11-04 18:47:12', '2026-11-04 22:47:00', '2026-11-04 21:15:07', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-04 21:15:07', N'Khách hẹn lấy sau giờ tan làm', 'KH0059', 'NV003', 'CLV1104_T'),
+('DG1104030', '2026-11-04 12:11:14', '2026-11-04 16:11:00', '2026-11-04 15:07:16', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-04 15:07:16', N'Kiểm tra kỹ cổ áo sơ mi trước khi là hơi', 'KH0074', 'NV002', 'CLV1104_C'),
+('DG1105031', '2026-11-05 18:29:54', '2026-11-05 22:29:00', '2026-11-05 20:59:09', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-05 20:59:09', N'Chăn mền dày giặt túi lưới riêng', 'KH0100', 'NV005', 'CLV1105_T'),
+('DG1105032', '2026-11-05 08:33:46', '2026-11-05 12:33:00', '2026-11-05 12:26:08', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-05 12:26:08', N'Chăn mền dày giặt túi lưới riêng', 'KH0065', 'NV002', 'CLV1105_S'),
+('DG1105033', '2026-11-05 15:24:32', '2026-11-05 19:24:00', '2026-11-05 19:04:36', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-05 19:04:36', N'Không sấy nhiệt cao với áo len mỏng', 'KH0032', 'NV003', 'CLV1105_C'),
+('DG1105034', '2026-11-05 12:52:56', '2026-11-05 16:52:00', '2026-11-05 16:28:59', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-05 16:28:59', N'Phân loại riêng áo màu sẫm', 'KH0068', 'NV003', 'CLV1105_C'),
+('DG1105035', '2026-11-05 17:44:04', '2026-11-05 21:44:00', '2026-11-05 19:52:47', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-05 19:52:47', N'Phân loại riêng áo màu sẫm', 'KH0013', 'NV005', 'CLV1105_T'),
+('DG1105036', '2026-11-05 18:56:18', '2026-11-05 22:56:00', '2026-11-05 21:25:52', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-05 21:25:52', N'Gấp gọn cho vào 2 túi nilon', 'KH0009', 'NV005', 'CLV1105_T'),
+('DG1105037', '2026-11-05 08:42:08', '2026-11-05 12:42:00', '2026-11-05 12:13:53', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-05 12:13:53', N'Không sấy nhiệt cao với áo len mỏng', 'KH0065', 'NV002', 'CLV1105_S'),
+('DG1105038', '2026-11-05 17:16:08', '2026-11-05 21:16:00', '2026-11-05 19:38:26', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-05 19:38:26', NULL, 'KH0019', 'NV005', 'CLV1105_T'),
+('DG1105039', '2026-11-05 12:57:39', '2026-11-05 16:57:00', '2026-11-05 14:30:44', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-05 14:30:44', N'Khách hẹn lấy sau giờ tan làm', 'KH0078', 'NV003', 'CLV1105_C'),
+('DG1105040', '2026-11-05 17:08:50', '2026-11-05 21:08:00', '2026-11-05 20:59:34', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-05 20:59:34', NULL, 'KH0017', 'NV005', 'CLV1105_T');
 
-    DECLARE @CaA VARCHAR(20) = 'CLV11' + @DStr + CASE WHEN @D % 2 = 1 THEN '_S' ELSE '_C' END;
-    DECLARE @CaB VARCHAR(20) = 'CLV11' + @DStr + CASE WHEN @D % 2 = 1 THEN '_C' ELSE '_T' END;
+INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraDo, TrangThaiDon, TrangThaiThanhToan, PhuongThucThanhToan, ThoiDiemThanhToan, GhiChu, MaKhachHang, MaNhanVien, MaCaLamViec) VALUES
+('DG1105041', '2026-11-05 08:16:53', '2026-11-05 12:16:00', '2026-11-05 11:02:31', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-05 11:02:31', N'Khách hẹn lấy sau giờ tan làm', 'KH0038', 'NV002', 'CLV1105_S'),
+('DG1105042', '2026-11-05 18:15:38', '2026-11-05 22:15:00', '2026-11-05 20:10:48', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-05 20:10:48', NULL, 'KH0038', 'NV005', 'CLV1105_T'),
+('DG1105043', '2026-11-05 17:26:46', '2026-11-05 21:26:00', '2026-11-05 21:22:41', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-05 21:22:41', N'Khách hẹn lấy sau giờ tan làm', 'KH0074', 'NV005', 'CLV1105_T'),
+('DG1105044', '2026-11-05 17:53:33', '2026-11-05 21:53:00', '2026-11-05 19:29:18', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-05 19:29:18', N'Gấp gọn cho vào 2 túi nilon', 'KH0031', 'NV005', 'CLV1105_T'),
+('DG1106045', '2026-11-06 18:03:31', '2026-11-06 22:03:00', '2026-11-06 20:33:19', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-06 20:33:19', N'Khách hẹn lấy sau giờ tan làm', 'KH0031', 'NV005', 'CLV1106_T'),
+('DG1106046', '2026-11-06 09:03:24', '2026-11-06 13:03:00', '2026-11-06 11:22:05', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-06 11:22:05', N'Kiểm tra kỹ cổ áo sơ mi trước khi là hơi', 'KH0013', 'NV002', 'CLV1106_S'),
+('DG1106047', '2026-11-06 20:22:34', '2026-11-06 22:22:00', '2026-11-06 21:44:12', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-06 21:44:12', N'Phân loại riêng áo màu sẫm', 'KH0104', 'NV005', 'CLV1106_T'),
+('DG1106048', '2026-11-06 17:02:14', '2026-11-06 21:02:00', '2026-11-06 21:56:52', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-06 21:56:52', N'Kiểm tra kỹ cổ áo sơ mi trước khi là hơi', 'KH0085', 'NV005', 'CLV1106_T'),
+('DG1106049', '2026-11-06 17:42:04', '2026-11-06 21:42:00', '2026-11-06 21:07:06', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-06 21:07:06', NULL, 'KH0017', 'NV005', 'CLV1106_T'),
+('DG1106050', '2026-11-06 08:43:50', '2026-11-06 12:43:00', '2026-11-06 12:50:23', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-06 12:50:23', NULL, 'KH0031', 'NV002', 'CLV1106_S'),
+('DG1106051', '2026-11-06 18:25:29', '2026-11-06 22:25:00', '2026-11-06 21:59:07', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-06 21:59:07', N'Gấp gọn cho vào 2 túi nilon', 'KH0037', 'NV005', 'CLV1106_T'),
+('DG1106052', '2026-11-06 18:31:36', '2026-11-06 22:31:00', '2026-11-06 21:14:44', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-06 21:14:44', NULL, 'KH0012', 'NV005', 'CLV1106_T'),
+('DG1106053', '2026-11-06 13:43:23', '2026-11-06 17:43:00', '2026-11-06 16:57:58', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-06 16:57:58', NULL, 'KH0084', 'NV003', 'CLV1106_C'),
+('DG1106054', '2026-11-06 17:08:31', '2026-11-06 21:08:00', '2026-11-06 19:28:21', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-06 19:28:21', N'Khách hẹn lấy sau giờ tan làm', 'KH0003', 'NV005', 'CLV1106_T'),
+('DG1106055', '2026-11-06 10:54:43', '2026-11-06 14:54:00', '2026-11-06 14:00:35', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-06 14:00:35', NULL, 'KH0038', 'NV002', 'CLV1106_S'),
+('DG1106056', '2026-11-06 14:20:25', '2026-11-06 18:20:00', '2026-11-06 16:12:52', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-06 16:12:52', N'Chăn mền dày giặt túi lưới riêng', 'KH0068', 'NV003', 'CLV1106_C'),
+('DG1107057', '2026-11-07 14:03:21', '2026-11-07 18:03:00', '2026-11-07 18:41:06', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-07 18:41:06', NULL, 'KH0038', 'NV005', 'CLV1107_C'),
+('DG1107058', '2026-11-07 10:02:38', '2026-11-07 14:02:00', '2026-11-07 12:52:56', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-07 12:52:56', N'Không sấy nhiệt cao với áo len mỏng', 'KH0017', 'NV002', 'CLV1107_S'),
+('DG1107059', '2026-11-07 08:28:51', '2026-11-07 12:28:00', '2026-11-07 10:40:13', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-07 10:40:13', NULL, 'KH0100', 'NV002', 'CLV1107_S'),
+('DG1107060', '2026-11-07 14:39:49', '2026-11-07 18:39:00', '2026-11-07 17:18:22', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-07 17:18:22', N'Kiểm tra kỹ cổ áo sơ mi trước khi là hơi', 'KH0014', 'NV005', 'CLV1107_C'),
+('DG1107061', '2026-11-07 08:58:37', '2026-11-07 12:58:00', '2026-11-07 12:58:04', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-07 12:58:04', NULL, 'KH0005', 'NV002', 'CLV1107_S'),
+('DG1107062', '2026-11-07 10:16:08', '2026-11-07 14:16:00', '2026-11-07 13:19:15', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-07 13:19:15', NULL, 'KH0009', 'NV002', 'CLV1107_S'),
+('DG1107063', '2026-11-07 09:49:54', '2026-11-07 13:49:00', '2026-11-07 11:59:11', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-07 11:59:11', NULL, 'KH0051', 'NV002', 'CLV1107_S'),
+('DG1107064', '2026-11-07 14:23:58', '2026-11-07 18:23:00', '2026-11-07 16:43:50', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-07 16:43:50', NULL, 'KH0019', 'NV005', 'CLV1107_C'),
+('DG1107065', '2026-11-07 13:31:57', '2026-11-07 17:31:00', '2026-11-07 17:25:58', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-07 17:25:58', N'Chăn mền dày giặt túi lưới riêng', 'KH0031', 'NV005', 'CLV1107_C'),
+('DG1107066', '2026-11-07 18:05:32', '2026-11-07 22:05:00', '2026-11-07 21:52:22', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-07 21:52:22', N'Chăn mền dày giặt túi lưới riêng', 'KH0082', 'NV003', 'CLV1107_T'),
+('DG1107067', '2026-11-07 18:47:19', '2026-11-07 22:47:00', '2026-11-07 21:17:29', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-07 21:17:29', N'Kiểm tra kỹ cổ áo sơ mi trước khi là hơi', 'KH0100', 'NV003', 'CLV1107_T'),
+('DG1107068', '2026-11-07 20:49:20', '2026-11-07 22:49:00', '2026-11-07 21:38:30', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-07 21:38:30', NULL, 'KH0001', 'NV003', 'CLV1107_T'),
+('DG1107069', '2026-11-07 07:55:39', '2026-11-07 11:55:00', '2026-11-07 09:33:01', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-07 09:33:01', NULL, 'KH0029', 'NV002', 'CLV1107_S'),
+('DG1107070', '2026-11-07 20:01:08', '2026-11-07 22:01:00', '2026-11-07 21:12:11', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-07 21:12:11', N'Phân loại riêng áo màu sẫm', 'KH0049', 'NV003', 'CLV1107_T'),
+('DG1108071', '2026-11-08 07:10:05', '2026-11-08 11:10:00', '2026-11-08 11:49:54', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-08 11:49:54', NULL, 'KH0082', 'NV005', 'CLV1108_S'),
+('DG1108072', '2026-11-08 13:56:59', '2026-11-08 17:56:00', '2026-11-08 15:18:17', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-08 15:18:17', N'Chăn mền dày giặt túi lưới riêng', 'KH0057', 'NV002', 'CLV1108_C'),
+('DG1108073', '2026-11-08 13:08:31', '2026-11-08 17:08:00', '2026-11-08 16:33:22', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-08 16:33:22', NULL, 'KH0103', 'NV002', 'CLV1108_C'),
+('DG1108074', '2026-11-08 17:04:32', '2026-11-08 21:04:00', '2026-11-08 21:20:13', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-08 21:20:13', NULL, 'KH0001', 'NV003', 'CLV1108_T'),
+('DG1108075', '2026-11-08 20:26:57', '2026-11-08 22:26:00', '2026-11-08 21:10:21', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-08 21:10:21', NULL, 'KH0020', 'NV003', 'CLV1108_T'),
+('DG1108076', '2026-11-08 19:23:43', '2026-11-08 22:23:00', '2026-11-08 21:05:13', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-08 21:05:13', NULL, 'KH0096', 'NV003', 'CLV1108_T'),
+('DG1108077', '2026-11-08 13:27:01', '2026-11-08 17:27:00', '2026-11-08 16:27:48', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-08 16:27:48', N'Chăn mền dày giặt túi lưới riêng', 'KH0033', 'NV002', 'CLV1108_C'),
+('DG1108078', '2026-11-08 10:35:21', '2026-11-08 14:35:00', '2026-11-08 13:32:28', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-08 13:32:28', NULL, 'KH0098', 'NV005', 'CLV1108_S'),
+('DG1108079', '2026-11-08 12:25:34', '2026-11-08 16:25:00', '2026-11-08 14:37:34', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-08 14:37:34', N'Khách hẹn lấy sau giờ tan làm', 'KH0089', 'NV002', 'CLV1108_C'),
+('DG1108080', '2026-11-08 18:04:54', '2026-11-08 22:04:00', '2026-11-08 21:50:15', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-08 21:50:15', NULL, 'KH0038', 'NV003', 'CLV1108_T');
 
-    DECLARE @TaoA DATETIME2(0) = DATEADD(HOUR, 9,  CAST(@NgayD AS DATETIME2(0)));
-    DECLARE @HenA DATETIME2(0) = DATEADD(HOUR, 16, CAST(@NgayD AS DATETIME2(0)));
-    DECLARE @TraA DATETIME2(0) = DATEADD(HOUR, 11, CAST(@NgayD AS DATETIME2(0)));
+INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraDo, TrangThaiDon, TrangThaiThanhToan, PhuongThucThanhToan, ThoiDiemThanhToan, GhiChu, MaKhachHang, MaNhanVien, MaCaLamViec) VALUES
+('DG1108081', '2026-11-08 19:02:59', '2026-11-08 22:02:00', '2026-11-08 21:25:55', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-08 21:25:55', N'Kiểm tra kỹ cổ áo sơ mi trước khi là hơi', 'KH0100', 'NV003', 'CLV1108_T'),
+('DG1108082', '2026-11-08 15:57:05', '2026-11-08 19:57:00', '2026-11-08 17:57:46', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-08 17:57:46', N'Không sấy nhiệt cao với áo len mỏng', 'KH0100', 'NV002', 'CLV1108_C'),
+('DG1109083', '2026-11-09 18:41:23', '2026-11-09 22:41:00', '2026-11-09 20:09:30', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-09 20:09:30', NULL, 'KH0031', 'NV002', 'CLV1109_T'),
+('DG1109084', '2026-11-09 14:50:58', '2026-11-09 18:50:00', '2026-11-09 16:50:21', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-09 16:50:21', N'Phân loại riêng áo màu sẫm', 'KH0027', 'NV003', 'CLV1109_C'),
+('DG1109085', '2026-11-09 14:54:11', '2026-11-09 18:54:00', '2026-11-09 18:04:59', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-09 18:04:59', NULL, 'KH0041', 'NV003', 'CLV1109_C'),
+('DG1109086', '2026-11-09 10:49:17', '2026-11-09 14:49:00', '2026-11-09 13:46:44', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-09 13:46:44', N'Chăn mền dày giặt túi lưới riêng', 'KH0028', 'NV005', 'CLV1109_S'),
+('DG1109087', '2026-11-09 19:17:17', '2026-11-09 22:17:00', '2026-11-09 21:19:55', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-09 21:19:55', NULL, 'KH0026', 'NV002', 'CLV1109_T'),
+('DG1109088', '2026-11-09 10:41:28', '2026-11-09 14:41:00', '2026-11-09 12:28:34', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-09 12:28:34', N'Chăn mền dày giặt túi lưới riêng', 'KH0098', 'NV005', 'CLV1109_S'),
+('DG1109089', '2026-11-09 10:04:08', '2026-11-09 14:04:00', '2026-11-09 14:52:55', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-09 14:52:55', NULL, 'KH0029', 'NV005', 'CLV1109_S'),
+('DG1109090', '2026-11-09 12:44:20', '2026-11-09 16:44:00', '2026-11-09 16:31:24', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-09 16:31:24', NULL, 'KH0034', 'NV003', 'CLV1109_C'),
+('DG1110091', '2026-11-10 12:01:53', '2026-11-10 16:01:00', '2026-11-10 14:01:22', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-10 14:01:22', N'Khách hẹn lấy sau giờ tan làm', 'KH0009', 'NV005', 'CLV1110_C'),
+('DG1110092', '2026-11-10 10:56:38', '2026-11-10 14:56:00', '2026-11-10 13:23:01', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-10 13:23:01', N'Gấp gọn cho vào 2 túi nilon', 'KH0100', 'NV002', 'CLV1110_S'),
+('DG1110093', '2026-11-10 12:06:18', '2026-11-10 16:06:00', '2026-11-10 15:08:45', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-10 15:08:45', N'Gấp gọn cho vào 2 túi nilon', 'KH0062', 'NV005', 'CLV1110_C'),
+('DG1110094', '2026-11-10 18:57:50', '2026-11-10 22:57:00', '2026-11-10 20:53:09', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-10 20:53:09', NULL, 'KH0028', 'NV003', 'CLV1110_T'),
+('DG1110095', '2026-11-10 08:42:46', '2026-11-10 12:42:00', '2026-11-10 10:38:04', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-10 10:38:04', NULL, 'KH0082', 'NV002', 'CLV1110_S'),
+('DG1110096', '2026-11-10 18:02:32', '2026-11-10 22:02:00', '2026-11-10 20:16:47', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-10 20:16:47', NULL, 'KH0029', 'NV003', 'CLV1110_T'),
+('DG1110097', '2026-11-10 17:58:40', '2026-11-10 21:58:00', '2026-11-10 20:13:31', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-10 20:13:31', N'Gấp gọn cho vào 2 túi nilon', 'KH0094', 'NV003', 'CLV1110_T'),
+('DG1111098', '2026-11-11 13:45:23', '2026-11-11 17:45:00', '2026-11-11 17:16:08', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-11 17:16:08', N'Kiểm tra kỹ cổ áo sơ mi trước khi là hơi', 'KH0100', 'NV003', 'CLV1111_C'),
+('DG1111099', '2026-11-11 18:40:34', '2026-11-11 22:40:00', '2026-11-11 20:55:49', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-11 20:55:49', N'Không sấy nhiệt cao với áo len mỏng', 'KH0074', 'NV002', 'CLV1111_T'),
+('DG1111100', '2026-11-11 18:49:43', '2026-11-11 22:49:00', '2026-11-11 20:48:03', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-11 20:48:03', N'Phân loại riêng áo màu sẫm', 'KH0035', 'NV002', 'CLV1111_T'),
+('DG1111101', '2026-11-11 09:13:38', '2026-11-11 13:13:00', '2026-11-11 12:33:57', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-11 12:33:57', NULL, 'KH0076', 'NV005', 'CLV1111_S'),
+('DG1111102', '2026-11-11 14:11:49', '2026-11-11 18:11:00', '2026-11-11 18:34:37', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-11 18:34:37', N'Không sấy nhiệt cao với áo len mỏng', 'KH0021', 'NV003', 'CLV1111_C'),
+('DG1111103', '2026-11-11 07:35:25', '2026-11-11 11:35:00', '2026-11-11 11:41:42', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-11 11:41:42', N'Phân loại riêng áo màu sẫm', 'KH0026', 'NV005', 'CLV1111_S'),
+('DG1111104', '2026-11-11 20:50:29', '2026-11-11 22:50:00', '2026-11-11 21:08:40', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-11 21:08:40', NULL, 'KH0033', 'NV002', 'CLV1111_T'),
+('DG1111105', '2026-11-11 19:48:01', '2026-11-11 22:48:00', '2026-11-11 21:56:07', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-11 21:56:07', NULL, 'KH0095', 'NV002', 'CLV1111_T'),
+('DG1112106', '2026-11-12 13:32:29', '2026-11-12 17:32:00', '2026-11-12 16:03:36', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-12 16:03:36', NULL, 'KH0083', 'NV002', 'CLV1112_C'),
+('DG1112107', '2026-11-12 19:30:38', '2026-11-12 22:30:00', '2026-11-12 21:45:20', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-12 21:45:20', N'Phân loại riêng áo màu sẫm', 'KH0033', 'NV003', 'CLV1112_T'),
+('DG1112108', '2026-11-12 12:42:31', '2026-11-12 16:42:00', '2026-11-12 14:52:00', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-12 14:52:00', NULL, 'KH0021', 'NV002', 'CLV1112_C'),
+('DG1112109', '2026-11-12 07:14:28', '2026-11-12 11:14:00', '2026-11-12 10:51:59', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-12 10:51:59', N'Gấp gọn cho vào 2 túi nilon', 'KH0076', 'NV005', 'CLV1112_S'),
+('DG1112110', '2026-11-12 18:05:00', '2026-11-12 22:05:00', '2026-11-12 21:27:47', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-12 21:27:47', N'Gấp gọn cho vào 2 túi nilon', 'KH0076', 'NV003', 'CLV1112_T'),
+('DG1112111', '2026-11-12 20:09:44', '2026-11-12 22:09:00', '2026-11-12 21:01:23', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-12 21:01:23', N'Khách hẹn lấy sau giờ tan làm', 'KH0038', 'NV003', 'CLV1112_T'),
+('DG1112112', '2026-11-12 19:16:27', '2026-11-12 22:16:00', '2026-11-12 21:33:24', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-12 21:33:24', NULL, 'KH0019', 'NV003', 'CLV1112_T'),
+('DG1113113', '2026-11-13 14:47:12', '2026-11-13 18:47:00', '2026-11-13 16:52:06', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-13 16:52:06', NULL, 'KH0025', 'NV002', 'CLV1113_C'),
+('DG1113114', '2026-11-13 08:05:57', '2026-11-13 12:05:00', '2026-11-13 12:33:47', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-13 12:33:47', N'Chăn mền dày giặt túi lưới riêng', 'KH0076', 'NV005', 'CLV1113_S'),
+('DG1113115', '2026-11-13 14:34:15', '2026-11-13 18:34:00', '2026-11-13 16:51:31', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-13 16:51:31', NULL, 'KH0014', 'NV002', 'CLV1113_C'),
+('DG1113116', '2026-11-13 19:29:13', '2026-11-13 22:29:00', '2026-11-13 21:34:36', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-13 21:34:36', NULL, 'KH0009', 'NV003', 'CLV1113_T'),
+('DG1113117', '2026-11-13 20:35:57', '2026-11-13 22:35:00', '2026-11-13 21:58:48', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-13 21:58:48', NULL, 'KH0069', 'NV003', 'CLV1113_T'),
+('DG1113118', '2026-11-13 14:43:46', '2026-11-13 18:43:00', '2026-11-13 16:15:27', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-13 16:15:27', NULL, 'KH0074', 'NV002', 'CLV1113_C'),
+('DG1113119', '2026-11-13 09:06:06', '2026-11-13 13:06:00', '2026-11-13 11:05:26', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-13 11:05:26', N'Chăn mền dày giặt túi lưới riêng', 'KH0060', 'NV005', 'CLV1113_S'),
+('DG1113120', '2026-11-13 14:14:09', '2026-11-13 18:14:00', '2026-11-13 16:39:23', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-13 16:39:23', NULL, 'KH0050', 'NV002', 'CLV1113_C');
 
-    DECLARE @TaoB DATETIME2(0) = DATEADD(HOUR, 14, CAST(@NgayD AS DATETIME2(0)));
-    DECLARE @HenB DATETIME2(0) = DATEADD(HOUR, 20, CAST(@NgayD AS DATETIME2(0)));
-    DECLARE @TraB DATETIME2(0) = DATEADD(HOUR, 19, CAST(@NgayD AS DATETIME2(0)));
+INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraDo, TrangThaiDon, TrangThaiThanhToan, PhuongThucThanhToan, ThoiDiemThanhToan, GhiChu, MaKhachHang, MaNhanVien, MaCaLamViec) VALUES
+('DG1113121', '2026-11-13 14:45:40', '2026-11-13 18:45:00', '2026-11-13 17:22:53', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-13 17:22:53', NULL, 'KH0038', 'NV002', 'CLV1113_C'),
+('DG1113122', '2026-11-13 08:11:13', '2026-11-13 12:11:00', '2026-11-13 11:17:14', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-13 11:17:14', N'Kiểm tra kỹ cổ áo sơ mi trước khi là hơi', 'KH0027', 'NV005', 'CLV1113_S'),
+('DG1113123', '2026-11-13 15:58:25', '2026-11-13 19:58:00', '2026-11-13 19:19:13', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-13 19:19:13', N'Gấp gọn cho vào 2 túi nilon', 'KH0095', 'NV002', 'CLV1113_C'),
+('DG1114124', '2026-11-14 17:54:51', '2026-11-14 21:54:00', '2026-11-14 19:04:05', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-14 19:04:05', N'Không sấy nhiệt cao với áo len mỏng', 'KH0028', 'NV005', 'CLV1114_T'),
+('DG1114125', '2026-11-14 19:43:41', '2026-11-14 22:43:00', '2026-11-14 21:16:02', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-14 21:16:02', N'Không sấy nhiệt cao với áo len mỏng', 'KH0024', 'NV005', 'CLV1114_T'),
+('DG1114126', '2026-11-14 07:08:32', '2026-11-14 11:08:00', '2026-11-14 10:31:12', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-14 10:31:12', NULL, 'KH0101', 'NV002', 'CLV1114_S'),
+('DG1114127', '2026-11-14 19:48:23', '2026-11-14 22:48:00', '2026-11-14 21:35:16', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-14 21:35:16', N'Chăn mền dày giặt túi lưới riêng', 'KH0100', 'NV005', 'CLV1114_T'),
+('DG1114128', '2026-11-14 15:18:23', '2026-11-14 19:18:00', '2026-11-14 17:03:25', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-14 17:03:25', N'Không sấy nhiệt cao với áo len mỏng', 'KH0094', 'NV003', 'CLV1114_C'),
+('DG1114129', '2026-11-14 18:56:23', '2026-11-14 22:56:00', '2026-11-14 21:44:19', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-14 21:44:19', NULL, 'KH0050', 'NV005', 'CLV1114_T'),
+('DG1114130', '2026-11-14 17:18:29', '2026-11-14 21:18:00', '2026-11-14 20:52:38', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-14 20:52:38', N'Không sấy nhiệt cao với áo len mỏng', 'KH0068', 'NV005', 'CLV1114_T'),
+('DG1114131', '2026-11-14 18:46:23', '2026-11-14 22:46:00', '2026-11-14 21:18:54', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-14 21:18:54', N'Phân loại riêng áo màu sẫm', 'KH0041', 'NV005', 'CLV1114_T'),
+('DG1114132', '2026-11-14 07:08:16', '2026-11-14 11:08:00', '2026-11-14 11:01:11', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-14 11:01:11', NULL, 'KH0028', 'NV002', 'CLV1114_S'),
+('DG1114133', '2026-11-14 13:54:22', '2026-11-14 17:54:00', '2026-11-14 15:40:09', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-14 15:40:09', N'Kiểm tra kỹ cổ áo sơ mi trước khi là hơi', 'KH0064', 'NV003', 'CLV1114_C'),
+('DG1114134', '2026-11-14 17:45:31', '2026-11-14 21:45:00', '2026-11-14 20:47:29', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-14 20:47:29', N'Gấp gọn cho vào 2 túi nilon', 'KH0087', 'NV005', 'CLV1114_T'),
+('DG1114135', '2026-11-14 15:44:33', '2026-11-14 19:44:00', '2026-11-14 19:17:01', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-14 19:17:01', NULL, 'KH0097', 'NV003', 'CLV1114_C'),
+('DG1114136', '2026-11-14 15:52:05', '2026-11-14 19:52:00', '2026-11-14 17:36:33', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-14 17:36:33', NULL, 'KH0013', 'NV003', 'CLV1114_C'),
+('DG1115137', '2026-11-15 18:01:44', '2026-11-15 22:01:00', '2026-11-15 21:08:58', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-15 21:08:58', N'Không sấy nhiệt cao với áo len mỏng', 'KH0041', 'NV002', 'CLV1115_T'),
+('DG1115138', '2026-11-15 07:08:34', '2026-11-15 11:08:00', '2026-11-15 09:17:41', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-15 09:17:41', N'Khách hẹn lấy sau giờ tan làm', 'KH0027', 'NV005', 'CLV1115_S'),
+('DG1115139', '2026-11-15 10:05:38', '2026-11-15 14:05:00', '2026-11-15 13:32:27', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-15 13:32:27', NULL, 'KH0028', 'NV005', 'CLV1115_S'),
+('DG1115140', '2026-11-15 18:54:19', '2026-11-15 22:54:00', '2026-11-15 21:01:48', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-15 21:01:48', N'Chăn mền dày giặt túi lưới riêng', 'KH0028', 'NV002', 'CLV1115_T'),
+('DG1115141', '2026-11-15 07:53:58', '2026-11-15 11:53:00', '2026-11-15 11:05:55', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-15 11:05:55', N'Không sấy nhiệt cao với áo len mỏng', 'KH0044', 'NV005', 'CLV1115_S'),
+('DG1115142', '2026-11-15 19:14:38', '2026-11-15 22:14:00', '2026-11-15 21:11:03', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-15 21:11:03', NULL, 'KH0078', 'NV002', 'CLV1115_T'),
+('DG1115143', '2026-11-15 09:09:49', '2026-11-15 13:09:00', '2026-11-15 11:02:06', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-15 11:02:06', NULL, 'KH0031', 'NV005', 'CLV1115_S'),
+('DG1115144', '2026-11-15 20:17:37', '2026-11-15 22:17:00', '2026-11-15 21:36:06', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-15 21:36:06', N'Gấp gọn cho vào 2 túi nilon', 'KH0013', 'NV002', 'CLV1115_T'),
+('DG1115145', '2026-11-15 14:20:12', '2026-11-15 18:20:00', '2026-11-15 16:52:50', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-15 16:52:50', N'Không sấy nhiệt cao với áo len mỏng', 'KH0031', 'NV003', 'CLV1115_C'),
+('DG1115146', '2026-11-15 07:36:28', '2026-11-15 11:36:00', '2026-11-15 10:44:54', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-15 10:44:54', N'Chăn mền dày giặt túi lưới riêng', 'KH0014', 'NV005', 'CLV1115_S'),
+('DG1115147', '2026-11-15 15:17:50', '2026-11-15 19:17:00', '2026-11-15 17:25:39', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-15 17:25:39', N'Không sấy nhiệt cao với áo len mỏng', 'KH0019', 'NV003', 'CLV1115_C'),
+('DG1115148', '2026-11-15 20:21:40', '2026-11-15 22:21:00', '2026-11-15 21:35:20', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-15 21:35:20', N'Gấp gọn cho vào 2 túi nilon', 'KH0028', 'NV002', 'CLV1115_T'),
+('DG1115149', '2026-11-15 12:32:28', '2026-11-15 16:32:00', '2026-11-15 16:18:18', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-15 16:18:18', N'Phân loại riêng áo màu sẫm', 'KH0103', 'NV003', 'CLV1115_C'),
+('DG1115150', '2026-11-15 15:48:26', '2026-11-15 19:48:00', '2026-11-15 18:05:15', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-15 18:05:15', NULL, 'KH0105', 'NV003', 'CLV1115_C'),
+('DG1115151', '2026-11-15 17:54:24', '2026-11-15 21:54:00', '2026-11-15 19:16:02', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-15 19:16:02', NULL, 'KH0098', 'NV002', 'CLV1115_T'),
+('DG1115152', '2026-11-15 20:11:03', '2026-11-15 22:11:00', '2026-11-15 21:02:24', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-15 21:02:24', N'Gấp gọn cho vào 2 túi nilon', 'KH0080', 'NV002', 'CLV1115_T'),
+('DG1115153', '2026-11-15 14:10:12', '2026-11-15 18:10:00', '2026-11-15 16:54:06', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-15 16:54:06', N'Kiểm tra kỹ cổ áo sơ mi trước khi là hơi', 'KH0097', 'NV003', 'CLV1115_C'),
+('DG1116154', '2026-11-16 19:25:31', '2026-11-16 22:25:00', NULL, N'Chờ trả hàng', N'Chưa thanh toán', NULL, NULL, N'Phân loại riêng áo màu sẫm', 'KH0063', 'NV002', NULL),
+('DG1116155', '2026-11-16 20:54:26', '2026-11-16 22:54:00', '2026-11-16 21:44:26', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-16 21:44:26', N'Khách hẹn lấy sau giờ tan làm', 'KH0051', 'NV002', 'CLV1116_T'),
+('DG1116156', '2026-11-16 20:23:00', '2026-11-16 22:23:00', '2026-11-16 21:46:35', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-16 21:46:35', N'Gấp gọn cho vào 2 túi nilon', 'KH0068', 'NV002', 'CLV1116_T'),
+('DG1116157', '2026-11-16 17:48:09', '2026-11-16 21:48:00', '2026-11-16 21:25:22', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-16 21:25:22', N'Chăn mền dày giặt túi lưới riêng', 'KH0014', 'NV002', 'CLV1116_T'),
+('DG1116158', '2026-11-16 19:22:55', '2026-11-16 22:22:00', '2026-11-16 21:44:03', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-16 21:44:03', N'Khách hẹn lấy sau giờ tan làm', 'KH0036', 'NV002', 'CLV1116_T'),
+('DG1116159', '2026-11-16 19:53:21', '2026-11-16 22:53:00', '2026-11-16 21:51:35', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-16 21:51:35', NULL, 'KH0019', 'NV002', 'CLV1116_T'),
+('DG1116160', '2026-11-16 13:09:01', '2026-11-16 17:09:00', '2026-11-16 15:12:40', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-16 15:12:40', N'Phân loại riêng áo màu sẫm', 'KH0002', 'NV005', 'CLV1116_C');
 
-    -- Đơn A: Thanh toán Tiền mặt (riêng ngày 15 chưa nhận đồ để tạo đơn quá hạn 10 ngày)
-    IF @D = 15
-    BEGIN
-        INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraDo, TrangThaiDon, TrangThaiThanhToan, GhiChu, MaKhachHang, MaNhanVien)
-        VALUES (@MaDonA, @TaoA, @HenA, NULL, N'Chờ trả hàng', N'Chưa thanh toán', N'Khách báo bận chưa qua lấy', @KhA, @NvA);
-    END
-    ELSE
-    BEGIN
-        INSERT INTO dbo.DONGIATSAY (
-            MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraDo, TrangThaiDon,
-            TrangThaiThanhToan, PhuongThucThanhToan, ThoiDiemThanhToan, MaKhachHang, MaNhanVien, MaCaLamViec
-        )
-        VALUES (
-            @MaDonA, @TaoA, @HenA, @TraA, N'Đã trả hàng',
-            N'Đã thanh toán', N'Tiền mặt', @TraA, @KhA, @NvA, @CaA
-        );
-    END;
+INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraDo, TrangThaiDon, TrangThaiThanhToan, PhuongThucThanhToan, ThoiDiemThanhToan, GhiChu, MaKhachHang, MaNhanVien, MaCaLamViec) VALUES
+('DG1116161', '2026-11-16 10:52:54', '2026-11-16 14:52:00', '2026-11-16 12:11:21', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-16 12:11:21', N'Không sấy nhiệt cao với áo len mỏng', 'KH0064', 'NV003', 'CLV1116_S'),
+('DG1117162', '2026-11-17 10:53:14', '2026-11-17 14:53:00', '2026-11-17 12:03:17', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-17 12:03:17', N'Không sấy nhiệt cao với áo len mỏng', 'KH0065', 'NV002', 'CLV1117_S'),
+('DG1117163', '2026-11-17 19:04:38', '2026-11-17 22:04:00', '2026-11-17 21:29:48', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-17 21:29:48', N'Khách hẹn lấy sau giờ tan làm', 'KH0021', 'NV005', 'CLV1117_T'),
+('DG1117164', '2026-11-17 07:43:52', '2026-11-17 11:43:00', '2026-11-17 09:28:57', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-17 09:28:57', N'Chăn mền dày giặt túi lưới riêng', 'KH0029', 'NV002', 'CLV1117_S'),
+('DG1117165', '2026-11-17 19:36:08', '2026-11-17 22:36:00', '2026-11-17 21:58:14', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-17 21:58:14', NULL, 'KH0030', 'NV005', 'CLV1117_T'),
+('DG1117166', '2026-11-17 14:04:09', '2026-11-17 18:04:00', '2026-11-17 16:24:50', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-17 16:24:50', NULL, 'KH0029', 'NV003', 'CLV1117_C'),
+('DG1117167', '2026-11-17 18:26:11', '2026-11-17 22:26:00', '2026-11-17 21:58:20', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-17 21:58:20', N'Chăn mền dày giặt túi lưới riêng', 'KH0029', 'NV005', 'CLV1117_T'),
+('DG1118168', '2026-11-18 19:24:35', '2026-11-18 22:24:00', '2026-11-18 21:44:30', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-18 21:44:30', N'Khách hẹn lấy sau giờ tan làm', 'KH0008', 'NV005', 'CLV1118_T'),
+('DG1118169', '2026-11-18 19:22:29', '2026-11-18 22:22:00', '2026-11-18 21:25:02', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-18 21:25:02', N'Phân loại riêng áo màu sẫm', 'KH0001', 'NV005', 'CLV1118_T'),
+('DG1118170', '2026-11-18 14:28:11', '2026-11-18 18:28:00', '2026-11-18 18:54:38', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-18 18:54:38', N'Kiểm tra kỹ cổ áo sơ mi trước khi là hơi', 'KH0038', 'NV003', 'CLV1118_C'),
+('DG1118171', '2026-11-18 07:41:53', '2026-11-18 11:41:00', '2026-11-18 11:42:19', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-18 11:42:19', N'Không sấy nhiệt cao với áo len mỏng', 'KH0011', 'NV002', 'CLV1118_S'),
+('DG1118172', '2026-11-18 12:29:28', '2026-11-18 16:29:00', '2026-11-18 16:27:18', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-18 16:27:18', NULL, 'KH0015', 'NV003', 'CLV1118_C'),
+('DG1119173', '2026-11-19 18:00:27', '2026-11-19 22:00:00', '2026-11-19 20:45:16', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-19 20:45:16', N'Phân loại riêng áo màu sẫm', 'KH0038', 'NV005', 'CLV1119_T'),
+('DG1119174', '2026-11-19 09:28:23', '2026-11-19 13:28:00', '2026-11-19 12:11:08', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-19 12:11:08', NULL, 'KH0081', 'NV003', 'CLV1119_S'),
+('DG1119175', '2026-11-19 14:27:13', '2026-11-19 18:27:00', '2026-11-19 16:36:32', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-19 16:36:32', N'Không sấy nhiệt cao với áo len mỏng', 'KH0015', 'NV002', 'CLV1119_C'),
+('DG1119176', '2026-11-19 13:46:17', '2026-11-19 17:46:00', '2026-11-19 16:07:39', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-19 16:07:39', NULL, 'KH0105', 'NV002', 'CLV1119_C'),
+('DG1119177', '2026-11-19 18:42:17', '2026-11-19 22:42:00', '2026-11-19 21:08:32', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-19 21:08:32', NULL, 'KH0055', 'NV005', 'CLV1119_T'),
+('DG1119178', '2026-11-19 08:38:53', '2026-11-19 12:38:00', '2026-11-19 10:15:14', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-19 10:15:14', NULL, 'KH0063', 'NV003', 'CLV1119_S'),
+('DG1119179', '2026-11-19 15:11:46', '2026-11-19 19:11:00', '2026-11-19 17:33:57', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-19 17:33:57', NULL, 'KH0012', 'NV002', 'CLV1119_C'),
+('DG1119180', '2026-11-19 18:42:43', '2026-11-19 22:42:00', '2026-11-19 21:38:14', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-19 21:38:14', NULL, 'KH0066', 'NV005', 'CLV1119_T'),
+('DG1120181', '2026-11-20 20:52:31', '2026-11-20 22:52:00', '2026-11-20 21:52:02', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-20 21:52:02', NULL, 'KH0015', 'NV003', 'CLV1120_T'),
+('DG1120182', '2026-11-20 18:22:11', '2026-11-20 22:22:00', '2026-11-20 21:14:24', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-20 21:14:24', N'Khách hẹn lấy sau giờ tan làm', 'KH0014', 'NV003', 'CLV1120_T'),
+('DG1120183', '2026-11-20 15:01:30', '2026-11-20 19:01:00', '2026-11-20 17:18:11', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-20 17:18:11', N'Kiểm tra kỹ cổ áo sơ mi trước khi là hơi', 'KH0084', 'NV005', 'CLV1120_C'),
+('DG1120184', '2026-11-20 20:45:30', '2026-11-20 22:45:00', '2026-11-20 21:26:19', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-20 21:26:19', N'Chăn mền dày giặt túi lưới riêng', 'KH0086', 'NV003', 'CLV1120_T'),
+('DG1120185', '2026-11-20 17:19:06', '2026-11-20 21:19:00', '2026-11-20 19:41:24', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-20 19:41:24', NULL, 'KH0087', 'NV003', 'CLV1120_T'),
+('DG1120186', '2026-11-20 17:56:05', '2026-11-20 21:56:00', '2026-11-20 21:17:03', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-20 21:17:03', NULL, 'KH0098', 'NV003', 'CLV1120_T'),
+('DG1120187', '2026-11-20 13:28:32', '2026-11-20 17:28:00', '2026-11-20 16:53:40', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-20 16:53:40', NULL, 'KH0100', 'NV005', 'CLV1120_C'),
+('DG1120188', '2026-11-20 10:25:13', '2026-11-20 14:25:00', '2026-11-20 14:30:49', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-20 14:30:49', N'Khách hẹn lấy sau giờ tan làm', 'KH0101', 'NV002', 'CLV1120_S'),
+('DG1120189', '2026-11-20 15:16:24', '2026-11-20 19:16:00', '2026-11-20 17:07:26', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-20 17:07:26', NULL, 'KH0057', 'NV005', 'CLV1120_C'),
+('DG1120190', '2026-11-20 15:06:53', '2026-11-20 19:06:00', '2026-11-20 17:38:35', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-20 17:38:35', N'Không sấy nhiệt cao với áo len mỏng', 'KH0104', 'NV005', 'CLV1120_C'),
+('DG1120191', '2026-11-20 20:20:00', '2026-11-20 22:20:00', '2026-11-20 21:02:09', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-20 21:02:09', N'Chăn mền dày giặt túi lưới riêng', 'KH0067', 'NV003', 'CLV1120_T'),
+('DG1121192', '2026-11-21 09:22:31', '2026-11-21 13:22:00', '2026-11-21 12:09:51', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-21 12:09:51', NULL, 'KH0057', 'NV002', 'CLV1121_S'),
+('DG1121193', '2026-11-21 19:47:59', '2026-11-21 22:47:00', '2026-11-21 21:06:50', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-21 21:06:50', NULL, 'KH0094', 'NV005', 'CLV1121_T'),
+('DG1121194', '2026-11-21 20:54:33', '2026-11-21 22:54:00', '2026-11-21 21:27:34', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-21 21:27:34', N'Chăn mền dày giặt túi lưới riêng', 'KH0082', 'NV005', 'CLV1121_T'),
+('DG1121195', '2026-11-21 18:10:17', '2026-11-21 22:10:00', '2026-11-21 21:47:40', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-21 21:47:40', NULL, 'KH0103', 'NV005', 'CLV1121_T'),
+('DG1121196', '2026-11-21 18:20:44', '2026-11-21 22:20:00', '2026-11-21 21:19:20', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-21 21:19:20', N'Khách hẹn lấy sau giờ tan làm', 'KH0105', 'NV005', 'CLV1121_T'),
+('DG1121197', '2026-11-21 17:51:16', '2026-11-21 21:51:00', '2026-11-21 21:56:00', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-21 21:56:00', N'Khách hẹn lấy sau giờ tan làm', 'KH0068', 'NV005', 'CLV1121_T'),
+('DG1121198', '2026-11-21 07:07:26', '2026-11-21 11:07:00', '2026-11-21 11:11:11', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-21 11:11:11', N'Khách hẹn lấy sau giờ tan làm', 'KH0033', 'NV002', 'CLV1121_S'),
+('DG1121199', '2026-11-21 07:47:31', '2026-11-21 11:47:00', '2026-11-21 10:37:23', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-21 10:37:23', N'Phân loại riêng áo màu sẫm', 'KH0031', 'NV002', 'CLV1121_S'),
+('DG1121200', '2026-11-21 20:03:51', '2026-11-21 22:03:00', '2026-11-21 21:43:27', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-21 21:43:27', N'Không sấy nhiệt cao với áo len mỏng', 'KH0019', 'NV005', 'CLV1121_T');
 
-    -- Chi tiết Đơn A: luân phiên dịch vụ Áo quần + Là hơi
-    IF @D % 3 = 0
-    BEGIN
-        INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALUES
-        (@MaDonA, 'DV_AQ_GS',   3.5 + (@D % 3), 17000),
-        (@MaDonA, 'DV_LH_SOMI', 2,              15000);
-    END
-    ELSE IF @D % 3 = 1
-    BEGIN
-        INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALUES
-        (@MaDonA, 'DV_AQ_GIAT', 2.0, 7000); -- Áp giá sàn 25.000đ
-    END
-    ELSE
-    BEGIN
-        INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALUES
-        (@MaDonA, 'DV_AQ_NHANH', 3.0, 25000),
-        (@MaDonA, 'DV_LH_VEST',  1,   30000);
-    END;
+INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraDo, TrangThaiDon, TrangThaiThanhToan, PhuongThucThanhToan, ThoiDiemThanhToan, GhiChu, MaKhachHang, MaNhanVien, MaCaLamViec) VALUES
+('DG1121201', '2026-11-21 10:50:15', '2026-11-21 14:50:00', '2026-11-21 13:46:06', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-21 13:46:06', NULL, 'KH0055', 'NV002', 'CLV1121_S'),
+('DG1121202', '2026-11-21 17:24:41', '2026-11-21 21:24:00', '2026-11-21 20:49:04', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-21 20:49:04', NULL, 'KH0002', 'NV005', 'CLV1121_T'),
+('DG1121203', '2026-11-21 08:33:42', '2026-11-21 12:33:00', '2026-11-21 10:24:09', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-21 10:24:09', N'Chăn mền dày giặt túi lưới riêng', 'KH0103', 'NV002', 'CLV1121_S'),
+('DG1122204', '2026-11-22 10:35:02', '2026-11-22 14:35:00', '2026-11-22 14:17:45', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-22 14:17:45', NULL, 'KH0064', 'NV002', 'CLV1122_S'),
+('DG1122205', '2026-11-22 18:25:34', '2026-11-22 22:25:00', '2026-11-22 21:51:35', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-22 21:51:35', NULL, 'KH0028', 'NV003', 'CLV1122_T'),
+('DG1122206', '2026-11-22 19:28:42', '2026-11-22 22:28:00', '2026-11-22 21:33:14', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-22 21:33:14', NULL, 'KH0002', 'NV003', 'CLV1122_T'),
+('DG1122207', '2026-11-22 09:17:41', '2026-11-22 13:17:00', '2026-11-22 12:57:14', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-22 12:57:14', NULL, 'KH0029', 'NV002', 'CLV1122_S'),
+('DG1122208', '2026-11-22 15:33:35', '2026-11-22 19:33:00', '2026-11-22 18:35:31', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-22 18:35:31', N'Gấp gọn cho vào 2 túi nilon', 'KH0001', 'NV005', 'CLV1122_C'),
+('DG1122209', '2026-11-22 17:03:28', '2026-11-22 21:03:00', '2026-11-22 21:26:12', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-22 21:26:12', N'Gấp gọn cho vào 2 túi nilon', 'KH0013', 'NV003', 'CLV1122_T'),
+('DG1122210', '2026-11-22 20:36:18', '2026-11-22 22:36:00', '2026-11-22 21:38:16', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-22 21:38:16', NULL, 'KH0002', 'NV003', 'CLV1122_T'),
+('DG1122211', '2026-11-22 19:28:22', '2026-11-22 22:28:00', '2026-11-22 21:15:58', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-22 21:15:58', NULL, 'KH0031', 'NV003', 'CLV1122_T'),
+('DG1122212', '2026-11-22 12:48:15', '2026-11-22 16:48:00', '2026-11-22 15:48:57', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-22 15:48:57', NULL, 'KH0079', 'NV005', 'CLV1122_C'),
+('DG1122213', '2026-11-22 12:05:50', '2026-11-22 16:05:00', '2026-11-22 16:01:23', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-22 16:01:23', NULL, 'KH0080', 'NV005', 'CLV1122_C'),
+('DG1122214', '2026-11-22 15:58:27', '2026-11-22 19:58:00', '2026-11-22 19:23:10', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-22 19:23:10', N'Không sấy nhiệt cao với áo len mỏng', 'KH0019', 'NV005', 'CLV1122_C'),
+('DG1122215', '2026-11-22 09:16:15', '2026-11-22 13:16:00', '2026-11-22 13:15:57', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-22 13:15:57', N'Phân loại riêng áo màu sẫm', 'KH0070', 'NV002', 'CLV1122_S'),
+('DG1122216', '2026-11-22 09:39:11', '2026-11-22 13:39:00', '2026-11-22 11:53:56', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-22 11:53:56', NULL, 'KH0064', 'NV002', 'CLV1122_S'),
+('DG1122217', '2026-11-22 09:48:03', '2026-11-22 13:48:00', '2026-11-22 11:12:51', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-22 11:12:51', NULL, 'KH0085', 'NV002', 'CLV1122_S'),
+('DG1122218', '2026-11-22 17:58:24', '2026-11-22 21:58:00', '2026-11-22 20:31:25', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-22 20:31:25', NULL, 'KH0034', 'NV003', 'CLV1122_T'),
+('DG1122219', '2026-11-22 19:25:01', '2026-11-22 22:25:00', '2026-11-22 21:57:07', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-22 21:57:07', NULL, 'KH0055', 'NV003', 'CLV1122_T'),
+('DG1122220', '2026-11-22 19:42:22', '2026-11-22 22:42:00', '2026-11-22 21:27:19', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-22 21:27:19', NULL, 'KH0085', 'NV003', 'CLV1122_T'),
+('DG1123221', '2026-11-23 18:39:04', '2026-11-23 22:39:00', '2026-11-23 21:14:04', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-23 21:14:04', NULL, 'KH0019', 'NV005', 'CLV1123_T'),
+('DG1123222', '2026-11-23 08:23:45', '2026-11-23 12:23:00', '2026-11-23 12:20:17', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-23 12:20:17', NULL, 'KH0009', 'NV002', 'CLV1123_S'),
+('DG1123223', '2026-11-23 19:05:05', '2026-11-23 22:05:00', '2026-11-23 21:59:56', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-23 21:59:56', N'Chăn mền dày giặt túi lưới riêng', 'KH0013', 'NV005', 'CLV1123_T'),
+('DG1123224', '2026-11-23 19:47:19', '2026-11-23 22:47:00', '2026-11-23 21:36:58', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-23 21:36:58', N'Gấp gọn cho vào 2 túi nilon', 'KH0074', 'NV005', 'CLV1123_T'),
+('DG1123225', '2026-11-23 19:06:54', '2026-11-23 22:06:00', '2026-11-23 21:59:16', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-23 21:59:16', N'Không sấy nhiệt cao với áo len mỏng', 'KH0002', 'NV005', 'CLV1123_T'),
+('DG1123226', '2026-11-23 18:22:30', '2026-11-23 22:22:00', '2026-11-23 20:12:27', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-23 20:12:27', NULL, 'KH0014', 'NV005', 'CLV1123_T'),
+('DG1123227', '2026-11-23 12:07:25', '2026-11-23 16:07:00', '2026-11-23 16:53:34', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-23 16:53:34', N'Chăn mền dày giặt túi lưới riêng', 'KH0083', 'NV003', 'CLV1123_C'),
+('DG1123228', '2026-11-23 17:03:32', '2026-11-23 21:03:00', '2026-11-23 20:16:49', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-23 20:16:49', N'Khách hẹn lấy sau giờ tan làm', 'KH0080', 'NV005', 'CLV1123_T'),
+('DG1124229', '2026-11-24 10:09:15', '2026-11-24 14:09:00', '2026-11-24 14:07:52', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-24 14:07:52', N'Không sấy nhiệt cao với áo len mỏng', 'KH0029', 'NV003', 'CLV1124_S'),
+('DG1124230', '2026-11-24 20:51:07', '2026-11-24 22:51:00', '2026-11-24 21:07:11', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-24 21:07:11', N'Kiểm tra kỹ cổ áo sơ mi trước khi là hơi', 'KH0028', 'NV002', 'CLV1124_T'),
+('DG1124231', '2026-11-24 17:27:43', '2026-11-24 21:27:00', '2026-11-24 19:51:49', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-24 19:51:49', N'Phân loại riêng áo màu sẫm', 'KH0074', 'NV002', 'CLV1124_T'),
+('DG1124232', '2026-11-24 19:49:41', '2026-11-24 22:49:00', '2026-11-24 21:43:24', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-24 21:43:24', N'Kiểm tra kỹ cổ áo sơ mi trước khi là hơi', 'KH0050', 'NV002', 'CLV1124_T'),
+('DG1124233', '2026-11-24 13:11:03', '2026-11-24 17:11:00', '2026-11-24 15:16:25', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-24 15:16:25', NULL, 'KH0033', 'NV005', 'CLV1124_C'),
+('DG1124234', '2026-11-24 12:32:05', '2026-11-24 16:32:00', '2026-11-24 15:07:53', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-24 15:07:53', N'Không sấy nhiệt cao với áo len mỏng', 'KH0016', 'NV005', 'CLV1124_C'),
+('DG1124235', '2026-11-24 09:58:51', '2026-11-24 13:58:00', '2026-11-24 11:41:50', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-24 11:41:50', NULL, 'KH0067', 'NV003', 'CLV1124_S'),
+('DG1125236', '2026-11-25 20:17:56', '2026-11-25 22:17:00', '2026-11-25 21:40:45', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-25 21:40:45', N'Khách hẹn lấy sau giờ tan làm', 'KH0002', 'NV002', 'CLV1125_T'),
+('DG1125237', '2026-11-25 14:09:15', '2026-11-25 18:09:00', '2026-11-25 18:58:09', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-25 18:58:09', N'Không sấy nhiệt cao với áo len mỏng', 'KH0013', 'NV003', 'CLV1125_C'),
+('DG1125238', '2026-11-25 15:01:18', '2026-11-25 19:01:00', '2026-11-25 18:59:53', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-25 18:59:53', NULL, 'KH0081', 'NV003', 'CLV1125_C'),
+('DG1125239', '2026-11-25 13:50:19', '2026-11-25 17:50:00', '2026-11-25 17:57:43', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-25 17:57:43', N'Chăn mền dày giặt túi lưới riêng', 'KH0100', 'NV003', 'CLV1125_C'),
+('DG1126240', '2026-11-26 08:40:36', '2026-11-26 12:40:00', '2026-11-26 10:33:48', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-26 10:33:48', N'Kiểm tra kỹ cổ áo sơ mi trước khi là hơi', 'KH0055', 'NV003', 'CLV1126_S');
 
-    -- Đơn B: Thanh toán Chuyển khoản hoặc Tiền mặt Ca tối (riêng ngày 30 có 1 đơn Chờ trả hàng chưa thanh toán)
-    IF @D = 30
-    BEGIN
-        INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraDo, TrangThaiDon, TrangThaiThanhToan, GhiChu, MaKhachHang, MaNhanVien)
-        VALUES (@MaDonB, @TaoB, @HenB, NULL, N'Chờ trả hàng', N'Chưa thanh toán', N'Chăn ga dày hẹn giao tối 30/11', @KhB, @NvB);
-    END
-    ELSE
-    BEGIN
-        DECLARE @PtttB NVARCHAR(30) = CASE WHEN @D % 2 = 0 THEN N'Chuyển khoản' ELSE N'Tiền mặt' END;
-        INSERT INTO dbo.DONGIATSAY (
-            MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraDo, TrangThaiDon,
-            TrangThaiThanhToan, PhuongThucThanhToan, ThoiDiemThanhToan, MaKhachHang, MaNhanVien, MaCaLamViec
-        )
-        VALUES (
-            @MaDonB, @TaoB, @HenB, @TraB, N'Đã trả hàng',
-            N'Đã thanh toán', @PtttB, @TraB, @KhB, @NvB, @CaB
-        );
-    END;
+INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraDo, TrangThaiDon, TrangThaiThanhToan, PhuongThucThanhToan, ThoiDiemThanhToan, GhiChu, MaKhachHang, MaNhanVien, MaCaLamViec) VALUES
+('DG1126241', '2026-11-26 10:32:27', '2026-11-26 14:32:00', '2026-11-26 14:45:26', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-26 14:45:26', N'Phân loại riêng áo màu sẫm', 'KH0097', 'NV003', 'CLV1126_S'),
+('DG1126242', '2026-11-26 20:05:23', '2026-11-26 22:05:00', '2026-11-26 21:38:21', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-26 21:38:21', N'Chăn mền dày giặt túi lưới riêng', 'KH0105', 'NV005', 'CLV1126_T'),
+('DG1126243', '2026-11-26 13:42:29', '2026-11-26 17:42:00', '2026-11-26 16:40:56', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-26 16:40:56', N'Khách hẹn lấy sau giờ tan làm', 'KH0100', 'NV002', 'CLV1126_C'),
+('DG1126244', '2026-11-26 09:29:18', '2026-11-26 13:29:00', '2026-11-26 11:35:59', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-26 11:35:59', N'Khách hẹn lấy sau giờ tan làm', 'KH0056', 'NV003', 'CLV1126_S'),
+('DG1126245', '2026-11-26 13:26:52', '2026-11-26 17:26:00', '2026-11-26 15:31:31', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-26 15:31:31', N'Khách hẹn lấy sau giờ tan làm', 'KH0009', 'NV002', 'CLV1126_C'),
+('DG1126246', '2026-11-26 20:56:16', '2026-11-26 22:56:00', '2026-11-26 21:06:07', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-26 21:06:07', N'Chăn mền dày giặt túi lưới riêng', 'KH0017', 'NV005', 'CLV1126_T'),
+('DG1126247', '2026-11-26 10:15:22', '2026-11-26 14:15:00', '2026-11-26 12:29:32', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-26 12:29:32', NULL, 'KH0020', 'NV003', 'CLV1126_S'),
+('DG1126248', '2026-11-26 19:43:23', '2026-11-26 22:43:00', '2026-11-26 21:47:27', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-26 21:47:27', N'Khách hẹn lấy sau giờ tan làm', 'KH0013', 'NV005', 'CLV1126_T'),
+('DG1127249', '2026-11-27 15:31:56', '2026-11-27 19:31:00', '2026-11-27 18:52:18', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-27 18:52:18', NULL, 'KH0093', 'NV005', 'CLV1127_C'),
+('DG1127250', '2026-11-27 20:34:13', '2026-11-27 22:34:00', '2026-11-27 21:26:50', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-27 21:26:50', N'Gấp gọn cho vào 2 túi nilon', 'KH0007', 'NV003', 'CLV1127_T'),
+('DG1127251', '2026-11-27 14:37:24', '2026-11-27 18:37:00', '2026-11-27 17:45:19', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-27 17:45:19', N'Kiểm tra kỹ cổ áo sơ mi trước khi là hơi', 'KH0021', 'NV005', 'CLV1127_C'),
+('DG1127252', '2026-11-27 18:08:55', '2026-11-27 22:08:00', '2026-11-27 21:29:32', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-27 21:29:32', N'Chăn mền dày giặt túi lưới riêng', 'KH0083', 'NV003', 'CLV1127_T'),
+('DG1127253', '2026-11-27 19:42:30', '2026-11-27 22:42:00', '2026-11-27 21:20:42', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-27 21:20:42', N'Chăn mền dày giặt túi lưới riêng', 'KH0044', 'NV003', 'CLV1127_T'),
+('DG1127254', '2026-11-27 15:45:09', '2026-11-27 19:45:00', '2026-11-27 18:03:55', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-27 18:03:55', N'Không sấy nhiệt cao với áo len mỏng', 'KH0001', 'NV005', 'CLV1127_C'),
+('DG1127255', '2026-11-27 14:28:02', '2026-11-27 18:28:00', '2026-11-27 17:36:42', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-27 17:36:42', N'Phân loại riêng áo màu sẫm', 'KH0080', 'NV005', 'CLV1127_C'),
+('DG1127256', '2026-11-27 12:42:51', '2026-11-27 16:42:00', '2026-11-27 16:40:33', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-27 16:40:33', N'Không sấy nhiệt cao với áo len mỏng', 'KH0019', 'NV005', 'CLV1127_C'),
+('DG1127257', '2026-11-27 14:05:47', '2026-11-27 18:05:00', '2026-11-27 16:03:32', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-27 16:03:32', N'Phân loại riêng áo màu sẫm', 'KH0031', 'NV005', 'CLV1127_C'),
+('DG1127258', '2026-11-27 12:11:49', '2026-11-27 16:11:00', '2026-11-27 14:31:17', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-27 14:31:17', NULL, 'KH0002', 'NV005', 'CLV1127_C'),
+('DG1127259', '2026-11-27 15:19:21', '2026-11-27 19:19:00', '2026-11-27 17:46:59', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-27 17:46:59', NULL, 'KH0018', 'NV005', 'CLV1127_C'),
+('DG1128260', '2026-11-28 09:58:08', '2026-11-28 13:58:00', '2026-11-28 11:06:12', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-28 11:06:12', NULL, 'KH0055', 'NV003', 'CLV1128_S'),
+('DG1128261', '2026-11-28 08:04:36', '2026-11-28 12:04:00', '2026-11-28 10:50:43', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-28 10:50:43', N'Chăn mền dày giặt túi lưới riêng', 'KH0009', 'NV003', 'CLV1128_S'),
+('DG1128262', '2026-11-28 07:05:26', '2026-11-28 11:05:00', '2026-11-28 10:07:40', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-28 10:07:40', NULL, 'KH0046', 'NV003', 'CLV1128_S'),
+('DG1128263', '2026-11-28 20:54:26', '2026-11-28 22:54:00', '2026-11-28 21:11:54', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-28 21:11:54', NULL, 'KH0020', 'NV005', 'CLV1128_T'),
+('DG1128264', '2026-11-28 12:50:18', '2026-11-28 16:50:00', '2026-11-28 14:10:19', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-28 14:10:19', NULL, 'KH0071', 'NV002', 'CLV1128_C'),
+('DG1128265', '2026-11-28 18:40:22', '2026-11-28 22:40:00', '2026-11-28 21:21:52', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-28 21:21:52', NULL, 'KH0100', 'NV005', 'CLV1128_T'),
+('DG1128266', '2026-11-28 07:43:18', '2026-11-28 11:43:00', '2026-11-28 09:45:53', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-28 09:45:53', NULL, 'KH0065', 'NV003', 'CLV1128_S'),
+('DG1128267', '2026-11-28 18:19:25', '2026-11-28 22:19:00', '2026-11-28 20:21:51', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-28 20:21:51', NULL, 'KH0038', 'NV005', 'CLV1128_T'),
+('DG1128268', '2026-11-28 20:11:57', '2026-11-28 22:11:00', '2026-11-28 21:33:13', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-28 21:33:13', NULL, 'KH0044', 'NV005', 'CLV1128_T'),
+('DG1128269', '2026-11-28 12:48:11', '2026-11-28 16:48:00', '2026-11-28 14:16:45', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-28 14:16:45', N'Khách hẹn lấy sau giờ tan làm', 'KH0023', 'NV002', 'CLV1128_C'),
+('DG1128270', '2026-11-28 20:11:09', '2026-11-28 22:11:00', '2026-11-28 21:45:10', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-28 21:45:10', N'Gấp gọn cho vào 2 túi nilon', 'KH0064', 'NV005', 'CLV1128_T'),
+('DG1128271', '2026-11-28 15:27:05', '2026-11-28 19:27:00', '2026-11-28 19:48:40', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-28 19:48:40', NULL, 'KH0017', 'NV002', 'CLV1128_C'),
+('DG1128272', '2026-11-28 17:50:47', '2026-11-28 21:50:00', '2026-11-28 20:46:33', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-28 20:46:33', N'Không sấy nhiệt cao với áo len mỏng', 'KH0013', 'NV005', 'CLV1128_T'),
+('DG1128273', '2026-11-28 08:58:10', '2026-11-28 12:58:00', '2026-11-28 10:18:57', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-28 10:18:57', N'Gấp gọn cho vào 2 túi nilon', 'KH0011', 'NV003', 'CLV1128_S'),
+('DG1128274', '2026-11-28 17:26:10', '2026-11-28 21:26:00', '2026-11-28 21:47:01', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-28 21:47:01', N'Phân loại riêng áo màu sẫm', 'KH0098', 'NV005', 'CLV1128_T'),
+('DG1129275', '2026-11-29 12:15:14', '2026-11-29 16:15:00', '2026-11-29 16:06:14', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-29 16:06:14', NULL, 'KH0090', 'NV002', 'CLV1129_C'),
+('DG1129276', '2026-11-29 15:58:18', '2026-11-29 19:58:00', '2026-11-29 18:09:34', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-29 18:09:34', N'Kiểm tra kỹ cổ áo sơ mi trước khi là hơi', 'KH0078', 'NV002', 'CLV1129_C'),
+('DG1129277', '2026-11-29 17:31:45', '2026-11-29 21:31:00', '2026-11-29 19:09:30', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-29 19:09:30', NULL, 'KH0055', 'NV003', 'CLV1129_T'),
+('DG1129278', '2026-11-29 08:10:39', '2026-11-29 12:10:00', '2026-11-29 10:45:39', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-29 10:45:39', NULL, 'KH0076', 'NV005', 'CLV1129_S'),
+('DG1129279', '2026-11-29 19:46:51', '2026-11-29 22:46:00', '2026-11-29 21:37:53', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-29 21:37:53', NULL, 'KH0022', 'NV003', 'CLV1129_T'),
+('DG1129280', '2026-11-29 18:19:12', '2026-11-29 22:19:00', '2026-11-29 20:15:44', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-29 20:15:44', N'Phân loại riêng áo màu sẫm', 'KH0080', 'NV003', 'CLV1129_T');
 
-    -- Chi tiết Đơn B: Chăn ga hoặc Là hơi đồ công sở
-    IF @D % 2 = 0
-    BEGIN
-        INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALUES
-        (@MaDonB, 'DV_CG_GS_DAY', 4.0 + (@D % 2), 25000);
-    END
-    ELSE
-    BEGIN
-        INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALUES
-        (@MaDonB, 'DV_CG_GS_MONG', 3.5, 20000),
-        (@MaDonB, 'DV_LH_QUAN',    2,   25000);
-    END;
+INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraDo, TrangThaiDon, TrangThaiThanhToan, PhuongThucThanhToan, ThoiDiemThanhToan, GhiChu, MaKhachHang, MaNhanVien, MaCaLamViec) VALUES
+('DG1129281', '2026-11-29 19:39:53', '2026-11-29 22:39:00', '2026-11-29 21:48:17', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-29 21:48:17', NULL, 'KH0055', 'NV003', 'CLV1129_T'),
+('DG1129282', '2026-11-29 17:10:01', '2026-11-29 21:10:00', '2026-11-29 21:26:26', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-29 21:26:26', N'Phân loại riêng áo màu sẫm', 'KH0047', 'NV003', 'CLV1129_T'),
+('DG1129283', '2026-11-29 19:14:49', '2026-11-29 22:14:00', '2026-11-29 21:09:33', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-29 21:09:33', N'Không sấy nhiệt cao với áo len mỏng', 'KH0104', 'NV003', 'CLV1129_T'),
+('DG1129284', '2026-11-29 07:39:51', '2026-11-29 11:39:00', '2026-11-29 11:50:58', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-29 11:50:58', N'Không sấy nhiệt cao với áo len mỏng', 'KH0062', 'NV005', 'CLV1129_S'),
+('DG1129285', '2026-11-29 10:08:32', '2026-11-29 14:08:00', '2026-11-29 14:51:58', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-29 14:51:58', NULL, 'KH0100', 'NV005', 'CLV1129_S'),
+('DG1129286', '2026-11-29 13:02:14', '2026-11-29 17:02:00', '2026-11-29 17:02:00', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-29 17:02:00', NULL, 'KH0074', 'NV002', 'CLV1129_C'),
+('DG1129287', '2026-11-29 17:37:03', '2026-11-29 21:37:00', '2026-11-29 21:33:48', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-29 21:33:48', N'Không sấy nhiệt cao với áo len mỏng', 'KH0062', 'NV003', 'CLV1129_T'),
+('DG1129288', '2026-11-29 18:29:19', '2026-11-29 22:29:00', '2026-11-29 21:39:23', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-29 21:39:23', N'Khách hẹn lấy sau giờ tan làm', 'KH0105', 'NV003', 'CLV1129_T'),
+('DG1130289', '2026-11-30 18:32:53', '2026-11-30 22:32:00', '2026-11-30 21:16:24', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-30 21:16:24', N'Không sấy nhiệt cao với áo len mỏng', 'KH0081', 'NV005', 'CLV1130_T'),
+('DG1130290', '2026-11-30 13:28:44', '2026-11-30 17:28:00', '2026-11-30 17:42:47', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-30 17:42:47', N'Kiểm tra kỹ cổ áo sơ mi trước khi là hơi', 'KH0074', 'NV002', 'CLV1130_C'),
+('DG1130291', '2026-11-30 19:56:34', '2026-11-30 22:56:00', '2026-11-30 21:17:41', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-30 21:17:41', N'Chăn mền dày giặt túi lưới riêng', 'KH0028', 'NV005', 'CLV1130_T'),
+('DG1130292', '2026-11-30 18:38:19', '2026-11-30 22:38:00', '2026-11-30 20:44:16', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-30 20:44:16', NULL, 'KH0103', 'NV005', 'CLV1130_T'),
+('DG1130293', '2026-11-30 19:28:58', '2026-11-30 22:28:00', '2026-11-30 21:58:30', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-30 21:58:30', NULL, 'KH0085', 'NV005', 'CLV1130_T'),
+('DG1130294', '2026-11-30 12:19:39', '2026-11-30 16:19:00', '2026-11-30 15:22:05', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-30 15:22:05', NULL, 'KH0084', 'NV002', 'CLV1130_C'),
+('DG1130295', '2026-11-30 20:51:21', '2026-11-30 22:51:00', NULL, N'Chờ trả hàng', N'Chưa thanh toán', NULL, NULL, N'Chăn mền dày giặt túi lưới riêng', 'KH0069', 'NV005', NULL);
 
-    -- Bổ sung thêm 6 đơn/ngày (C, D, E, F, G, H) nâng quy mô lên 8 đơn/ngày (240 đơn tháng 11)
-    -- giúp doanh thu tháng 11 đạt ~57-58 triệu và lợi nhuận thuần ~50 triệu VNĐ
-    DECLARE @MaDonC VARCHAR(20) = 'DG11' + @DStr + 'C';
-    DECLARE @MaDonD VARCHAR(20) = 'DG11' + @DStr + 'D';
-    DECLARE @MaDonE VARCHAR(20) = 'DG11' + @DStr + 'E';
-    DECLARE @MaDonF VARCHAR(20) = 'DG11' + @DStr + 'F';
-    DECLARE @MaDonG VARCHAR(20) = 'DG11' + @DStr + 'G';
-    DECLARE @MaDonH VARCHAR(20) = 'DG11' + @DStr + 'H';
-    DECLARE @MaDonI VARCHAR(20) = 'DG11' + @DStr + 'I';
+INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALUES
+('DG1101001', 'DV_LH_PHONG', 2.00, 15000),
+('DG1101002', 'DV_LH_SHORT', 1.00, 20000),
+('DG1101003', 'DV_CG_GS_MONG', 2.70, 20000),
+('DG1101004', 'DV_CG_GIAT', 8.50, 10000),
+('DG1101004', 'DV_AQ_GS', 2.70, 17000),
+('DG1101005', 'DV_CG_GS_DAY', 3.80, 25000),
+('DG1101006', 'DV_LH_SHORT', 1.00, 20000),
+('DG1101006', 'DV_LH_PHONG', 3.00, 15000),
+('DG1101006', 'DV_AQ_NHANH', 8.30, 25000),
+('DG1101007', 'DV_AQ_GIAT', 6.30, 7000),
+('DG1101007', 'DV_CG_NHANH', 2.00, 30000),
+('DG1101008', 'DV_CG_GS_DAY', 10.60, 25000),
+('DG1101009', 'DV_LH_SHORT', 2.00, 20000),
+('DG1101009', 'DV_AQ_SAY', 10.00, 12000),
+('DG1101010', 'DV_AQ_NHANH', 9.00, 25000),
+('DG1101010', 'DV_AQ_GS', 4.70, 17000),
+('DG1101011', 'DV_LH_PHONG', 1.00, 15000),
+('DG1101011', 'DV_AQ_GS', 8.10, 17000),
+('DG1101012', 'DV_LH_QUAN', 6.00, 25000),
+('DG1101012', 'DV_LH_SOMI', 2.00, 15000),
+('DG1102013', 'DV_CG_GIAT', 3.80, 10000),
+('DG1102013', 'DV_CG_NHANH', 4.70, 30000),
+('DG1102014', 'DV_CG_NHANH', 10.40, 30000),
+('DG1102014', 'DV_AQ_NHANH', 5.10, 25000),
+('DG1102015', 'DV_LH_QUAN', 6.00, 25000),
+('DG1102016', 'DV_LH_SOMI', 2.00, 15000),
+('DG1102016', 'DV_AQ_GS', 2.80, 17000),
+('DG1102017', 'DV_LH_PHONG', 1.00, 15000),
+('DG1102017', 'DV_CG_GIAT', 4.50, 10000),
+('DG1103018', 'DV_AQ_NHANH', 8.60, 25000),
+('DG1103019', 'DV_CG_GS_DAY', 2.70, 25000),
+('DG1103019', 'DV_AQ_NHANH', 10.40, 25000),
+('DG1103019', 'DV_CG_NHANH', 10.60, 30000),
+('DG1103020', 'DV_AQ_NHANH', 3.70, 25000),
+('DG1103021', 'DV_AQ_GS', 8.50, 17000),
+('DG1103021', 'DV_CG_NHANH', 8.30, 30000),
+('DG1103022', 'DV_CG_GIAT', 10.60, 10000),
+('DG1103022', 'DV_CG_SAY', 4.70, 15000),
+('DG1103023', 'DV_LH_VEST', 4.00, 30000),
+('DG1103023', 'DV_AQ_GS', 10.60, 17000),
+('DG1103024', 'DV_AQ_GS', 8.40, 17000),
+('DG1103024', 'DV_LH_VEST', 4.00, 30000),
+('DG1104025', 'DV_AQ_SAY', 5.20, 12000),
+('DG1104025', 'DV_AQ_NHANH', 4.00, 25000),
+('DG1104026', 'DV_LH_SOMI', 1.00, 15000),
+('DG1104027', 'DV_LH_SHORT', 2.00, 20000),
+('DG1104027', 'DV_AQ_NHANH', 6.90, 25000),
+('DG1104028', 'DV_LH_SOMI', 4.00, 15000),
+('DG1104029', 'DV_AQ_NHANH', 7.80, 25000),
+('DG1104030', 'DV_AQ_GIAT', 9.40, 7000),
+('DG1104030', 'DV_CG_GS_DAY', 5.90, 25000),
+('DG1105031', 'DV_CG_NHANH', 5.40, 30000),
+('DG1105031', 'DV_LH_QUAN', 2.00, 25000),
+('DG1105032', 'DV_LH_PHONG', 6.00, 15000),
+('DG1105032', 'DV_LH_SOMI', 1.00, 15000),
+('DG1105033', 'DV_AQ_SAY', 5.40, 12000),
+('DG1105033', 'DV_AQ_GS', 10.80, 17000),
+('DG1105034', 'DV_CG_GS_DAY', 6.10, 25000),
+('DG1105034', 'DV_CG_SAY', 3.50, 15000),
+('DG1105035', 'DV_CG_GS_DAY', 8.30, 25000),
+('DG1105036', 'DV_CG_GS_DAY', 5.20, 25000),
+('DG1105036', 'DV_AQ_GIAT', 6.70, 7000),
+('DG1105037', 'DV_AQ_GS', 2.30, 17000),
+('DG1105037', 'DV_LH_VEST', 1.00, 30000),
+('DG1105038', 'DV_LH_VEST', 4.00, 30000),
+('DG1105038', 'DV_CG_NHANH', 5.00, 30000),
+('DG1105039', 'DV_CG_GS_MONG', 11.40, 20000),
+('DG1105039', 'DV_CG_SAY', 9.10, 15000),
+('DG1105040', 'DV_CG_GS_DAY', 2.70, 25000),
+('DG1105041', 'DV_AQ_GIAT', 8.00, 7000),
+('DG1105042', 'DV_AQ_SAY', 8.90, 12000),
+('DG1105042', 'DV_CG_GS_MONG', 5.30, 20000),
+('DG1105042', 'DV_AQ_NHANH', 10.70, 25000),
+('DG1105043', 'DV_CG_GS_DAY', 6.20, 25000),
+('DG1105044', 'DV_AQ_GIAT', 9.50, 7000),
+('DG1105044', 'DV_LH_SHORT', 6.00, 20000),
+('DG1106045', 'DV_LH_VEST', 1.00, 30000),
+('DG1106046', 'DV_CG_GIAT', 3.80, 10000),
+('DG1106046', 'DV_CG_GS_DAY', 6.40, 25000),
+('DG1106047', 'DV_AQ_GIAT', 8.30, 7000);
 
-    DECLARE @CaSang  VARCHAR(20) = 'CLV11' + @DStr + '_S';
-    DECLARE @CaChieu VARCHAR(20) = 'CLV11' + @DStr + '_C';
-    DECLARE @CaToi   VARCHAR(20) = 'CLV11' + @DStr + '_T';
+INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALUES
+('DG1106047', 'DV_CG_GIAT', 7.90, 10000),
+('DG1106048', 'DV_LH_VEST', 2.00, 30000),
+('DG1106048', 'DV_CG_GS_MONG', 3.20, 20000),
+('DG1106049', 'DV_CG_GS_DAY', 6.10, 25000),
+('DG1106049', 'DV_AQ_GIAT', 2.30, 7000),
+('DG1106049', 'DV_AQ_GS', 8.30, 17000),
+('DG1106050', 'DV_AQ_GS', 9.70, 17000),
+('DG1106050', 'DV_LH_QUAN', 6.00, 25000),
+('DG1106051', 'DV_AQ_GS', 4.20, 17000),
+('DG1106052', 'DV_CG_NHANH', 5.10, 30000),
+('DG1106053', 'DV_LH_VEST', 4.00, 30000),
+('DG1106054', 'DV_AQ_GIAT', 3.50, 7000),
+('DG1106054', 'DV_CG_GS_DAY', 5.40, 25000),
+('DG1106055', 'DV_AQ_GS', 1.80, 17000),
+('DG1106055', 'DV_CG_GS_MONG', 6.70, 20000),
+('DG1106055', 'DV_AQ_NHANH', 5.60, 25000),
+('DG1106056', 'DV_CG_GS_MONG', 7.00, 20000),
+('DG1107057', 'DV_LH_QUAN', 4.00, 25000),
+('DG1107057', 'DV_CG_GS_MONG', 3.60, 20000),
+('DG1107058', 'DV_AQ_GS', 2.10, 17000),
+('DG1107059', 'DV_AQ_GIAT', 6.20, 7000),
+('DG1107060', 'DV_LH_PHONG', 1.00, 15000),
+('DG1107060', 'DV_CG_SAY', 5.70, 15000),
+('DG1107061', 'DV_CG_GS_DAY', 6.20, 25000),
+('DG1107062', 'DV_CG_GS_MONG', 7.00, 20000),
+('DG1107062', 'DV_AQ_SAY', 3.40, 12000),
+('DG1107063', 'DV_LH_PHONG', 4.00, 15000),
+('DG1107063', 'DV_AQ_GS', 5.00, 17000),
+('DG1107064', 'DV_LH_SOMI', 4.00, 15000),
+('DG1107064', 'DV_AQ_GIAT', 5.30, 7000),
+('DG1107065', 'DV_LH_PHONG', 1.00, 15000),
+('DG1107065', 'DV_LH_SHORT', 1.00, 20000),
+('DG1107066', 'DV_AQ_GS', 1.70, 17000),
+('DG1107066', 'DV_AQ_SAY', 8.20, 12000),
+('DG1107067', 'DV_AQ_GIAT', 6.80, 7000),
+('DG1107068', 'DV_AQ_GS', 8.10, 17000),
+('DG1107068', 'DV_AQ_GIAT', 9.50, 7000),
+('DG1107069', 'DV_CG_GIAT', 5.10, 10000),
+('DG1107069', 'DV_AQ_NHANH', 6.00, 25000),
+('DG1107070', 'DV_CG_GS_DAY', 7.20, 25000),
+('DG1108071', 'DV_LH_QUAN', 1.00, 25000),
+('DG1108071', 'DV_AQ_SAY', 7.80, 12000),
+('DG1108072', 'DV_AQ_GS', 11.10, 17000),
+('DG1108072', 'DV_LH_SOMI', 3.00, 15000),
+('DG1108073', 'DV_AQ_SAY', 10.20, 12000),
+('DG1108074', 'DV_CG_SAY', 4.10, 15000),
+('DG1108074', 'DV_CG_GS_DAY', 10.50, 25000),
+('DG1108074', 'DV_AQ_GS', 3.50, 17000),
+('DG1108075', 'DV_AQ_SAY', 2.30, 12000),
+('DG1108075', 'DV_AQ_GS', 9.80, 17000),
+('DG1108075', 'DV_LH_VEST', 2.00, 30000),
+('DG1108076', 'DV_CG_GS_MONG', 2.10, 20000),
+('DG1108076', 'DV_AQ_SAY', 9.00, 12000),
+('DG1108076', 'DV_CG_SAY', 8.10, 15000),
+('DG1108077', 'DV_AQ_GIAT', 11.20, 7000),
+('DG1108077', 'DV_CG_GS_MONG', 10.80, 20000),
+('DG1108078', 'DV_AQ_SAY', 2.40, 12000),
+('DG1108078', 'DV_AQ_GS', 7.70, 17000),
+('DG1108079', 'DV_LH_SOMI', 1.00, 15000),
+('DG1108079', 'DV_CG_GS_MONG', 1.80, 20000),
+('DG1108080', 'DV_AQ_GS', 11.50, 17000),
+('DG1108080', 'DV_CG_GS_DAY', 4.00, 25000),
+('DG1108081', 'DV_AQ_GIAT', 9.70, 7000),
+('DG1108082', 'DV_AQ_NHANH', 5.70, 25000),
+('DG1108082', 'DV_AQ_GS', 8.80, 17000),
+('DG1109083', 'DV_CG_GS_DAY', 7.40, 25000),
+('DG1109083', 'DV_AQ_NHANH', 3.50, 25000),
+('DG1109084', 'DV_AQ_SAY', 6.40, 12000),
+('DG1109084', 'DV_AQ_NHANH', 7.90, 25000),
+('DG1109084', 'DV_LH_PHONG', 4.00, 15000),
+('DG1109085', 'DV_AQ_GS', 7.30, 17000),
+('DG1109085', 'DV_CG_GS_DAY', 6.30, 25000),
+('DG1109085', 'DV_AQ_NHANH', 2.40, 25000),
+('DG1109086', 'DV_AQ_NHANH', 9.70, 25000),
+('DG1109086', 'DV_LH_VEST', 6.00, 30000),
+('DG1109087', 'DV_CG_GS_MONG', 1.80, 20000),
+('DG1109087', 'DV_LH_VEST', 1.00, 30000),
+('DG1109088', 'DV_AQ_GS', 4.00, 17000),
+('DG1109088', 'DV_AQ_NHANH', 6.30, 25000),
+('DG1109088', 'DV_CG_NHANH', 10.20, 30000);
 
-    INSERT INTO dbo.DONGIATSAY (
-        MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraDo, TrangThaiDon,
-        TrangThaiThanhToan, PhuongThucThanhToan, ThoiDiemThanhToan, MaKhachHang, MaNhanVien, MaCaLamViec
-    ) VALUES
-    (@MaDonC, DATEADD(HOUR, 8,  CAST(@NgayD AS DATETIME2(0))), DATEADD(HOUR, 13, CAST(@NgayD AS DATETIME2(0))), DATEADD(HOUR, 11, CAST(@NgayD AS DATETIME2(0))), N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt',     DATEADD(HOUR, 11, CAST(@NgayD AS DATETIME2(0))), @KhA, 'NV002', @CaSang),
-    (@MaDonD, DATEADD(HOUR, 10, CAST(@NgayD AS DATETIME2(0))), DATEADD(HOUR, 16, CAST(@NgayD AS DATETIME2(0))), DATEADD(HOUR, 11, CAST(@NgayD AS DATETIME2(0))), N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', DATEADD(HOUR, 11, CAST(@NgayD AS DATETIME2(0))), @KhB, 'NV002', @CaSang),
-    (@MaDonE, DATEADD(HOUR, 13, CAST(@NgayD AS DATETIME2(0))), DATEADD(HOUR, 18, CAST(@NgayD AS DATETIME2(0))), DATEADD(HOUR, 16, CAST(@NgayD AS DATETIME2(0))), N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt',     DATEADD(HOUR, 16, CAST(@NgayD AS DATETIME2(0))), @KhA, 'NV003', @CaChieu),
-    (@MaDonF, DATEADD(HOUR, 15, CAST(@NgayD AS DATETIME2(0))), DATEADD(HOUR, 20, CAST(@NgayD AS DATETIME2(0))), DATEADD(HOUR, 16, CAST(@NgayD AS DATETIME2(0))), N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', DATEADD(HOUR, 16, CAST(@NgayD AS DATETIME2(0))), @KhB, 'NV003', @CaChieu),
-    (@MaDonG, DATEADD(HOUR, 18, CAST(@NgayD AS DATETIME2(0))), DATEADD(HOUR, 21, CAST(@NgayD AS DATETIME2(0))), DATEADD(HOUR, 20, CAST(@NgayD AS DATETIME2(0))), N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt',     DATEADD(HOUR, 20, CAST(@NgayD AS DATETIME2(0))), @KhA, 'NV005', @CaToi),
-    (@MaDonH, DATEADD(HOUR, 19, CAST(@NgayD AS DATETIME2(0))), DATEADD(HOUR, 22, CAST(@NgayD AS DATETIME2(0))), DATEADD(HOUR, 21, CAST(@NgayD AS DATETIME2(0))), N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', DATEADD(HOUR, 21, CAST(@NgayD AS DATETIME2(0))), @KhB, 'NV005', @CaToi),
-    (@MaDonI, DATEADD(HOUR, 11, CAST(@NgayD AS DATETIME2(0))), DATEADD(HOUR, 15, CAST(@NgayD AS DATETIME2(0))), DATEADD(HOUR, 15, CAST(@NgayD AS DATETIME2(0))), N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', DATEADD(HOUR, 15, CAST(@NgayD AS DATETIME2(0))), @KhA, 'NV003', @CaChieu);
+INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALUES
+('DG1109089', 'DV_AQ_GIAT', 3.50, 7000),
+('DG1109089', 'DV_AQ_GS', 10.00, 17000),
+('DG1109090', 'DV_AQ_GS', 7.90, 17000),
+('DG1109090', 'DV_CG_GIAT', 2.40, 10000),
+('DG1110091', 'DV_AQ_GIAT', 10.20, 7000),
+('DG1110092', 'DV_CG_GS_MONG', 9.90, 20000),
+('DG1110093', 'DV_CG_NHANH', 9.90, 30000),
+('DG1110093', 'DV_LH_SOMI', 3.00, 15000),
+('DG1110094', 'DV_AQ_GIAT', 8.40, 7000),
+('DG1110095', 'DV_CG_NHANH', 6.90, 30000),
+('DG1110096', 'DV_LH_PHONG', 4.00, 15000),
+('DG1110096', 'DV_LH_VEST', 3.00, 30000),
+('DG1110097', 'DV_AQ_GS', 3.40, 17000),
+('DG1110097', 'DV_AQ_GIAT', 6.50, 7000),
+('DG1111098', 'DV_AQ_GS', 5.60, 17000),
+('DG1111098', 'DV_CG_NHANH', 5.80, 30000),
+('DG1111099', 'DV_AQ_GS', 8.40, 17000),
+('DG1111100', 'DV_LH_SOMI', 1.00, 15000),
+('DG1111100', 'DV_AQ_GS', 3.80, 17000),
+('DG1111100', 'DV_CG_GIAT', 6.40, 10000),
+('DG1111101', 'DV_LH_SOMI', 3.00, 15000),
+('DG1111102', 'DV_CG_GS_DAY', 7.10, 25000),
+('DG1111102', 'DV_CG_NHANH', 6.90, 30000),
+('DG1111103', 'DV_CG_NHANH', 5.60, 30000),
+('DG1111103', 'DV_AQ_GS', 11.30, 17000),
+('DG1111104', 'DV_CG_GS_DAY', 5.40, 25000),
+('DG1111105', 'DV_AQ_GS', 2.00, 17000),
+('DG1111105', 'DV_AQ_GIAT', 8.30, 7000),
+('DG1112106', 'DV_CG_SAY', 9.30, 15000),
+('DG1112106', 'DV_AQ_NHANH', 3.40, 25000),
+('DG1112107', 'DV_CG_GS_DAY', 5.20, 25000),
+('DG1112108', 'DV_LH_SOMI', 3.00, 15000),
+('DG1112108', 'DV_AQ_NHANH', 4.40, 25000),
+('DG1112109', 'DV_LH_VEST', 1.00, 30000),
+('DG1112109', 'DV_LH_PHONG', 1.00, 15000),
+('DG1112110', 'DV_AQ_GIAT', 2.00, 7000),
+('DG1112110', 'DV_CG_NHANH', 7.90, 30000),
+('DG1112111', 'DV_LH_SHORT', 4.00, 20000),
+('DG1112111', 'DV_AQ_GIAT', 8.30, 7000),
+('DG1112112', 'DV_AQ_GS', 9.60, 17000),
+('DG1113113', 'DV_CG_GS_MONG', 10.00, 20000),
+('DG1113114', 'DV_CG_SAY', 2.90, 15000),
+('DG1113115', 'DV_LH_QUAN', 2.00, 25000),
+('DG1113116', 'DV_AQ_SAY', 7.40, 12000),
+('DG1113116', 'DV_CG_GS_MONG', 2.30, 20000),
+('DG1113117', 'DV_AQ_NHANH', 3.30, 25000),
+('DG1113117', 'DV_AQ_GS', 10.10, 17000),
+('DG1113118', 'DV_AQ_NHANH', 9.50, 25000),
+('DG1113118', 'DV_LH_QUAN', 4.00, 25000),
+('DG1113119', 'DV_CG_SAY', 9.30, 15000),
+('DG1113120', 'DV_CG_NHANH', 11.00, 30000),
+('DG1113120', 'DV_LH_PHONG', 6.00, 15000),
+('DG1113121', 'DV_CG_SAY', 9.00, 15000),
+('DG1113121', 'DV_AQ_SAY', 10.00, 12000),
+('DG1113122', 'DV_LH_PHONG', 6.00, 15000),
+('DG1113123', 'DV_AQ_SAY', 10.40, 12000),
+('DG1113123', 'DV_CG_NHANH', 4.40, 30000),
+('DG1114124', 'DV_AQ_SAY', 7.50, 12000),
+('DG1114125', 'DV_CG_NHANH', 5.70, 30000),
+('DG1114125', 'DV_LH_SOMI', 3.00, 15000),
+('DG1114126', 'DV_AQ_GS', 7.40, 17000),
+('DG1114126', 'DV_LH_SOMI', 3.00, 15000),
+('DG1114127', 'DV_CG_GS_MONG', 6.90, 20000),
+('DG1114127', 'DV_AQ_GIAT', 10.20, 7000),
+('DG1114128', 'DV_CG_GS_MONG', 2.90, 20000),
+('DG1114129', 'DV_CG_NHANH', 3.70, 30000),
+('DG1114129', 'DV_CG_GS_DAY', 9.40, 25000),
+('DG1114129', 'DV_AQ_NHANH', 5.70, 25000),
+('DG1114130', 'DV_AQ_NHANH', 11.10, 25000),
+('DG1114131', 'DV_CG_NHANH', 8.10, 30000),
+('DG1114131', 'DV_CG_GIAT', 7.70, 10000),
+('DG1114131', 'DV_AQ_GS', 6.50, 17000),
+('DG1114132', 'DV_AQ_NHANH', 10.00, 25000),
+('DG1114132', 'DV_AQ_GS', 4.60, 17000),
+('DG1114133', 'DV_CG_GS_DAY', 11.40, 25000),
+('DG1114134', 'DV_AQ_GIAT', 6.30, 7000),
+('DG1114134', 'DV_CG_GS_DAY', 4.70, 25000),
+('DG1114135', 'DV_CG_NHANH', 4.90, 30000),
+('DG1114135', 'DV_AQ_GS', 4.40, 17000),
+('DG1114136', 'DV_LH_VEST', 2.00, 30000);
 
-    INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALUES
-    (@MaDonC, 'DV_AQ_GS',      8.0 + (@D % 4), 17000),
-    (@MaDonC, 'DV_LH_SOMI',    3 + (@D % 3),   15000),
-    (@MaDonD, 'DV_CG_GS_DAY',  6.0 + (@D % 3), 25000),
-    (@MaDonD, 'DV_AQ_NHANH',   4.0,            25000),
-    (@MaDonE, 'DV_CG_NHANH',   5.5 + (@D % 2), 30000),
-    (@MaDonE, 'DV_LH_VEST',    2 + (@D % 2),   30000),
-    (@MaDonF, 'DV_AQ_GS',      10.0 + (@D % 5),17000),
-    (@MaDonF, 'DV_LH_QUAN',    3,              25000),
-    (@MaDonG, 'DV_CG_GS_MONG', 7.0 + (@D % 3), 20000),
-    (@MaDonG, 'DV_LH_PHONG',   4,              15000),
-    (@MaDonH, 'DV_AQ_NHANH',   5.0 + (@D % 3), 25000),
-    (@MaDonH, 'DV_CG_SAY',     4.0,            15000),
-    (@MaDonH, 'DV_LH_VEST',    2,              30000),
-    (@MaDonI, 'DV_CG_NHANH',   5.0,            30000),
-    (@MaDonI, 'DV_LH_VEST',    3,              30000);
+INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALUES
+('DG1115137', 'DV_CG_SAY', 7.00, 15000),
+('DG1115137', 'DV_AQ_NHANH', 5.10, 25000),
+('DG1115137', 'DV_AQ_SAY', 1.60, 12000),
+('DG1115138', 'DV_LH_PHONG', 6.00, 15000),
+('DG1115139', 'DV_AQ_GS', 10.20, 17000),
+('DG1115139', 'DV_LH_VEST', 1.00, 30000),
+('DG1115140', 'DV_CG_SAY', 5.90, 15000),
+('DG1115140', 'DV_AQ_SAY', 8.80, 12000),
+('DG1115141', 'DV_AQ_NHANH', 4.70, 25000),
+('DG1115142', 'DV_CG_GS_MONG', 8.50, 20000),
+('DG1115142', 'DV_AQ_GIAT', 3.60, 7000),
+('DG1115143', 'DV_AQ_SAY', 2.80, 12000),
+('DG1115143', 'DV_AQ_NHANH', 9.20, 25000),
+('DG1115144', 'DV_AQ_NHANH', 11.10, 25000),
+('DG1115144', 'DV_LH_SOMI', 2.00, 15000),
+('DG1115144', 'DV_AQ_SAY', 4.60, 12000),
+('DG1115145', 'DV_AQ_NHANH', 10.40, 25000),
+('DG1115145', 'DV_AQ_SAY', 9.60, 12000),
+('DG1115146', 'DV_AQ_GS', 2.50, 17000),
+('DG1115146', 'DV_AQ_SAY', 2.10, 12000),
+('DG1115147', 'DV_CG_GIAT', 9.20, 10000),
+('DG1115147', 'DV_CG_GS_DAY', 2.60, 25000),
+('DG1115148', 'DV_AQ_NHANH', 10.00, 25000),
+('DG1115148', 'DV_AQ_GS', 2.90, 17000),
+('DG1115149', 'DV_AQ_NHANH', 6.30, 25000),
+('DG1115150', 'DV_AQ_NHANH', 10.90, 25000),
+('DG1115150', 'DV_AQ_GS', 2.60, 17000),
+('DG1115150', 'DV_CG_GS_MONG', 3.50, 20000),
+('DG1115151', 'DV_LH_VEST', 6.00, 30000),
+('DG1115152', 'DV_CG_GIAT', 8.70, 10000),
+('DG1115152', 'DV_CG_GS_DAY', 7.00, 25000),
+('DG1115152', 'DV_AQ_GIAT', 5.20, 7000),
+('DG1115153', 'DV_LH_VEST', 3.00, 30000),
+('DG1115153', 'DV_AQ_GS', 2.40, 17000),
+('DG1116154', 'DV_LH_QUAN', 2.00, 25000),
+('DG1116154', 'DV_CG_GS_DAY', 7.10, 25000),
+('DG1116155', 'DV_LH_VEST', 6.00, 30000),
+('DG1116155', 'DV_AQ_NHANH', 2.60, 25000),
+('DG1116156', 'DV_AQ_GS', 3.50, 17000),
+('DG1116156', 'DV_LH_PHONG', 1.00, 15000),
+('DG1116157', 'DV_LH_VEST', 6.00, 30000),
+('DG1116157', 'DV_CG_GS_MONG', 5.20, 20000),
+('DG1116158', 'DV_CG_NHANH', 8.40, 30000),
+('DG1116158', 'DV_AQ_SAY', 4.30, 12000),
+('DG1116159', 'DV_AQ_NHANH', 8.30, 25000),
+('DG1116160', 'DV_LH_SHORT', 2.00, 20000),
+('DG1116161', 'DV_AQ_GS', 7.60, 17000),
+('DG1116161', 'DV_CG_NHANH', 7.80, 30000),
+('DG1117162', 'DV_CG_GS_DAY', 10.00, 25000),
+('DG1117162', 'DV_AQ_GIAT', 8.00, 7000),
+('DG1117163', 'DV_AQ_NHANH', 5.60, 25000),
+('DG1117163', 'DV_LH_SHORT', 1.00, 20000),
+('DG1117163', 'DV_AQ_SAY', 11.10, 12000),
+('DG1117164', 'DV_AQ_NHANH', 5.40, 25000),
+('DG1117164', 'DV_CG_GS_MONG', 8.20, 20000),
+('DG1117165', 'DV_AQ_GIAT', 5.40, 7000),
+('DG1117165', 'DV_CG_NHANH', 10.50, 30000),
+('DG1117165', 'DV_CG_SAY', 3.70, 15000),
+('DG1117166', 'DV_CG_SAY', 8.90, 15000),
+('DG1117166', 'DV_AQ_NHANH', 9.00, 25000),
+('DG1117166', 'DV_LH_SOMI', 1.00, 15000),
+('DG1117167', 'DV_CG_GS_DAY', 10.40, 25000),
+('DG1118168', 'DV_AQ_GS', 5.00, 17000),
+('DG1118168', 'DV_CG_GS_MONG', 3.60, 20000),
+('DG1118169', 'DV_CG_GIAT', 9.20, 10000),
+('DG1118169', 'DV_LH_QUAN', 3.00, 25000),
+('DG1118170', 'DV_LH_QUAN', 2.00, 25000),
+('DG1118170', 'DV_CG_SAY', 2.50, 15000),
+('DG1118171', 'DV_LH_SOMI', 6.00, 15000),
+('DG1118172', 'DV_AQ_SAY', 10.60, 12000),
+('DG1118172', 'DV_AQ_GS', 6.80, 17000),
+('DG1118172', 'DV_CG_GIAT', 8.20, 10000),
+('DG1119173', 'DV_AQ_SAY', 6.50, 12000),
+('DG1119174', 'DV_AQ_GIAT', 9.60, 7000),
+('DG1119174', 'DV_CG_NHANH', 8.20, 30000),
+('DG1119174', 'DV_LH_VEST', 1.00, 30000),
+('DG1119175', 'DV_AQ_NHANH', 3.00, 25000),
+('DG1119176', 'DV_LH_PHONG', 2.00, 15000),
+('DG1119176', 'DV_AQ_NHANH', 2.20, 25000),
+('DG1119177', 'DV_AQ_GS', 10.70, 17000);
 
-    SET @D = @D + 1;
-END;
+INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALUES
+('DG1119178', 'DV_CG_GS_DAY', 3.80, 25000),
+('DG1119178', 'DV_LH_SOMI', 1.00, 15000),
+('DG1119179', 'DV_LH_QUAN', 4.00, 25000),
+('DG1119180', 'DV_LH_PHONG', 3.00, 15000),
+('DG1120181', 'DV_CG_GS_MONG', 6.80, 20000),
+('DG1120182', 'DV_CG_GS_DAY', 2.40, 25000),
+('DG1120183', 'DV_LH_VEST', 2.00, 30000),
+('DG1120183', 'DV_AQ_GIAT', 7.90, 7000),
+('DG1120184', 'DV_CG_NHANH', 8.00, 30000),
+('DG1120184', 'DV_AQ_NHANH', 2.20, 25000),
+('DG1120185', 'DV_AQ_GS', 6.00, 17000),
+('DG1120185', 'DV_CG_NHANH', 4.40, 30000),
+('DG1120186', 'DV_CG_GIAT', 8.60, 10000),
+('DG1120186', 'DV_LH_SOMI', 4.00, 15000),
+('DG1120187', 'DV_AQ_GIAT', 6.80, 7000),
+('DG1120187', 'DV_CG_SAY', 6.50, 15000),
+('DG1120188', 'DV_CG_GIAT', 2.30, 10000),
+('DG1120189', 'DV_AQ_GS', 7.90, 17000),
+('DG1120190', 'DV_CG_GS_MONG', 10.70, 20000),
+('DG1120190', 'DV_CG_NHANH', 5.90, 30000),
+('DG1120191', 'DV_LH_SHORT', 2.00, 20000),
+('DG1120191', 'DV_LH_QUAN', 4.00, 25000),
+('DG1121192', 'DV_LH_PHONG', 4.00, 15000),
+('DG1121192', 'DV_CG_NHANH', 6.20, 30000),
+('DG1121193', 'DV_CG_GIAT', 2.60, 10000),
+('DG1121193', 'DV_AQ_GIAT', 8.80, 7000),
+('DG1121194', 'DV_CG_GIAT', 4.80, 10000),
+('DG1121194', 'DV_AQ_NHANH', 9.50, 25000),
+('DG1121194', 'DV_CG_GS_MONG', 8.50, 20000),
+('DG1121195', 'DV_CG_SAY', 3.00, 15000),
+('DG1121196', 'DV_AQ_GS', 9.90, 17000),
+('DG1121196', 'DV_LH_SOMI', 3.00, 15000),
+('DG1121196', 'DV_LH_QUAN', 2.00, 25000),
+('DG1121197', 'DV_AQ_NHANH', 8.40, 25000),
+('DG1121197', 'DV_LH_SHORT', 1.00, 20000),
+('DG1121197', 'DV_CG_NHANH', 2.10, 30000),
+('DG1121198', 'DV_LH_VEST', 3.00, 30000),
+('DG1121198', 'DV_AQ_SAY', 7.40, 12000),
+('DG1121199', 'DV_LH_SOMI', 2.00, 15000),
+('DG1121199', 'DV_AQ_GS', 4.90, 17000),
+('DG1121200', 'DV_CG_GS_MONG', 5.10, 20000),
+('DG1121200', 'DV_AQ_GIAT', 9.90, 7000),
+('DG1121201', 'DV_AQ_GS', 10.40, 17000),
+('DG1121202', 'DV_LH_PHONG', 3.00, 15000),
+('DG1121203', 'DV_AQ_GIAT', 2.00, 7000),
+('DG1122204', 'DV_CG_SAY', 10.40, 15000),
+('DG1122204', 'DV_CG_GIAT', 5.30, 10000),
+('DG1122205', 'DV_CG_GS_DAY', 8.60, 25000),
+('DG1122205', 'DV_AQ_NHANH', 6.30, 25000),
+('DG1122206', 'DV_CG_NHANH', 8.30, 30000),
+('DG1122206', 'DV_AQ_NHANH', 6.20, 25000),
+('DG1122207', 'DV_AQ_GS', 9.10, 17000),
+('DG1122207', 'DV_CG_GS_MONG', 6.70, 20000),
+('DG1122207', 'DV_LH_VEST', 6.00, 30000),
+('DG1122208', 'DV_AQ_NHANH', 5.20, 25000),
+('DG1122209', 'DV_AQ_GS', 5.10, 17000),
+('DG1122209', 'DV_LH_QUAN', 4.00, 25000),
+('DG1122210', 'DV_AQ_SAY', 1.90, 12000),
+('DG1122211', 'DV_AQ_SAY', 3.40, 12000),
+('DG1122211', 'DV_CG_SAY', 4.00, 15000),
+('DG1122212', 'DV_CG_GS_MONG', 2.60, 20000),
+('DG1122213', 'DV_CG_GS_DAY', 2.50, 25000),
+('DG1122213', 'DV_AQ_NHANH', 7.80, 25000),
+('DG1122214', 'DV_AQ_GS', 2.70, 17000),
+('DG1122215', 'DV_CG_GS_MONG', 8.60, 20000),
+('DG1122215', 'DV_AQ_SAY', 10.40, 12000),
+('DG1122216', 'DV_CG_GIAT', 10.20, 10000),
+('DG1122217', 'DV_LH_QUAN', 4.00, 25000),
+('DG1122218', 'DV_CG_SAY', 8.60, 15000),
+('DG1122218', 'DV_CG_GIAT', 8.50, 10000),
+('DG1122219', 'DV_LH_SOMI', 1.00, 15000),
+('DG1122220', 'DV_CG_SAY', 2.90, 15000),
+('DG1122220', 'DV_AQ_SAY', 5.10, 12000),
+('DG1123221', 'DV_CG_NHANH', 9.10, 30000),
+('DG1123222', 'DV_AQ_GIAT', 5.20, 7000),
+('DG1123222', 'DV_LH_VEST', 2.00, 30000),
+('DG1123223', 'DV_AQ_GS', 8.80, 17000),
+('DG1123223', 'DV_AQ_NHANH', 8.80, 25000),
+('DG1123224', 'DV_AQ_GS', 2.30, 17000),
+('DG1123224', 'DV_CG_GS_DAY', 3.20, 25000);
 
--- 9.5. Tạo 16 Lượt Giao nhận tận nơi trong tháng 11/2026 (20.000đ/lượt)
-DECLARE @S INT = 2;
-WHILE @S <= 30
-BEGIN
-    DECLARE @SStr VARCHAR(2) = RIGHT('0' + CAST(@S AS VARCHAR(2)), 2);
-    DECLARE @MaDonShip VARCHAR(20) = 'DG11' + @SStr + 'B';
-    DECLARE @MaYc VARCHAR(20) = 'YC11' + @SStr;
-    DECLARE @Shipper VARCHAR(20) = CASE WHEN @S % 4 = 0 THEN 'NV006' ELSE 'NV004' END;
-    DECLARE @NgayShip DATETIME2(0) = DATEADD(HOUR, 18, CAST(DATEFROMPARTS(2026, 11, @S) AS DATETIME2(0)));
+INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALUES
+('DG1123225', 'DV_CG_NHANH', 9.70, 30000),
+('DG1123225', 'DV_AQ_GS', 3.30, 17000),
+('DG1123226', 'DV_CG_GS_DAY', 1.90, 25000),
+('DG1123226', 'DV_CG_NHANH', 4.00, 30000),
+('DG1123227', 'DV_AQ_GIAT', 5.70, 7000),
+('DG1123227', 'DV_CG_GS_DAY', 9.50, 25000),
+('DG1123227', 'DV_AQ_GS', 10.50, 17000),
+('DG1123228', 'DV_CG_NHANH', 2.30, 30000),
+('DG1123228', 'DV_CG_SAY', 8.30, 15000),
+('DG1124229', 'DV_CG_GS_MONG', 8.50, 20000),
+('DG1124229', 'DV_AQ_GS', 8.70, 17000),
+('DG1124229', 'DV_LH_QUAN', 3.00, 25000),
+('DG1124230', 'DV_CG_GS_MONG', 6.10, 20000),
+('DG1124231', 'DV_CG_GS_DAY', 7.90, 25000),
+('DG1124231', 'DV_AQ_GIAT', 4.20, 7000),
+('DG1124232', 'DV_LH_VEST', 4.00, 30000),
+('DG1124232', 'DV_CG_GS_DAY', 2.30, 25000),
+('DG1124232', 'DV_AQ_SAY', 10.60, 12000),
+('DG1124233', 'DV_CG_GS_MONG', 9.40, 20000),
+('DG1124233', 'DV_CG_NHANH', 7.80, 30000),
+('DG1124234', 'DV_CG_SAY', 4.20, 15000),
+('DG1124235', 'DV_LH_PHONG', 3.00, 15000),
+('DG1125236', 'DV_CG_NHANH', 9.30, 30000),
+('DG1125236', 'DV_AQ_GS', 10.60, 17000),
+('DG1125237', 'DV_CG_GS_DAY', 8.70, 25000),
+('DG1125237', 'DV_LH_SOMI', 1.00, 15000),
+('DG1125238', 'DV_AQ_GS', 10.40, 17000),
+('DG1125239', 'DV_AQ_NHANH', 5.60, 25000),
+('DG1125239', 'DV_AQ_GS', 3.30, 17000),
+('DG1126240', 'DV_LH_PHONG', 6.00, 15000),
+('DG1126241', 'DV_LH_PHONG', 4.00, 15000),
+('DG1126241', 'DV_CG_SAY', 2.60, 15000),
+('DG1126241', 'DV_AQ_GS', 10.60, 17000),
+('DG1126242', 'DV_LH_QUAN', 6.00, 25000),
+('DG1126243', 'DV_AQ_SAY', 5.60, 12000),
+('DG1126244', 'DV_LH_QUAN', 4.00, 25000),
+('DG1126244', 'DV_CG_GS_MONG', 6.00, 20000),
+('DG1126245', 'DV_LH_PHONG', 6.00, 15000),
+('DG1126245', 'DV_LH_QUAN', 2.00, 25000),
+('DG1126246', 'DV_CG_GS_DAY', 9.00, 25000),
+('DG1126246', 'DV_CG_GS_MONG', 9.30, 20000),
+('DG1126247', 'DV_CG_GS_MONG', 6.40, 20000),
+('DG1126247', 'DV_AQ_GS', 6.20, 17000),
+('DG1126248', 'DV_LH_SOMI', 4.00, 15000),
+('DG1126248', 'DV_AQ_NHANH', 4.40, 25000),
+('DG1127249', 'DV_LH_SOMI', 3.00, 15000),
+('DG1127250', 'DV_AQ_GIAT', 3.80, 7000),
+('DG1127250', 'DV_AQ_SAY', 9.80, 12000),
+('DG1127251', 'DV_CG_SAY', 4.70, 15000),
+('DG1127251', 'DV_LH_VEST', 1.00, 30000),
+('DG1127252', 'DV_CG_GS_DAY', 8.10, 25000),
+('DG1127253', 'DV_CG_NHANH', 1.90, 30000),
+('DG1127254', 'DV_LH_SOMI', 2.00, 15000),
+('DG1127254', 'DV_CG_GIAT', 10.60, 10000),
+('DG1127255', 'DV_LH_SHORT', 3.00, 20000),
+('DG1127255', 'DV_CG_GIAT', 9.50, 10000),
+('DG1127255', 'DV_AQ_SAY', 9.40, 12000),
+('DG1127256', 'DV_AQ_GS', 9.70, 17000),
+('DG1127257', 'DV_LH_PHONG', 2.00, 15000),
+('DG1127257', 'DV_CG_GS_MONG', 11.00, 20000),
+('DG1127258', 'DV_CG_GS_MONG', 4.10, 20000),
+('DG1127258', 'DV_LH_QUAN', 6.00, 25000),
+('DG1127259', 'DV_CG_SAY', 10.90, 15000),
+('DG1127259', 'DV_LH_VEST', 6.00, 30000),
+('DG1128260', 'DV_AQ_GIAT', 9.20, 7000),
+('DG1128260', 'DV_AQ_GS', 4.40, 17000),
+('DG1128261', 'DV_CG_GIAT', 10.20, 10000),
+('DG1128261', 'DV_CG_GS_MONG', 8.50, 20000),
+('DG1128262', 'DV_CG_GIAT', 8.30, 10000),
+('DG1128262', 'DV_AQ_NHANH', 9.30, 25000),
+('DG1128263', 'DV_AQ_NHANH', 2.80, 25000),
+('DG1128264', 'DV_CG_GS_DAY', 4.80, 25000),
+('DG1128265', 'DV_CG_GS_DAY', 4.40, 25000),
+('DG1128265', 'DV_CG_NHANH', 4.40, 30000),
+('DG1128266', 'DV_CG_GIAT', 3.30, 10000),
+('DG1128267', 'DV_LH_SOMI', 6.00, 15000),
+('DG1128267', 'DV_AQ_GIAT', 4.80, 7000),
+('DG1128268', 'DV_LH_QUAN', 2.00, 25000),
+('DG1128269', 'DV_CG_GS_MONG', 6.10, 20000),
+('DG1128269', 'DV_CG_GS_DAY', 4.90, 25000);
 
-    INSERT INTO dbo.YEUCAUGIAONHAN (
-        MaYeuCauGiaoNhan, LoaiLuot, DiaChiLayGiao, SoDienThoaiNhan,
-        ThoiGianHen, PhiGiaoNhan, SoTienThuHo, TrangThaiGiaoNhan, ThoiDiemCapNhat, GhiChu, MaDonGiat, MaNhanVien
-    )
-    SELECT
-        @MaYc,
-        N'Giao trả tận nơi',
-        ISNULL(kh.DiaChi, N'Phú Hội, TP. Huế'),
-        ISNULL(kh.SoDienThoai, '0911223300'),
-        @NgayShip,
-        20000,
-        CASE WHEN dg.TrangThaiThanhToan = N'Đã thanh toán' THEN 0 ELSE dbo.fn_TinhTongThanhToan(@MaDonShip) + 20000 END,
-        CASE WHEN @S = 30 THEN N'Chờ giao trả' ELSE N'Giao thành công' END,
-        @NgayShip,
-        CASE WHEN @S = 30 THEN N'Giao trước 21h' ELSE N'Khách đã nhận đủ đồ' END,
-        @MaDonShip,
-        @Shipper
+INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALUES
+('DG1128270', 'DV_LH_SHORT', 2.00, 20000),
+('DG1128271', 'DV_AQ_GIAT', 11.50, 7000),
+('DG1128272', 'DV_CG_GS_DAY', 5.20, 25000),
+('DG1128272', 'DV_AQ_GS', 5.10, 17000),
+('DG1128273', 'DV_AQ_NHANH', 10.30, 25000),
+('DG1128274', 'DV_CG_GS_MONG', 3.70, 20000),
+('DG1128274', 'DV_LH_SOMI', 6.00, 15000),
+('DG1129275', 'DV_LH_SOMI', 4.00, 15000),
+('DG1129275', 'DV_CG_GS_DAY', 7.90, 25000),
+('DG1129276', 'DV_CG_SAY', 6.50, 15000),
+('DG1129277', 'DV_CG_SAY', 7.90, 15000),
+('DG1129277', 'DV_CG_GIAT', 10.00, 10000),
+('DG1129278', 'DV_AQ_SAY', 1.90, 12000),
+('DG1129278', 'DV_LH_QUAN', 2.00, 25000),
+('DG1129278', 'DV_CG_GS_DAY', 6.80, 25000),
+('DG1129279', 'DV_CG_GS_DAY', 5.50, 25000),
+('DG1129279', 'DV_AQ_GIAT', 2.70, 7000),
+('DG1129280', 'DV_LH_SOMI', 4.00, 15000),
+('DG1129280', 'DV_CG_SAY', 9.80, 15000),
+('DG1129281', 'DV_LH_SHORT', 1.00, 20000),
+('DG1129281', 'DV_CG_GS_DAY', 6.90, 25000),
+('DG1129281', 'DV_AQ_GS', 5.30, 17000),
+('DG1129282', 'DV_CG_GS_DAY', 10.00, 25000),
+('DG1129282', 'DV_AQ_SAY', 6.70, 12000),
+('DG1129283', 'DV_AQ_GIAT', 8.40, 7000),
+('DG1129283', 'DV_LH_QUAN', 2.00, 25000),
+('DG1129284', 'DV_AQ_SAY', 7.60, 12000),
+('DG1129285', 'DV_CG_SAY', 9.60, 15000),
+('DG1129285', 'DV_LH_SHORT', 3.00, 20000),
+('DG1129286', 'DV_AQ_NHANH', 4.90, 25000),
+('DG1129287', 'DV_LH_QUAN', 4.00, 25000),
+('DG1129287', 'DV_AQ_GS', 3.70, 17000),
+('DG1129288', 'DV_LH_SOMI', 3.00, 15000),
+('DG1130289', 'DV_AQ_GIAT', 7.30, 7000),
+('DG1130289', 'DV_AQ_GS', 3.80, 17000),
+('DG1130290', 'DV_LH_QUAN', 6.00, 25000),
+('DG1130290', 'DV_CG_GS_MONG', 6.00, 20000),
+('DG1130290', 'DV_AQ_SAY', 5.00, 12000),
+('DG1130291', 'DV_LH_VEST', 2.00, 30000),
+('DG1130291', 'DV_AQ_NHANH', 10.00, 25000),
+('DG1130292', 'DV_CG_GS_DAY', 5.60, 25000),
+('DG1130292', 'DV_LH_PHONG', 1.00, 15000),
+('DG1130293', 'DV_LH_VEST', 6.00, 30000),
+('DG1130293', 'DV_AQ_SAY', 6.60, 12000),
+('DG1130294', 'DV_CG_GS_DAY', 2.70, 25000),
+('DG1130294', 'DV_LH_PHONG', 3.00, 15000),
+('DG1130295', 'DV_LH_VEST', 4.00, 30000);
+
+INSERT INTO dbo.YEUCAUGIAONHAN (MaYeuCauGiaoNhan, LoaiLuot, DiaChiLayGiao, SoDienThoaiNhan, ThoiGianHen, PhiGiaoNhan, SoTienThuHo, TrangThaiGiaoNhan, ThoiDiemCapNhat, GhiChu, MaDonGiat, MaNhanVien) VALUES
+('YC1101001', N'Giao trả tận nơi', N'5 An Dương Vương, An Cựu, TP. Huế', '0368497024', '2026-11-01 21:11:54', 20000, 0, N'Giao thành công', '2026-11-01 21:11:54', N'Đã giao tận tay khách', 'DG1101002', 'NV006'),
+('YC1101002', N'Lấy đồ tận nơi', N'Số 27 Kiệt 24 Trường Chinh, An Đông, TP. Huế', '0389515310', '2026-11-01 11:30:56', 20000, 0, N'Đã lấy đồ', '2026-11-01 11:30:56', N'Đã nhận giỏ đồ tại nhà khách', 'DG1101008', 'NV004'),
+('YC1101003', N'Giao trả tận nơi', N'Số 27 Kiệt 24 Trường Chinh, An Đông, TP. Huế', '0389515310', '2026-11-01 14:52:02', 20000, 0, N'Giao thành công', '2026-11-01 14:52:02', N'Đã giao tận tay khách', 'DG1101008', 'NV004'),
+('YC1101004', N'Giao trả tận nơi', N'5 An Dương Vương, An Cựu, TP. Huế', '0368497024', '2026-11-01 17:49:55', 20000, 0, N'Giao thành công', '2026-11-01 17:49:55', N'Đã giao tận tay khách', 'DG1101010', 'NV004'),
+('YC1103005', N'Giao trả tận nơi', N'Số 21 Kiệt 150 Nguyễn Sinh Cung, Vỹ Dạ, TP. Huế', '0368565967', '2026-11-03 14:08:44', 20000, 0, N'Giao thành công', '2026-11-03 14:08:44', N'Đã giao tận tay khách', 'DG1103021', 'NV006'),
+('YC1105006', N'Lấy đồ tận nơi', N'P608 Chung cư The Manor Crown, Xuân Phú, TP. Huế', '0389623661', '2026-11-05 14:19:25', 20000, 0, N'Đã lấy đồ', '2026-11-05 14:19:25', N'Đã nhận giỏ đồ tại nhà khách', 'DG1105033', 'NV004'),
+('YC1105007', N'Giao trả tận nơi', N'P608 Chung cư The Manor Crown, Xuân Phú, TP. Huế', '0389623661', '2026-11-05 19:04:55', 20000, 0, N'Giao thành công', '2026-11-05 19:04:55', N'Đã giao tận tay khách', 'DG1105033', 'NV004'),
+('YC1105008', N'Giao trả tận nơi', N'198 Đinh Tiên Hoàng, Thuận Thành, TP. Huế', '0702485537', '2026-11-05 19:52:39', 20000, 0, N'Giao thành công', '2026-11-05 19:52:39', N'Đã giao tận tay khách', 'DG1105035', 'NV006'),
+('YC1105009', N'Giao trả tận nơi', N'Phòng 211 KTX Tây Lộc, Tây Lộc, TP. Huế', '0935086927', '2026-11-05 21:25:11', 20000, 0, N'Giao thành công', '2026-11-05 21:25:11', N'Đã giao tận tay khách', 'DG1105036', 'NV006'),
+('YC1105010', N'Giao trả tận nơi', N'Số 18 Kiệt 18 Hàn Mặc Tử, Vỹ Dạ, TP. Huế', '0913775761', '2026-11-05 20:10:27', 20000, 0, N'Giao thành công', '2026-11-05 20:10:27', N'Đã giao tận tay khách', 'DG1105042', 'NV004'),
+('YC1106011', N'Giao trả tận nơi', N'161 Nguyễn Trãi, Tây Lộc, TP. Huế', '0834292049', '2026-11-06 12:50:58', 20000, 0, N'Giao thành công', '2026-11-06 12:50:58', N'Đã giao tận tay khách', 'DG1106050', 'NV004'),
+('YC1107012', N'Giao trả tận nơi', N'Số 33 Kiệt 90 Điện Biên Phủ, Trường An, TP. Huế', '0766339393', '2026-11-07 10:40:18', 20000, 0, N'Giao thành công', '2026-11-07 10:40:18', N'Đã giao tận tay khách', 'DG1107059', 'NV006'),
+('YC1107013', N'Giao trả tận nơi', N'5 An Dương Vương, An Cựu, TP. Huế', '0368497024', '2026-11-07 16:43:46', 20000, 0, N'Giao thành công', '2026-11-07 16:43:46', N'Đã giao tận tay khách', 'DG1107064', 'NV006'),
+('YC1107014', N'Giao trả tận nơi', N'Số 38 Kiệt 100 Phạm Ngũ Lão, Phú Hội, TP. Huế', '0389119147', '2026-11-07 21:12:34', 20000, 0, N'Giao thành công', '2026-11-07 21:12:34', N'Đã giao tận tay khách', 'DG1107070', 'NV004'),
+('YC1108015', N'Giao trả tận nơi', N'79 Hoàng Hoa Thám, Vĩnh Ninh, TP. Huế', '0389311952', '2026-11-08 21:05:04', 20000, 0, N'Giao thành công', '2026-11-08 21:05:04', N'Đã giao tận tay khách', 'DG1108076', 'NV006'),
+('YC1108016', N'Lấy đồ tận nơi', N'Số 33 Kiệt 90 Điện Biên Phủ, Trường An, TP. Huế', '0766339393', '2026-11-08 18:24:38', 20000, 0, N'Đã lấy đồ', '2026-11-08 18:24:38', N'Đã nhận giỏ đồ tại nhà khách', 'DG1108081', 'NV004'),
+('YC1108017', N'Giao trả tận nơi', N'Số 33 Kiệt 90 Điện Biên Phủ, Trường An, TP. Huế', '0766339393', '2026-11-08 21:25:27', 20000, 0, N'Giao thành công', '2026-11-08 21:25:27', N'Đã giao tận tay khách', 'DG1108081', 'NV004'),
+('YC1109018', N'Giao trả tận nơi', N'209 Hùng Vương, Phú Hội, TP. Huế', '0777186717', '2026-11-09 13:46:24', 20000, 0, N'Giao thành công', '2026-11-09 13:46:24', N'Đã giao tận tay khách', 'DG1109086', 'NV006'),
+('YC1110019', N'Giao trả tận nơi', N'209 Hùng Vương, Phú Hội, TP. Huế', '0777186717', '2026-11-10 20:53:37', 20000, 0, N'Giao thành công', '2026-11-10 20:53:37', N'Đã giao tận tay khách', 'DG1110094', 'NV004'),
+('YC1112020', N'Lấy đồ tận nơi', N'179 Phan Bội Châu, Trường An, TP. Huế', '0906245294', '2026-11-12 12:44:01', 20000, 0, N'Đã lấy đồ', '2026-11-12 12:44:01', N'Đã nhận giỏ đồ tại nhà khách', 'DG1112106', 'NV006'),
+('YC1112021', N'Giao trả tận nơi', N'179 Phan Bội Châu, Trường An, TP. Huế', '0906245294', '2026-11-12 16:03:06', 20000, 0, N'Giao thành công', '2026-11-12 16:03:06', N'Đã giao tận tay khách', 'DG1112106', 'NV006'),
+('YC1113022', N'Lấy đồ tận nơi', N'Số 20 Kiệt 171 Điện Biên Phủ, Trường An, TP. Huế', '0974900430', '2026-11-13 13:39:54', 20000, 0, N'Đã lấy đồ', '2026-11-13 13:39:54', N'Đã nhận giỏ đồ tại nhà khách', 'DG1113115', 'NV004'),
+('YC1113023', N'Giao trả tận nơi', N'Số 20 Kiệt 171 Điện Biên Phủ, Trường An, TP. Huế', '0974900430', '2026-11-13 16:51:19', 20000, 0, N'Giao thành công', '2026-11-13 16:51:19', N'Đã giao tận tay khách', 'DG1113115', 'NV004'),
+('YC1113024', N'Lấy đồ tận nơi', N'Số 18 Kiệt 18 Hàn Mặc Tử, Vỹ Dạ, TP. Huế', '0913775761', '2026-11-13 13:48:02', 20000, 0, N'Đã lấy đồ', '2026-11-13 13:48:02', N'Đã nhận giỏ đồ tại nhà khách', 'DG1113121', 'NV006'),
+('YC1113025', N'Giao trả tận nơi', N'Số 18 Kiệt 18 Hàn Mặc Tử, Vỹ Dạ, TP. Huế', '0913775761', '2026-11-13 17:22:02', 20000, 0, N'Giao thành công', '2026-11-13 17:22:02', N'Đã giao tận tay khách', 'DG1113121', 'NV006'),
+('YC1114026', N'Lấy đồ tận nơi', N'Số 13 Kiệt 14 Duy Tân, An Cựu, TP. Huế', '0395585940', '2026-11-14 07:19:04', 20000, 0, N'Đã lấy đồ', '2026-11-14 07:19:04', N'Đã nhận giỏ đồ tại nhà khách', 'DG1114126', 'NV004'),
+('YC1114027', N'Giao trả tận nơi', N'Số 13 Kiệt 14 Duy Tân, An Cựu, TP. Huế', '0395585940', '2026-11-14 10:31:38', 20000, 0, N'Giao thành công', '2026-11-14 10:31:38', N'Đã giao tận tay khách', 'DG1114126', 'NV004'),
+('YC1114028', N'Lấy đồ tận nơi', N'Số 33 Kiệt 90 Điện Biên Phủ, Trường An, TP. Huế', '0766339393', '2026-11-14 18:15:41', 20000, 0, N'Đã lấy đồ', '2026-11-14 18:15:41', N'Đã nhận giỏ đồ tại nhà khách', 'DG1114127', 'NV004'),
+('YC1114029', N'Giao trả tận nơi', N'Số 33 Kiệt 90 Điện Biên Phủ, Trường An, TP. Huế', '0766339393', '2026-11-14 21:35:44', 20000, 0, N'Giao thành công', '2026-11-14 21:35:44', N'Đã giao tận tay khách', 'DG1114127', 'NV004'),
+('YC1114030', N'Giao trả tận nơi', N'Số 42 Kiệt 185 An Dương Vương, An Cựu, TP. Huế', '0855457319', '2026-11-14 17:03:15', 20000, 0, N'Giao thành công', '2026-11-14 17:03:15', N'Đã giao tận tay khách', 'DG1114128', 'NV004'),
+('YC1114031', N'Giao trả tận nơi', N'Số 10 Kiệt 129 Lý Thường Kiệt, Phú Nhuận, TP. Huế', '0796722518', '2026-11-14 21:18:36', 20000, 0, N'Giao thành công', '2026-11-14 21:18:36', N'Đã giao tận tay khách', 'DG1114131', 'NV006'),
+('YC1114032', N'Giao trả tận nơi', N'Số 33 Kiệt 60 Đống Đa, Phú Nhuận, TP. Huế', '0974841495', '2026-11-14 20:47:15', 20000, 0, N'Giao thành công', '2026-11-14 20:47:15', N'Đã giao tận tay khách', 'DG1114134', 'NV006'),
+('YC1115033', N'Giao trả tận nơi', N'Số 27 Kiệt 24 Trường Chinh, An Đông, TP. Huế', '0389515310', '2026-11-15 21:11:12', 20000, 0, N'Giao thành công', '2026-11-15 21:11:12', N'Đã giao tận tay khách', 'DG1115142', 'NV006'),
+('YC1115034', N'Giao trả tận nơi', N'161 Nguyễn Trãi, Tây Lộc, TP. Huế', '0834292049', '2026-11-15 11:02:38', 20000, 0, N'Giao thành công', '2026-11-15 11:02:38', N'Đã giao tận tay khách', 'DG1115143', 'NV006'),
+('YC1115035', N'Lấy đồ tận nơi', N'Số 20 Kiệt 171 Điện Biên Phủ, Trường An, TP. Huế', '0974900430', '2026-11-15 07:50:40', 20000, 0, N'Đã lấy đồ', '2026-11-15 07:50:40', N'Đã nhận giỏ đồ tại nhà khách', 'DG1115146', 'NV004'),
+('YC1115036', N'Giao trả tận nơi', N'Số 20 Kiệt 171 Điện Biên Phủ, Trường An, TP. Huế', '0974900430', '2026-11-15 10:44:05', 20000, 0, N'Giao thành công', '2026-11-15 10:44:05', N'Đã giao tận tay khách', 'DG1115146', 'NV004'),
+('YC1116037', N'Giao trả tận nơi', N'P502 Chung cư Aranya, Xuân Phú, TP. Huế', '0974758454', '2026-11-16 15:12:53', 20000, 0, N'Giao thành công', '2026-11-16 15:12:53', N'Đã giao tận tay khách', 'DG1116160', 'NV004'),
+('YC1118038', N'Lấy đồ tận nơi', N'Số 44 Kiệt 104 Lê Lợi, Vĩnh Ninh, TP. Huế', '0968525540', '2026-11-18 07:31:52', 20000, 0, N'Đã lấy đồ', '2026-11-18 07:31:52', N'Đã nhận giỏ đồ tại nhà khách', 'DG1118171', 'NV006'),
+('YC1118039', N'Giao trả tận nơi', N'Số 44 Kiệt 104 Lê Lợi, Vĩnh Ninh, TP. Huế', '0968525540', '2026-11-18 11:42:19', 20000, 0, N'Giao thành công', '2026-11-18 11:42:19', N'Đã giao tận tay khách', 'DG1118171', 'NV006'),
+('YC1119040', N'Giao trả tận nơi', N'Số 34 Kiệt 176 Hai Bà Trưng, Vĩnh Ninh, TP. Huế', '0905513644', '2026-11-19 16:36:03', 20000, 0, N'Giao thành công', '2026-11-19 16:36:03', N'Đã giao tận tay khách', 'DG1119175', 'NV004'),
+('YC1119041', N'Giao trả tận nơi', N'199 Nguyễn Huệ, Vĩnh Ninh, TP. Huế', '0868216113', '2026-11-19 16:07:53', 20000, 0, N'Giao thành công', '2026-11-19 16:07:53', N'Đã giao tận tay khách', 'DG1119176', 'NV004'),
+('YC1120042', N'Giao trả tận nơi', N'Số 34 Kiệt 176 Hai Bà Trưng, Vĩnh Ninh, TP. Huế', '0905513644', '2026-11-20 21:52:35', 20000, 0, N'Giao thành công', '2026-11-20 21:52:35', N'Đã giao tận tay khách', 'DG1120181', 'NV004'),
+('YC1120043', N'Giao trả tận nơi', N'Số 20 Kiệt 171 Điện Biên Phủ, Trường An, TP. Huế', '0974900430', '2026-11-20 21:14:16', 20000, 0, N'Giao thành công', '2026-11-20 21:14:16', N'Đã giao tận tay khách', 'DG1120182', 'NV006'),
+('YC1120044', N'Giao trả tận nơi', N'Số 16 Kiệt 106 Phạm Văn Đồng, Vỹ Dạ, TP. Huế', '0777062408', '2026-11-20 17:18:14', 20000, 0, N'Giao thành công', '2026-11-20 17:18:14', N'Đã giao tận tay khách', 'DG1120183', 'NV006'),
+('YC1120045', N'Lấy đồ tận nơi', N'Số 41 Kiệt 13 Nguyễn Trãi, Tây Lộc, TP. Huế', '0974532833', '2026-11-20 19:49:04', 20000, 0, N'Đã lấy đồ', '2026-11-20 19:49:04', N'Đã nhận giỏ đồ tại nhà khách', 'DG1120184', 'NV004'),
+('YC1120046', N'Giao trả tận nơi', N'Số 41 Kiệt 13 Nguyễn Trãi, Tây Lộc, TP. Huế', '0974532833', '2026-11-20 21:26:33', 20000, 0, N'Giao thành công', '2026-11-20 21:26:33', N'Đã giao tận tay khách', 'DG1120184', 'NV004'),
+('YC1121047', N'Giao trả tận nơi', N'5 An Dương Vương, An Cựu, TP. Huế', '0368497024', '2026-11-21 21:43:19', 20000, 0, N'Giao thành công', '2026-11-21 21:43:19', N'Đã giao tận tay khách', 'DG1121200', 'NV004'),
+('YC1122048', N'Giao trả tận nơi', N'5 An Dương Vương, An Cựu, TP. Huế', '0368497024', '2026-11-22 19:23:47', 20000, 0, N'Giao thành công', '2026-11-22 19:23:47', N'Đã giao tận tay khách', 'DG1122214', 'NV004'),
+('YC1123049', N'Giao trả tận nơi', N'Số 20 Kiệt 171 Điện Biên Phủ, Trường An, TP. Huế', '0974900430', '2026-11-23 20:12:10', 20000, 0, N'Giao thành công', '2026-11-23 20:12:10', N'Đã giao tận tay khách', 'DG1123226', 'NV004'),
+('YC1123050', N'Giao trả tận nơi', N'179 Phan Bội Châu, Trường An, TP. Huế', '0906245294', '2026-11-23 16:53:22', 20000, 0, N'Giao thành công', '2026-11-23 16:53:22', N'Đã giao tận tay khách', 'DG1123227', 'NV004');
+
+INSERT INTO dbo.YEUCAUGIAONHAN (MaYeuCauGiaoNhan, LoaiLuot, DiaChiLayGiao, SoDienThoaiNhan, ThoiGianHen, PhiGiaoNhan, SoTienThuHo, TrangThaiGiaoNhan, ThoiDiemCapNhat, GhiChu, MaDonGiat, MaNhanVien) VALUES
+('YC1124051', N'Giao trả tận nơi', N'Số 66 KQH Kiểm Huệ, Xuân Phú, TP. Huế', '0846184540', '2026-11-24 21:43:42', 20000, 0, N'Giao thành công', '2026-11-24 21:43:42', N'Đã giao tận tay khách', 'DG1124232', 'NV004'),
+('YC1127052', N'Lấy đồ tận nơi', N'Số 18 Kiệt 42 Nguyễn Huệ, Vĩnh Ninh, TP. Huế', '0988861773', '2026-11-27 14:36:23', 20000, 0, N'Đã lấy đồ', '2026-11-27 14:36:23', N'Đã nhận giỏ đồ tại nhà khách', 'DG1127254', 'NV004'),
+('YC1127053', N'Giao trả tận nơi', N'Số 18 Kiệt 42 Nguyễn Huệ, Vĩnh Ninh, TP. Huế', '0988861773', '2026-11-27 18:03:28', 20000, 0, N'Giao thành công', '2026-11-27 18:03:28', N'Đã giao tận tay khách', 'DG1127254', 'NV004'),
+('YC1127054', N'Lấy đồ tận nơi', N'161 Nguyễn Trãi, Tây Lộc, TP. Huế', '0834292049', '2026-11-27 13:42:20', 20000, 0, N'Đã lấy đồ', '2026-11-27 13:42:20', N'Đã nhận giỏ đồ tại nhà khách', 'DG1127257', 'NV006'),
+('YC1127055', N'Giao trả tận nơi', N'161 Nguyễn Trãi, Tây Lộc, TP. Huế', '0834292049', '2026-11-27 16:03:45', 20000, 0, N'Giao thành công', '2026-11-27 16:03:45', N'Đã giao tận tay khách', 'DG1127257', 'NV006'),
+('YC1128056', N'Giao trả tận nơi', N'112 Nguyễn Khuyến, Phú Nhuận, TP. Huế', '0988013054', '2026-11-28 14:10:21', 20000, 0, N'Giao thành công', '2026-11-28 14:10:21', N'Đã giao tận tay khách', 'DG1128264', 'NV006'),
+('YC1128057', N'Giao trả tận nơi', N'Số 33 Kiệt 90 Điện Biên Phủ, Trường An, TP. Huế', '0766339393', '2026-11-28 21:21:32', 20000, 0, N'Giao thành công', '2026-11-28 21:21:32', N'Đã giao tận tay khách', 'DG1128265', 'NV004'),
+('YC1128058', N'Giao trả tận nơi', N'Số 18 Kiệt 128 Trần Hưng Đạo, Phú Hòa, TP. Huế', '0356793142', '2026-11-28 21:33:57', 20000, 0, N'Giao thành công', '2026-11-28 21:33:57', N'Đã giao tận tay khách', 'DG1128268', 'NV006'),
+('YC1129059', N'Giao trả tận nơi', N'249 Trường Chinh, An Đông, TP. Huế', '0846304542', '2026-11-29 21:26:03', 20000, 0, N'Giao thành công', '2026-11-29 21:26:03', N'Đã giao tận tay khách', 'DG1129282', 'NV006'),
+('YC1129060', N'Lấy đồ tận nơi', N'Số 16 Kiệt 29 Lê Lợi, Vĩnh Ninh, TP. Huế', '0368064586', '2026-11-29 18:12:30', 20000, 0, N'Đã lấy đồ', '2026-11-29 18:12:30', N'Đã nhận giỏ đồ tại nhà khách', 'DG1129283', 'NV004'),
+('YC1129061', N'Giao trả tận nơi', N'Số 16 Kiệt 29 Lê Lợi, Vĩnh Ninh, TP. Huế', '0368064586', '2026-11-29 21:09:45', 20000, 0, N'Giao thành công', '2026-11-29 21:09:45', N'Đã giao tận tay khách', 'DG1129283', 'NV004');
+
+-- 10. Tổng hợp tự động SoTienTheoSo & đối soát tiền mặt thực nhận cho các ca lịch sử
+;WITH TienMatTheoCa AS (
+    SELECT dg.MaCaLamViec, ISNULL(SUM(dbo.fn_TinhTongThanhToan(dg.MaDonGiat)), 0) AS TongTienMat
     FROM dbo.DONGIATSAY dg
-    INNER JOIN dbo.KHACHHANG kh ON dg.MaKhachHang = kh.MaKhachHang
-    WHERE dg.MaDonGiat = @MaDonShip;
-
-    SET @S = @S + 2;
-END;
-
--- 9.6. Cập nhật lại SoTienTheoSo & SoTienThucNhan cho 90 Ca làm việc tháng 11
-;WITH TienMatCa AS (
-    SELECT
-        dg.MaCaLamViec,
-        ISNULL(SUM(dbo.fn_TinhTongThanhToan(dg.MaDonGiat)), 0) AS TongTienMat
-    FROM dbo.DONGIATSAY dg
-    WHERE dg.TrangThaiThanhToan = N'Đã thanh toán'
-      AND dg.PhuongThucThanhToan = N'Tiền mặt'
-      AND dg.MaCaLamViec LIKE 'CLV11%'
+    WHERE dg.TrangThaiThanhToan = N'Đã thanh toán' AND dg.PhuongThucThanhToan = N'Tiền mặt' AND dg.MaCaLamViec NOT LIKE 'CLV_HOMNAY%'
     GROUP BY dg.MaCaLamViec
 )
 UPDATE clv
 SET clv.SoTienTheoSo = ISNULL(tm.TongTienMat, 0),
     clv.SoTienThucNhan = CASE
-        WHEN clv.MaCaLamViec = 'CLV1111_S' AND ISNULL(tm.TongTienMat, 0) >= 10000 THEN ISNULL(tm.TongTienMat, 0) - 10000 -- Thiếu 10k
-        WHEN clv.MaCaLamViec = 'CLV1120_C' THEN ISNULL(tm.TongTienMat, 0) + 5000  -- Thừa 5k
+        WHEN RIGHT(clv.MaCaLamViec, 4) IN ('07_T', '21_C') AND ISNULL(tm.TongTienMat, 0) >= 10000 THEN ISNULL(tm.TongTienMat, 0) - 10000
+        WHEN RIGHT(clv.MaCaLamViec, 4) IN ('14_S', '26_T') AND ISNULL(tm.TongTienMat, 0) > 0 THEN ISNULL(tm.TongTienMat, 0) + 5000
         ELSE ISNULL(tm.TongTienMat, 0)
     END
 FROM dbo.CALAMVIEC clv
-LEFT JOIN TienMatCa tm ON clv.MaCaLamViec = tm.MaCaLamViec
-WHERE clv.MaCaLamViec LIKE 'CLV11%';
+LEFT JOIN TienMatTheoCa tm ON clv.MaCaLamViec = tm.MaCaLamViec
+WHERE clv.MaCaLamViec NOT LIKE 'CLV_HOMNAY%';
 
--- 9.7. Tạo 3 Hồ sơ Sự cố bồi thường trong tháng 11/2026 (đều tuân thủ <= 10x phí dịch vụ)
+-- 11. Hồ sơ sự cố bồi thường thực tế (đều tuân thủ trần <= 10 lần phí dịch vụ)
 INSERT INTO dbo.SUCOBOITHUONG (MaSuCo, HangMucHuHong, MoTaNguyenNhan, MucTienBoiThuong, ThoiDiemGhiNhan, TrangThaiXuLy, MaDonGiat) VALUES
-('SC1101', N'Áo sơ mi trắng bị lem màu',     N'Giặt lẫn khuy kim loại phai màu nhẹ',    150000, '2026-11-08 15:20:00', N'Đã đền bù', 'DG1108A'),
-('SC1102', N'Vỏ gối lụa bị xước chỉ',        N'Vướng khóa kéo chăn trong lồng sấy',     120000, '2026-11-19 17:10:00', N'Đã đền bù', 'DG1119B'),
-('SC1103', N'Áo khoác gió rách nhẹ gấu áo',  N'Kẹt cửa lồng giặt khi vắt tốc độ cao',   200000, '2026-11-29 14:30:00', N'Chờ duyệt', 'DG1129A');
+('SC1101', N'Áo sơ mi trắng bị lem màu nhẹ ở cổ tay', N'Phai màu từ khuy kim loại của quần đi kèm', 160000, '2026-11-03 12:40:39', N'Đã đền bù', 'DG1103021'),
+('SC1102', N'Vỏ chăn cotton sứt đường chỉ viền',    N'Móc vào khóa kéo áo khoác khi quay sấy',     130000, '2026-11-20 18:22:11', N'Đã đền bù', 'DG1120182'),
+('SC1103', N'Áo khoác gió xước nhẹ lớp lót trong',   N'Ma sát lồng vắt tốc độ cao, chờ thương lượng',180000, '2026-11-30 19:28:58', N'Chờ duyệt', 'DG1130293');
 
-PRINT N'==> [07] Đã nạp thành công dữ liệu mẫu chuẩn EVO Laundry (bao gồm toàn bộ tháng 11/2026).';
+PRINT N'==> [07] Đã nạp thành công dữ liệu mẫu thực tế EVO Laundry (TP. Huế).';
 GO

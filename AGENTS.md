@@ -73,4 +73,5 @@ Trước khi thực hiện tác vụ chuyên sâu, hãy đọc file `SKILL.md` t
 - Kiểm tra công thức tính tiền, bảng giá chuẩn `10/07/2025`, trạng thái đơn/ship/ca hoặc quyền hạn vai trò: đọc `.agents/skills/evo-business-rules/SKILL.md`.
 - Viết API Node.js + Express + `mssql`, Auth JWT, RBAC middleware: đọc `.agents/skills/backend-express-mssql/SKILL.md`.
 - Xây dựng giao diện React + TailwindCSS (POS tại quầy, in phiếu dán giỏ, Dashboard, Shipper UI): đọc `.agents/skills/frontend-pos-ui/SKILL.md`.
+- Tạo mới hoặc cập nhật dữ liệu mẫu hàng ngày/hàng tháng (~100+ khách hàng TP. Huế, SĐT ngẫu nhiên không liên tiếp, đơn biến thiên tự nhiên): đọc `.agents/skills/evo-realistic-seed-generator/SKILL.md`.
 - Chuẩn bị kịch bản kiểm thử CSDL, câu hỏi vấn đáp hoặc slide/demo bảo vệ đồ án: đọc `.agents/skills/db-course-demo-and-grading/SKILL.md`.
