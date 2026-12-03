@@ -158,7 +158,7 @@ export default function PosShiftsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#0F172A]">
+          <h1 className="text-2xl font-extrabold tracking-tight text-ink">
             Quản lý Ca Làm Việc &amp; Chốt Két Tiền Mặt
           </h1>
           <p className="text-sm text-slate-600">
@@ -177,12 +177,12 @@ export default function PosShiftsPage() {
       </div>
 
       {error && (
-        <div role="alert" aria-live="polite" className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm font-medium text-[#BE123C]">
+        <div role="alert" aria-live="polite" className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm font-medium text-danger-ink">
           {error}
         </div>
       )}
       {success && (
-        <div role="status" aria-live="polite" className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-medium text-[#047857] flex items-center gap-2">
+        <div role="status" aria-live="polite" className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-ink flex items-center gap-2">
           <CheckCircle2 aria-hidden="true" className="h-4 w-4 shrink-0" />
           {success}
         </div>
@@ -191,15 +191,15 @@ export default function PosShiftsPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Card Ca hiện tại & Chốt ca */}
         <div className="lg:col-span-7 evo-card p-5 space-y-4">
-          <div className="flex items-center justify-between border-b border-[#E6EFF8] pb-3">
+          <div className="flex items-center justify-between border-b border-border-soft pb-3">
             <div className="flex items-center gap-2">
-              <Wallet aria-hidden="true" className="h-5 w-5 text-[#0369A1]" />
-              <h2 className="text-base font-bold text-[#0F172A]">
+              <Wallet aria-hidden="true" className="h-5 w-5 text-primary" />
+              <h2 className="text-base font-bold text-ink">
                 Ca làm việc đang mở &amp; Bàn giao tiền mặt
               </h2>
             </div>
             {currentShift && (
-              <span className="rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-[#047857] font-data">
+              <span className="rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-ink font-data">
                 {currentShift.TenCa} ({formatTime(currentShift.GioBatDau)}–
                 {formatTime(currentShift.GioKetThuc)})
               </span>
@@ -207,15 +207,15 @@ export default function PosShiftsPage() {
           </div>
 
           {!currentShift ? (
-            <div className="rounded-xl border border-dashed border-[#D8E4F0] bg-[#F5F9FD] py-8 px-4 text-center text-sm text-slate-600">
+            <div className="rounded-xl border border-dashed border-border-subtle bg-surface-subtle py-8 px-4 text-center text-sm text-slate-600">
               Hiện chưa có ca nào đang mở. Hãy chọn khung ca bên phải để mở ca trước khi thu tiền đơn giặt.
             </div>
           ) : (
             <form onSubmit={handleCloseShift} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="rounded-xl bg-[#F5F9FD] p-3.5 border border-[#D8E4F0]">
+                <div className="rounded-xl bg-surface-subtle p-3.5 border border-border-subtle">
                   <p className="text-xs text-slate-600">Số đơn đã thu trong ca</p>
-                  <p className="mt-1 text-xl font-extrabold text-[#0F172A] font-data">
+                  <p className="mt-1 text-xl font-extrabold text-ink font-data">
                     {currentShift.TongSoDonThuTien ?? 0} đơn
                   </p>
                   <p className="text-xs text-slate-600 mt-0.5">
@@ -223,17 +223,17 @@ export default function PosShiftsPage() {
                   </p>
                 </div>
                 <div className="rounded-xl bg-sky-50 p-3.5 border border-sky-300">
-                  <p className="text-xs font-semibold text-[#0369A1]">
+                  <p className="text-xs font-semibold text-primary">
                     Tiền mặt theo sổ (Két)
                   </p>
-                  <p className="mt-1 text-xl font-extrabold text-[#0369A1] font-data">
+                  <p className="mt-1 text-xl font-extrabold text-primary font-data">
                     {formatCurrency(expectedCash)}
                   </p>
-                  <p className="text-xs text-[#0369A1] mt-0.5">
+                  <p className="text-xs text-primary mt-0.5">
                     Chỉ tính đơn thu Tiền mặt
                   </p>
                 </div>
-                <div className="rounded-xl bg-[#F5F9FD] p-3.5 border border-[#D8E4F0]">
+                <div className="rounded-xl bg-surface-subtle p-3.5 border border-border-subtle">
                   <p className="text-xs text-slate-600">Chuyển khoản (Tham khảo)</p>
                   <p className="mt-1 text-xl font-extrabold text-slate-700 font-data">
                     {formatCurrency(currentShift.DoanhThuChuyenKhoan ?? 0)}
@@ -244,10 +244,10 @@ export default function PosShiftsPage() {
                 </div>
               </div>
 
-              <div className="rounded-xl border border-[#D8E4F0] p-4 space-y-3 bg-[#F5F9FD]">
+              <div className="rounded-xl border border-border-subtle p-4 space-y-3 bg-surface-subtle">
                 <div>
                   <label htmlFor="pos-shift-actual-cash" className="block text-sm font-semibold text-slate-800 mb-1.5">
-                    Số tiền mặt thực tế đếm tại két (VNĐ) <span className="text-[#BE123C]">*</span>
+                    Số tiền mặt thực tế đếm tại két (VNĐ) <span className="text-danger-ink">*</span>
                   </label>
                   <MoneyInput
                     id="pos-shift-actual-cash"
@@ -257,10 +257,10 @@ export default function PosShiftsPage() {
                     value={soTienThucNhan}
                     onChange={setSoTienThucNhan}
                     placeholder="Tự đếm két và nhập số tiền…"
-                    className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-base font-bold font-data text-[#0F172A] focus:border-[#0369A1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1]/30"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-base font-bold font-data text-ink focus:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
                   />
                   <p className="mt-1.5 text-xs text-slate-600 font-data">
-                    Sổ quỹ hiện tại: <strong className="text-[#0369A1]">{formatCurrency(expectedCash)}</strong> — Vui lòng tự đếm két và nhập số tiền thực nhận.
+                    Sổ quỹ hiện tại: <strong className="text-primary">{formatCurrency(expectedCash)}</strong> — Vui lòng tự đếm két và nhập số tiền thực nhận.
                   </p>
                 </div>
 
@@ -268,10 +268,10 @@ export default function PosShiftsPage() {
                   <div
                     className={`rounded-xl border px-3.5 py-2.5 text-sm font-bold flex items-center justify-between font-data ${
                       diffCash === 0
-                        ? 'border-emerald-300 bg-emerald-50 text-[#047857]'
+                        ? 'border-emerald-300 bg-emerald-50 text-emerald-ink'
                         : diffCash > 0
-                        ? 'border-sky-300 bg-sky-50 text-[#0369A1]'
-                        : 'border-rose-300 bg-rose-50 text-[#BE123C]'
+                        ? 'border-sky-300 bg-sky-50 text-primary'
+                        : 'border-rose-300 bg-rose-50 text-danger-ink'
                     }`}
                   >
                     <span>
@@ -303,12 +303,12 @@ export default function PosShiftsPage() {
 
         {/* Card Mở ca mới */}
         <div className="lg:col-span-5 evo-card p-5">
-          <div className="flex items-center justify-between gap-2 border-b border-[#E6EFF8] pb-3 mb-4">
+          <div className="flex items-center justify-between gap-2 border-b border-border-soft pb-3 mb-4">
             <div className="flex items-center gap-2">
-              <PlayCircle aria-hidden="true" className="h-5 w-5 text-[#0369A1]" />
-              <h2 className="text-base font-bold text-[#0F172A]">Mở ca làm việc mới</h2>
+              <PlayCircle aria-hidden="true" className="h-5 w-5 text-primary" />
+              <h2 className="text-base font-bold text-ink">Mở ca làm việc mới</h2>
             </div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-cyan-50 border border-cyan-300 px-2.5 py-0.5 text-xs font-bold text-[#0E7490] font-data">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-cyan-50 border border-cyan-300 px-2.5 py-0.5 text-xs font-bold text-cyan-ink font-data">
               <Clock aria-hidden="true" className="h-3 w-3" />
               {realtimeShift.timeText} • {realtimeShift.tenCa}
             </span>
@@ -328,8 +328,8 @@ export default function PosShiftsPage() {
                       key={ca.MaCa}
                       className={`flex items-center justify-between rounded-xl border p-3 cursor-pointer transition-colors ${
                         selectedMaCa === ca.MaCa
-                          ? 'border-[#0369A1] bg-sky-50/70'
-                          : 'border-[#D8E4F0] hover:bg-[#F5F9FD]'
+                          ? 'border-primary bg-sky-50/70'
+                          : 'border-border-subtle hover:bg-surface-subtle'
                       }`}
                     >
                       <div className="flex items-center gap-2.5">
@@ -339,11 +339,11 @@ export default function PosShiftsPage() {
                           value={ca.MaCa}
                           checked={selectedMaCa === ca.MaCa}
                           onChange={(e) => setSelectedMaCa(e.target.value)}
-                          className="text-[#0369A1]"
+                          className="text-primary"
                         />
-                        <span className="text-sm font-bold text-[#0F172A]">{ca.TenCa}</span>
+                        <span className="text-sm font-bold text-ink">{ca.TenCa}</span>
                         {isNowShift && (
-                          <span className="rounded-full bg-cyan-100 px-2 py-0.5 text-xs font-bold text-[#0E7490]">
+                          <span className="rounded-full bg-cyan-100 px-2 py-0.5 text-xs font-bold text-cyan-ink">
                             Khung giờ hiện tại
                           </span>
                         )}
@@ -385,8 +385,8 @@ export default function PosShiftsPage() {
 
       {/* Bảng lịch sử các ca */}
       <div className="evo-card overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-[#D8E4F0] bg-[#F5F9FD]">
-          <h2 className="text-base font-bold text-[#0F172A]">
+        <div className="px-5 py-3.5 border-b border-border-subtle bg-surface-subtle">
+          <h2 className="text-base font-bold text-ink">
             Lịch sử &amp; Đối soát Ca làm việc
           </h2>
         </div>
@@ -397,7 +397,7 @@ export default function PosShiftsPage() {
           className="overflow-x-auto"
         >
           <table className="w-full min-w-[880px] text-left text-sm">
-            <thead className="bg-[#F5F9FD] text-xs uppercase text-slate-600 border-b border-[#D8E4F0]">
+            <thead className="bg-surface-subtle text-xs uppercase text-slate-600 border-b border-border-subtle">
               <tr>
                 <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Ngày / Ca</th>
                 <th scope="col" className="px-4 py-3 font-semibold">Nhân viên trực</th>
@@ -420,9 +420,9 @@ export default function PosShiftsPage() {
                 shifts.map((s) => {
                   const diff = s.ChenhLechTienMat;
                   return (
-                    <tr key={s.MaCaLamViec} className="hover:bg-[#F5F9FD]">
+                    <tr key={s.MaCaLamViec} className="hover:bg-surface-subtle">
                       <td className="px-4 py-3 whitespace-nowrap">
-                        <p className="font-bold text-[#0F172A]">{s.TenCa}</p>
+                        <p className="font-bold text-ink">{s.TenCa}</p>
                         <p className="text-xs text-slate-600 font-data">
                           {formatDate(s.NgayLamViec)} • {s.MaCaLamViec}
                         </p>
@@ -431,7 +431,7 @@ export default function PosShiftsPage() {
                       <td className="px-4 py-3 text-right font-medium font-data whitespace-nowrap">
                         {s.TongSoDonThuTien}
                       </td>
-                      <td className="px-4 py-3 text-right font-semibold text-[#0F172A] font-data whitespace-nowrap">
+                      <td className="px-4 py-3 text-right text-base font-semibold text-ink font-data whitespace-nowrap">
                         {formatCurrency(
                           s.TrangThaiChotCa === 'Đang mở ca'
                             ? s.DoanhThuTienMatTinhToan
@@ -450,10 +450,10 @@ export default function PosShiftsPage() {
                           <span
                             className={
                               Number(diff) === 0
-                                ? 'text-[#047857]'
+                                ? 'text-emerald-ink'
                                 : Number(diff) > 0
-                                ? 'text-[#0369A1]'
-                                : 'text-[#BE123C]'
+                                ? 'text-primary'
+                                : 'text-danger-ink'
                             }
                           >
                             {Number(diff) > 0 ? '+' : ''}
@@ -486,12 +486,12 @@ export default function PosShiftsPage() {
           </table>
         </div>
         {hasMoreShifts && (
-          <div className="border-t border-[#E6EFF8] bg-[#F5F9FD] px-5 py-3 flex justify-center">
+          <div className="border-t border-border-soft bg-surface-subtle px-5 py-3 flex justify-center">
             <button
               type="button"
               disabled={loadingMoreShifts}
               onClick={() => loadData({ targetPage: shiftPage + 1, append: true })}
-              className="rounded-full border border-[#D8E4F0] bg-white px-5 py-1.5 text-xs font-bold text-[#0369A1] hover:bg-sky-50 disabled:opacity-60 cursor-pointer"
+              className="min-h-[36px] rounded-full border border-border-subtle bg-white px-5 py-2 text-xs font-bold text-primary hover:bg-sky-50 disabled:opacity-60 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               {loadingMoreShifts
                 ? 'Đang tải thêm…'

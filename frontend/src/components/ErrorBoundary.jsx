@@ -25,7 +25,7 @@ export default class ErrorBoundary extends Component {
           role="alert"
           className="evo-card w-full max-w-md p-6 text-center space-y-4"
         >
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-rose-200 bg-rose-50 text-[#BE123C]">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-rose-200 bg-rose-50 text-danger-ink">
             <AlertTriangle aria-hidden="true" className="h-6 w-6" />
           </div>
           <div className="space-y-1.5">

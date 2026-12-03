@@ -120,7 +120,7 @@ export default function OwnerShiftsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#0F172A]">
+          <h1 className="text-2xl font-extrabold tracking-tight text-ink">
             Đối soát Ca làm việc & Két tiền mặt
           </h1>
           <p className="text-sm text-slate-600">
@@ -143,7 +143,7 @@ export default function OwnerShiftsPage() {
       {error && (
         <div
           role="alert"
-          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-[#BE123C]"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-danger-ink"
         >
           {error}
         </div>
@@ -151,7 +151,7 @@ export default function OwnerShiftsPage() {
       {success && (
         <div
           role="status"
-          className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-[#047857] flex items-center gap-2"
+          className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-ink flex items-center gap-2"
         >
           <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
           {success}
@@ -161,7 +161,7 @@ export default function OwnerShiftsPage() {
       {/* Thẻ tổng hợp nhanh */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="rounded-2xl border border-sky-200 bg-sky-50/70 p-4">
-          <p className="text-xs font-semibold uppercase text-[#0369A1]">
+          <p className="text-xs font-semibold uppercase text-primary">
             Chờ Chủ tiệm đối soát
           </p>
           <p className="mt-1 text-2xl font-extrabold text-slate-900 tabular-nums">
@@ -169,7 +169,7 @@ export default function OwnerShiftsPage() {
           </p>
         </div>
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
-          <p className="text-xs font-semibold uppercase text-[#047857]">
+          <p className="text-xs font-semibold uppercase text-emerald-ink">
             Đang mở ca
           </p>
           <p className="mt-1 text-2xl font-extrabold text-slate-900 tabular-nums">
@@ -191,10 +191,10 @@ export default function OwnerShiftsPage() {
           <p
             className={`mt-1 text-2xl font-extrabold tabular-nums ${
               stats.totalDiff === 0
-                ? 'text-[#047857]'
+                ? 'text-emerald-ink'
                 : stats.totalDiff < 0
-                ? 'text-[#BE123C]'
-                : 'text-[#B45309]'
+                ? 'text-danger-ink'
+                : 'text-amber-ink'
             }`}
           >
             {stats.totalDiff > 0 ? '+' : ''}
@@ -211,10 +211,10 @@ export default function OwnerShiftsPage() {
             type="button"
             aria-pressed={statusFilter === st}
             onClick={() => setStatusFilter(st)}
-            className={`rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1] ${
+            className={`rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
               statusFilter === st
-                ? 'bg-[#0369A1] text-white shadow-xs'
-                : 'border border-[#D8E4F0] bg-white text-slate-700 hover:bg-[#F7FAFE]'
+                ? 'bg-primary text-white shadow-xs'
+                : 'border border-border-subtle bg-white text-slate-700 hover:bg-surface-subtle'
             }`}
           >
             {st}
@@ -224,9 +224,9 @@ export default function OwnerShiftsPage() {
 
       {/* Bảng đối soát ca */}
       <div className="evo-card overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-[#D8E4F0] bg-[#F7FAFE]">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-border-subtle bg-surface-subtle">
           <div className="flex items-center gap-2">
-            <Wallet className="h-5 w-5 text-[#0369A1]" aria-hidden="true" />
+            <Wallet className="h-5 w-5 text-primary" aria-hidden="true" />
             <h2 className="text-base font-bold text-slate-900">
               Chi tiết Đối soát Ca làm việc ({shifts.length}/{total})
             </h2>
@@ -245,7 +245,7 @@ export default function OwnerShiftsPage() {
           className="overflow-x-auto"
         >
           <table className="w-full min-w-[980px] text-left text-sm">
-            <thead className="bg-[#F7FAFE] text-xs uppercase text-slate-600 border-b border-[#D8E4F0]">
+            <thead className="bg-surface-subtle text-xs uppercase text-slate-600 border-b border-border-subtle">
               <tr>
                 <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Mã ca / Ngày</th>
                 <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Khung ca</th>
@@ -259,7 +259,7 @@ export default function OwnerShiftsPage() {
                 <th scope="col" className="px-4 py-3 font-semibold text-right whitespace-nowrap">Đối soát</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E6EFF8]">
+            <tbody className="divide-y divide-border-soft">
               {shifts.length === 0 ? (
                 <tr>
                   <td colSpan={10} className="px-4 py-8 text-center text-slate-600">
@@ -278,9 +278,9 @@ export default function OwnerShiftsPage() {
                     diff === null || diff === undefined ? null : Number(diff);
 
                   return (
-                    <tr key={s.MaCaLamViec} className="hover:bg-[#F7FAFE]">
+                    <tr key={s.MaCaLamViec} className="hover:bg-surface-subtle">
                       <td className="px-4 py-3 whitespace-nowrap">
-                        <p className="font-mono text-xs font-bold text-[#0369A1]">
+                        <p className="font-mono text-xs font-bold text-primary">
                           {s.MaCaLamViec}
                         </p>
                         <p className="text-xs text-slate-600 tabular-nums">
@@ -302,7 +302,7 @@ export default function OwnerShiftsPage() {
                       <td className="px-4 py-3 text-right text-slate-700 tabular-nums whitespace-nowrap">
                         {formatCurrency(s.DoanhThuChuyenKhoan ?? 0)}
                       </td>
-                      <td className="px-4 py-3 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">
+                      <td className="px-4 py-3 text-right text-base font-bold text-ink tabular-nums whitespace-nowrap">
                         {formatCurrency(bookCash ?? 0)}
                       </td>
                       <td className="px-4 py-3 text-right font-semibold text-slate-800 tabular-nums whitespace-nowrap">
@@ -318,10 +318,10 @@ export default function OwnerShiftsPage() {
                           <span
                             className={`inline-flex rounded-lg px-2 py-0.5 text-xs ${
                               diffNum === 0
-                                ? 'bg-emerald-50 text-[#047857]'
+                                ? 'bg-emerald-50 text-emerald-ink'
                                 : diffNum < 0
-                                ? 'bg-rose-50 text-[#BE123C]'
-                                : 'bg-amber-50 text-[#B45309]'
+                                ? 'bg-rose-50 text-danger-ink'
+                                : 'bg-amber-50 text-amber-ink'
                             }`}
                           >
                             {diffNum > 0 ? '+' : ''}
@@ -338,7 +338,7 @@ export default function OwnerShiftsPage() {
                           {s.TrangThaiChotCa}
                         </span>
                         {s.ThoiGianBanGiao && (
-                          <p className="text-[11px] text-slate-600 mt-0.5 tabular-nums">
+                          <p className="text-xs text-slate-600 mt-0.5 tabular-nums">
                             {formatDateTime(s.ThoiGianBanGiao)}
                           </p>
                         )}
@@ -349,7 +349,7 @@ export default function OwnerShiftsPage() {
                             type="button"
                             disabled={reconcilingId === s.MaCaLamViec}
                             onClick={() => setConfirmShift(s)}
-                            className="evo-btn-primary px-3 py-1.5 text-xs"
+                            className="evo-btn-primary min-h-[32px] px-3 py-1.5 text-xs"
                           >
                             <ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" />
                             {reconcilingId === s.MaCaLamViec
@@ -369,7 +369,7 @@ export default function OwnerShiftsPage() {
         </div>
 
         {hasMore && (
-          <div className="flex items-center justify-between border-t border-[#D8E4F0] bg-[#F7FAFE] px-5 py-3">
+          <div className="flex items-center justify-between border-t border-border-subtle bg-surface-subtle px-5 py-3">
             <span className="text-xs text-slate-600 tabular-nums">
               Đang hiển thị {shifts.length} / {total} ca
             </span>
@@ -377,7 +377,7 @@ export default function OwnerShiftsPage() {
               type="button"
               disabled={loadingMore}
               onClick={() => loadShifts(page + 1, true, statusFilter)}
-              className="evo-btn-secondary px-4 py-1.5 text-xs"
+              className="evo-btn-secondary min-h-[34px] px-4 py-1.5 text-xs"
             >
               {loadingMore ? 'Đang tải thêm…' : `Xem thêm ca (còn ${total - shifts.length})`}
             </button>

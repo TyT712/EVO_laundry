@@ -66,27 +66,27 @@
 
 @layer components {
   .evo-card {
-    @apply rounded-2xl border border-[#D8E4F0] bg-white shadow-sm shadow-sky-900/5;
+    @apply rounded-2xl border border-border-subtle bg-white shadow-sm shadow-sky-900/5;
   }
 
   .evo-input {
-    @apply w-full rounded-xl border border-slate-300 bg-[#F5F9FD] px-3 py-2 text-base sm:text-sm text-[#0F172A] placeholder:text-slate-500 focus:border-[#0369A1] focus:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1]/30;
+    @apply w-full rounded-xl border border-slate-300 bg-surface-subtle px-3 py-2 text-base sm:text-sm text-ink placeholder:text-slate-500 focus:border-primary focus:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30;
   }
 
   .evo-btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-[#0369A1] px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-[#075985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1]/50 disabled:opacity-60 transition-colors cursor-pointer;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:opacity-60 transition-colors cursor-pointer;
   }
 
   .evo-btn-secondary {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#D8E4F0] bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-sky-50 hover:text-[#0369A1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1]/40 disabled:opacity-60 transition-colors cursor-pointer;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-xl border border-border-subtle bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-sky-50 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-60 transition-colors cursor-pointer;
   }
 
   .evo-btn-amber {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#B45309] px-4 py-2 text-sm font-bold text-white hover:bg-[#92400E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B45309]/50 disabled:opacity-60 transition-colors cursor-pointer;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-ink px-4 py-2 text-sm font-bold text-white hover:bg-[#92400E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-ink/50 disabled:opacity-60 transition-colors cursor-pointer;
   }
 
   .evo-btn-danger {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#BE123C] px-4 py-2 text-sm font-bold text-white hover:bg-[#9F1239] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BE123C]/50 disabled:opacity-60 transition-colors cursor-pointer;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-xl bg-danger-ink px-4 py-2 text-sm font-bold text-white hover:bg-[#9F1239] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger-ink/50 disabled:opacity-60 transition-colors cursor-pointer;
   }
 }
 

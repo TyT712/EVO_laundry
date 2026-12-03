@@ -149,9 +149,9 @@ export default function OwnerStaffAuditPage() {
       case 'Chủ tiệm':
         return 'bg-purple-50 text-purple-800 border-purple-200';
       case 'Nhân viên tại quầy':
-        return 'bg-sky-50 text-[#0369A1] border-sky-200';
+        return 'bg-sky-50 text-primary border-sky-200';
       case 'Nhân viên giao hàng':
-        return 'bg-amber-50 text-[#B45309] border-amber-200';
+        return 'bg-amber-50 text-amber-ink border-amber-200';
       default:
         return 'bg-slate-100 text-slate-700 border-slate-200';
     }
@@ -161,7 +161,7 @@ export default function OwnerStaffAuditPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#0F172A]">
+          <h1 className="text-2xl font-extrabold tracking-tight text-ink">
             Quản lý Nhân sự & Nhật ký Thao tác
           </h1>
           <p className="text-sm text-slate-600">
@@ -181,7 +181,7 @@ export default function OwnerStaffAuditPage() {
       {error && (
         <div
           role="alert"
-          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-[#BE123C]"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-danger-ink"
         >
           {error}
         </div>
@@ -189,7 +189,7 @@ export default function OwnerStaffAuditPage() {
       {success && (
         <div
           role="status"
-          className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-[#047857] flex items-center gap-2"
+          className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-ink flex items-center gap-2"
         >
           <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
           {success}
@@ -197,16 +197,16 @@ export default function OwnerStaffAuditPage() {
       )}
 
       {/* 2 Tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#D8E4F0] pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-3">
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
             aria-pressed={activeTab === 'staff'}
             onClick={() => setActiveTab('staff')}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1] ${
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
               activeTab === 'staff'
-                ? 'bg-[#0369A1] text-white shadow-xs'
-                : 'border border-[#D8E4F0] bg-white text-slate-700 hover:bg-[#F7FAFE]'
+                ? 'bg-primary text-white shadow-xs'
+                : 'border border-border-subtle bg-white text-slate-700 hover:bg-surface-subtle'
             }`}
           >
             <Users className="h-4 w-4" aria-hidden="true" />
@@ -216,10 +216,10 @@ export default function OwnerStaffAuditPage() {
             type="button"
             aria-pressed={activeTab === 'audit'}
             onClick={() => setActiveTab('audit')}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1] ${
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
               activeTab === 'audit'
-                ? 'bg-[#0369A1] text-white shadow-xs'
-                : 'border border-[#D8E4F0] bg-white text-slate-700 hover:bg-[#F7FAFE]'
+                ? 'bg-primary text-white shadow-xs'
+                : 'border border-border-subtle bg-white text-slate-700 hover:bg-surface-subtle'
             }`}
           >
             <History className="h-4 w-4" aria-hidden="true" />
@@ -252,7 +252,7 @@ export default function OwnerStaffAuditPage() {
             className="overflow-x-auto"
           >
             <table className="w-full min-w-[880px] text-left text-sm">
-              <thead className="bg-[#F7FAFE] text-xs uppercase text-slate-600 border-b border-[#D8E4F0]">
+              <thead className="bg-surface-subtle text-xs uppercase text-slate-600 border-b border-border-subtle">
                 <tr>
                   <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Mã NV</th>
                   <th scope="col" className="px-4 py-3 font-semibold">Họ và tên</th>
@@ -264,7 +264,7 @@ export default function OwnerStaffAuditPage() {
                   <th scope="col" className="px-4 py-3 font-semibold text-right whitespace-nowrap">Thao tác</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E6EFF8]">
+              <tbody className="divide-y divide-border-soft">
                 {staff.length === 0 ? (
                   <tr>
                     <td colSpan={8} className="px-4 py-8 text-center text-slate-600">
@@ -275,7 +275,7 @@ export default function OwnerStaffAuditPage() {
                   staff.map((nv) => {
                     const isWorking = nv.TrangThaiLamViec === 'Đang làm việc';
                     return (
-                      <tr key={nv.MaNhanVien} className="hover:bg-[#F7FAFE]">
+                      <tr key={nv.MaNhanVien} className="hover:bg-surface-subtle">
                         <td className="px-4 py-3 font-mono text-xs font-semibold text-slate-600">
                           {nv.MaNhanVien}
                         </td>
@@ -286,7 +286,7 @@ export default function OwnerStaffAuditPage() {
                         <td className="px-4 py-3 font-mono text-xs text-slate-600">
                           {nv.SoCCCD}
                         </td>
-                        <td className="px-4 py-3 font-mono text-xs font-semibold text-[#0369A1]">
+                        <td className="px-4 py-3 font-mono text-xs font-semibold text-primary">
                           {nv.TenDangNhap}
                         </td>
                         <td className="px-4 py-3">
@@ -302,8 +302,8 @@ export default function OwnerStaffAuditPage() {
                           <span
                             className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
                               isWorking
-                                ? 'bg-emerald-50 text-[#047857] border-emerald-200'
-                                : 'bg-rose-50 text-[#BE123C] border-rose-200'
+                                ? 'bg-emerald-50 text-emerald-ink border-emerald-200'
+                                : 'bg-rose-50 text-danger-ink border-rose-200'
                             }`}
                           >
                             {nv.TrangThaiLamViec}
@@ -314,10 +314,10 @@ export default function OwnerStaffAuditPage() {
                             type="button"
                             disabled={togglingId === nv.MaNhanVien}
                             onClick={() => setConfirmStaff(nv)}
-                            className={`inline-flex items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1] ${
+                            className={`inline-flex items-center gap-1 min-h-[32px] rounded-xl border px-3 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                               isWorking
-                                ? 'border-rose-200 bg-rose-50 text-[#BE123C] hover:bg-rose-100'
-                                : 'border-emerald-200 bg-emerald-50 text-[#047857] hover:bg-emerald-100'
+                                ? 'border-rose-200 bg-rose-50 text-danger-ink hover:bg-rose-100'
+                                : 'border-emerald-200 bg-emerald-50 text-emerald-ink hover:bg-emerald-100'
                             }`}
                           >
                             {isWorking ? (
@@ -379,7 +379,7 @@ export default function OwnerStaffAuditPage() {
               className="overflow-x-auto"
             >
               <table className="w-full min-w-[880px] text-left text-sm">
-                <thead className="bg-[#F7FAFE] text-xs uppercase text-slate-600 border-b border-[#D8E4F0]">
+                <thead className="bg-surface-subtle text-xs uppercase text-slate-600 border-b border-border-subtle">
                   <tr>
                     <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">ID</th>
                     <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Thời điểm</th>
@@ -389,7 +389,7 @@ export default function OwnerStaffAuditPage() {
                     <th scope="col" className="px-4 py-3 font-semibold">Chi tiết thay đổi</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E6EFF8]">
+                <tbody className="divide-y divide-border-soft">
                   {filteredLogs.length === 0 ? (
                     <tr>
                       <td colSpan={6} className="px-4 py-8 text-center text-slate-600">
@@ -398,7 +398,7 @@ export default function OwnerStaffAuditPage() {
                     </tr>
                   ) : (
                     filteredLogs.map((log) => (
-                      <tr key={log.MaNhatKy} className="hover:bg-[#F7FAFE]">
+                      <tr key={log.MaNhatKy} className="hover:bg-surface-subtle">
                         <td className="px-4 py-3 font-mono text-xs text-slate-600 tabular-nums">
                           #{log.MaNhatKy}
                         </td>
@@ -410,20 +410,20 @@ export default function OwnerStaffAuditPage() {
                             {log.TenNhanVien}
                           </p>
                           <span
-                            className={`mt-0.5 inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold ${getRoleBadge(
+                            className={`mt-0.5 inline-flex rounded-full border px-2 py-0.5 text-xs font-semibold ${getRoleBadge(
                               log.VaiTro
                             )}`}
                           >
                             {log.VaiTro}
                           </span>
                         </td>
-                        <td className="px-4 py-3 font-semibold text-[#0369A1]">
+                        <td className="px-4 py-3 font-semibold text-primary">
                           {log.HanhDong}
                         </td>
                         <td className="px-4 py-3 font-mono text-xs font-semibold text-slate-700">
                           {log.DoiTuongTacDong}
                         </td>
-                        <td className="px-4 py-3 text-xs sm:text-sm text-slate-700 max-w-md">
+                        <td className="px-4 py-3 text-sm text-slate-700 max-w-md">
                           {log.ChiTietThayDoi || '—'}
                         </td>
                       </tr>
@@ -600,7 +600,7 @@ export default function OwnerStaffAuditPage() {
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#E6EFF8]">
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-border-soft">
             <button
               type="button"
               onClick={() => setCreateOpen(false)}

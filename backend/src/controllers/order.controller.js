@@ -205,8 +205,16 @@ export async function listOrders(req, res, next) {
 export async function searchOrdersByPhone(req, res, next) {
   try {
     const sdt = String(req.query.sdt ?? '').trim();
+    const rawLimit = req.query.limit;
+    const parsedLimit = rawLimit !== undefined && rawLimit !== '' ? parseInt(rawLimit, 10) : NaN;
+    const hasLimit = Number.isInteger(parsedLimit) && parsedLimit > 0;
+    const limit = hasLimit ? Math.min(50, Math.max(1, parsedLimit)) : null;
+
     if (!sdt) {
-      return res.json({ success: true, data: [] });
+      return res.json({
+        success: true,
+        data: hasLimit ? { items: [], total: 0 } : [],
+      });
     }
 
     const pool = await getPool();
@@ -215,9 +223,31 @@ export async function searchOrdersByPhone(req, res, next) {
       .input('TuKhoaSDT', sql.VarChar(15), sdt)
       .execute('dbo.sp_TraCuuDonTheoSDT');
 
+    const rows = result.recordset ?? [];
+    if (hasLimit) {
+      const getPriority = (row) => {
+        if (row.TrangThaiDon === 'Chờ trả hàng') return 0;
+        if (Boolean(row.ConChoCanKg)) return 1;
+        return 2;
+      };
+      const sorted = [...rows].sort((a, b) => {
+        const diff = getPriority(a) - getPriority(b);
+        if (diff !== 0) return diff;
+        return new Date(b.ThoiDiemTao).getTime() - new Date(a.ThoiDiemTao).getTime();
+      });
+
+      return res.json({
+        success: true,
+        data: {
+          items: sorted.slice(0, limit),
+          total: sorted.length,
+        },
+      });
+    }
+
     return res.json({
       success: true,
-      data: result.recordset ?? [],
+      data: rows,
     });
   } catch (err) {
     return handleControllerError(err, res, next);

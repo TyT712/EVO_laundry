@@ -159,7 +159,7 @@ export default function OwnerIncidentsOverduePage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#0F172A]">
+          <h1 className="text-2xl font-extrabold tracking-tight text-ink">
             Xét duyệt Bồi thường & Cảnh báo Đồ quá hạn
           </h1>
           <p className="text-sm text-slate-600">
@@ -179,7 +179,7 @@ export default function OwnerIncidentsOverduePage() {
       {error && (
         <div
           role="alert"
-          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-[#BE123C]"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-danger-ink"
         >
           {error}
         </div>
@@ -187,7 +187,7 @@ export default function OwnerIncidentsOverduePage() {
       {success && (
         <div
           role="status"
-          className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-[#047857] flex items-center gap-2"
+          className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-ink flex items-center gap-2"
         >
           <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
           {success}
@@ -195,21 +195,21 @@ export default function OwnerIncidentsOverduePage() {
       )}
 
       {/* 2 Tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-[#D8E4F0] pb-3">
+      <div className="flex flex-wrap gap-2 border-b border-border-subtle pb-3">
         <button
           type="button"
           aria-pressed={activeTab === 'incidents'}
           onClick={() => switchTab('incidents')}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1] ${
+          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
             activeTab === 'incidents'
-              ? 'bg-[#0369A1] text-white shadow-xs'
-              : 'border border-[#D8E4F0] bg-white text-slate-700 hover:bg-[#F7FAFE]'
+              ? 'bg-primary text-white shadow-xs'
+              : 'border border-border-subtle bg-white text-slate-700 hover:bg-surface-subtle'
           }`}
         >
           <ShieldAlert className="h-4 w-4" aria-hidden="true" />
           Hồ sơ Sự cố Bồi thường ({incidents.length})
           {pendingIncidentsCount > 0 && (
-            <span className="rounded-full bg-[#BE123C] px-2 py-0.5 text-[11px] font-bold text-white tabular-nums">
+            <span className="rounded-full bg-danger-ink px-2 py-0.5 text-xs font-bold text-white tabular-nums">
               {pendingIncidentsCount} chờ
             </span>
           )}
@@ -219,10 +219,10 @@ export default function OwnerIncidentsOverduePage() {
           type="button"
           aria-pressed={activeTab === 'overdue'}
           onClick={() => switchTab('overdue')}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1] ${
+          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
             activeTab === 'overdue'
-              ? 'bg-[#0369A1] text-white shadow-xs'
-              : 'border border-[#D8E4F0] bg-white text-slate-700 hover:bg-[#F7FAFE]'
+              ? 'bg-primary text-white shadow-xs'
+              : 'border border-border-subtle bg-white text-slate-700 hover:bg-surface-subtle'
           }`}
         >
           <Clock className="h-4 w-4" aria-hidden="true" />
@@ -250,25 +250,25 @@ export default function OwnerIncidentsOverduePage() {
                 <div
                   key={sc.MaSuCo}
                   className={`rounded-2xl border bg-white p-5 shadow-xs space-y-4 ${
-                    isPending ? 'border-amber-300' : 'border-[#D8E4F0]'
+                    isPending ? 'border-amber-300' : 'border-border-subtle'
                   }`}
                 >
-                  <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E6EFF8] pb-3">
+                  <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border-soft pb-3">
                     <div>
                       <div className="flex flex-wrap items-center gap-2.5">
-                        <span className="font-mono text-base font-extrabold text-[#0369A1]">
+                        <span className="font-mono text-base font-extrabold text-primary">
                           {sc.MaSuCo}
                         </span>
-                        <span className="rounded-lg bg-[#F7FAFE] border border-[#D8E4F0] px-2 py-0.5 font-mono text-xs font-semibold text-slate-700">
+                        <span className="rounded-lg bg-surface-subtle border border-border-subtle px-2 py-0.5 font-mono text-xs font-semibold text-slate-700">
                           Đơn: {sc.MaDonGiat}
                         </span>
                         <span
                           className={`rounded-full border px-2.5 py-0.5 text-xs font-bold ${
                             sc.TrangThaiXuLy === 'Đã đền bù'
-                              ? 'bg-emerald-50 text-[#047857] border-emerald-200'
+                              ? 'bg-emerald-50 text-emerald-ink border-emerald-200'
                               : sc.TrangThaiXuLy === 'Từ chối'
-                              ? 'bg-rose-50 text-[#BE123C] border-rose-200'
-                              : 'bg-amber-50 text-[#B45309] border-amber-200'
+                              ? 'bg-rose-50 text-danger-ink border-rose-200'
+                              : 'bg-amber-50 text-amber-ink border-amber-200'
                           }`}
                         >
                           {sc.TrangThaiXuLy}
@@ -288,9 +288,9 @@ export default function OwnerIncidentsOverduePage() {
                       <p className="text-xs text-slate-600">
                         Phí dịch vụ đơn • Trần 10x tối đa
                       </p>
-                      <p className="text-sm font-bold text-slate-800 tabular-nums">
+                      <p className="text-base font-bold text-slate-800 tabular-nums">
                         {formatCurrency(sc.TongTienDichVu)} •{' '}
-                        <span className="text-[#BE123C]">
+                        <span className="text-danger-ink">
                           Tối đa {formatCurrency(maxCap)}
                         </span>
                       </p>
@@ -298,7 +298,7 @@ export default function OwnerIncidentsOverduePage() {
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                    <div className="rounded-xl bg-[#F7FAFE] p-3.5 border border-[#D8E4F0]">
+                    <div className="rounded-xl bg-surface-subtle p-3.5 border border-border-subtle">
                       <p className="text-xs font-semibold uppercase text-slate-600">
                         Hạng mục hư hỏng / thất lạc
                       </p>
@@ -306,7 +306,7 @@ export default function OwnerIncidentsOverduePage() {
                         {sc.HangMucHuHong}
                       </p>
                     </div>
-                    <div className="rounded-xl bg-[#F7FAFE] p-3.5 border border-[#D8E4F0]">
+                    <div className="rounded-xl bg-surface-subtle p-3.5 border border-border-subtle">
                       <p className="text-xs font-semibold uppercase text-slate-600">
                         Mô tả nguyên nhân
                       </p>
@@ -338,13 +338,13 @@ export default function OwnerIncidentsOverduePage() {
                               aria-invalid={overLimit}
                               className={`w-48 rounded-xl border px-3 py-2 text-base sm:text-sm font-bold font-data tabular-nums focus-visible:outline-none focus-visible:ring-2 ${
                                 overLimit
-                                  ? 'border-[#BE123C] bg-rose-50 text-[#BE123C] focus-visible:ring-[#BE123C]'
-                                  : 'border-slate-300 bg-white text-slate-900 focus-visible:ring-[#0369A1]'
+                                  ? 'border-danger-ink bg-rose-50 text-danger-ink focus-visible:ring-danger-ink'
+                                  : 'border-slate-300 bg-white text-ink focus-visible:ring-primary'
                               }`}
                             />
                           </div>
                           {overLimit && (
-                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#BE123C] mt-4">
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-danger-ink mt-4">
                               <AlertTriangle className="h-4 w-4" aria-hidden="true" />
                               Vượt trần 10x phí dịch vụ!
                             </span>
@@ -379,7 +379,7 @@ export default function OwnerIncidentsOverduePage() {
                         <span className="text-slate-600">
                           Số tiền đã chốt xử lý:
                         </span>
-                        <span className="text-base font-extrabold text-slate-900 tabular-nums">
+                        <span className="text-base font-extrabold text-ink tabular-nums">
                           {formatCurrency(sc.MucTienBoiThuong)}
                         </span>
                       </div>
@@ -402,10 +402,10 @@ export default function OwnerIncidentsOverduePage() {
                 type="button"
                 aria-pressed={milestoneFilter === m.key}
                 onClick={() => setMilestoneFilter(m.key)}
-                className={`rounded-xl px-3.5 py-2 text-xs sm:text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1] ${
+                className={`min-h-[36px] rounded-xl px-3.5 py-2 text-xs sm:text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                   milestoneFilter === m.key
-                    ? 'bg-[#0369A1] text-white shadow-xs'
-                    : 'border border-[#D8E4F0] bg-white text-slate-700 hover:bg-[#F7FAFE]'
+                    ? 'bg-primary text-white shadow-xs'
+                    : 'border border-border-subtle bg-white text-slate-700 hover:bg-surface-subtle'
                 }`}
               >
                 {m.label}
@@ -421,7 +421,7 @@ export default function OwnerIncidentsOverduePage() {
               className="overflow-x-auto"
             >
               <table className="w-full min-w-[900px] text-left text-sm">
-                <thead className="bg-[#F7FAFE] text-xs uppercase text-slate-600 border-b border-[#D8E4F0]">
+                <thead className="bg-surface-subtle text-xs uppercase text-slate-600 border-b border-border-subtle">
                   <tr>
                     <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Mã đơn</th>
                     <th scope="col" className="px-4 py-3 font-semibold">Khách hàng</th>
@@ -433,7 +433,7 @@ export default function OwnerIncidentsOverduePage() {
                     <th scope="col" className="px-4 py-3 font-semibold text-right whitespace-nowrap">Nhắc khách</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E6EFF8]">
+                <tbody className="divide-y divide-border-soft">
                   {filteredOverdue.length === 0 ? (
                     <tr>
                       <td colSpan={8} className="px-4 py-8 text-center text-slate-600">
@@ -453,10 +453,10 @@ export default function OwnerIncidentsOverduePage() {
                               ? 'bg-rose-50/70'
                               : isCritical
                               ? 'bg-amber-50/50'
-                              : 'hover:bg-[#F7FAFE]'
+                              : 'hover:bg-surface-subtle'
                           }
                         >
-                          <td className="px-4 py-3 font-mono text-xs font-bold text-[#0369A1] whitespace-nowrap">
+                          <td className="px-4 py-3 font-mono text-xs font-bold text-primary whitespace-nowrap">
                             {o.MaDonGiat}
                           </td>
                           <td className="px-4 py-3">
@@ -482,17 +482,17 @@ export default function OwnerIncidentsOverduePage() {
                           <td className="px-4 py-3 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">
                             {formatCurrency(o.TongTienDon)}
                           </td>
-                          <td className="px-4 py-3 text-right font-extrabold text-[#BE123C] tabular-nums whitespace-nowrap">
+                          <td className="px-4 py-3 text-right font-extrabold text-danger-ink tabular-nums whitespace-nowrap">
                             {days} ngày
                           </td>
                           <td className="px-4 py-3 whitespace-nowrap">
                             <span
                               className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-bold ${
                                 isCharity
-                                  ? 'bg-rose-50 text-[#BE123C] border-rose-200'
+                                  ? 'bg-rose-50 text-danger-ink border-rose-200'
                                   : isCritical
-                                  ? 'bg-amber-50 text-[#B45309] border-amber-200'
-                                  : 'bg-sky-50 text-[#0369A1] border-sky-200'
+                                  ? 'bg-amber-50 text-amber-ink border-amber-200'
+                                  : 'bg-sky-50 text-primary border-sky-200'
                               }`}
                             >
                               {o.MocCanhBao}
@@ -502,7 +502,7 @@ export default function OwnerIncidentsOverduePage() {
                             {o.SoDienThoai ? (
                               <a
                                 href={`tel:${o.SoDienThoai}`}
-                                className="evo-btn-primary px-3 py-1.5 text-xs"
+                                className="evo-btn-primary min-h-[32px] px-3 py-1.5 text-xs"
                               >
                                 <PhoneCall className="h-3.5 w-3.5" aria-hidden="true" />
                                 Gọi nhắc

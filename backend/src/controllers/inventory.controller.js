@@ -168,7 +168,138 @@ export async function createSupplier(req, res, next) {
 
 export async function listImports(req, res, next) {
   try {
+    const {
+      paged,
+      page: rawPage,
+      limit: rawLimit,
+      status: rawStatus,
+    } = req.query;
     const pool = await getPool();
+
+    if (paged === '1') {
+      const page = Math.max(1, parseInt(rawPage, 10) || 1);
+      const limit = Math.min(100, Math.max(1, parseInt(rawLimit, 10) || 10));
+      const offset = (page - 1) * limit;
+      const status = String(rawStatus ?? 'ALL').trim() || 'ALL';
+
+      const countsRes = await pool.request().query(
+        `SELECT
+            COUNT(*) AS allCount,
+            SUM(CASE WHEN TrangThaiDuyet = N'Chờ duyệt' THEN 1 ELSE 0 END) AS pending,
+            SUM(CASE WHEN TrangThaiDuyet = N'Đã duyệt' THEN 1 ELSE 0 END) AS approved,
+            SUM(CASE WHEN TrangThaiDuyet = N'Đã hủy' THEN 1 ELSE 0 END) AS cancelled
+         FROM dbo.PHIEUNHAPVATTU`
+      );
+      const c = countsRes.recordset?.[0] ?? {};
+      const counts = {
+        all: Number(c.allCount ?? 0),
+        pending: Number(c.pending ?? 0),
+        approved: Number(c.approved ?? 0),
+        cancelled: Number(c.cancelled ?? 0),
+      };
+
+      let total = counts.all;
+      if (status === 'Chờ duyệt') {
+        total = counts.pending;
+      } else if (status === 'Đã duyệt') {
+        total = counts.approved;
+      } else if (status === 'Đã hủy') {
+        total = counts.cancelled;
+      } else if (status !== 'ALL') {
+        const totalRes = await pool
+          .request()
+          .input('Status', sql.NVarChar(30), status)
+          .query(
+            'SELECT COUNT(*) AS TotalFiltered FROM dbo.PHIEUNHAPVATTU WHERE TrangThaiDuyet = @Status'
+          );
+        total = Number(totalRes.recordset?.[0]?.TotalFiltered ?? 0);
+      }
+
+      let items = [];
+      if (total > 0 && offset < total) {
+        const headerReq = pool
+          .request()
+          .input('Offset', sql.Int, offset)
+          .input('Limit', sql.Int, limit);
+        const whereClause = status !== 'ALL' ? 'WHERE pn.TrangThaiDuyet = @Status' : '';
+        if (status !== 'ALL') {
+          headerReq.input('Status', sql.NVarChar(30), status);
+        }
+
+        const headersRes = await headerReq.query(
+          `SELECT
+              pn.MaPhieuNhap,
+              pn.ThoiDiemNhap,
+              pn.TrangThaiDuyet,
+              pn.MaNhaCungCap,
+              ncc.TenNhaCungCap
+           FROM dbo.PHIEUNHAPVATTU pn
+           INNER JOIN dbo.NHACUNGCAP ncc ON pn.MaNhaCungCap = ncc.MaNhaCungCap
+           ${whereClause}
+           ORDER BY CASE WHEN pn.TrangThaiDuyet = N'Chờ duyệt' THEN 0 ELSE 1 END, pn.ThoiDiemNhap DESC
+           OFFSET @Offset ROWS FETCH NEXT @Limit ROWS ONLY`
+        );
+
+        const headers = headersRes.recordset ?? [];
+        if (headers.length > 0) {
+          const detailReq = pool.request();
+          const placeholders = headers.map((pn, idx) => {
+            const paramName = `Id${idx}`;
+            detailReq.input(paramName, sql.VarChar(20), pn.MaPhieuNhap);
+            return `@${paramName}`;
+          });
+
+          const itemsRes = await detailReq.query(
+            `SELECT
+                ct.MaPhieuNhap,
+                ct.MaVatTu,
+                vt.TenVatTu,
+                vt.DonViTinh,
+                ct.SoLuongNhap,
+                ct.DonGiaNhap,
+                ROUND(ct.SoLuongNhap * ct.DonGiaNhap, 0) AS ThanhTien
+             FROM dbo.CHITIETPHIEUNHAP ct
+             INNER JOIN dbo.VATTU vt ON ct.MaVatTu = vt.MaVatTu
+             WHERE ct.MaPhieuNhap IN (${placeholders.join(', ')})
+             ORDER BY ct.MaPhieuNhap, ct.MaVatTu`
+          );
+
+          const itemsByImport = new Map();
+          for (const item of itemsRes.recordset ?? []) {
+            if (!itemsByImport.has(item.MaPhieuNhap)) {
+              itemsByImport.set(item.MaPhieuNhap, []);
+            }
+            itemsByImport.get(item.MaPhieuNhap).push(item);
+          }
+
+          items = headers.map((pn) => {
+            const lineItems = itemsByImport.get(pn.MaPhieuNhap) || [];
+            const tongTienNhap = lineItems.reduce(
+              (sum, it) => sum + Number(it.ThanhTien || 0),
+              0
+            );
+            return {
+              ...pn,
+              TongTienPhieuNhap: tongTienNhap,
+              items: lineItems,
+            };
+          });
+        }
+      }
+
+      return res.json({
+        success: true,
+        data: {
+          items,
+          total,
+          page,
+          limit,
+          hasMore: offset + items.length < total,
+          counts,
+        },
+      });
+    }
+
     const [headersRes, itemsRes] = await Promise.all([
       pool.request().query(
         `SELECT

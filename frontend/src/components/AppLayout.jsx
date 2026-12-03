@@ -56,10 +56,13 @@ export default function AppLayout() {
   useEffect(() => {
     const drawerEl = drawerRef.current;
     if (!mobileMenuOpen || !drawerEl) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     if (!drawerEl.open) {
       drawerEl.showModal();
     }
     return () => {
+      document.body.style.overflow = prevOverflow;
       if (drawerEl.open) {
         drawerEl.close();
       }
@@ -76,6 +79,7 @@ export default function AppLayout() {
     user?.VaiTro === 'Chủ tiệm' || user?.VaiTro === 'Nhân viên tại quầy';
   const [phoneQuery, setPhoneQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
+  const [searchTotal, setSearchTotal] = useState(0);
   const [searching, setSearching] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
 
@@ -126,19 +130,28 @@ export default function AppLayout() {
     const trimmed = phoneQuery.trim();
     if (!canSearchPhone || trimmed.length < 3) {
       setSearchResults([]);
+      setSearchTotal(0);
       return;
     }
 
     const timer = setTimeout(async () => {
       setSearching(true);
       try {
-        const list = await api.get(
-          `/api/orders/search-phone?sdt=${encodeURIComponent(trimmed)}`
+        const res = await api.get(
+          `/api/orders/search-phone?sdt=${encodeURIComponent(trimmed)}&limit=8`
         );
-        setSearchResults(Array.isArray(list) ? list : []);
+        const items = Array.isArray(res)
+          ? res.slice(0, 8)
+          : Array.isArray(res?.items)
+          ? res.items.slice(0, 8)
+          : [];
+        const total = Array.isArray(res) ? res.length : Number(res?.total ?? items.length);
+        setSearchResults(items);
+        setSearchTotal(total);
         setSearchOpen(true);
       } catch {
         setSearchResults([]);
+        setSearchTotal(0);
       } finally {
         setSearching(false);
       }
@@ -207,17 +220,17 @@ export default function AppLayout() {
     : '/shipper';
 
   return (
-    <div className="min-h-screen bg-[#EEF4FA] text-[#0F172A] flex flex-col">
+    <div className="min-h-screen bg-canvas text-ink flex flex-col">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-xl focus:bg-[#0369A1] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-xl focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg"
       >
         Chuyển đến nội dung chính
       </a>
 
-      {/* Floating Pill Header kính mờ trên nền xanh băng #EEF4FA */}
-      <div className="sticky top-0 z-30 pt-3 px-4 sm:px-6 lg:px-8">
-        <header className="mx-auto max-w-[1440px] rounded-2xl border border-[#D8E4F0] bg-white/95 backdrop-blur-md shadow-sm shadow-sky-900/5 px-4 sm:px-5">
+      {/* Floating Pill Header kính mờ trên nền xanh băng */}
+      <div className="sticky top-0 z-30 bg-canvas pt-3 px-4 sm:px-6 lg:px-8">
+        <header className="mx-auto max-w-[1440px] rounded-2xl border border-border-subtle bg-white/95 backdrop-blur-md shadow-sm shadow-sky-900/5 px-4 sm:px-5">
           {/* Hàng trên: Thương hiệu + Chuyển phân hệ + Tra cứu SĐT + Ca & Tài khoản */}
           <div className="flex h-15 items-center justify-between gap-2.5 sm:gap-3">
             <div className="flex items-center gap-3 sm:gap-4 min-w-0">
@@ -228,23 +241,24 @@ export default function AppLayout() {
                 aria-label="Mở menu điều hướng"
                 aria-expanded={mobileMenuOpen}
                 aria-controls="mobile-nav-drawer"
-                className="lg:hidden rounded-xl border border-slate-300 p-2 text-slate-700 hover:bg-[#EEF4FA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1] cursor-pointer"
+                className="lg:hidden rounded-xl border border-slate-300 p-2 text-slate-700 hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"
               >
                 <Menu aria-hidden="true" className="h-5 w-5" />
               </button>
 
               <NavLink
                 to={logoTarget}
-                className="flex items-center gap-2.5 shrink-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1]"
+                aria-label="EVO Laundry — Trang chủ"
+                className="flex items-center gap-2.5 shrink-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
-                <div className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#0369A1] to-[#0E7490] text-white shadow-sm shadow-sky-900/20">
+                <div className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-cyan-ink text-white shadow-sm shadow-sky-900/20">
                   <Sparkles aria-hidden="true" className="h-4 w-4" />
                 </div>
                 <div className="hidden xl:block">
-                  <p className="text-sm font-extrabold tracking-tight text-[#0F172A] leading-none">
+                  <p className="text-sm font-extrabold tracking-tight text-ink leading-none">
                     EVO Laundry
                   </p>
-                  <p className="mt-0.5 text-xs font-bold tracking-wide text-[#0369A1]">
+                  <p className="mt-0.5 text-xs font-bold tracking-wide text-primary">
                     Huế Studio POS
                   </p>
                 </div>
@@ -252,7 +266,7 @@ export default function AppLayout() {
 
               {/* Bộ chuyển phân hệ cho Chủ tiệm */}
               {isOwner && (
-                <div className="hidden lg:inline-flex items-center rounded-xl bg-[#EEF4FA] p-0.5 border border-[#D8E4F0]">
+                <div className="hidden lg:inline-flex items-center rounded-xl bg-canvas p-0.5 border border-border-subtle">
                   {[
                     { id: 'owner', label: 'Quản trị', to: '/owner' },
                     { id: 'pos', label: 'Quầy POS', to: '/pos' },
@@ -263,7 +277,7 @@ export default function AppLayout() {
                       to={sp.to}
                       className={`rounded-lg px-3 py-1 text-xs font-semibold transition-colors ${
                         activeSpace === sp.id
-                          ? 'bg-white text-[#0369A1] shadow-xs'
+                          ? 'bg-white text-primary shadow-xs'
                           : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
@@ -330,7 +344,7 @@ export default function AppLayout() {
                       }
                     }}
                     placeholder="Tra cứu SĐT khách…"
-                    className="w-full rounded-xl border border-slate-300 bg-[#F5F9FD] pl-9 pr-8 py-1.5 text-base sm:text-sm text-[#0F172A] placeholder:text-slate-500 focus:border-[#0369A1] focus:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1]/30"
+                    className="w-full rounded-xl border border-slate-300 bg-surface-subtle pl-9 pr-8 py-1.5 text-base sm:text-sm text-ink placeholder:text-slate-500 focus:border-primary focus:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
                   />
                   {phoneQuery && (
                     <button
@@ -339,6 +353,7 @@ export default function AppLayout() {
                       onClick={() => {
                         setPhoneQuery('');
                         setSearchResults([]);
+                        setSearchTotal(0);
                         setSearchOpen(false);
                         searchInputRef.current?.focus();
                       }}
@@ -349,16 +364,16 @@ export default function AppLayout() {
                   )}
 
                   {searchOpen && phoneQuery.trim().length >= 3 && (
-                    <div className="absolute right-0 mt-2 w-80 sm:w-96 max-h-96 overflow-y-auto overscroll-contain rounded-2xl border border-[#D8E4F0] bg-white shadow-xl shadow-sky-900/10 z-50 p-2">
+                    <div className="absolute right-0 mt-2 w-80 sm:w-96 max-h-96 overflow-y-auto overscroll-contain rounded-2xl border border-border-subtle bg-white shadow-xl shadow-sky-900/10 z-50 p-2">
                       <div className="flex items-center justify-between gap-2 px-2 py-1 text-xs font-medium text-slate-600">
                         <div className="flex items-center gap-2 min-w-0">
                           <span aria-live="polite">
                             {searching
                               ? 'Đang tìm đơn theo SĐT…'
-                              : `Tìm thấy ${searchResults.length} đơn`}
+                              : `Tìm thấy ${searchTotal} đơn`}
                           </span>
                           {isOwner && activeSpace !== 'pos' && searchResults.length > 0 && (
-                            <span className="rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-[#0369A1]">
+                            <span className="rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-primary">
                               Mở ở Quầy POS
                             </span>
                           )}
@@ -366,7 +381,7 @@ export default function AppLayout() {
                         <button
                           type="button"
                           onClick={() => setSearchOpen(false)}
-                          className="min-h-[28px] px-2.5 py-1 rounded-lg text-[#0369A1] font-semibold hover:bg-sky-50 hover:underline cursor-pointer shrink-0"
+                          className="min-h-[28px] px-2.5 py-1 rounded-lg text-primary font-semibold hover:bg-sky-50 hover:underline cursor-pointer shrink-0"
                         >
                           Đóng
                         </button>
@@ -401,10 +416,10 @@ export default function AppLayout() {
                             }`}
                           >
                             <div className="flex items-center justify-between gap-2">
-                              <span className="font-bold text-sm text-[#0369A1] font-data">
+                              <span className="font-bold text-sm text-primary font-data">
                                 {order.MaDonGiat}
                               </span>
-                              <span className="font-semibold text-sm text-[#0F172A] font-data">
+                              <span className="font-semibold text-sm text-ink font-data">
                                 {formatCurrency(order.TongTienThanhToan)}
                               </span>
                             </div>
@@ -430,6 +445,21 @@ export default function AppLayout() {
                           </button>
                         ))}
                       </div>
+                      {!searching && searchTotal > searchResults.length && (
+                        <div className="mt-1.5 border-t border-border-soft pt-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const trimmed = phoneQuery.trim();
+                              setSearchOpen(false);
+                              navigate(`/pos?search=${encodeURIComponent(trimmed)}`);
+                            }}
+                            className="w-full rounded-xl px-3 py-2 text-center text-xs font-semibold text-primary hover:bg-sky-50 cursor-pointer"
+                          >
+                            +{searchTotal - searchResults.length} đơn khác — Xem tất cả trong Đơn giặt
+                          </button>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -447,12 +477,12 @@ export default function AppLayout() {
                   }
                   className={`hidden md:inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
                     isShiftMismatch
-                      ? 'border-amber-300 bg-amber-50 text-[#B45309] hover:bg-amber-100'
+                      ? 'border-amber-300 bg-amber-50 text-amber-ink hover:bg-amber-100'
                       : !realtimeShift.isOperatingHours
                       ? 'border-slate-300 bg-slate-100 text-slate-700 hover:bg-slate-200'
                       : currentShift
-                      ? 'border-cyan-300 bg-cyan-50 text-[#0E7490] hover:bg-cyan-100'
-                      : 'border-amber-300 bg-amber-50 text-[#B45309] hover:bg-amber-100'
+                      ? 'border-cyan-300 bg-cyan-50 text-cyan-ink hover:bg-cyan-100'
+                      : 'border-amber-300 bg-amber-50 text-amber-ink hover:bg-amber-100'
                   }`}
                 >
                   <span
@@ -462,7 +492,7 @@ export default function AppLayout() {
                         : !realtimeShift.isOperatingHours
                         ? 'bg-slate-500'
                         : currentShift
-                        ? 'bg-[#06B6D4]'
+                        ? 'bg-cyan-accent'
                         : 'bg-amber-600'
                     }`}
                   />
@@ -486,10 +516,10 @@ export default function AppLayout() {
                 </Link>
               )}
 
-              <div className="hidden md:flex items-center gap-2 rounded-full border border-[#D8E4F0] bg-[#F5F9FD] pl-3 pr-1.5 py-1">
+              <div className="hidden md:flex items-center gap-2 rounded-full border border-border-subtle bg-surface-subtle pl-3 pr-1.5 py-1">
                 <div className="text-right leading-tight">
-                  <p className="text-xs font-bold text-[#0F172A]">{user?.HoTen}</p>
-                  <p className="hidden lg:block text-xs font-semibold text-[#0369A1]">
+                  <p className="text-xs font-bold text-ink">{user?.HoTen}</p>
+                  <p className="hidden lg:block text-xs font-semibold text-primary">
                     {user?.VaiTro}
                   </p>
                 </div>
@@ -498,7 +528,7 @@ export default function AppLayout() {
                   onClick={handleLogout}
                   title="Đăng xuất"
                   aria-label="Đăng xuất"
-                  className="rounded-full p-1.5 text-slate-600 hover:bg-rose-50 hover:text-[#BE123C] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40 transition-colors cursor-pointer"
+                  className="rounded-full p-1.5 text-slate-600 hover:bg-rose-50 hover:text-danger-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40 transition-colors cursor-pointer"
                 >
                   <LogOut aria-hidden="true" className="h-4 w-4" />
                 </button>
@@ -509,7 +539,7 @@ export default function AppLayout() {
           {/* Hàng điều hướng ngang tinh gọn dạng Pill */}
           <nav
             aria-label="Điều hướng chính"
-            className="hidden lg:flex items-center gap-1.5 py-2 border-t border-[#E6EFF8] overflow-x-auto"
+            className="hidden lg:flex items-center gap-1.5 py-2 border-t border-border-soft overflow-x-auto"
           >
             {currentNavItems.map((item) => {
               const Icon = item.icon;
@@ -521,8 +551,8 @@ export default function AppLayout() {
                   className={({ isActive }) =>
                     `inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
                       isActive
-                        ? 'bg-[#0369A1] text-white shadow-xs shadow-sky-900/20'
-                        : 'text-slate-700 hover:bg-[#EEF4FA] hover:text-[#0369A1]'
+                        ? 'bg-primary text-white shadow-xs shadow-sky-900/20'
+                        : 'text-slate-700 hover:bg-canvas hover:text-primary'
                     }`
                   }
                 >
@@ -583,28 +613,28 @@ export default function AppLayout() {
         >
           <aside
             ref={drawerAsideRef}
-            className="relative z-10 w-72 max-w-[85vw] bg-white text-[#0F172A] h-full shadow-2xl flex flex-col border-r border-[#D8E4F0]"
+            className="relative z-10 w-72 max-w-[85vw] bg-white text-ink h-full shadow-2xl flex flex-col border-r border-border-subtle"
           >
-            <div className="flex h-16 items-center justify-between px-4 border-b border-[#E6EFF8]">
+            <div className="flex h-16 items-center justify-between px-4 border-b border-border-soft">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-[#0369A1] to-[#0E7490] text-white">
+                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-cyan-ink text-white">
                   <Sparkles aria-hidden="true" className="h-4 w-4" />
                 </div>
-                <span className="text-sm font-extrabold text-[#0F172A]">EVO Laundry</span>
+                <span className="text-sm font-extrabold text-ink">EVO Laundry</span>
               </div>
               <button
                 type="button"
                 autoFocus
                 onClick={() => setMobileMenuOpen(false)}
                 aria-label="Đóng menu"
-                className="rounded-lg p-2 text-slate-600 hover:bg-[#EEF4FA] hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1] cursor-pointer"
+                className="rounded-lg p-2 text-slate-600 hover:bg-canvas hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"
               >
                 <X aria-hidden="true" className="h-5 w-5" />
               </button>
             </div>
 
             {isOwner && (
-              <div className="grid grid-cols-3 gap-1 p-3 border-b border-[#E6EFF8]">
+              <div className="grid grid-cols-3 gap-1 p-3 border-b border-border-soft">
                 {[
                   { id: 'owner', label: 'Quản trị', to: '/owner' },
                   { id: 'pos', label: 'POS', to: '/pos' },
@@ -616,8 +646,8 @@ export default function AppLayout() {
                     onClick={() => setMobileMenuOpen(false)}
                     className={`rounded-lg py-1.5 text-center text-xs font-semibold ${
                       activeSpace === sp.id
-                        ? 'bg-[#0369A1] text-white'
-                        : 'bg-[#EEF4FA] text-slate-700'
+                        ? 'bg-primary text-white'
+                        : 'bg-canvas text-slate-700'
                     }`}
                   >
                     {sp.label}
@@ -633,8 +663,8 @@ export default function AppLayout() {
                   onClick={() => setMobileMenuOpen(false)}
                   className={`flex items-center justify-between rounded-xl border px-3 py-2 text-xs font-semibold ${
                     isShiftMismatch || (realtimeShift.isOperatingHours && !currentShift)
-                      ? 'border-amber-300 bg-amber-50 text-[#B45309]'
-                      : 'border-cyan-300 bg-cyan-50 text-[#0E7490]'
+                      ? 'border-amber-300 bg-amber-50 text-amber-ink'
+                      : 'border-cyan-300 bg-cyan-50 text-cyan-ink'
                   }`}
                 >
                   <span>
@@ -659,8 +689,8 @@ export default function AppLayout() {
                     className={({ isActive }) =>
                       `flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors ${
                         isActive
-                          ? 'bg-[#0369A1] text-white'
-                          : 'text-slate-700 hover:bg-[#EEF4FA] hover:text-[#0369A1]'
+                          ? 'bg-primary text-white'
+                          : 'text-slate-700 hover:bg-canvas hover:text-primary'
                       }`
                     }
                   >
@@ -671,15 +701,15 @@ export default function AppLayout() {
               })}
             </nav>
 
-            <div className="p-3 border-t border-[#E6EFF8] flex items-center justify-between">
+            <div className="p-3 border-t border-border-soft flex items-center justify-between">
               <div className="min-w-0">
-                <p className="text-xs font-bold text-[#0F172A] truncate">{user?.HoTen}</p>
-                <p className="text-xs font-semibold text-[#0369A1]">{user?.VaiTro}</p>
+                <p className="text-xs font-bold text-ink truncate">{user?.HoTen}</p>
+                <p className="text-xs font-semibold text-primary">{user?.VaiTro}</p>
               </div>
               <button
                 type="button"
                 onClick={handleLogout}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-[#BE123C] hover:bg-rose-100 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-danger-ink hover:bg-rose-100 cursor-pointer"
               >
                 <LogOut aria-hidden="true" className="h-3.5 w-3.5" />
                 Thoát
@@ -689,7 +719,7 @@ export default function AppLayout() {
         </dialog>
       )}
 
-      {/* Nội dung chính trên nền xanh băng #EEF4FA */}
+      {/* Nội dung chính trên nền xanh băng */}
       <main id="main-content" className="flex-1 mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-8 py-5">
         <Outlet />
       </main>

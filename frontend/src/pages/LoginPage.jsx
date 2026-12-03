@@ -8,19 +8,19 @@ const QUICK_ACCOUNTS = [
     label: 'Chủ tiệm',
     username: 'chutiem',
     password: '123456',
-    badge: 'bg-sky-50 text-[#0369A1] border-sky-300',
+    badge: 'bg-sky-50 text-primary border-sky-300',
   },
   {
     label: 'Nhân viên quầy',
     username: 'nvquay01',
     password: '123456',
-    badge: 'bg-cyan-50 text-[#0E7490] border-cyan-300',
+    badge: 'bg-cyan-50 text-cyan-ink border-cyan-300',
   },
   {
     label: 'Giao hàng',
     username: 'shipper01',
     password: '123456',
-    badge: 'bg-emerald-50 text-[#047857] border-emerald-300',
+    badge: 'bg-emerald-50 text-emerald-ink border-emerald-300',
   },
 ];
 
@@ -60,13 +60,13 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#EEF4FA] flex flex-col justify-center px-4 py-10">
+    <div className="min-h-screen bg-canvas flex flex-col justify-center px-4 py-10">
       <div className="mx-auto w-full max-w-md">
         <div className="text-center mb-8">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#0369A1] to-[#0E7490] text-white shadow-lg shadow-sky-900/20">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-cyan-ink text-white shadow-lg shadow-sky-900/20">
             <Sparkles aria-hidden="true" className="h-7 w-7" />
           </div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#0F172A]">
+          <h1 className="text-2xl font-extrabold tracking-tight text-ink">
             EVO Laundry POS
           </h1>
           <p className="mt-1.5 text-sm text-slate-600">
@@ -74,13 +74,13 @@ export default function LoginPage() {
           </p>
         </div>
 
-        <div className="rounded-2xl border border-[#D8E4F0] bg-white p-6 sm:p-8 shadow-sm shadow-sky-900/5">
+        <div className="rounded-2xl border border-border-subtle bg-white p-6 sm:p-8 shadow-sm shadow-sky-900/5">
           <form onSubmit={handleSubmit} className="space-y-4">
             {error && (
               <div
                 role="alert"
                 aria-live="polite"
-                className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm font-medium text-[#BE123C]"
+                className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm font-medium text-danger-ink"
               >
                 {error}
               </div>
@@ -140,7 +140,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0369A1] to-[#0E7490] px-4 py-3 text-sm font-semibold text-white shadow-sm shadow-sky-900/20 hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1]/50 disabled:opacity-60 cursor-pointer transition-[filter]"
+              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-primary to-cyan-ink px-4 py-3 text-sm font-semibold text-white shadow-sm shadow-sky-900/20 hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:opacity-60 cursor-pointer transition-[filter]"
             >
               <LogIn aria-hidden="true" className="h-4 w-4" />
               {submitting ? 'Đang đăng nhập…' : 'Đăng nhập hệ thống'}
@@ -148,9 +148,9 @@ export default function LoginPage() {
           </form>
 
           {import.meta.env.DEV && (
-            <div className="mt-6 pt-5 border-t border-[#E6EFF8]">
+            <div className="mt-6 pt-5 border-t border-border-soft">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 mb-3">
-                <Zap aria-hidden="true" className="h-3.5 w-3.5 text-[#0E7490]" />
+                <Zap aria-hidden="true" className="h-3.5 w-3.5 text-cyan-ink" />
                 <span>Điền nhanh tài khoản mẫu (Demo / Kiểm thử)</span>
               </div>
               <div className="grid grid-cols-1 gap-2">
@@ -159,7 +159,7 @@ export default function LoginPage() {
                     key={acc.username}
                     type="button"
                     onClick={() => handleQuickFill(acc)}
-                    className="flex items-center justify-between rounded-xl border border-[#D8E4F0] bg-[#F5F9FD] px-3.5 py-2 text-left hover:border-[#0369A1]/60 hover:bg-sky-50/70 transition-colors cursor-pointer"
+                    className="flex items-center justify-between min-h-[40px] rounded-xl border border-border-subtle bg-surface-subtle px-3.5 py-2 text-left hover:border-primary/60 hover:bg-sky-50/70 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   >
                     <div>
                       <span

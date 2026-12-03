@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   ClipboardList,
@@ -34,10 +34,17 @@ const EMPTY_FORM = {
 export default function CustomersPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [customers, setCustomers] = useState([]);
+  const [totalCustomers, setTotalCustomers] = useState(0);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  const [stats, setStats] = useState({ total: 0, withPhone: 0, walkIn: 0, loyal: 0 });
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
   const [search, setSearch] = useState(() => searchParams.get('q') || '');
+  const [debouncedSearch, setDebouncedSearch] = useState(() => (searchParams.get('q') || '').trim());
   const [filterType, setFilterType] = useState('ALL'); // ALL | PHONE | WALKIN | LOYAL
+  const requestSeqRef = useRef(0);
 
   // Modal Thêm / Sửa khách hàng
   const [modalOpen, setModalOpen] = useState(false);
@@ -54,21 +61,96 @@ export default function CustomersPage() {
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyData, setHistoryData] = useState({ customer: null, orders: [] });
 
-  const loadCustomers = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const data = await api.get('/api/customers');
-      setCustomers(Array.isArray(data) ? data : []);
-    } catch (err) {
-      setError(err.message || 'Không thể tải danh sách khách hàng.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search.trim());
+    }, 280);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  const loadCustomers = useCallback(
+    async (targetPage = 1) => {
+      const seq = ++requestSeqRef.current;
+      if (targetPage === 1) {
+        setLoading(true);
+      } else {
+        setLoadingMore(true);
+      }
+      setError('');
+      try {
+        const res = await api.get(
+          `/api/customers?paged=1&page=${targetPage}&limit=25&filter=${filterType}&search=${encodeURIComponent(
+            debouncedSearch
+          )}`
+        );
+        if (seq !== requestSeqRef.current) return;
+
+        if (Array.isArray(res)) {
+          const all = res;
+          const total = all.length;
+          const withPhone = all.filter((c) => Boolean(c.SoDienThoai)).length;
+          const walkIn = total - withPhone;
+          const loyal = all.filter((c) => Number(c.SoDonDaGui || 0) >= 25).length;
+          const kw = debouncedSearch.toLowerCase();
+          const filtered = all.filter((c) => {
+            if (filterType === 'PHONE' && !c.SoDienThoai) return false;
+            if (filterType === 'WALKIN' && c.SoDienThoai) return false;
+            if (filterType === 'LOYAL' && Number(c.SoDonDaGui || 0) < 25) return false;
+            if (!kw) return true;
+            return (
+              String(c.MaKhachHang || '').toLowerCase().includes(kw) ||
+              String(c.HoTen || '').toLowerCase().includes(kw) ||
+              String(c.SoDienThoai || '').toLowerCase().includes(kw) ||
+              String(c.DiaChi || '').toLowerCase().includes(kw) ||
+              String(c.GhiChu || '').toLowerCase().includes(kw)
+            );
+          });
+          const start = (targetPage - 1) * 25;
+          const slice = filtered.slice(start, start + 25);
+          setStats({ total, withPhone, walkIn, loyal });
+          setTotalCustomers(filtered.length);
+          setPage(targetPage);
+          setHasMore(start + slice.length < filtered.length);
+          setCustomers((prev) =>
+            targetPage === 1 ? slice : [...prev, ...slice]
+          );
+          return;
+        }
+
+        const items = Array.isArray(res?.items) ? res.items : [];
+        const total = Number(res?.total ?? items.length);
+        const nextHasMore = Boolean(res?.hasMore);
+        if (res?.stats) {
+          setStats({
+            total: Number(res.stats.total ?? 0),
+            withPhone: Number(res.stats.withPhone ?? 0),
+            walkIn: Number(res.stats.walkIn ?? 0),
+            loyal: Number(res.stats.loyal ?? 0),
+          });
+        }
+        setTotalCustomers(total);
+        setPage(targetPage);
+        setHasMore(nextHasMore);
+        setCustomers((prev) => {
+          if (targetPage === 1) return items;
+          const seen = new Set(prev.map((item) => item.MaKhachHang));
+          return [...prev, ...items.filter((item) => !seen.has(item.MaKhachHang))];
+        });
+      } catch (err) {
+        if (seq !== requestSeqRef.current) return;
+        setError(err.message || 'Không thể tải danh sách khách hàng.');
+      } finally {
+        if (seq === requestSeqRef.current) {
+          setLoading(false);
+          setLoadingMore(false);
+        }
+      }
+    },
+    [filterType, debouncedSearch]
+  );
 
   useEffect(() => {
-    loadCustomers();
+    loadCustomers(1);
   }, [loadCustomers]);
 
   useEffect(() => {
@@ -83,32 +165,6 @@ export default function CustomersPage() {
     }
     setSearchParams(next, { replace: true });
   }, [search, searchParams, setSearchParams]);
-
-  const stats = useMemo(() => {
-    const total = customers.length;
-    const withPhone = customers.filter((c) => Boolean(c.SoDienThoai)).length;
-    const walkIn = total - withPhone;
-    const loyal = customers.filter((c) => Number(c.SoDonDaGui || 0) >= 3).length;
-    return { total, withPhone, walkIn, loyal };
-  }, [customers]);
-
-  const filteredCustomers = useMemo(() => {
-    const kw = search.trim().toLowerCase();
-    return customers.filter((c) => {
-      if (filterType === 'PHONE' && !c.SoDienThoai) return false;
-      if (filterType === 'WALKIN' && c.SoDienThoai) return false;
-      if (filterType === 'LOYAL' && Number(c.SoDonDaGui || 0) < 3) return false;
-
-      if (!kw) return true;
-      return (
-        String(c.MaKhachHang || '').toLowerCase().includes(kw) ||
-        String(c.HoTen || '').toLowerCase().includes(kw) ||
-        String(c.SoDienThoai || '').toLowerCase().includes(kw) ||
-        String(c.DiaChi || '').toLowerCase().includes(kw) ||
-        String(c.GhiChu || '').toLowerCase().includes(kw)
-      );
-    });
-  }, [customers, search, filterType]);
 
   const openCreateModal = () => {
     setEditingCustomer(null);
@@ -170,7 +226,7 @@ export default function CustomersPage() {
       }
 
       setModalOpen(false);
-      await loadCustomers();
+      await loadCustomers(1);
     } catch (err) {
       setFormError(err.message || 'Không thể lưu thông tin khách hàng.');
     } finally {
@@ -200,7 +256,7 @@ export default function CustomersPage() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#0F172A]">Quản lý Khách hàng</h1>
+          <h1 className="text-2xl font-extrabold tracking-tight text-ink">Quản lý Khách hàng</h1>
           <p className="text-sm text-slate-600">
             Tra cứu đối soát theo SĐT, cập nhật địa chỉ giao nhận tại TP. Huế và theo dõi lịch sử gửi đồ của khách.
           </p>
@@ -208,7 +264,7 @@ export default function CustomersPage() {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={loadCustomers}
+            onClick={() => loadCustomers(1)}
             className="evo-btn-secondary px-3.5 py-2 text-sm"
           >
             <RefreshCw aria-hidden="true" className={`h-4 w-4 ${loading ? 'animate-spin motion-reduce:animate-none' : ''}`} />
@@ -228,7 +284,7 @@ export default function CustomersPage() {
       {error && (
         <div
           role="alert"
-          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-[#BE123C]"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-danger-ink"
         >
           {error}
         </div>
@@ -239,41 +295,41 @@ export default function CustomersPage() {
         <div className="evo-card p-4">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase text-slate-600">Tổng khách hàng</span>
-            <Users aria-hidden="true" className="h-4 w-4 text-[#0369A1]" />
+            <Users aria-hidden="true" className="h-4 w-4 text-primary" />
           </div>
           <p className="mt-2 text-2xl font-extrabold text-slate-900 tabular-nums">{stats.total}</p>
         </div>
         <div className="evo-card p-4">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase text-slate-600">Khách có SĐT</span>
-            <Phone aria-hidden="true" className="h-4 w-4 text-[#047857]" />
+            <Phone aria-hidden="true" className="h-4 w-4 text-emerald-ink" />
           </div>
-          <p className="mt-2 text-2xl font-extrabold text-[#047857] tabular-nums">{stats.withPhone}</p>
+          <p className="mt-2 text-2xl font-extrabold text-emerald-ink tabular-nums">{stats.withPhone}</p>
         </div>
         <div className="evo-card p-4">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase text-slate-600">Khách vãng lai</span>
-            <UserCheck aria-hidden="true" className="h-4 w-4 text-[#B45309]" />
+            <UserCheck aria-hidden="true" className="h-4 w-4 text-amber-ink" />
           </div>
-          <p className="mt-2 text-2xl font-extrabold text-[#B45309] tabular-nums">{stats.walkIn}</p>
+          <p className="mt-2 text-2xl font-extrabold text-amber-ink tabular-nums">{stats.walkIn}</p>
         </div>
         <div className="evo-card p-4">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase text-slate-600">Khách thân thiết (&ge;3 đơn)</span>
-            <ClipboardList aria-hidden="true" className="h-4 w-4 text-[#0369A1]" />
+            <span className="text-xs font-semibold uppercase text-slate-600">Khách thân thiết (&ge;25 đơn)</span>
+            <ClipboardList aria-hidden="true" className="h-4 w-4 text-primary" />
           </div>
-          <p className="mt-2 text-2xl font-extrabold text-[#0369A1] tabular-nums">{stats.loyal}</p>
+          <p className="mt-2 text-2xl font-extrabold text-primary tabular-nums">{stats.loyal}</p>
         </div>
       </div>
 
       {/* Bộ lọc & Tìm kiếm */}
       <div className="evo-card overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-b border-[#D8E4F0] bg-[#F7FAFE]">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-b border-border-subtle bg-surface-subtle">
           <div className="flex flex-wrap items-center gap-1.5">
             {[
               { id: 'ALL', label: 'Tất cả' },
               { id: 'PHONE', label: 'Có SĐT' },
-              { id: 'LOYAL', label: 'Thân thiết (>= 3 đơn)' },
+              { id: 'LOYAL', label: 'Thân thiết (>= 25 đơn)' },
               { id: 'WALKIN', label: 'Khách vãng lai' },
             ].map((tab) => (
               <button
@@ -281,10 +337,10 @@ export default function CustomersPage() {
                 type="button"
                 aria-pressed={filterType === tab.id}
                 onClick={() => setFilterType(tab.id)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1] ${
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                   filterType === tab.id
-                    ? 'bg-[#0369A1] text-white shadow-xs'
-                    : 'bg-white text-slate-700 border border-[#D8E4F0] hover:bg-sky-50 hover:text-[#0369A1]'
+                    ? 'bg-primary text-white shadow-xs'
+                    : 'bg-white text-slate-700 border border-border-subtle hover:bg-sky-50 hover:text-primary'
                 }`}
               >
                 {tab.label}
@@ -310,14 +366,91 @@ export default function CustomersPage() {
           </div>
         </div>
 
+        {/* Mobile Cards (< md) */}
+        <div className="md:hidden divide-y divide-border-soft">
+          {customers.length === 0 ? (
+            <div className="px-4 py-10 text-center text-sm text-slate-600">
+              {loading ? 'Đang tải danh sách khách hàng…' : 'Không tìm thấy khách hàng phù hợp.'}
+            </div>
+          ) : (
+            customers.map((c) => (
+              <div key={c.MaKhachHang} className="p-4 space-y-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-base font-bold text-ink leading-snug">{c.HoTen}</p>
+                    <p className="font-mono text-xs font-semibold text-slate-500 mt-0.5">
+                      {c.MaKhachHang}
+                    </p>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className="text-base font-bold font-data text-primary">
+                      {formatCurrency(c.TongChiTieu || 0)}
+                    </p>
+                    <span className="mt-0.5 inline-flex items-center rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-xs font-bold text-primary">
+                      {c.SoDonDaGui || 0} đơn
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {c.SoDienThoai ? (
+                    <a
+                      href={`tel:${c.SoDienThoai}`}
+                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-xs font-semibold text-primary tabular-nums hover:bg-sky-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    >
+                      <Phone aria-hidden="true" className="h-3.5 w-3.5" />
+                      {c.SoDienThoai}
+                    </a>
+                  ) : (
+                    <span className="inline-flex min-h-[36px] items-center rounded-full border border-border-subtle bg-surface-subtle px-3 py-1 text-xs font-medium text-slate-600">
+                      Khách vãng lai
+                    </span>
+                  )}
+                </div>
+
+                {c.DiaChi && (
+                  <p className="flex items-start gap-1.5 text-xs text-slate-700">
+                    <MapPin aria-hidden="true" className="h-3.5 w-3.5 shrink-0 mt-0.5 text-slate-500" />
+                    <span>{c.DiaChi}</span>
+                  </p>
+                )}
+
+                {c.GhiChu && (
+                  <p className="text-xs text-slate-600 line-clamp-2">Ghi chú: {c.GhiChu}</p>
+                )}
+
+                <div className="flex items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => openHistoryModal(c)}
+                    className="evo-btn-secondary min-h-[36px] flex-1 px-3 py-1.5 text-xs"
+                  >
+                    <History aria-hidden="true" className="h-3.5 w-3.5 text-primary" />
+                    Đơn hàng
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openEditModal(c)}
+                    className="inline-flex min-h-[36px] flex-1 items-center justify-center gap-1 rounded-xl border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-primary hover:bg-sky-100 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  >
+                    <Edit3 aria-hidden="true" className="h-3.5 w-3.5" />
+                    Sửa
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        {/* Desktop Table (>= md) */}
         <div
           tabIndex={0}
           role="region"
           aria-label="Bảng danh sách khách hàng"
-          className="overflow-x-auto"
+          className="hidden md:block max-h-[70vh] overflow-auto"
         >
           <table className="w-full min-w-[920px] text-left text-sm">
-            <thead className="bg-[#F7FAFE] text-xs uppercase text-slate-600 border-b border-[#D8E4F0]">
+            <thead className="sticky top-0 z-10 bg-surface-subtle text-xs uppercase text-slate-600 border-b border-border-subtle">
               <tr>
                 <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Mã KH</th>
                 <th scope="col" className="px-4 py-3 font-semibold">Họ tên</th>
@@ -329,31 +462,33 @@ export default function CustomersPage() {
                 <th scope="col" className="px-4 py-3 font-semibold text-right whitespace-nowrap">Thao tác</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E6EFF8]">
-              {filteredCustomers.length === 0 ? (
+            <tbody className="divide-y divide-border-soft">
+              {customers.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="px-4 py-10 text-center text-slate-600">
                     {loading ? 'Đang tải danh sách khách hàng…' : 'Không tìm thấy khách hàng phù hợp.'}
                   </td>
                 </tr>
               ) : (
-                filteredCustomers.map((c) => (
-                  <tr key={c.MaKhachHang} className="hover:bg-[#F7FAFE]">
+                customers.map((c) => (
+                  <tr key={c.MaKhachHang} className="hover:bg-surface-subtle">
                     <td className="px-4 py-3 font-mono text-xs font-semibold text-slate-600 whitespace-nowrap">
                       {c.MaKhachHang}
                     </td>
-                    <td className="px-4 py-3 font-semibold text-slate-900">{c.HoTen}</td>
+                    <td className="px-4 py-3 text-sm font-semibold text-ink whitespace-nowrap">
+                      {c.HoTen}
+                    </td>
                     <td className="px-4 py-3 whitespace-nowrap">
                       {c.SoDienThoai ? (
                         <a
                           href={`tel:${c.SoDienThoai}`}
-                          className="inline-flex items-center gap-1 font-medium text-[#0369A1] hover:underline tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1] rounded-sm"
+                          className="inline-flex min-h-[32px] py-1 px-1.5 -mx-1.5 items-center gap-1 font-medium text-primary hover:underline tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm"
                         >
                           <Phone aria-hidden="true" className="h-3.5 w-3.5" />
                           {c.SoDienThoai}
                         </a>
                       ) : (
-                        <span className="inline-flex items-center rounded-full border border-[#D8E4F0] bg-[#F7FAFE] px-2.5 py-0.5 text-xs font-medium text-slate-600">
+                        <span className="inline-flex items-center rounded-full border border-border-subtle bg-surface-subtle px-2.5 py-0.5 text-xs font-medium text-slate-600">
                           Khách vãng lai
                         </span>
                       )}
@@ -372,7 +507,7 @@ export default function CustomersPage() {
                       {c.GhiChu || '—'}
                     </td>
                     <td className="px-4 py-3 text-right tabular-nums whitespace-nowrap">
-                      <span className="inline-flex items-center rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-xs font-bold text-[#0369A1]">
+                      <span className="inline-flex items-center rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-xs font-bold text-primary">
                         {c.SoDonDaGui || 0} đơn
                       </span>
                     </td>
@@ -387,13 +522,13 @@ export default function CustomersPage() {
                           className="evo-btn-secondary px-2.5 py-1.5 text-xs"
                           title="Xem lịch sử đơn giặt"
                         >
-                          <History aria-hidden="true" className="h-3.5 w-3.5 text-[#0369A1]" />
+                          <History aria-hidden="true" className="h-3.5 w-3.5 text-primary" />
                           Đơn hàng
                         </button>
                         <button
                           type="button"
                           onClick={() => openEditModal(c)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs font-semibold text-[#0369A1] hover:bg-sky-100 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1]"
+                          className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-sky-100 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                           title="Chỉnh sửa thông tin khách"
                         >
                           <Edit3 aria-hidden="true" className="h-3.5 w-3.5" />
@@ -407,6 +542,21 @@ export default function CustomersPage() {
             </tbody>
           </table>
         </div>
+
+        {hasMore && (
+          <div className="border-t border-border-soft bg-surface-subtle px-4 py-3 flex justify-center">
+            <button
+              type="button"
+              disabled={loadingMore}
+              onClick={() => loadCustomers(page + 1)}
+              className="evo-btn-secondary px-4 py-2 text-xs sm:text-sm"
+            >
+              {loadingMore
+                ? 'Đang tải thêm…'
+                : `Xem thêm khách hàng (${customers.length} / ${totalCustomers})`}
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Modal Thêm / Sửa Khách hàng */}
@@ -425,7 +575,7 @@ export default function CustomersPage() {
             <div
               role="alert"
               aria-live="polite"
-              className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-[#BE123C]"
+              className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-danger-ink"
             >
               {formError}
             </div>
@@ -452,7 +602,7 @@ export default function CustomersPage() {
 
           <div>
             <label htmlFor="cust-hoten" className="block text-xs font-semibold text-slate-700 mb-1">
-              Họ và tên <span className="text-[#BE123C]">*</span>
+              Họ và tên <span className="text-danger-ink">*</span>
             </label>
             <input
               ref={hoTenRef}
@@ -470,10 +620,10 @@ export default function CustomersPage() {
                 if (fieldErrors.hoTen) setFieldErrors((p) => ({ ...p, hoTen: undefined }));
               }}
               placeholder="VD: Nguyễn Thị Thanh Tâm"
-              className="evo-input aria-[invalid=true]:border-[#BE123C]"
+              className="evo-input aria-[invalid=true]:border-danger-ink"
             />
             {fieldErrors.hoTen && (
-              <p id="err-cust-hoten" className="mt-1 text-xs font-medium text-[#BE123C]">
+              <p id="err-cust-hoten" className="mt-1 text-xs font-medium text-danger-ink">
                 {fieldErrors.hoTen}
               </p>
             )}
@@ -482,7 +632,7 @@ export default function CustomersPage() {
           <div>
             <div className="flex items-center justify-between mb-1">
               <label htmlFor="cust-sdt" className="block text-xs font-semibold text-slate-700">
-                Số điện thoại {!form.isWalkIn && <span className="text-[#BE123C]">*</span>}
+                Số điện thoại {!form.isWalkIn && <span className="text-danger-ink">*</span>}
               </label>
               <label htmlFor="cust-walkin" className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 cursor-pointer">
                 <input
@@ -499,7 +649,7 @@ export default function CustomersPage() {
                     }));
                     if (checked) setFieldErrors((p) => ({ ...p, soDienThoai: undefined }));
                   }}
-                  className="rounded border-slate-300 text-[#0369A1] focus-visible:ring-2 focus-visible:ring-[#0369A1]"
+                  className="rounded border-slate-300 text-primary focus-visible:ring-2 focus-visible:ring-primary"
                 />
                 Khách vãng lai (không SĐT)
               </label>
@@ -524,10 +674,10 @@ export default function CustomersPage() {
                 }
               }}
               placeholder={form.isWalkIn ? 'Không cung cấp SĐT' : 'VD: 0914123456'}
-              className="evo-input disabled:bg-slate-100 disabled:text-slate-500 aria-[invalid=true]:border-[#BE123C]"
+              className="evo-input disabled:bg-slate-100 disabled:text-slate-500 aria-[invalid=true]:border-danger-ink"
             />
             {fieldErrors.soDienThoai && (
-              <p id="err-cust-sdt" className="mt-1 text-xs font-medium text-[#BE123C]">
+              <p id="err-cust-sdt" className="mt-1 text-xs font-medium text-danger-ink">
                 {fieldErrors.soDienThoai}
               </p>
             )}
@@ -564,7 +714,7 @@ export default function CustomersPage() {
             />
           </div>
 
-          <div className="flex justify-end gap-2 pt-3 border-t border-[#E6EFF8]">
+          <div className="flex justify-end gap-2 pt-3 border-t border-border-soft">
             <button
               type="button"
               onClick={() => setModalOpen(false)}
@@ -609,7 +759,7 @@ export default function CustomersPage() {
             {historyData.orders.map((ord) => (
               <div
                 key={ord.MaDonGiat}
-                className="rounded-xl border border-[#D8E4F0] p-3.5 flex flex-wrap items-center justify-between gap-3 hover:bg-[#F7FAFE]"
+                className="rounded-xl border border-border-subtle p-3.5 flex flex-wrap items-center justify-between gap-3 hover:bg-surface-subtle"
               >
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -636,7 +786,7 @@ export default function CustomersPage() {
                   </p>
                 </div>
                 <div className="text-right">
-                  <p className="text-base font-extrabold text-[#0369A1] tabular-nums">
+                  <p className="text-base font-extrabold text-primary tabular-nums">
                     {formatCurrency(ord.TongTienThanhToan)}
                   </p>
                   {Number(ord.TongPhiGiaoNhan) > 0 && (

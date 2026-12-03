@@ -83,7 +83,7 @@ export default function ShipperDashboardPage() {
     <div className="mx-auto max-w-xl space-y-4">
       <div className="flex items-center justify-between gap-2">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#0F172A]">
+          <h1 className="text-2xl font-extrabold tracking-tight text-ink">
             Lịch Giao Nhận Shipper
           </h1>
           <p className="text-xs text-slate-600">
@@ -93,15 +93,15 @@ export default function ShipperDashboardPage() {
         <button
           type="button"
           onClick={loadDeliveries}
-          className="evo-btn-secondary px-3 py-2 text-xs"
+          className="evo-btn-secondary shrink-0 whitespace-nowrap px-3 py-2 text-xs"
         >
-          <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+          <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin motion-reduce:animate-none' : ''}`} aria-hidden="true" />
           Tải lại
         </button>
       </div>
 
       {/* Tabs Mobile-first */}
-      <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-[#E6EFF8] border border-[#D8E4F0] p-1">
+      <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-border-soft border border-border-subtle p-1">
         {[
           { key: 'pending', label: 'Cần xử lý' },
           { key: 'done', label: 'Đã xong' },
@@ -112,9 +112,9 @@ export default function ShipperDashboardPage() {
             type="button"
             aria-pressed={filter === t.key}
             onClick={() => setFilter(t.key)}
-            className={`rounded-xl py-2 text-xs font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1] ${
+            className={`rounded-xl py-2 text-xs font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
               filter === t.key
-                ? 'bg-[#0369A1] text-white shadow-xs'
+                ? 'bg-primary text-white shadow-xs'
                 : 'text-slate-700 hover:text-slate-900'
             }`}
           >
@@ -126,7 +126,7 @@ export default function ShipperDashboardPage() {
       {error && (
         <div
           role="alert"
-          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-[#BE123C]"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-danger-ink"
         >
           {error}
         </div>
@@ -134,7 +134,7 @@ export default function ShipperDashboardPage() {
       {success && (
         <div
           role="status"
-          className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-[#047857] flex items-center gap-2"
+          className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-ink flex items-center gap-2"
         >
           <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
           {success}
@@ -146,8 +146,40 @@ export default function ShipperDashboardPage() {
           Đang tải chuyến giao nhận…
         </div>
       ) : filtered.length === 0 ? (
-        <div className="evo-card p-8 text-center text-sm text-slate-600">
-          Không có lượt giao nhận nào trong mục này.
+        <div className="evo-card p-8 text-center space-y-4">
+          <div
+            className={`mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border ${
+              filter === 'pending' && deliveries.length > 0
+                ? 'bg-emerald-50 text-emerald-ink border-emerald-200'
+                : 'bg-surface-subtle text-primary border-border-subtle'
+            }`}
+          >
+            {filter === 'pending' && deliveries.length > 0 ? (
+              <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
+            ) : (
+              <Truck className="h-6 w-6" aria-hidden="true" />
+            )}
+          </div>
+          <div className="space-y-1">
+            <p className="text-base font-bold text-ink">
+              {filter === 'pending' && deliveries.length > 0
+                ? 'Đã hoàn thành hết chuyến cần xử lý hôm nay!'
+                : 'Chưa có chuyến giao nhận nào trong mục này.'}
+            </p>
+            <p className="text-sm text-slate-600">
+              {filter === 'pending' && deliveries.length > 0
+                ? 'Chuyển sang tab "Đã xong" để xem lại lịch sử hoặc tải lại nếu có chuyến mới.'
+                : 'Nhấn tải lại để cập nhật danh sách lượt giao nhận mới nhất.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={loadDeliveries}
+            className="evo-btn-secondary w-full py-2.5"
+          >
+            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin motion-reduce:animate-none' : ''}`} aria-hidden="true" />
+            Tải lại danh sách
+          </button>
         </div>
       ) : (
         <div className="space-y-4">
@@ -168,8 +200,8 @@ export default function ShipperDashboardPage() {
                   <span
                     className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-extrabold ${
                       isPickup
-                        ? 'bg-amber-50 text-[#B45309] border-amber-200'
-                        : 'bg-sky-50 text-[#0E7490] border-sky-200'
+                        ? 'bg-amber-50 text-amber-ink border-amber-200'
+                        : 'bg-sky-50 text-cyan-ink border-sky-200'
                     }`}
                   >
                     <Truck className="h-3.5 w-3.5" aria-hidden="true" />
@@ -188,21 +220,21 @@ export default function ShipperDashboardPage() {
                 {/* Mã đơn & Giờ hẹn */}
                 <div className="flex items-center justify-between text-xs text-slate-600">
                   <span>
-                    Đơn: <strong className="text-[#0369A1]">{item.MaDonGiat}</strong> •{' '}
+                    Đơn: <strong className="text-primary">{item.MaDonGiat}</strong> •{' '}
                     {item.MaYeuCauGiaoNhan}
                   </span>
                   <span className="tabular-nums">Hẹn: {formatDateTime(item.ThoiGianHen)}</span>
                 </div>
 
                 {/* Thông tin khách + nút gọi điện */}
-                <div className="rounded-xl bg-[#F7FAFE] p-3.5 space-y-2 border border-[#D8E4F0]">
+                <div className="rounded-xl bg-surface-subtle p-3.5 space-y-2 border border-border-subtle">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-base font-bold text-slate-900">
+                    <p className="text-base font-bold text-ink">
                       {item.TenKhachHang}
                     </p>
                     <a
                       href={`tel:${item.SoDienThoaiNhan}`}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#047857] px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#047857] tabular-nums"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-ink px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-ink tabular-nums"
                     >
                       <Phone className="h-3.5 w-3.5" aria-hidden="true" />
                       {item.SoDienThoaiNhan}
@@ -210,12 +242,12 @@ export default function ShipperDashboardPage() {
                   </div>
 
                   <div className="flex items-start gap-2 text-sm text-slate-700">
-                    <MapPin className="h-4 w-4 text-[#0369A1] shrink-0 mt-0.5" aria-hidden="true" />
+                    <MapPin className="h-4 w-4 text-primary shrink-0 mt-0.5" aria-hidden="true" />
                     <span className="font-medium">{item.DiaChiLayGiao}</span>
                   </div>
 
                   {item.GhiChu && (
-                    <p className="text-xs text-slate-600 bg-white rounded-lg px-2.5 py-1.5 border border-[#D8E4F0]">
+                    <p className="text-xs text-slate-600 bg-white rounded-lg px-2.5 py-1.5 border border-border-subtle">
                       Ghi chú: {item.GhiChu}
                     </p>
                   )}
@@ -224,11 +256,11 @@ export default function ShipperDashboardPage() {
                 {/* Hộp hiển thị Số tiền thu hộ COD (Chống thu 2 lần) */}
                 {noCod ? (
                   <div className="rounded-xl border-2 border-emerald-300 bg-emerald-50 p-3.5 text-center">
-                    <div className="inline-flex items-center gap-1.5 text-[#047857] font-extrabold text-sm">
+                    <div className="inline-flex items-center gap-1.5 text-emerald-ink font-extrabold text-sm">
                       <ShieldCheck className="h-5 w-5" aria-hidden="true" />
                       KHÔNG THU TIỀN HỘ (0đ)
                     </div>
-                    <p className="text-xs text-[#047857] mt-0.5">
+                    <p className="text-xs text-emerald-ink mt-0.5">
                       {item.TrangThaiThanhToan === 'Đã thanh toán'
                         ? 'Đơn đã thanh toán trước tại quầy / chuyển khoản — tuyệt đối không thu lần 2.'
                         : 'Lượt này chỉ lấy/giao đồ, không thu tiền hộ.'}
@@ -236,13 +268,13 @@ export default function ShipperDashboardPage() {
                   </div>
                 ) : (
                   <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-3.5 text-center">
-                    <p className="text-xs font-bold uppercase tracking-wide text-[#B45309]">
+                    <p className="text-xs font-bold uppercase tracking-wide text-amber-ink">
                       SỐ TIỀN CẦN THU HỘ (COD)
                     </p>
-                    <p className="text-2xl font-black text-[#BE123C] mt-0.5 tabular-nums">
+                    <p className="text-2xl font-black text-danger-ink mt-0.5 tabular-nums">
                       {formatCurrency(item.SoTienCanThuHo)}
                     </p>
-                    <p className="text-[11px] text-[#B45309] mt-0.5 tabular-nums">
+                    <p className="text-xs text-amber-ink mt-0.5 tabular-nums">
                       (Đã gồm phí ship {formatCurrency(item.PhiGiaoNhan)})
                     </p>
                   </div>
@@ -279,7 +311,7 @@ export default function ShipperDashboardPage() {
                         type="button"
                         disabled={isBusy || item.TrangThaiGiaoNhan === 'Giao thành công'}
                         onClick={() => updateStatus(item.MaYeuCauGiaoNhan, 'Giao thành công')}
-                        className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#047857] py-3 text-sm font-bold text-white hover:bg-emerald-800 disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#047857]"
+                        className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-ink py-3 text-sm font-bold text-white hover:bg-emerald-800 disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-ink"
                       >
                         <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                         Giao thành công
@@ -296,7 +328,7 @@ export default function ShipperDashboardPage() {
                       );
                       setFailReason('');
                     }}
-                    className={`evo-btn-secondary py-3 text-sm border-rose-200 text-[#BE123C] hover:bg-rose-50 hover:text-[#BE123C] ${
+                    className={`evo-btn-secondary py-3 text-sm border-rose-200 text-danger-ink hover:bg-rose-50 hover:text-danger-ink ${
                       isPickup ? '' : 'sm:col-span-2'
                     }`}
                   >
@@ -309,7 +341,7 @@ export default function ShipperDashboardPage() {
                   <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-3 space-y-2">
                     <label
                       htmlFor={`fail-reason-${item.MaYeuCauGiaoNhan}`}
-                      className="block text-xs font-semibold text-[#BE123C]"
+                      className="block text-xs font-semibold text-danger-ink"
                     >
                       Lý do giao thất bại / giờ hẹn lại
                     </label>
@@ -340,7 +372,7 @@ export default function ShipperDashboardPage() {
                             reason: failReason.trim(),
                           })
                         }
-                        className="rounded-lg bg-[#BE123C] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-rose-800 disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BE123C]"
+                        className="rounded-lg bg-danger-ink px-3.5 py-1.5 text-xs font-bold text-white hover:bg-rose-800 disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger-ink"
                       >
                         Xác nhận hẹn lại
                       </button>

@@ -25,10 +25,10 @@ export default function ConfirmDialog({
 
   const iconWrapClass =
     variant === 'danger'
-      ? 'bg-rose-50 text-[#BE123C] border-rose-200'
+      ? 'bg-rose-50 text-danger-ink border-rose-200'
       : variant === 'amber'
-      ? 'bg-amber-50 text-[#B45309] border-amber-200'
-      : 'bg-sky-50 text-[#0369A1] border-sky-200';
+      ? 'bg-amber-50 text-amber-ink border-amber-200'
+      : 'bg-sky-50 text-primary border-sky-200';
 
   return (
     <Modal
@@ -83,12 +83,12 @@ export default function ConfirmDialog({
                 <dd
                   className={`font-bold font-data ${
                     row.tone === 'danger'
-                      ? 'text-[#BE123C]'
+                      ? 'text-danger-ink'
                       : row.tone === 'emerald'
-                      ? 'text-[#047857]'
+                      ? 'text-emerald-ink'
                       : row.tone === 'amber'
-                      ? 'text-[#B45309]'
-                      : 'text-[#0F172A]'
+                      ? 'text-amber-ink'
+                      : 'text-ink'
                   }`}
                 >
                   {row.value}

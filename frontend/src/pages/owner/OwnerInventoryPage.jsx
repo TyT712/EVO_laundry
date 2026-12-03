@@ -4,6 +4,7 @@ import {
   Boxes,
   Building2,
   CheckCircle2,
+  ChevronDown,
   FileCheck2,
   Plus,
   RefreshCw,
@@ -16,9 +17,29 @@ import Modal from '../../components/Modal';
 import MoneyInput from '../../components/MoneyInput';
 import { formatCurrency, formatDateTime } from '../../utils/format';
 
+const IMPORT_PAGE_LIMIT = 10;
+const IMPORT_STATUS_TABS = [
+  { key: 'ALL', label: 'Tất cả', countKey: 'all' },
+  { key: 'Chờ duyệt', label: 'Chờ duyệt', countKey: 'pending' },
+  { key: 'Đã duyệt', label: 'Đã duyệt', countKey: 'approved' },
+  { key: 'Đã hủy', label: 'Đã hủy', countKey: 'cancelled' },
+];
+
 export default function OwnerInventoryPage() {
   const [activeTab, setActiveTab] = useState('imports');
   const [imports, setImports] = useState([]);
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [importPage, setImportPage] = useState(1);
+  const [totalImports, setTotalImports] = useState(0);
+  const [hasMoreImports, setHasMoreImports] = useState(false);
+  const [loadingMoreImports, setLoadingMoreImports] = useState(false);
+  const [importCounts, setImportCounts] = useState({
+    all: 0,
+    pending: 0,
+    approved: 0,
+    cancelled: 0,
+  });
+  const [expandedImports, setExpandedImports] = useState(() => new Set());
   const [materials, setMaterials] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -56,43 +77,101 @@ export default function OwnerInventoryPage() {
   });
   const [submittingSupplier, setSubmittingSupplier] = useState(false);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const [imps, mats, supps] = await Promise.all([
-        api.get('/api/inventory/imports'),
-        api.get('/api/inventory/materials'),
-        api.get('/api/inventory/suppliers'),
-      ]);
-      const impList = Array.isArray(imps) ? imps : [];
-      const matList = Array.isArray(mats) ? mats : [];
-      const suppList = Array.isArray(supps) ? supps : [];
+  const loadCatalogs = useCallback(async () => {
+    const [mats, supps] = await Promise.all([
+      api.get('/api/inventory/materials'),
+      api.get('/api/inventory/suppliers'),
+    ]);
+    const matList = Array.isArray(mats) ? mats : [];
+    const suppList = Array.isArray(supps) ? supps : [];
 
-      setImports(impList);
-      setMaterials(matList);
-      setSuppliers(suppList);
+    setMaterials(matList);
+    setSuppliers(suppList);
 
-      if (suppList.length > 0 && !maNhaCungCap) {
-        setMaNhaCungCap(suppList[0].MaNhaCungCap);
-      }
-      if (matList.length > 0) {
-        setImportItems((prev) =>
-          prev.map((row) =>
-            row.maVatTu ? row : { ...row, maVatTu: matList[0].MaVatTu }
-          )
-        );
-      }
-    } catch (err) {
-      setError(err.message || 'Không thể tải dữ liệu kho vật tư & NCC.');
-    } finally {
-      setLoading(false);
+    if (suppList.length > 0) {
+      setMaNhaCungCap((prev) => prev || suppList[0].MaNhaCungCap);
     }
-  }, [maNhaCungCap]);
+    if (matList.length > 0) {
+      setImportItems((prev) =>
+        prev.map((row) =>
+          row.maVatTu ? row : { ...row, maVatTu: matList[0].MaVatTu }
+        )
+      );
+    }
+  }, []);
+
+  const loadImports = useCallback(
+    async ({ targetPage = 1, append = false, status = statusFilter } = {}) => {
+      const apiStatus = !status || status === 'Tất cả' ? 'ALL' : status;
+      const url = `/api/inventory/imports?paged=1&page=${targetPage}&limit=${IMPORT_PAGE_LIMIT}&status=${encodeURIComponent(
+        apiStatus
+      )}`;
+      const res = await api.get(url);
+      const isPaged = res && !Array.isArray(res) && Array.isArray(res.items);
+      const items = isPaged ? res.items : Array.isArray(res) ? res : [];
+
+      setImports((prev) => (append ? [...prev, ...items] : items));
+      setImportPage(isPaged ? Number(res.page ?? targetPage) : 1);
+      setTotalImports(isPaged ? Number(res.total ?? items.length) : items.length);
+      setHasMoreImports(isPaged ? Boolean(res.hasMore) : false);
+
+      if (isPaged && res.counts) {
+        setImportCounts({
+          all: Number(res.counts.all ?? 0),
+          pending: Number(res.counts.pending ?? 0),
+          approved: Number(res.counts.approved ?? 0),
+          cancelled: Number(res.counts.cancelled ?? 0),
+        });
+      } else if (!isPaged) {
+        setImportCounts({
+          all: items.length,
+          pending: items.filter((i) => i.TrangThaiDuyet === 'Chờ duyệt').length,
+          approved: items.filter((i) => i.TrangThaiDuyet === 'Đã duyệt').length,
+          cancelled: items.filter((i) => i.TrangThaiDuyet === 'Đã hủy').length,
+        });
+      }
+    },
+    [statusFilter]
+  );
+
+  const loadData = useCallback(
+    async ({ targetPage = 1, append = false, status = statusFilter } = {}) => {
+      if (append) {
+        setLoadingMoreImports(true);
+      } else {
+        setLoading(true);
+      }
+      setError('');
+      try {
+        await Promise.all([
+          loadImports({ targetPage, append, status }),
+          append ? Promise.resolve() : loadCatalogs(),
+        ]);
+      } catch (err) {
+        setError(err.message || 'Không thể tải dữ liệu kho vật tư & NCC.');
+      } finally {
+        setLoading(false);
+        setLoadingMoreImports(false);
+      }
+    },
+    [loadCatalogs, loadImports, statusFilter]
+  );
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    loadData({ targetPage: 1, append: false, status: statusFilter });
+  }, [loadData, statusFilter]);
+
+  const toggleImportExpanded = (maPhieuNhap) => {
+    setExpandedImports((prev) => {
+      const next = new Set(prev);
+      if (next.has(maPhieuNhap)) {
+        next.delete(maPhieuNhap);
+      } else {
+        next.add(maPhieuNhap);
+      }
+      return next;
+    });
+  };
 
   const handleApproveImport = async (maPhieuNhap) => {
     setProcessingId(maPhieuNhap);
@@ -239,9 +318,8 @@ export default function OwnerInventoryPage() {
     }
   };
 
-  const pendingImportsCount = imports.filter(
-    (i) => i.TrangThaiDuyet === 'Chờ duyệt'
-  ).length;
+  const pendingImportsCount = importCounts.pending;
+  const totalImportsCount = importCounts.all || totalImports;
   const lowMaterialsCount = materials.filter(
     (m) => Number(m.SoLuongTon) <= Number(m.MucTonToiThieu)
   ).length;
@@ -250,7 +328,7 @@ export default function OwnerInventoryPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#0F172A]">
+          <h1 className="text-2xl font-extrabold tracking-tight text-ink">
             Duyệt Phiếu nhập Kho, Vật tư & Nhà cung cấp
           </h1>
           <p className="text-sm text-slate-600">
@@ -259,7 +337,7 @@ export default function OwnerInventoryPage() {
         </div>
         <button
           type="button"
-          onClick={loadData}
+          onClick={() => loadData({ targetPage: 1, append: false, status: statusFilter })}
           className="evo-btn-secondary px-3.5 py-2 text-sm"
         >
           <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
@@ -270,7 +348,7 @@ export default function OwnerInventoryPage() {
       {error && (
         <div
           role="alert"
-          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-[#BE123C]"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-danger-ink"
         >
           {error}
         </div>
@@ -278,7 +356,7 @@ export default function OwnerInventoryPage() {
       {success && (
         <div
           role="status"
-          className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-[#047857] flex items-center gap-2"
+          className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-ink flex items-center gap-2"
         >
           <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
           {success}
@@ -286,22 +364,22 @@ export default function OwnerInventoryPage() {
       )}
 
       {/* 3 Tab rõ ràng */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#D8E4F0] pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-3">
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
             aria-pressed={activeTab === 'imports'}
             onClick={() => setActiveTab('imports')}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1] ${
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
               activeTab === 'imports'
-                ? 'bg-[#0369A1] text-white shadow-xs'
-                : 'border border-[#D8E4F0] bg-white text-slate-700 hover:bg-[#F7FAFE]'
+                ? 'bg-primary text-white shadow-xs'
+                : 'border border-border-subtle bg-white text-slate-700 hover:bg-surface-subtle'
             }`}
           >
             <FileCheck2 className="h-4 w-4" aria-hidden="true" />
-            Phiếu nhập vật tư ({imports.length})
+            Phiếu nhập vật tư ({totalImportsCount})
             {pendingImportsCount > 0 && (
-              <span className="rounded-full bg-amber-300 px-2 py-0.5 text-[11px] font-extrabold text-slate-900 tabular-nums">
+              <span className="rounded-full bg-amber-300 px-2 py-0.5 text-xs font-extrabold text-slate-900 tabular-nums">
                 {pendingImportsCount} chờ
               </span>
             )}
@@ -311,16 +389,16 @@ export default function OwnerInventoryPage() {
             type="button"
             aria-pressed={activeTab === 'materials'}
             onClick={() => setActiveTab('materials')}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1] ${
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
               activeTab === 'materials'
-                ? 'bg-[#0369A1] text-white shadow-xs'
-                : 'border border-[#D8E4F0] bg-white text-slate-700 hover:bg-[#F7FAFE]'
+                ? 'bg-primary text-white shadow-xs'
+                : 'border border-border-subtle bg-white text-slate-700 hover:bg-surface-subtle'
             }`}
           >
             <Boxes className="h-4 w-4" aria-hidden="true" />
             Vật tư & Cảnh báo tồn ({materials.length})
             {lowMaterialsCount > 0 && (
-              <span className="rounded-full bg-[#BE123C] px-2 py-0.5 text-[11px] font-bold text-white tabular-nums">
+              <span className="rounded-full bg-danger-ink px-2 py-0.5 text-xs font-bold text-white tabular-nums">
                 {lowMaterialsCount}
               </span>
             )}
@@ -330,10 +408,10 @@ export default function OwnerInventoryPage() {
             type="button"
             aria-pressed={activeTab === 'suppliers'}
             onClick={() => setActiveTab('suppliers')}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1] ${
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
               activeTab === 'suppliers'
-                ? 'bg-[#0369A1] text-white shadow-xs'
-                : 'border border-[#D8E4F0] bg-white text-slate-700 hover:bg-[#F7FAFE]'
+                ? 'bg-primary text-white shadow-xs'
+                : 'border border-border-subtle bg-white text-slate-700 hover:bg-surface-subtle'
             }`}
           >
             <Building2 className="h-4 w-4" aria-hidden="true" />
@@ -387,128 +465,280 @@ export default function OwnerInventoryPage() {
       {/* TAB 1: PHÊ DUYỆT PHIẾU NHẬP */}
       {activeTab === 'imports' && (
         <div className="space-y-4">
-          {imports.length === 0 ? (
-            <div className="evo-card p-10 text-center text-sm text-slate-600">
-              {loading ? 'Đang tải phiếu nhập kho…' : 'Chưa có phiếu nhập vật tư nào.'}
-            </div>
-          ) : (
-            imports.map((imp) => {
-              const isPending = imp.TrangThaiDuyet === 'Chờ duyệt';
-              const items = Array.isArray(imp.items) ? imp.items : [];
+          {/* Bộ lọc trạng thái phiếu nhập */}
+          <div className="flex flex-wrap items-center gap-2">
+            {IMPORT_STATUS_TABS.map((tab) => {
+              const active = statusFilter === tab.key;
+              const count = importCounts[tab.countKey] ?? 0;
               return (
-                <div
-                  key={imp.MaPhieuNhap}
-                  className={`rounded-2xl border bg-white p-5 shadow-xs space-y-4 ${
-                    isPending ? 'border-amber-300' : 'border-[#D8E4F0]'
+                <button
+                  key={tab.key}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setStatusFilter(tab.key)}
+                  className={`inline-flex items-center gap-1.5 min-h-[36px] rounded-xl px-3.5 py-1.5 text-sm font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                    active
+                      ? 'bg-primary text-white shadow-xs'
+                      : 'border border-border-subtle bg-white text-slate-700 hover:bg-surface-subtle'
                   }`}
                 >
-                  <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E6EFF8] pb-3">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2.5">
-                        <span className="font-mono text-base font-extrabold text-[#0369A1]">
-                          {imp.MaPhieuNhap}
-                        </span>
-                        <span
-                          className={`rounded-full border px-2.5 py-0.5 text-xs font-bold ${
-                            imp.TrangThaiDuyet === 'Đã duyệt'
-                              ? 'bg-emerald-50 text-[#047857] border-emerald-200'
-                              : imp.TrangThaiDuyet === 'Đã hủy'
-                              ? 'bg-rose-50 text-[#BE123C] border-rose-200'
-                              : 'bg-amber-50 text-[#B45309] border-amber-200'
-                          }`}
-                        >
-                          {imp.TrangThaiDuyet}
-                        </span>
-                      </div>
-                      <p className="mt-1 text-sm text-slate-600">
-                        Nhà cung cấp:{' '}
-                        <strong className="text-slate-900">
-                          {imp.TenNhaCungCap || imp.MaNhaCungCap}
-                        </strong>{' '}
-                        • Thời điểm lập: {formatDateTime(imp.ThoiDiemNhap)}
-                      </p>
-                    </div>
-
-                    <div className="text-right">
-                      <p className="text-xs text-slate-600">Tổng giá trị phiếu nhập</p>
-                      <p className="text-lg font-extrabold text-slate-900 tabular-nums">
-                        {formatCurrency(imp.TongTienPhieuNhap ?? 0)}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Chi tiết mặt hàng nhập */}
-                  <div
-                    tabIndex={0}
-                    role="region"
-                    aria-label={`Chi tiết mặt hàng phiếu ${imp.MaPhieuNhap}`}
-                    className="overflow-x-auto rounded-xl border border-[#D8E4F0]"
+                  <span>{tab.label}</span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-xs font-bold tabular-nums ${
+                      active ? 'bg-white/20 text-white' : 'bg-surface-subtle text-slate-700'
+                    }`}
                   >
-                    <table className="w-full min-w-[600px] text-left text-xs sm:text-sm">
-                      <thead className="bg-[#F7FAFE] text-xs uppercase text-slate-600 border-b border-[#D8E4F0]">
-                        <tr>
-                          <th scope="col" className="px-3 py-2 font-semibold whitespace-nowrap">Mã VT</th>
-                          <th scope="col" className="px-3 py-2 font-semibold">Tên vật tư</th>
-                          <th scope="col" className="px-3 py-2 font-semibold text-right whitespace-nowrap">SL nhập</th>
-                          <th scope="col" className="px-3 py-2 font-semibold text-right whitespace-nowrap">Đơn giá nhập</th>
-                          <th scope="col" className="px-3 py-2 font-semibold text-right whitespace-nowrap">Thành tiền</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#E6EFF8]">
-                        {items.map((it) => (
-                          <tr key={`${imp.MaPhieuNhap}-${it.MaVatTu}`}>
-                            <td className="px-3 py-2 font-mono text-xs text-slate-600">
-                              {it.MaVatTu}
-                            </td>
-                            <td className="px-3 py-2 font-semibold text-slate-800">
-                              {it.TenVatTu}
-                            </td>
-                            <td className="px-3 py-2 text-right font-semibold tabular-nums">
-                              {it.SoLuongNhap} {it.DonViTinh}
-                            </td>
-                            <td className="px-3 py-2 text-right text-slate-600 tabular-nums">
-                              {formatCurrency(it.DonGiaNhap)}
-                            </td>
-                            <td className="px-3 py-2 text-right font-bold text-slate-900 tabular-nums">
-                              {formatCurrency(it.ThanhTien)}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-
-                  {isPending && (
-                    <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
-                      <button
-                        type="button"
-                        disabled={processingId === imp.MaPhieuNhap}
-                        onClick={() =>
-                          setConfirmImportAction({ imp, type: 'cancel' })
-                        }
-                        className="evo-btn-danger px-3.5 py-2 text-xs sm:text-sm"
-                      >
-                        <XCircle className="h-4 w-4" aria-hidden="true" />
-                        Hủy phiếu
-                      </button>
-                      <button
-                        type="button"
-                        disabled={processingId === imp.MaPhieuNhap}
-                        onClick={() =>
-                          setConfirmImportAction({ imp, type: 'approve' })
-                        }
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#047857] px-4 py-2 text-xs sm:text-sm font-bold text-white hover:bg-emerald-800 disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#047857]"
-                      >
-                        <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                        {processingId === imp.MaPhieuNhap
-                          ? 'Đang xử lý…'
-                          : 'Duyệt nhập kho (Cộng tồn tự động)'}
-                      </button>
-                    </div>
-                  )}
-                </div>
+                    {count}
+                  </span>
+                </button>
               );
-            })
+            })}
+          </div>
+
+          {imports.length === 0 ? (
+            <div className="evo-card p-10 text-center text-sm text-slate-600">
+              {loading ? 'Đang tải phiếu nhập kho…' : 'Không có phiếu nhập vật tư nào.'}
+            </div>
+          ) : (
+            <>
+              {imports.map((imp) => {
+                const isPending = imp.TrangThaiDuyet === 'Chờ duyệt';
+                const items = Array.isArray(imp.items) ? imp.items : [];
+                const isExpanded = isPending || expandedImports.has(imp.MaPhieuNhap);
+
+                const statusBadgeClass =
+                  imp.TrangThaiDuyet === 'Đã duyệt'
+                    ? 'bg-emerald-50 text-emerald-ink border-emerald-200'
+                    : imp.TrangThaiDuyet === 'Đã hủy'
+                    ? 'bg-rose-50 text-danger-ink border-rose-200'
+                    : 'bg-amber-50 text-amber-ink border-amber-200';
+
+                return (
+                  <div
+                    key={imp.MaPhieuNhap}
+                    className={`rounded-2xl border bg-white shadow-xs overflow-hidden ${
+                      isPending ? 'border-amber-300' : 'border-border-subtle'
+                    }`}
+                  >
+                    {isPending ? (
+                      <div className="p-5 space-y-4">
+                        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border-soft pb-3">
+                          <div>
+                            <div className="flex flex-wrap items-center gap-2.5">
+                              <span className="font-mono text-base font-extrabold text-primary">
+                                {imp.MaPhieuNhap}
+                              </span>
+                              <span
+                                className={`rounded-full border px-2.5 py-0.5 text-xs font-bold ${statusBadgeClass}`}
+                              >
+                                {imp.TrangThaiDuyet}
+                              </span>
+                            </div>
+                            <p className="mt-1 text-sm text-slate-600">
+                              Nhà cung cấp:{' '}
+                              <strong className="text-slate-900">
+                                {imp.TenNhaCungCap || imp.MaNhaCungCap}
+                              </strong>{' '}
+                              • Thời điểm lập: {formatDateTime(imp.ThoiDiemNhap)} •{' '}
+                              <span className="font-semibold text-slate-700 tabular-nums">
+                                {items.length} mặt hàng
+                              </span>
+                            </p>
+                          </div>
+
+                          <div className="text-right">
+                            <p className="text-xs text-slate-600">Tổng giá trị phiếu nhập</p>
+                            <p className="text-lg font-extrabold text-ink tabular-nums">
+                              {formatCurrency(imp.TongTienPhieuNhap ?? 0)}
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* Chi tiết mặt hàng nhập */}
+                        <div
+                          tabIndex={0}
+                          role="region"
+                          aria-label={`Chi tiết mặt hàng phiếu ${imp.MaPhieuNhap}`}
+                          className="overflow-x-auto rounded-xl border border-border-subtle"
+                        >
+                          <table className="w-full min-w-[600px] text-left text-sm">
+                            <thead className="bg-surface-subtle text-xs uppercase text-slate-600 border-b border-border-subtle">
+                              <tr>
+                                <th scope="col" className="px-3 py-2 font-semibold whitespace-nowrap">Mã VT</th>
+                                <th scope="col" className="px-3 py-2 font-semibold">Tên vật tư</th>
+                                <th scope="col" className="px-3 py-2 font-semibold text-right whitespace-nowrap">SL nhập</th>
+                                <th scope="col" className="px-3 py-2 font-semibold text-right whitespace-nowrap">Đơn giá nhập</th>
+                                <th scope="col" className="px-3 py-2 font-semibold text-right whitespace-nowrap">Thành tiền</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-border-soft">
+                              {items.map((it) => (
+                                <tr key={`${imp.MaPhieuNhap}-${it.MaVatTu}`}>
+                                  <td className="px-3 py-2 font-mono text-xs text-slate-600">
+                                    {it.MaVatTu}
+                                  </td>
+                                  <td className="px-3 py-2 font-semibold text-slate-800">
+                                    {it.TenVatTu}
+                                  </td>
+                                  <td className="px-3 py-2 text-right font-semibold tabular-nums">
+                                    {it.SoLuongNhap} {it.DonViTinh}
+                                  </td>
+                                  <td className="px-3 py-2 text-right text-slate-600 tabular-nums">
+                                    {formatCurrency(it.DonGiaNhap)}
+                                  </td>
+                                  <td className="px-3 py-2 text-right font-bold text-ink tabular-nums">
+                                    {formatCurrency(it.ThanhTien)}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
+                          <button
+                            type="button"
+                            disabled={processingId === imp.MaPhieuNhap}
+                            onClick={() =>
+                              setConfirmImportAction({ imp, type: 'cancel' })
+                            }
+                            className="evo-btn-danger px-3.5 py-2 text-sm"
+                          >
+                            <XCircle className="h-4 w-4" aria-hidden="true" />
+                            Hủy phiếu
+                          </button>
+                          <button
+                            type="button"
+                            disabled={processingId === imp.MaPhieuNhap}
+                            onClick={() =>
+                              setConfirmImportAction({ imp, type: 'approve' })
+                            }
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-ink px-4 py-2 text-sm font-bold text-white hover:bg-emerald-800 disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-ink"
+                          >
+                            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                            {processingId === imp.MaPhieuNhap
+                              ? 'Đang xử lý…'
+                              : 'Duyệt nhập kho (Cộng tồn tự động)'}
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          aria-expanded={isExpanded}
+                          onClick={() => toggleImportExpanded(imp.MaPhieuNhap)}
+                          className="w-full min-h-[56px] p-5 text-left flex flex-wrap items-center justify-between gap-3 hover:bg-surface-subtle/60 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2.5">
+                              <span className="font-mono text-base font-extrabold text-primary">
+                                {imp.MaPhieuNhap}
+                              </span>
+                              <span
+                                className={`rounded-full border px-2.5 py-0.5 text-xs font-bold ${statusBadgeClass}`}
+                              >
+                                {imp.TrangThaiDuyet}
+                              </span>
+                              <span className="rounded-lg bg-surface-subtle border border-border-subtle px-2 py-0.5 text-xs font-semibold text-slate-700 tabular-nums">
+                                {items.length} mặt hàng
+                              </span>
+                            </div>
+                            <p className="mt-1 text-sm text-slate-600">
+                              Nhà cung cấp:{' '}
+                              <strong className="text-slate-900">
+                                {imp.TenNhaCungCap || imp.MaNhaCungCap}
+                              </strong>{' '}
+                              • Thời điểm lập: {formatDateTime(imp.ThoiDiemNhap)}
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-3 shrink-0">
+                            <div className="text-right">
+                              <p className="text-xs text-slate-600">Tổng giá trị</p>
+                              <p className="text-base sm:text-lg font-extrabold text-ink tabular-nums">
+                                {formatCurrency(imp.TongTienPhieuNhap ?? 0)}
+                              </p>
+                            </div>
+                            <ChevronDown
+                              aria-hidden="true"
+                              className={`h-5 w-5 text-slate-500 transition-transform ${
+                                isExpanded ? 'rotate-180 text-primary' : ''
+                              }`}
+                            />
+                          </div>
+                        </button>
+
+                        {isExpanded && (
+                          <div className="border-t border-border-soft px-5 pb-5 pt-4">
+                            <div
+                              tabIndex={0}
+                              role="region"
+                              aria-label={`Chi tiết mặt hàng phiếu ${imp.MaPhieuNhap}`}
+                              className="overflow-x-auto rounded-xl border border-border-subtle"
+                            >
+                              <table className="w-full min-w-[600px] text-left text-sm">
+                                <thead className="bg-surface-subtle text-xs uppercase text-slate-600 border-b border-border-subtle">
+                                  <tr>
+                                    <th scope="col" className="px-3 py-2 font-semibold whitespace-nowrap">Mã VT</th>
+                                    <th scope="col" className="px-3 py-2 font-semibold">Tên vật tư</th>
+                                    <th scope="col" className="px-3 py-2 font-semibold text-right whitespace-nowrap">SL nhập</th>
+                                    <th scope="col" className="px-3 py-2 font-semibold text-right whitespace-nowrap">Đơn giá nhập</th>
+                                    <th scope="col" className="px-3 py-2 font-semibold text-right whitespace-nowrap">Thành tiền</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-border-soft">
+                                  {items.map((it) => (
+                                    <tr key={`${imp.MaPhieuNhap}-${it.MaVatTu}`}>
+                                      <td className="px-3 py-2 font-mono text-xs text-slate-600">
+                                        {it.MaVatTu}
+                                      </td>
+                                      <td className="px-3 py-2 font-semibold text-slate-800">
+                                        {it.TenVatTu}
+                                      </td>
+                                      <td className="px-3 py-2 text-right font-semibold tabular-nums">
+                                        {it.SoLuongNhap} {it.DonViTinh}
+                                      </td>
+                                      <td className="px-3 py-2 text-right text-slate-600 tabular-nums">
+                                        {formatCurrency(it.DonGiaNhap)}
+                                      </td>
+                                      <td className="px-3 py-2 text-right font-bold text-ink tabular-nums">
+                                        {formatCurrency(it.ThanhTien)}
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                );
+              })}
+
+              {hasMoreImports && (
+                <div className="flex justify-center pt-2">
+                  <button
+                    type="button"
+                    disabled={loadingMoreImports}
+                    onClick={() =>
+                      loadData({
+                        targetPage: importPage + 1,
+                        append: true,
+                        status: statusFilter,
+                      })
+                    }
+                    className="evo-btn-secondary min-h-[38px] px-5 py-2 text-sm"
+                  >
+                    {loadingMoreImports
+                      ? 'Đang tải thêm…'
+                      : `Xem thêm phiếu nhập (${imports.length} / ${totalImports})`}
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </div>
       )}
@@ -519,9 +749,9 @@ export default function OwnerInventoryPage() {
           {lowMaterialsCount > 0 && (
             <div
               role="status"
-              className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-[#BE123C] flex items-center gap-2"
+              className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-danger-ink flex items-center gap-2"
             >
-              <AlertTriangle className="h-5 w-5 text-[#BE123C] shrink-0" aria-hidden="true" />
+              <AlertTriangle className="h-5 w-5 text-danger-ink shrink-0" aria-hidden="true" />
               Có {lowMaterialsCount} vật tư đang hết hàng hoặc chạm mức tồn tối thiểu.
             </div>
           )}
@@ -533,7 +763,7 @@ export default function OwnerInventoryPage() {
               className="overflow-x-auto"
             >
               <table className="w-full min-w-[780px] text-left text-sm">
-                <thead className="bg-[#F7FAFE] text-xs uppercase text-slate-600 border-b border-[#D8E4F0]">
+                <thead className="bg-surface-subtle text-xs uppercase text-slate-600 border-b border-border-subtle">
                   <tr>
                     <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Mã vật tư</th>
                     <th scope="col" className="px-4 py-3 font-semibold">Tên vật tư</th>
@@ -544,7 +774,7 @@ export default function OwnerInventoryPage() {
                     <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Trạng thái cảnh báo</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E6EFF8]">
+                <tbody className="divide-y divide-border-soft">
                   {materials.length === 0 ? (
                     <tr>
                       <td colSpan={7} className="px-4 py-8 text-center text-slate-600">
@@ -559,7 +789,7 @@ export default function OwnerInventoryPage() {
                       return (
                         <tr
                           key={m.MaVatTu}
-                          className={isLow ? 'bg-rose-50/50' : 'hover:bg-[#F7FAFE]'}
+                          className={isLow ? 'bg-rose-50/50' : 'hover:bg-surface-subtle'}
                         >
                           <td className="px-4 py-3 font-mono text-xs font-semibold text-slate-600">
                             {m.MaVatTu}
@@ -569,8 +799,8 @@ export default function OwnerInventoryPage() {
                           </td>
                           <td className="px-4 py-3 text-slate-700">{m.DonViTinh}</td>
                           <td
-                            className={`px-4 py-3 text-right font-extrabold tabular-nums ${
-                              isLow ? 'text-[#BE123C]' : 'text-[#0369A1]'
+                            className={`px-4 py-3 text-right text-base font-extrabold tabular-nums ${
+                              isLow ? 'text-danger-ink' : 'text-primary'
                             }`}
                           >
                             {m.SoLuongTon}
@@ -581,8 +811,8 @@ export default function OwnerInventoryPage() {
                           <td
                             className={`px-4 py-3 text-right font-semibold tabular-nums ${
                               Number(m.LuongDuAnToan) <= 0
-                                ? 'text-[#BE123C]'
-                                : 'text-[#047857]'
+                                ? 'text-danger-ink'
+                                : 'text-emerald-ink'
                             }`}
                           >
                             {m.LuongDuAnToan}
@@ -591,10 +821,10 @@ export default function OwnerInventoryPage() {
                             <span
                               className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-bold ${
                                 isOut
-                                  ? 'bg-rose-50 text-[#BE123C] border-rose-200'
+                                  ? 'bg-rose-50 text-danger-ink border-rose-200'
                                   : isLow
-                                  ? 'bg-amber-50 text-[#B45309] border-amber-200'
-                                  : 'bg-emerald-50 text-[#047857] border-emerald-200'
+                                  ? 'bg-amber-50 text-amber-ink border-amber-200'
+                                  : 'bg-emerald-50 text-emerald-ink border-emerald-200'
                               }`}
                             >
                               {m.TrangThaiTonKho}
@@ -621,7 +851,7 @@ export default function OwnerInventoryPage() {
             className="overflow-x-auto"
           >
             <table className="w-full min-w-[720px] text-left text-sm">
-              <thead className="bg-[#F7FAFE] text-xs uppercase text-slate-600 border-b border-[#D8E4F0]">
+              <thead className="bg-surface-subtle text-xs uppercase text-slate-600 border-b border-border-subtle">
                 <tr>
                   <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Mã NCC</th>
                   <th scope="col" className="px-4 py-3 font-semibold">Tên nhà cung cấp</th>
@@ -630,7 +860,7 @@ export default function OwnerInventoryPage() {
                   <th scope="col" className="px-4 py-3 font-semibold">Ghi chú</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E6EFF8]">
+              <tbody className="divide-y divide-border-soft">
                 {suppliers.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="px-4 py-8 text-center text-slate-600">
@@ -639,14 +869,14 @@ export default function OwnerInventoryPage() {
                   </tr>
                 ) : (
                   suppliers.map((s) => (
-                    <tr key={s.MaNhaCungCap} className="hover:bg-[#F7FAFE]">
+                    <tr key={s.MaNhaCungCap} className="hover:bg-surface-subtle">
                       <td className="px-4 py-3 font-mono text-xs font-semibold text-slate-600">
                         {s.MaNhaCungCap}
                       </td>
                       <td className="px-4 py-3 font-bold text-slate-900">
                         {s.TenNhaCungCap}
                       </td>
-                      <td className="px-4 py-3 font-semibold text-[#0369A1] tabular-nums">
+                      <td className="px-4 py-3 font-semibold text-primary tabular-nums">
                         {s.SoDienThoai}
                       </td>
                       <td className="px-4 py-3 text-slate-600">{s.DiaChi || '—'}</td>
@@ -707,7 +937,7 @@ export default function OwnerInventoryPage() {
                     },
                   ])
                 }
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#0369A1] hover:underline cursor-pointer"
+                className="inline-flex items-center gap-1 min-h-[32px] px-2.5 py-1 rounded-lg hover:bg-sky-50 text-xs font-semibold text-primary cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 Thêm dòng
@@ -717,7 +947,7 @@ export default function OwnerInventoryPage() {
             {importItems.map((row, idx) => (
               <div
                 key={idx}
-                className="rounded-xl border border-[#D8E4F0] bg-[#F7FAFE] p-3 space-y-2"
+                className="rounded-xl border border-border-subtle bg-surface-subtle p-3 space-y-2"
               >
                 <div className="flex items-center gap-2">
                   <label htmlFor={`imp-vt-${idx}`} className="sr-only">
@@ -734,7 +964,7 @@ export default function OwnerInventoryPage() {
                         )
                       )
                     }
-                    className="evo-input flex-1 py-1.5 text-xs font-semibold"
+                    className="evo-input flex-1 py-1.5 text-sm font-semibold"
                   >
                     {materials.map((m) => (
                       <option key={m.MaVatTu} value={m.MaVatTu}>
@@ -751,7 +981,7 @@ export default function OwnerInventoryPage() {
                           prev.filter((_, i) => i !== idx)
                         )
                       }
-                      className="p-1 text-slate-500 hover:text-[#BE123C] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1] rounded-md"
+                      className="inline-flex items-center justify-center min-h-[32px] min-w-[32px] p-1.5 text-slate-500 hover:text-danger-ink hover:bg-rose-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg"
                     >
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -761,7 +991,7 @@ export default function OwnerInventoryPage() {
                   <div>
                     <label
                       htmlFor={`imp-qty-${idx}`}
-                      className="block text-[11px] font-medium text-slate-600 mb-0.5"
+                      className="block text-xs font-medium text-slate-600 mb-0.5"
                     >
                       Số lượng nhập
                     </label>
@@ -782,13 +1012,13 @@ export default function OwnerInventoryPage() {
                           )
                         )
                       }
-                      className="evo-input py-1.5 text-xs font-bold tabular-nums"
+                      className="evo-input py-1.5 text-sm font-bold tabular-nums"
                     />
                   </div>
                   <div>
                     <label
                       htmlFor={`imp-price-${idx}`}
-                      className="block text-[11px] font-medium text-slate-600 mb-0.5"
+                      className="block text-xs font-medium text-slate-600 mb-0.5"
                     >
                       Đơn giá nhập (đ)
                     </label>
@@ -805,7 +1035,7 @@ export default function OwnerInventoryPage() {
                           )
                         )
                       }
-                      className="evo-input py-1.5 text-base sm:text-xs font-bold font-data tabular-nums"
+                      className="evo-input py-1.5 text-base sm:text-sm font-bold font-data tabular-nums"
                     />
                   </div>
                 </div>
@@ -813,7 +1043,7 @@ export default function OwnerInventoryPage() {
             ))}
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#E6EFF8]">
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-border-soft">
             <button
               type="button"
               onClick={() => setImportModalOpen(false)}
@@ -929,7 +1159,7 @@ export default function OwnerInventoryPage() {
               />
             </div>
           </div>
-          <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#E6EFF8]">
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-border-soft">
             <button
               type="button"
               onClick={() => setMaterialModalOpen(false)}
@@ -1061,7 +1291,7 @@ export default function OwnerInventoryPage() {
               className="evo-input"
             />
           </div>
-          <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#E6EFF8]">
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-border-soft">
             <button
               type="button"
               onClick={() => setSupplierModalOpen(false)}

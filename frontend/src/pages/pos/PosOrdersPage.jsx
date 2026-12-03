@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -37,6 +37,14 @@ const STATUS_TABS = [
   { key: 'Tất cả', label: 'Tất cả' },
 ];
 
+function formatVnDateTimeHint(val) {
+  if (!val || typeof val !== 'string') return '—';
+  const match = val.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+  if (!match) return val;
+  const [, yyyy, mm, dd, hh, min] = match;
+  return `${dd}/${mm}/${yyyy} ${hh}:${min}`;
+}
+
 const isWaitingWeight = (o) =>
   Boolean(o.ConChoCanKg) &&
   o.TrangThaiDon !== 'Đã trả hàng' &&
@@ -73,6 +81,8 @@ export default function PosOrdersPage() {
   const [confirmState, setConfirmState] = useState(null);
   const [lastUpdatedAt, setLastUpdatedAt] = useState(null);
   const [otherActionsOpen, setOtherActionsOpen] = useState(false);
+  const otherMenuId = useId();
+  const otherMenuRef = useRef(null);
 
   // Modal chi tiết đơn
   const [detail, setDetail] = useState(null);
@@ -91,7 +101,7 @@ export default function PosOrdersPage() {
   // Thu tiền & Trả đồ
   const [paymentMethod, setPaymentMethod] = useState('Tiền mặt');
   const [selectedShiftId, setSelectedShiftId] = useState('');
-  const [traDoNgay, setTraDoNgay] = useState(true);
+  const [traDoNgay, setTraDoNgay] = useState(false);
   const [paying, setPaying] = useState(false);
 
   // Giao nhận thêm
@@ -242,6 +252,29 @@ export default function PosOrdersPage() {
     return () => clearInterval(timer);
   }, [detail, printOpen, confirmState, loadOrders]);
 
+  // Đóng menu "Thao tác khác" khi click ra ngoài hoặc nhấn Escape (không đóng modal)
+  useEffect(() => {
+    if (!otherActionsOpen) return undefined;
+    const handlePointerDown = (e) => {
+      if (otherMenuRef.current && !otherMenuRef.current.contains(e.target)) {
+        setOtherActionsOpen(false);
+      }
+    };
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        setOtherActionsOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown, true);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown, true);
+    };
+  }, [otherActionsOpen]);
+
   const openOrderDetail = useCallback(async (maDonGiat) => {
     setDetailLoading(true);
     setActionError('');
@@ -249,6 +282,7 @@ export default function PosOrdersPage() {
     setShowDeliveryForm(false);
     setShowIncidentForm(false);
     setOtherActionsOpen(false);
+    setTraDoNgay(false);
     try {
       const data = await api.get(`/api/orders/${encodeURIComponent(maDonGiat)}`);
       setDetail(data);
@@ -278,6 +312,7 @@ export default function PosOrdersPage() {
   const closeDetail = () => {
     setDetail(null);
     setOtherActionsOpen(false);
+    setTraDoNgay(false);
     if (searchParams.has('order')) {
       searchParams.delete('order');
       setSearchParams(searchParams, { replace: true });
@@ -452,30 +487,30 @@ export default function PosOrdersPage() {
             ? 'border-amber-300'
             : overdueDays >= 10
             ? 'border-rose-300'
-            : 'border-[#D8E4F0]'
+            : 'border-border-subtle'
         }`}
       >
         <span
           aria-hidden="true"
           className={`absolute left-0 top-0 bottom-0 w-1 ${
             order.ConChoCanKg
-              ? 'bg-[#B45309]'
+              ? 'bg-amber-ink'
               : overdueDays >= 10
-              ? 'bg-[#BE123C]'
+              ? 'bg-danger-ink'
               : order.TrangThaiDon === 'Thực hiện dịch vụ'
-              ? 'bg-[#06B6D4]'
+              ? 'bg-cyan-accent'
               : isPaid
-              ? 'bg-[#047857]'
-              : 'bg-[#0369A1]'
+              ? 'bg-emerald-ink'
+              : 'bg-primary'
           }`}
         />
         <div className="pl-1.5 flex-1">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <span className="text-sm font-bold text-[#0369A1] font-data">
+              <span className="text-sm font-bold text-primary font-data">
                 {order.MaDonGiat}
               </span>
-              <p className="text-base font-bold text-[#0F172A] mt-0.5 truncate">
+              <p className="text-base font-bold text-ink mt-0.5 truncate">
                 {order.TenKhachHang}
               </p>
               <p className="text-xs font-medium text-slate-600 font-data">
@@ -485,7 +520,7 @@ export default function PosOrdersPage() {
               </p>
             </div>
             <div className="text-right shrink-0">
-              <p className="text-base font-extrabold text-[#0F172A] font-data">
+              <p className="text-base font-extrabold text-ink font-data">
                 {order.ConChoCanKg && Number(order.TongTienThanhToan) === 0
                   ? 'Chờ cân'
                   : formatCurrency(order.TongTienThanhToan)}
@@ -512,13 +547,13 @@ export default function PosOrdersPage() {
               {order.TrangThaiThanhToan}
             </span>
             {order.ConChoCanKg && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-[#B45309]">
+              <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-ink">
                 <Scale aria-hidden="true" className="h-3 w-3" />
                 Chờ cân
               </span>
             )}
             {overdueDays >= 10 && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-rose-300 bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-[#BE123C] font-data">
+              <span className="inline-flex items-center gap-1 rounded-full border border-rose-300 bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-danger-ink font-data">
                 <AlertTriangle aria-hidden="true" className="h-3 w-3" />
                 Quá hạn {overdueDays} ngày
               </span>
@@ -526,27 +561,27 @@ export default function PosOrdersPage() {
           </div>
 
           {order.GhiChu && (
-            <p className="mt-2.5 rounded-lg bg-[#F5F9FD] border border-[#E6EFF8] px-2.5 py-1.5 text-xs text-slate-700 line-clamp-2">
+            <p className="mt-2.5 rounded-lg bg-surface-subtle border border-border-soft px-2.5 py-1.5 text-xs text-slate-700 line-clamp-2">
               Ghi chú: {order.GhiChu}
             </p>
           )}
         </div>
 
-        <div className="mt-4 pt-3 pl-1.5 border-t border-[#E6EFF8] flex items-center gap-2">
+        <div className="mt-4 pt-3 pl-1.5 border-t border-border-soft flex items-center gap-2">
           {order.ConChoCanKg ? (
             <button
               type="button"
               onClick={() => openOrderDetail(order.MaDonGiat)}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#B45309] px-3 py-2 text-xs font-bold text-white hover:bg-[#92400E] transition-colors cursor-pointer"
+              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-ink px-3 py-2 text-sm font-bold text-white hover:bg-amber-800 transition-colors cursor-pointer"
             >
-              <Scale aria-hidden="true" className="h-3.5 w-3.5" />
+              <Scale aria-hidden="true" className="h-4 w-4" />
               Nhập cân nặng
             </button>
           ) : !isPaid && order.TrangThaiDon !== 'Đã hủy' ? (
             <button
               type="button"
               onClick={() => openOrderDetail(order.MaDonGiat)}
-              className="flex-1 rounded-xl bg-[#0369A1] px-3 py-2 text-xs font-semibold text-white hover:bg-[#075985] transition-colors cursor-pointer"
+              className="flex-1 rounded-xl bg-primary px-3 py-2 text-sm font-semibold text-white hover:bg-primary-hover transition-colors cursor-pointer"
             >
               Chi tiết &amp; Thu tiền
             </button>
@@ -554,7 +589,7 @@ export default function PosOrdersPage() {
             <button
               type="button"
               onClick={() => openOrderDetail(order.MaDonGiat)}
-              className="flex-1 rounded-xl bg-[#047857] px-3 py-2 text-xs font-semibold text-white hover:bg-[#065F46] transition-colors cursor-pointer"
+              className="flex-1 rounded-xl bg-emerald-ink px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-800 transition-colors cursor-pointer"
             >
               Chi tiết &amp; Trả đồ
             </button>
@@ -562,7 +597,7 @@ export default function PosOrdersPage() {
             <button
               type="button"
               onClick={() => openOrderDetail(order.MaDonGiat)}
-              className="flex-1 rounded-xl border border-[#D8E4F0] bg-[#F5F9FD] px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-sky-50 hover:text-[#0369A1] transition-colors cursor-pointer"
+              className="flex-1 rounded-xl border border-border-subtle bg-surface-subtle px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-sky-50 hover:text-primary transition-colors cursor-pointer"
             >
               Xem chi tiết
             </button>
@@ -582,10 +617,13 @@ export default function PosOrdersPage() {
     [filteredOrders]
   );
 
+  const useStackedKanban =
+    kanbanWeightOrders.length <= 1 && kanbanPickupOrders.length >= 2;
+
   return (
     <div className="space-y-5">
       {/* Thanh hành động đầu trang — Nổi bật nút Lập đơn mới trên nền Arctic Mist */}
-      <div className="relative overflow-hidden rounded-2xl border border-[#D8E4F0] bg-white p-5 sm:p-6 shadow-sm shadow-sky-900/5">
+      <div className="relative overflow-hidden rounded-2xl border border-border-subtle bg-white p-5 sm:p-6 shadow-sm shadow-sky-900/5">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-cyan-200/35 blur-3xl"
@@ -597,28 +635,28 @@ export default function PosOrdersPage() {
 
         <div className="relative flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div className="space-y-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-50 border border-sky-300 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wider text-[#0369A1]">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-50 border border-sky-300 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wider text-primary">
               EVO Laundry • Counter POS
             </span>
-            <h1 className="text-2xl font-extrabold tracking-tight text-[#0F172A]">
+            <h1 className="text-2xl font-extrabold tracking-tight text-ink">
               Quầy Tiếp Nhận &amp; Trả Đồ
             </h1>
             <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
               <button
                 type="button"
                 onClick={() => handleSelectTab('Chờ cân Kg')}
-                className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 border border-amber-300 px-3 py-1 text-[#B45309] hover:bg-amber-100 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 min-h-[28px] rounded-full bg-amber-50 border border-amber-300 px-3 py-1 text-amber-ink hover:bg-amber-100 transition-colors cursor-pointer"
               >
-                <Scale aria-hidden="true" className="h-3.5 w-3.5 text-[#B45309]" />
+                <Scale aria-hidden="true" className="h-3.5 w-3.5 text-amber-ink" />
                 <span className="font-data">{waitingWeightCount}</span>
                 <span>đơn chờ cân</span>
               </button>
               <button
                 type="button"
                 onClick={() => handleSelectTab('Chờ trả hàng')}
-                className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-300 px-3 py-1 text-[#047857] hover:bg-emerald-100 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 min-h-[28px] rounded-full bg-emerald-50 border border-emerald-300 px-3 py-1 text-emerald-ink hover:bg-emerald-100 transition-colors cursor-pointer"
               >
-                <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5 text-[#047857]" />
+                <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5 text-emerald-ink" />
                 <span className="font-data">{waitingPickupCount}</span>
                 <span>đơn chờ khách lấy hàng</span>
               </button>
@@ -634,7 +672,7 @@ export default function PosOrdersPage() {
             <button
               type="button"
               onClick={() => loadOrders({ targetPage: 1, append: false })}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#D8E4F0] bg-[#F5F9FD] px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-sky-50 hover:text-[#0369A1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1]/40 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-border-subtle bg-surface-subtle px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-sky-50 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 transition-colors cursor-pointer"
             >
               <RefreshCw
                 aria-hidden="true"
@@ -645,7 +683,7 @@ export default function PosOrdersPage() {
 
             <Link
               to="/pos/new"
-              className="group inline-flex items-center gap-3 rounded-2xl bg-gradient-to-r from-[#0369A1] to-[#0E7490] px-6 py-3.5 text-white shadow-lg shadow-sky-900/20 hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1]/50 transition-[filter]"
+              className="group inline-flex items-center gap-3 rounded-2xl bg-gradient-to-r from-primary to-cyan-ink px-6 py-3.5 text-white shadow-lg shadow-sky-900/20 hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 transition-[filter]"
             >
               <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/20">
                 <Plus aria-hidden="true" className="h-5 w-5 stroke-[2.5]" />
@@ -664,7 +702,7 @@ export default function PosOrdersPage() {
       </div>
 
       {/* Bộ lọc trạng thái & tìm kiếm */}
-      <div className="rounded-2xl border border-[#D8E4F0] bg-white p-4 shadow-sm shadow-sky-900/5 space-y-3">
+      <div className="rounded-2xl border border-border-subtle bg-white p-4 shadow-sm shadow-sky-900/5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap gap-1.5">
             {STATUS_TABS.map((tab) => {
@@ -678,8 +716,8 @@ export default function PosOrdersPage() {
                   onClick={() => handleSelectTab(tab.key)}
                   className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                     statusFilter === tab.key
-                      ? 'bg-[#0369A1] text-white shadow-xs'
-                      : 'bg-[#F5F9FD] text-slate-700 border border-[#D8E4F0] hover:bg-sky-50 hover:text-[#0369A1] hover:border-sky-300'
+                      ? 'bg-primary text-white shadow-xs'
+                      : 'bg-surface-subtle text-slate-700 border border-border-subtle hover:bg-sky-50 hover:text-primary hover:border-sky-300'
                   }`}
                 >
                   <span>{tab.label}</span>
@@ -707,7 +745,7 @@ export default function PosOrdersPage() {
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
               placeholder="Lọc theo SĐT, tên khách, mã đơn…"
-              className="w-full rounded-xl border border-slate-300 bg-[#F5F9FD] pl-9 pr-3 py-2 text-sm text-[#0F172A] placeholder:text-slate-500 focus:border-[#0369A1] focus:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1]/30"
+              className="w-full rounded-xl border border-slate-300 bg-surface-subtle pl-9 pr-3 py-2 text-sm text-ink placeholder:text-slate-500 focus:border-primary focus:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
             />
           </div>
         </div>
@@ -717,21 +755,21 @@ export default function PosOrdersPage() {
         <div
           role="alert"
           aria-live="polite"
-          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-[#BE123C]"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-danger-ink"
         >
           {error}
         </div>
       )}
 
-      {/* Danh sách đơn: Skeleton khi tải lần đầu, Kanban 2 cột cho tab mặc định "Cần xử lý", lưới 3 cột cho các tab khác */}
+      {/* Danh sách đơn: Skeleton khi tải lần đầu, Kanban 2 cột (hoặc xếp tầng khi cột chờ cân ít) cho tab mặc định "Cần xử lý", lưới 3 cột cho các tab khác */}
       {loading && orders.length === 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6" aria-busy="true">
           {[1, 2].map((col) => (
-            <div key={col} className="rounded-2xl border border-[#D8E4F0] bg-white/70 p-4 space-y-3.5">
+            <div key={col} className="rounded-2xl border border-border-subtle bg-white/70 p-4 space-y-3.5">
               <div className="h-8 w-44 rounded-lg bg-slate-200/70 animate-pulse" />
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 {[1, 2].map((card) => (
-                  <div key={card} className="h-44 rounded-2xl border border-[#D8E4F0] bg-white p-4 space-y-3">
+                  <div key={card} className="h-44 rounded-2xl border border-border-subtle bg-white p-4 space-y-3">
                     <div className="h-4 w-24 rounded bg-slate-200/70 animate-pulse" />
                     <div className="h-4 w-36 rounded bg-slate-200/60 animate-pulse" />
                     <div className="h-6 w-28 rounded-full bg-slate-100 animate-pulse" />
@@ -743,63 +781,149 @@ export default function PosOrdersPage() {
           ))}
         </div>
       ) : statusFilter === 'Cần xử lý' ? (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-          {/* Cột 1: Chờ nhập cân nặng */}
-          <section className="rounded-2xl border border-[#D8E4F0] bg-white/70 p-4 space-y-3.5">
-            <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#D8E4F0]">
-              <div className="flex items-center gap-2.5">
-                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-50 text-[#B45309] border border-amber-200/80">
-                  <Scale aria-hidden="true" className="h-4 w-4" />
+        useStackedKanban ? (
+          <div className="space-y-5">
+            {/* Dải ngang gọn: Chờ nhập cân nặng (khi <= 1 đơn và cột lấy hàng >= 2 đơn) */}
+            <section className="rounded-2xl border border-border-subtle bg-white/80 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-50 text-amber-ink border border-amber-200/80">
+                    <Scale aria-hidden="true" className="h-4 w-4" />
+                  </span>
+                  <h2 className="text-sm font-extrabold text-ink">
+                    Chờ nhập cân nặng
+                  </h2>
+                  <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-extrabold text-amber-800 font-data">
+                    {kanbanWeightOrders.length}
+                  </span>
+                </div>
+                {kanbanWeightOrders.length === 0 && (
+                  <p className="text-xs font-medium text-slate-600">
+                    Hiện không có đơn nào chờ nhập cân nặng.
+                  </p>
+                )}
+              </div>
+
+              {kanbanWeightOrders.length === 1 && (() => {
+                const wOrder = kanbanWeightOrders[0];
+                return (
+                  <div className="rounded-xl border border-amber-300 bg-amber-50/40 px-4 py-3 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 min-w-0">
+                      <span className="text-sm font-bold text-primary font-data">
+                        {wOrder.MaDonGiat}
+                      </span>
+                      <span className="text-base font-bold text-ink truncate">
+                        {wOrder.TenKhachHang}
+                      </span>
+                      <span className="text-xs font-medium text-slate-600 font-data">
+                        {wOrder.SoDienThoaiKhach
+                          ? `SĐT: ${wOrder.SoDienThoaiKhach}`
+                          : 'Khách vãng lai'}
+                      </span>
+                      <span className="text-xs text-slate-600 font-data">
+                        Hẹn: {formatDateTime(wOrder.ThoiGianHenTra)}
+                      </span>
+                      <span
+                        className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${getOrderStatusBadge(
+                          wOrder.TrangThaiDon
+                        )}`}
+                      >
+                        {wOrder.TrangThaiDon}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => openOrderDetail(wOrder.MaDonGiat)}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-ink px-4 py-2 text-sm font-bold text-white hover:bg-amber-800 transition-colors shrink-0 cursor-pointer"
+                    >
+                      <Scale aria-hidden="true" className="h-4 w-4" />
+                      Nhập cân nặng
+                    </button>
+                  </div>
+                );
+              })()}
+            </section>
+
+            {/* Mở rộng toàn chiều ngang: Chờ khách lấy hàng */}
+            <section className="rounded-2xl border border-border-subtle bg-white/70 p-4 space-y-3.5">
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-border-subtle">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-emerald-ink border border-emerald-200/80">
+                    <CheckCircle2 aria-hidden="true" className="h-4 w-4" />
+                  </span>
+                  <h2 className="text-sm font-extrabold text-ink">
+                    Chờ khách lấy hàng
+                  </h2>
+                </div>
+                <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-extrabold text-emerald-800 font-data">
+                  {kanbanPickupOrders.length}
                 </span>
-                <h2 className="text-sm font-extrabold text-[#0F172A]">
-                  Chờ nhập cân nặng
-                </h2>
               </div>
-              <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-extrabold text-amber-800 font-data">
-                {kanbanWeightOrders.length}
-              </span>
-            </div>
 
-            {kanbanWeightOrders.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-[#D8E4F0] bg-white/80 py-10 text-center text-sm text-slate-600">
-                Hiện không có đơn nào chờ nhập cân nặng.
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-3.5">
-                {kanbanWeightOrders.map(renderOrderCard)}
-              </div>
-            )}
-          </section>
-
-          {/* Cột 2: Chờ khách lấy hàng */}
-          <section className="rounded-2xl border border-[#D8E4F0] bg-white/70 p-4 space-y-3.5">
-            <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#D8E4F0]">
-              <div className="flex items-center gap-2.5">
-                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-[#047857] border border-emerald-200/80">
-                  <CheckCircle2 aria-hidden="true" className="h-4 w-4" />
-                </span>
-                <h2 className="text-sm font-extrabold text-[#0F172A]">
-                  Chờ khách lấy hàng
-                </h2>
-              </div>
-              <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-extrabold text-emerald-800 font-data">
-                {kanbanPickupOrders.length}
-              </span>
-            </div>
-
-            {kanbanPickupOrders.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-[#D8E4F0] bg-white/80 py-10 text-center text-sm text-slate-600">
-                Hiện không có đơn nào đang chờ khách lấy hàng.
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-3.5">
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
                 {kanbanPickupOrders.map(renderOrderCard)}
               </div>
-            )}
-          </section>
-        </div>
+            </section>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+            {/* Cột 1: Chờ nhập cân nặng */}
+            <section className="rounded-2xl border border-border-subtle bg-white/70 p-4 space-y-3.5">
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-border-subtle">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-50 text-amber-ink border border-amber-200/80">
+                    <Scale aria-hidden="true" className="h-4 w-4" />
+                  </span>
+                  <h2 className="text-sm font-extrabold text-ink">
+                    Chờ nhập cân nặng
+                  </h2>
+                </div>
+                <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-extrabold text-amber-800 font-data">
+                  {kanbanWeightOrders.length}
+                </span>
+              </div>
+
+              {kanbanWeightOrders.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-border-subtle bg-white/80 py-10 text-center text-sm text-slate-600">
+                  Hiện không có đơn nào chờ nhập cân nặng.
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-3.5">
+                  {kanbanWeightOrders.map(renderOrderCard)}
+                </div>
+              )}
+            </section>
+
+            {/* Cột 2: Chờ khách lấy hàng */}
+            <section className="rounded-2xl border border-border-subtle bg-white/70 p-4 space-y-3.5">
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-border-subtle">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-emerald-ink border border-emerald-200/80">
+                    <CheckCircle2 aria-hidden="true" className="h-4 w-4" />
+                  </span>
+                  <h2 className="text-sm font-extrabold text-ink">
+                    Chờ khách lấy hàng
+                  </h2>
+                </div>
+                <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-extrabold text-emerald-800 font-data">
+                  {kanbanPickupOrders.length}
+                </span>
+              </div>
+
+              {kanbanPickupOrders.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-border-subtle bg-white/80 py-10 text-center text-sm text-slate-600">
+                  Hiện không có đơn nào đang chờ khách lấy hàng.
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-3.5">
+                  {kanbanPickupOrders.map(renderOrderCard)}
+                </div>
+              )}
+            </section>
+          </div>
+        )
       ) : filteredOrders.length === 0 ? (
-        <div className="rounded-2xl border border-[#D8E4F0] bg-white p-10 text-center text-sm text-slate-600">
+        <div className="rounded-2xl border border-border-subtle bg-white p-10 text-center text-sm text-slate-600">
           Không có đơn giặt nào phù hợp bộ lọc hiện tại.
         </div>
       ) : (
@@ -813,7 +937,7 @@ export default function PosOrdersPage() {
                 type="button"
                 disabled={loadingMore}
                 onClick={() => loadOrders({ targetPage: page + 1, append: true })}
-                className="inline-flex items-center gap-2 rounded-full border border-[#D8E4F0] bg-white px-5 py-2 text-xs font-bold text-[#0369A1] hover:bg-sky-50 disabled:opacity-60 shadow-xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1]"
+                className="inline-flex items-center gap-2 rounded-full border border-border-subtle bg-white px-5 py-2 text-xs font-bold text-primary hover:bg-sky-50 disabled:opacity-60 shadow-xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 {loadingMore
                   ? 'Đang tải thêm…'
@@ -864,7 +988,7 @@ export default function PosOrdersPage() {
                 <div
                   role="alert"
                   aria-live="polite"
-                  className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-2.5 text-sm font-medium text-[#BE123C]"
+                  className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-2.5 text-sm font-medium text-danger-ink"
                 >
                   {actionError}
                 </div>
@@ -873,7 +997,7 @@ export default function PosOrdersPage() {
                 <div
                   role="status"
                   aria-live="polite"
-                  className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-sm font-medium text-[#047857] flex items-center gap-2"
+                  className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-sm font-medium text-emerald-ink flex items-center gap-2"
                 >
                   <CheckCircle2 aria-hidden="true" className="h-4 w-4 shrink-0" />
                   {actionSuccess}
@@ -922,7 +1046,7 @@ export default function PosOrdersPage() {
                 );
 
                 return (
-                  <div className="rounded-xl border border-[#D8E4F0] bg-[#F5F9FD] p-4 space-y-3">
+                  <div className="rounded-xl border border-border-subtle bg-surface-subtle p-4 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="flex flex-wrap items-center gap-2">
                         <span
@@ -961,21 +1085,29 @@ export default function PosOrdersPage() {
                           )}
 
                           {otherSteps.length > 0 && (
-                            <div className="relative">
+                            <div ref={otherMenuRef} className="relative">
                               <button
                                 type="button"
+                                aria-haspopup="menu"
                                 aria-expanded={otherActionsOpen}
+                                aria-controls={otherMenuId}
                                 onClick={() => setOtherActionsOpen((v) => !v)}
                                 className="evo-btn-secondary px-3 py-1.5 text-xs"
                               >
                                 Thao tác khác
                               </button>
                               {otherActionsOpen && (
-                                <div className="absolute right-0 mt-1.5 w-48 rounded-xl border border-[#D8E4F0] bg-white p-1.5 shadow-lg z-20 space-y-1">
+                                <div
+                                  id={otherMenuId}
+                                  role="menu"
+                                  aria-label="Thao tác chuyển trạng thái khác"
+                                  className="absolute right-0 mt-1.5 w-48 rounded-xl border border-border-subtle bg-white p-1.5 shadow-lg z-20 space-y-1"
+                                >
                                   {otherSteps.map((st) => (
                                     <button
                                       key={st}
                                       type="button"
+                                      role="menuitem"
                                       onClick={() => {
                                         setOtherActionsOpen(false);
                                         if (st === 'Đã hủy') {
@@ -1001,10 +1133,10 @@ export default function PosOrdersPage() {
                                           handleChangeStatus(detail.order.MaDonGiat, st);
                                         }
                                       }}
-                                      className={`w-full text-left rounded-lg px-2.5 py-1.5 text-xs font-semibold cursor-pointer ${
+                                      className={`w-full text-left min-h-[32px] rounded-lg px-2.5 py-1.5 text-xs font-semibold cursor-pointer ${
                                         st === 'Đã hủy'
-                                          ? 'text-[#BE123C] hover:bg-rose-50'
-                                          : 'text-slate-700 hover:bg-sky-50 hover:text-[#0369A1]'
+                                          ? 'text-danger-ink hover:bg-rose-50'
+                                          : 'text-slate-700 hover:bg-sky-50 hover:text-primary'
                                       }`}
                                     >
                                       Chuyển: {st}
@@ -1020,7 +1152,7 @@ export default function PosOrdersPage() {
 
                     {/* Stepper tiến trình 4 bước */}
                     {!isCancelled && (
-                      <ol className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-[#E6EFF8]">
+                      <ol className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-border-soft">
                         {steps.map((stepLabel, idx) => {
                           const done = curStepIdx > idx || stNow === 'Đã trả hàng';
                           const current = curStepIdx === idx && stNow !== 'Đã trả hàng';
@@ -1029,18 +1161,18 @@ export default function PosOrdersPage() {
                               key={stepLabel}
                               className={`flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold ${
                                 current
-                                  ? 'bg-sky-50 text-[#0369A1] border border-sky-200'
+                                  ? 'bg-sky-50 text-primary border border-sky-200'
                                   : done
-                                  ? 'text-[#047857]'
+                                  ? 'text-emerald-ink'
                                   : 'text-slate-600'
                               }`}
                             >
                               <span
                                 className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
                                   current
-                                    ? 'bg-[#0369A1] text-white'
+                                    ? 'bg-primary text-white'
                                     : done
-                                    ? 'bg-[#047857] text-white'
+                                    ? 'bg-emerald-ink text-white'
                                     : 'bg-slate-200 text-slate-700'
                                 }`}
                               >
@@ -1054,7 +1186,7 @@ export default function PosOrdersPage() {
                     )}
 
                     {nextStep?.disabled && nextStep.reason && (
-                      <p className="text-xs font-medium text-[#B45309]">
+                      <p className="text-xs font-medium text-amber-ink">
                         * {nextStep.reason}
                       </p>
                     )}
@@ -1063,9 +1195,9 @@ export default function PosOrdersPage() {
               })()}
 
               {/* Bảng chi tiết dịch vụ & Nhập cân nặng sau giặt */}
-              <div className="rounded-xl border border-[#D8E4F0] overflow-hidden">
-                <div className="bg-[#F5F9FD] px-4 py-2.5 border-b border-[#D8E4F0] flex items-center justify-between">
-                  <h3 className="text-sm font-bold text-[#0F172A]">
+              <div className="rounded-xl border border-border-subtle overflow-hidden">
+                <div className="bg-surface-subtle px-4 py-2.5 border-b border-border-subtle flex items-center justify-between">
+                  <h3 className="text-sm font-bold text-ink">
                     Chi tiết dịch vụ &amp; Cân khối lượng sau giặt
                   </h3>
                   <span className="text-xs text-slate-600 font-data">
@@ -1096,11 +1228,11 @@ export default function PosOrdersPage() {
                       >
                         <div>
                           <div className="flex items-center gap-2">
-                            <span className="font-semibold text-sm text-[#0F172A]">
+                            <span className="font-semibold text-sm text-ink">
                               {item.TenDichVu}
                             </span>
                             {isWaiting && (
-                              <span className="rounded-full bg-amber-100 border border-amber-300 px-2 py-0.5 text-xs font-bold text-[#B45309]">
+                              <span className="rounded-full bg-amber-100 border border-amber-300 px-2 py-0.5 text-xs font-bold text-amber-ink">
                                 Chờ cân
                               </span>
                             )}
@@ -1137,7 +1269,7 @@ export default function PosOrdersPage() {
                                   }))
                                 }
                                 placeholder="Số Kg…"
-                                className="w-24 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-bold text-[#0F172A] focus:border-[#0369A1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1]/30"
+                                className="w-24 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-bold text-ink focus:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
                               />
                               <button
                                 type="button"
@@ -1159,7 +1291,7 @@ export default function PosOrdersPage() {
                           )}
 
                           <div className="min-w-[95px] text-right font-data">
-                            <p className="text-sm font-extrabold text-[#0369A1]">
+                            <p className="text-sm font-extrabold text-primary">
                               {canEditWeight && inputVal > 0
                                 ? formatCurrency(previewTotal)
                                 : isWaiting
@@ -1169,7 +1301,7 @@ export default function PosOrdersPage() {
                             {canEditWeight &&
                               inputVal > 0 &&
                               inputVal * item.DonGiaApDung < item.MucGiaToiThieu && (
-                                <p className="text-xs font-semibold text-[#B45309]">
+                                <p className="text-xs font-semibold text-amber-ink">
                                   Áp giá sàn
                                 </p>
                               )}
@@ -1179,18 +1311,18 @@ export default function PosOrdersPage() {
                     );
                   })}
                 </div>
-                <div className="bg-[#F5F9FD] px-4 py-3 border-t border-[#D8E4F0] flex flex-wrap items-center justify-between gap-2 text-sm">
+                <div className="bg-surface-subtle px-4 py-3 border-t border-border-subtle flex flex-wrap items-center justify-between gap-2 text-sm">
                   <span className="text-slate-700 font-data">
                     Tiền dịch vụ:{' '}
-                    <strong className="text-[#0F172A]">
+                    <strong className="text-ink">
                       {formatCurrency(detail.order.TongTienDichVu)}
                     </strong>{' '}
                     • Phí ship:{' '}
-                    <strong className="text-[#0F172A]">
+                    <strong className="text-ink">
                       {formatCurrency(detail.order.TongPhiGiaoNhan)}
                     </strong>
                   </span>
-                  <span className="text-base font-extrabold text-[#0369A1] font-data">
+                  <span className="text-base font-extrabold text-primary font-data">
                     Tổng thanh toán: {formatCurrency(detail.order.TongTienThanhToan)}
                   </span>
                 </div>
@@ -1204,7 +1336,7 @@ export default function PosOrdersPage() {
                     className="rounded-xl border border-emerald-300 bg-emerald-50/70 p-4 space-y-3"
                   >
                     <div className="flex items-center gap-2">
-                      <Banknote aria-hidden="true" className="h-5 w-5 text-[#047857]" />
+                      <Banknote aria-hidden="true" className="h-5 w-5 text-emerald-ink" />
                       <h3 className="text-sm font-bold text-emerald-950">
                         Thu tiền &amp; Xác nhận trả đồ (Không cho ghi nợ)
                       </h3>
@@ -1223,7 +1355,7 @@ export default function PosOrdersPage() {
                           name="paymentMethod"
                           value={paymentMethod}
                           onChange={(e) => setPaymentMethod(e.target.value)}
-                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-[#0F172A]"
+                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-ink"
                         >
                           <option value="Tiền mặt">Tiền mặt (vào két ca)</option>
                           <option value="Chuyển khoản">
@@ -1244,7 +1376,7 @@ export default function PosOrdersPage() {
                           name="selectedShiftId"
                           value={selectedShiftId}
                           onChange={(e) => setSelectedShiftId(e.target.value)}
-                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-[#0F172A]"
+                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-ink"
                         >
                           {openShifts.length === 0 ? (
                             <option value="">-- Chưa có ca mở --</option>
@@ -1269,7 +1401,7 @@ export default function PosOrdersPage() {
                             type="checkbox"
                             checked={traDoNgay}
                             onChange={(e) => setTraDoNgay(e.target.checked)}
-                            className="h-4 w-4 rounded border-slate-300 text-[#047857]"
+                            className="h-4 w-4 rounded border-slate-300 text-emerald-ink"
                           />
                           Trả đồ ngay (Đã trả hàng)
                         </label>
@@ -1280,7 +1412,7 @@ export default function PosOrdersPage() {
                       <button
                         type="submit"
                         disabled={paying || detail.order.ConChoCanKg}
-                        className="inline-flex items-center gap-2 rounded-xl bg-[#047857] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#065F46] disabled:opacity-50 cursor-pointer"
+                        className="inline-flex items-center gap-2 rounded-xl bg-emerald-ink px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-800 disabled:opacity-50 cursor-pointer"
                       >
                         <CheckCircle2 aria-hidden="true" className="h-4 w-4" />
                         {paying
@@ -1298,16 +1430,16 @@ export default function PosOrdersPage() {
               {/* Giao nhận tận nơi & Sự cố */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {/* Lịch sử giao nhận + nút tạo lượt mới */}
-                <div className="rounded-xl border border-[#D8E4F0] p-4 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-bold text-[#0F172A] inline-flex items-center gap-1.5">
-                      <Truck aria-hidden="true" className="h-4 w-4 text-[#0369A1]" />
+                <div className="rounded-xl border border-border-subtle p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-bold text-ink inline-flex items-center gap-1.5">
+                      <Truck aria-hidden="true" className="h-4 w-4 text-primary" />
                       Giao nhận tận nơi ({(detail.deliveries || []).length})
                     </h3>
                     <button
                       type="button"
                       onClick={() => setShowDeliveryForm((v) => !v)}
-                      className="text-xs font-semibold text-[#0369A1] hover:underline cursor-pointer"
+                      className="min-h-[28px] py-1 px-1.5 rounded-lg text-xs font-semibold text-primary hover:bg-sky-50 hover:underline cursor-pointer"
                     >
                       {showDeliveryForm ? 'Đóng form' : '+ Tạo lượt giao/lấy (+20k)'}
                     </button>
@@ -1316,7 +1448,7 @@ export default function PosOrdersPage() {
                   {showDeliveryForm && (
                     <form
                       onSubmit={handleCreateDelivery}
-                      className="rounded-xl bg-[#F5F9FD] p-3 space-y-2.5 border border-[#D8E4F0]"
+                      className="rounded-xl bg-surface-subtle p-3 space-y-2.5 border border-border-subtle"
                     >
                       <div className="grid grid-cols-2 gap-2">
                         <label htmlFor="pos-deliv-type" className="sr-only">
@@ -1327,7 +1459,7 @@ export default function PosOrdersPage() {
                           name="delivLoaiLuot"
                           value={delivLoaiLuot}
                           onChange={(e) => setDelivLoaiLuot(e.target.value)}
-                          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#0F172A]"
+                          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-ink"
                         >
                           <option value="Giao trả tận nơi">Giao trả tận nơi</option>
                           <option value="Lấy đồ tận nơi">Lấy đồ tận nơi</option>
@@ -1340,7 +1472,7 @@ export default function PosOrdersPage() {
                           name="delivShipper"
                           value={delivShipper}
                           onChange={(e) => setDelivShipper(e.target.value)}
-                          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#0F172A]"
+                          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-ink"
                         >
                           <option value="">-- Chọn Shipper --</option>
                           {shippers.map((s) => (
@@ -1362,9 +1494,9 @@ export default function PosOrdersPage() {
                         value={delivAddress}
                         onChange={(e) => setDelivAddress(e.target.value)}
                         placeholder="VD: 18 Nguyễn Huệ, Vĩnh Ninh, TP. Huế…"
-                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#0F172A]"
+                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-ink"
                       />
-                      <div className="grid grid-cols-2 gap-2">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <div>
                           <label htmlFor="pos-deliv-phone" className="sr-only">
                             Số điện thoại nhận đồ
@@ -1378,7 +1510,7 @@ export default function PosOrdersPage() {
                             value={delivPhone}
                             onChange={(e) => setDelivPhone(e.target.value)}
                             placeholder="0905 xxx xxx…"
-                            className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#0F172A]"
+                            className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-ink"
                           />
                         </div>
                         <div>
@@ -1392,8 +1524,14 @@ export default function PosOrdersPage() {
                             required
                             value={delivTime}
                             onChange={(e) => setDelivTime(e.target.value)}
-                            className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs text-[#0F172A]"
+                            className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs text-ink"
                           />
+                          <p className="mt-1 text-xs text-slate-600 font-data">
+                            Chuẩn VN:{' '}
+                            <span className="font-semibold text-ink">
+                              {formatVnDateTimeHint(delivTime)}
+                            </span>
+                          </p>
                         </div>
                       </div>
                       <label htmlFor="pos-deliv-cod" className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
@@ -1424,7 +1562,7 @@ export default function PosOrdersPage() {
                         value={delivNote}
                         onChange={(e) => setDelivNote(e.target.value)}
                         placeholder="Ghi chú giao nhận…"
-                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#0F172A]"
+                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-ink"
                       />
                       <button
                         type="submit"
@@ -1445,7 +1583,7 @@ export default function PosOrdersPage() {
                       {detail.deliveries.map((d) => (
                         <div
                           key={d.MaYeuCauGiaoNhan}
-                          className="rounded-lg bg-[#F5F9FD] p-2.5 text-xs border border-[#E6EFF8]"
+                          className="rounded-lg bg-surface-subtle p-2.5 text-xs border border-border-soft"
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span className="font-bold text-slate-800">{d.LoaiLuot}</span>
@@ -1470,16 +1608,16 @@ export default function PosOrdersPage() {
                 </div>
 
                 {/* Sự cố bồi thường */}
-                <div className="rounded-xl border border-[#D8E4F0] p-4 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-bold text-[#0F172A] inline-flex items-center gap-1.5">
-                      <AlertTriangle aria-hidden="true" className="h-4 w-4 text-[#B45309]" />
+                <div className="rounded-xl border border-border-subtle p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-bold text-ink inline-flex items-center gap-1.5">
+                      <AlertTriangle aria-hidden="true" className="h-4 w-4 text-amber-ink" />
                       Sự cố hư hỏng ({(detail.incidents || []).length})
                     </h3>
                     <button
                       type="button"
                       onClick={() => setShowIncidentForm((v) => !v)}
-                      className="text-xs font-semibold text-[#B45309] hover:underline cursor-pointer"
+                      className="min-h-[28px] py-1 px-1.5 rounded-lg text-xs font-semibold text-amber-ink hover:bg-amber-50 hover:underline cursor-pointer"
                     >
                       {showIncidentForm ? 'Đóng form' : '+ Báo cáo sự cố'}
                     </button>
@@ -1508,7 +1646,7 @@ export default function PosOrdersPage() {
                         value={incItem}
                         onChange={(e) => setIncItem(e.target.value)}
                         placeholder="Hạng mục hư hỏng (VD: Áo sơ mi trắng)…"
-                        className="w-full rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-xs text-[#0F172A]"
+                        className="w-full rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-xs text-ink"
                       />
                       <label htmlFor="pos-inc-reason" className="sr-only">
                         Mô tả nguyên nhân sự cố
@@ -1521,7 +1659,7 @@ export default function PosOrdersPage() {
                         value={incReason}
                         onChange={(e) => setIncReason(e.target.value)}
                         placeholder="Mô tả nguyên nhân…"
-                        className="w-full rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-xs text-[#0F172A]"
+                        className="w-full rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-xs text-ink"
                       />
                       <div>
                         <label
@@ -1536,7 +1674,7 @@ export default function PosOrdersPage() {
                           required
                           value={incAmount}
                           onChange={setIncAmount}
-                          className="w-full rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-base sm:text-xs font-semibold font-data text-[#0F172A]"
+                          className="w-full rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-base sm:text-xs font-semibold font-data text-ink"
                         />
                       </div>
                       <button
@@ -1558,13 +1696,13 @@ export default function PosOrdersPage() {
                       {detail.incidents.map((sc) => (
                         <div
                           key={sc.MaSuCo}
-                          className="rounded-lg bg-[#F5F9FD] p-2.5 text-xs border border-[#E6EFF8]"
+                          className="rounded-lg bg-surface-subtle p-2.5 text-xs border border-border-soft"
                         >
                           <div className="flex items-center justify-between">
                             <span className="font-bold text-slate-800">
                               {sc.HangMucHuHong}
                             </span>
-                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-[#B45309]">
+                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-ink">
                               {sc.TrangThaiXuLy}
                             </span>
                           </div>

@@ -11817,6 +11817,113 @@ INSERT INTO dbo.SUCOBOITHUONG (MaSuCo, HangMucHuHong, MoTaNguyenNhan, MucTienBoi
 ('SC1101', N'Áo sơ mi trắng bị lem màu nhẹ ở cổ tay', N'Phai màu từ khuy kim loại của quần đi kèm', 160000, '2026-01-02 12:21:18', N'Đã đền bù', 'DG0102019'),
 ('SC1102', N'Vỏ chăn cotton sứt đường chỉ viền',    N'Móc vào khóa kéo áo khoác khi quay sấy',     130000, '2026-08-14 10:40:09', N'Đã đền bù', 'DG08141932'),
 ('SC1103', N'Áo khoác gió xước nhẹ lớp lót trong',   N'Ma sát lồng vắt tốc độ cao, chờ thương lượng',180000, '2026-12-02 19:21:11', N'Chờ duyệt', 'DG12023131');
+GO
+
+-- 12. Bổ sung 8 đơn giặt đã thanh toán trong ngày hôm nay (cân bằng doanh thu ngày ~2,074,000đ)
+SET NOCOUNT ON;
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = NULL;
+
+DECLARE @HomNay0H DATETIME2(0) = CAST(CAST(SYSDATETIME() AS DATE) AS DATETIME2(0));
+
+IF NOT EXISTS (SELECT 1 FROM dbo.DONGIATSAY WHERE MaDonGiat = 'DG_TODAY_01')
+BEGIN
+    INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraDo, TrangThaiDon, TrangThaiThanhToan, PhuongThucThanhToan, ThoiDiemThanhToan, GhiChu, MaKhachHang, MaNhanVien, MaCaLamViec)
+    VALUES ('DG_TODAY_01', DATEADD(MINUTE, 495, @HomNay0H), DATEADD(MINUTE, 690, @HomNay0H), DATEADD(MINUTE, 670, @HomNay0H), N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', DATEADD(MINUTE, 670, @HomNay0H), N'Khách quen đường Kim Long chuyển khoản QR', 'KH0006', 'NV002', 'CLV_HOMNAY_S');
+    INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALUES
+    ('DG_TODAY_01', 'DV_AQ_GS',   6.0, 17000),
+    ('DG_TODAY_01', 'DV_LH_SOMI', 3.0, 15000),
+    ('DG_TODAY_01', 'DV_LH_QUAN', 2.0, 25000);
+END;
+
+IF NOT EXISTS (SELECT 1 FROM dbo.DONGIATSAY WHERE MaDonGiat = 'DG_TODAY_02')
+BEGIN
+    INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraDo, TrangThaiDon, TrangThaiThanhToan, PhuongThucThanhToan, ThoiDiemThanhToan, GhiChu, MaKhachHang, MaNhanVien, MaCaLamViec)
+    VALUES ('DG_TODAY_02', DATEADD(MINUTE, 550, @HomNay0H), DATEADD(MINUTE, 780, @HomNay0H), DATEADD(MINUTE, 705, @HomNay0H), N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', DATEADD(MINUTE, 705, @HomNay0H), N'Ga giường homestay Thuận Hòa giặt riêng mùi dịu', 'KH0014', 'NV002', 'CLV_HOMNAY_S');
+    INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALUES
+    ('DG_TODAY_02', 'DV_CG_GS_MONG', 14.5, 20000),
+    ('DG_TODAY_02', 'DV_CG_GS_DAY',   6.0, 25000);
+END;
+
+IF NOT EXISTS (SELECT 1 FROM dbo.DONGIATSAY WHERE MaDonGiat = 'DG_TODAY_03')
+BEGIN
+    INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraDo, TrangThaiDon, TrangThaiThanhToan, PhuongThucThanhToan, ThoiDiemThanhToan, GhiChu, MaKhachHang, MaNhanVien, MaCaLamViec)
+    VALUES ('DG_TODAY_03', DATEADD(MINUTE, 605, @HomNay0H), DATEADD(MINUTE, 720, @HomNay0H), DATEADD(MINUTE, 710, @HomNay0H), N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', DATEADD(MINUTE, 710, @HomNay0H), N'Là hơi đồ vest công sở treo móc riêng', 'KH0026', 'NV002', 'CLV_HOMNAY_S');
+    INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALUES
+    ('DG_TODAY_03', 'DV_LH_VEST',  3.0, 30000),
+    ('DG_TODAY_03', 'DV_LH_SOMI',  4.0, 15000),
+    ('DG_TODAY_03', 'DV_AQ_NHANH', 3.0, 25000);
+END;
+
+IF NOT EXISTS (SELECT 1 FROM dbo.DONGIATSAY WHERE MaDonGiat = 'DG_TODAY_04')
+BEGIN
+    INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraDo, TrangThaiDon, TrangThaiThanhToan, PhuongThucThanhToan, ThoiDiemThanhToan, GhiChu, MaKhachHang, MaNhanVien, MaCaLamViec)
+    VALUES ('DG_TODAY_04', DATEADD(MINUTE, 680, @HomNay0H), DATEADD(MINUTE, 930, @HomNay0H), NULL, N'Chờ trả hàng', N'Đã thanh toán', N'Tiền mặt', DATEADD(MINUTE, 715, @HomNay0H), N'Khách đã thanh toán tại quầy, chiều ghé lấy', 'KH0048', 'NV002', 'CLV_HOMNAY_S');
+    INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALUES
+    ('DG_TODAY_04', 'DV_CG_NHANH', 8.0, 30000),
+    ('DG_TODAY_04', 'DV_AQ_GS',    5.0, 17000);
+END;
+
+IF NOT EXISTS (SELECT 1 FROM dbo.DONGIATSAY WHERE MaDonGiat = 'DG_TODAY_05')
+BEGIN
+    INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraDo, TrangThaiDon, TrangThaiThanhToan, PhuongThucThanhToan, ThoiDiemThanhToan, GhiChu, MaKhachHang, MaNhanVien, MaCaLamViec)
+    VALUES ('DG_TODAY_05', DATEADD(MINUTE, 795, @HomNay0H), DATEADD(MINUTE, 990, @HomNay0H), DATEADD(MINUTE, 920, @HomNay0H), N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', DATEADD(MINUTE, 920, @HomNay0H), N'Gấp gọn bỏ túi riêng từng bộ', 'KH0009', 'NV003', 'CLV_HOMNAY_C');
+    INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALUES
+    ('DG_TODAY_05', 'DV_AQ_GIAT',  8.0,  7000),
+    ('DG_TODAY_05', 'DV_AQ_SAY',   4.0, 12000),
+    ('DG_TODAY_05', 'DV_LH_PHONG', 3.0, 15000);
+END;
+
+IF NOT EXISTS (SELECT 1 FROM dbo.DONGIATSAY WHERE MaDonGiat = 'DG_TODAY_06')
+BEGIN
+    INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraDo, TrangThaiDon, TrangThaiThanhToan, PhuongThucThanhToan, ThoiDiemThanhToan, GhiChu, MaKhachHang, MaNhanVien, MaCaLamViec)
+    VALUES ('DG_TODAY_06', DATEADD(MINUTE, 845, @HomNay0H), DATEADD(MINUTE, 1050, @HomNay0H), DATEADD(MINUTE, 975, @HomNay0H), N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', DATEADD(MINUTE, 975, @HomNay0H), N'Chăn dày & vỏ ga homestay Phan Bội Châu', 'KH0031', 'NV003', 'CLV_HOMNAY_C');
+    INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALUES
+    ('DG_TODAY_06', 'DV_CG_GS_DAY', 9.0, 25000),
+    ('DG_TODAY_06', 'DV_CG_GIAT',   6.5, 10000);
+END;
+
+IF NOT EXISTS (SELECT 1 FROM dbo.DONGIATSAY WHERE MaDonGiat = 'DG_TODAY_07')
+BEGIN
+    INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraDo, TrangThaiDon, TrangThaiThanhToan, PhuongThucThanhToan, ThoiDiemThanhToan, GhiChu, MaKhachHang, MaNhanVien, MaCaLamViec)
+    VALUES ('DG_TODAY_07', DATEADD(MINUTE, 870, @HomNay0H), DATEADD(MINUTE, 1020, @HomNay0H), NULL, N'Chờ trả hàng', N'Đã thanh toán', N'Tiền mặt', DATEADD(MINUTE, 1000, @HomNay0H), N'Đồ âu là hơi xong, chờ khách tan làm ghé nhận', 'KH0058', 'NV003', 'CLV_HOMNAY_C');
+    INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALUES
+    ('DG_TODAY_07', 'DV_LH_VEST', 2.0, 30000),
+    ('DG_TODAY_07', 'DV_LH_QUAN', 3.0, 25000),
+    ('DG_TODAY_07', 'DV_AQ_GS',   4.0, 17000);
+END;
+
+IF NOT EXISTS (SELECT 1 FROM dbo.DONGIATSAY WHERE MaDonGiat = 'DG_TODAY_08')
+BEGIN
+    INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraDo, TrangThaiDon, TrangThaiThanhToan, PhuongThucThanhToan, ThoiDiemThanhToan, GhiChu, MaKhachHang, MaNhanVien, MaCaLamViec)
+    VALUES ('DG_TODAY_08', DATEADD(MINUTE, 940, @HomNay0H), DATEADD(MINUTE, 1110, @HomNay0H), NULL, N'Chờ trả hàng', N'Đã thanh toán', N'Chuyển khoản', DATEADD(MINUTE, 1015, @HomNay0H), N'Giặt nhanh áo quần & chăn mỏng KTX Đống Đa', 'KH0084', 'NV003', 'CLV_HOMNAY_C');
+    INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALUES
+    ('DG_TODAY_08', 'DV_AQ_NHANH',   4.0, 25000),
+    ('DG_TODAY_08', 'DV_CG_GS_MONG', 4.5, 20000);
+END;
+
+;WITH TienMatHomNay AS (
+    SELECT
+        dg.MaCaLamViec,
+        ISNULL(SUM(dbo.fn_TinhTongThanhToan(dg.MaDonGiat)), 0) AS TongTienMat
+    FROM dbo.DONGIATSAY dg
+    WHERE dg.TrangThaiThanhToan = N'Đã thanh toán'
+      AND dg.PhuongThucThanhToan = N'Tiền mặt'
+      AND dg.MaCaLamViec IN ('CLV_HOMNAY_S', 'CLV_HOMNAY_C')
+    GROUP BY dg.MaCaLamViec
+)
+UPDATE clv
+SET clv.SoTienTheoSo = ISNULL(tm.TongTienMat, 0),
+    clv.SoTienThucNhan = CASE
+        WHEN clv.TrangThaiChotCa IN (N'Đã chốt ca', N'Đã đối soát') THEN ISNULL(tm.TongTienMat, 0)
+        ELSE clv.SoTienThucNhan
+    END
+FROM dbo.CALAMVIEC clv
+LEFT JOIN TienMatHomNay tm ON clv.MaCaLamViec = tm.MaCaLamViec
+WHERE clv.MaCaLamViec IN ('CLV_HOMNAY_S', 'CLV_HOMNAY_C');
+GO
 
 PRINT N'==> [07] Đã nạp thành công dữ liệu mẫu thực tế EVO Laundry (TP. Huế).';
 GO

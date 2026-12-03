@@ -176,7 +176,7 @@ export default function OwnerServicesPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#0F172A]">
+          <h1 className="text-2xl font-extrabold tracking-tight text-ink">
             Quản lý Bảng giá Dịch vụ
           </h1>
           <p className="text-sm text-slate-600">
@@ -207,8 +207,8 @@ export default function OwnerServicesPage() {
       </div>
 
       {/* Hộp thông báo bảo toàn đơn giá lịch sử */}
-      <div className="rounded-xl border border-sky-200 bg-sky-50/70 px-4 py-3 text-sm text-[#075985] flex items-start gap-2.5">
-        <Info className="h-5 w-5 text-[#0369A1] shrink-0 mt-0.5" aria-hidden="true" />
+      <div className="rounded-xl border border-sky-200 bg-sky-50/70 px-4 py-3 text-sm text-primary-hover flex items-start gap-2.5">
+        <Info className="h-5 w-5 text-primary shrink-0 mt-0.5" aria-hidden="true" />
         <p>
           <strong>Bảo toàn đơn giá lịch sử:</strong> Khi điều chỉnh giá niêm yết,
           chỉ các đơn lập mới từ thời điểm này áp dụng giá mới; các đơn cũ giữ
@@ -219,7 +219,7 @@ export default function OwnerServicesPage() {
       {error && (
         <div
           role="alert"
-          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-[#BE123C]"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-danger-ink"
         >
           {error}
         </div>
@@ -227,7 +227,7 @@ export default function OwnerServicesPage() {
       {success && (
         <div
           role="status"
-          className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-[#047857] flex items-center gap-2"
+          className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-ink flex items-center gap-2"
         >
           <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
           {success}
@@ -248,10 +248,10 @@ export default function OwnerServicesPage() {
               type="button"
               aria-pressed={active}
               onClick={() => setSelectedGroup(group)}
-              className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1] ${
+              className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                 active
-                  ? 'bg-[#0369A1] text-white shadow-xs'
-                  : 'border border-[#D8E4F0] bg-white text-slate-700 hover:bg-[#F7FAFE]'
+                  ? 'bg-primary text-white shadow-xs'
+                  : 'border border-border-subtle bg-white text-slate-700 hover:bg-surface-subtle'
               }`}
             >
               {group} ({count})
@@ -269,7 +269,7 @@ export default function OwnerServicesPage() {
           className="overflow-x-auto"
         >
           <table className="w-full min-w-[900px] text-left text-sm">
-            <thead className="bg-[#F7FAFE] text-xs uppercase text-slate-600 border-b border-[#D8E4F0]">
+            <thead className="bg-surface-subtle text-xs uppercase text-slate-600 border-b border-border-subtle">
               <tr>
                 <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Mã DV</th>
                 <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Nhóm</th>
@@ -282,7 +282,7 @@ export default function OwnerServicesPage() {
                 <th scope="col" className="px-4 py-3 font-semibold text-right whitespace-nowrap">Thao tác</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E6EFF8]">
+            <tbody className="divide-y divide-border-soft">
               {filteredServices.length === 0 ? (
                 <tr>
                   <td colSpan={9} className="px-4 py-8 text-center text-slate-600">
@@ -293,13 +293,13 @@ export default function OwnerServicesPage() {
                 filteredServices.map((s) => {
                   const isActive = s.TrangThaiApDung === 'Đang áp dụng';
                   return (
-                    <tr key={s.MaDichVu} className="hover:bg-[#F7FAFE]">
+                    <tr key={s.MaDichVu} className="hover:bg-surface-subtle">
                       <td className="px-4 py-3 font-mono text-xs font-semibold text-slate-600">
                         {s.MaDichVu}
                       </td>
                       <td className="px-4 py-3">
-                        <span className="inline-flex items-center gap-1 rounded-lg bg-[#F7FAFE] border border-[#D8E4F0] px-2 py-0.5 text-xs font-semibold text-slate-700">
-                          <Tags className="h-3 w-3 text-[#0369A1]" aria-hidden="true" />
+                        <span className="inline-flex items-center gap-1 rounded-lg bg-surface-subtle border border-border-subtle px-2 py-0.5 text-xs font-semibold text-slate-700">
+                          <Tags className="h-3 w-3 text-primary" aria-hidden="true" />
                           {s.NhomDichVu}
                         </span>
                       </td>
@@ -307,7 +307,7 @@ export default function OwnerServicesPage() {
                         {s.TenDichVu}
                       </td>
                       <td className="px-4 py-3 text-slate-700">{s.DonViTinh}</td>
-                      <td className="px-4 py-3 text-right font-extrabold text-[#0369A1] tabular-nums">
+                      <td className="px-4 py-3 text-right text-base font-extrabold text-primary tabular-nums">
                         {formatCurrency(s.DonGiaNiemYet)}
                       </td>
                       <td className="px-4 py-3 text-right font-semibold text-slate-700 tabular-nums">
@@ -322,7 +322,7 @@ export default function OwnerServicesPage() {
                         <span
                           className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
                             isActive
-                              ? 'bg-emerald-50 text-[#047857] border-emerald-200'
+                              ? 'bg-emerald-50 text-emerald-ink border-emerald-200'
                               : 'bg-slate-100 text-slate-600 border-slate-200'
                           }`}
                         >
@@ -334,7 +334,7 @@ export default function OwnerServicesPage() {
                           <button
                             type="button"
                             onClick={() => openEditPriceModal(s)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs font-semibold text-[#0369A1] hover:bg-sky-100 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1]"
+                            className="inline-flex items-center gap-1 min-h-[32px] rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-sky-100 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                           >
                             <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
                             Sửa giá
@@ -343,10 +343,10 @@ export default function OwnerServicesPage() {
                             type="button"
                             disabled={togglingId === s.MaDichVu}
                             onClick={() => setConfirmToggle(s)}
-                            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1] ${
+                            className={`inline-flex items-center gap-1 min-h-[32px] rounded-lg border px-2.5 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                               isActive
-                                ? 'border-amber-200 bg-amber-50 text-[#B45309] hover:bg-amber-100'
-                                : 'border-emerald-200 bg-emerald-50 text-[#047857] hover:bg-emerald-100'
+                                ? 'border-amber-200 bg-amber-50 text-amber-ink hover:bg-amber-100'
+                                : 'border-emerald-200 bg-emerald-50 text-emerald-ink hover:bg-emerald-100'
                             }`}
                           >
                             <Power className="h-3.5 w-3.5" aria-hidden="true" />
@@ -411,7 +411,7 @@ export default function OwnerServicesPage() {
               />
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#E6EFF8]">
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-border-soft">
               <button
                 type="button"
                 onClick={() => setEditingService(null)}
@@ -582,7 +582,7 @@ export default function OwnerServicesPage() {
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#E6EFF8]">
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-border-soft">
             <button
               type="button"
               onClick={() => setCreateOpen(false)}

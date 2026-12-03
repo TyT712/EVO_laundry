@@ -48,7 +48,7 @@ export function ErrorState({
   return (
     <div
       role="alert"
-      className="rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-[#BE123C] flex flex-wrap items-center justify-between gap-3"
+      className="rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-danger-ink flex flex-wrap items-center justify-between gap-3"
     >
       <div className="flex items-center gap-2.5 font-medium">
         <AlertTriangle aria-hidden="true" className="h-5 w-5 shrink-0" />
@@ -58,7 +58,7 @@ export function ErrorState({
         <button
           type="button"
           onClick={onRetry}
-          className="evo-btn-secondary px-3 py-1.5 text-xs border-rose-200 text-[#BE123C] hover:bg-rose-100 hover:text-[#BE123C]"
+          className="evo-btn-secondary min-h-[32px] px-3 py-1.5 text-xs border-rose-200 text-danger-ink hover:bg-rose-100 hover:text-danger-ink"
         >
           <RefreshCw aria-hidden="true" className="h-3.5 w-3.5" />
           Thử lại
