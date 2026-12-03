@@ -10,6 +10,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { api } from '../../api/client';
+import ConfirmDialog from '../../components/ConfirmDialog';
 import {
   formatCurrency,
   formatDateTime,
@@ -27,6 +28,7 @@ export default function ShipperDashboardPage() {
   // Form nhập lý do thất bại/hẹn lại
   const [failTargetId, setFailTargetId] = useState('');
   const [failReason, setFailReason] = useState('');
+  const [confirmFailItem, setConfirmFailItem] = useState(null);
 
   const loadDeliveries = useCallback(async () => {
     setLoading(true);
@@ -67,6 +69,7 @@ export default function ShipperDashboardPage() {
       });
       setFailTargetId('');
       setFailReason('');
+      setConfirmFailItem(null);
       setSuccess(`Đã cập nhật lượt ${maYeuCau} sang "${trangThaiGiaoNhan}".`);
       await loadDeliveries();
     } catch (err) {
@@ -80,7 +83,7 @@ export default function ShipperDashboardPage() {
     <div className="mx-auto max-w-xl space-y-4">
       <div className="flex items-center justify-between gap-2">
         <div>
-          <h1 className="text-xl font-extrabold text-slate-900">
+          <h1 className="text-2xl font-extrabold tracking-tight text-[#0F172A]">
             Lịch Giao Nhận Shipper
           </h1>
           <p className="text-xs text-slate-600">
@@ -107,6 +110,7 @@ export default function ShipperDashboardPage() {
           <button
             key={t.key}
             type="button"
+            aria-pressed={filter === t.key}
             onClick={() => setFilter(t.key)}
             className={`rounded-xl py-2 text-xs font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1] ${
               filter === t.key
@@ -292,7 +296,7 @@ export default function ShipperDashboardPage() {
                       );
                       setFailReason('');
                     }}
-                    className={`evo-btn-danger py-3 text-sm ${
+                    className={`evo-btn-secondary py-3 text-sm border-rose-200 text-[#BE123C] hover:bg-rose-50 hover:text-[#BE123C] ${
                       isPickup ? '' : 'sm:col-span-2'
                     }`}
                   >
@@ -331,11 +335,10 @@ export default function ShipperDashboardPage() {
                         type="button"
                         disabled={!failReason.trim() || isBusy}
                         onClick={() =>
-                          updateStatus(
-                            item.MaYeuCauGiaoNhan,
-                            'Giao thất bại/hẹn lại',
-                            failReason.trim()
-                          )
+                          setConfirmFailItem({
+                            item,
+                            reason: failReason.trim(),
+                          })
                         }
                         className="rounded-lg bg-[#BE123C] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-rose-800 disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BE123C]"
                       >
@@ -349,6 +352,45 @@ export default function ShipperDashboardPage() {
           })}
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(confirmFailItem)}
+        onClose={() => setConfirmFailItem(null)}
+        onConfirm={() =>
+          confirmFailItem &&
+          updateStatus(
+            confirmFailItem.item.MaYeuCauGiaoNhan,
+            'Giao thất bại/hẹn lại',
+            confirmFailItem.reason
+          )
+        }
+        title="Xác nhận báo Giao thất bại / Hẹn lại?"
+        description="Trạng thái lượt giao nhận sẽ chuyển sang Giao thất bại/hẹn lại và lưu ghi chú cho quầy xử lý."
+        variant="danger"
+        confirmLabel="Xác nhận báo hẹn lại"
+        loading={Boolean(
+          confirmFailItem && updatingId === confirmFailItem.item.MaYeuCauGiaoNhan
+        )}
+        details={
+          confirmFailItem
+            ? [
+                {
+                  label: 'Đơn giặt / Mã lượt',
+                  value: `${confirmFailItem.item.MaDonGiat} • ${confirmFailItem.item.MaYeuCauGiaoNhan}`,
+                },
+                {
+                  label: 'Khách hàng',
+                  value: confirmFailItem.item.TenKhachHang,
+                },
+                {
+                  label: 'Lý do hẹn lại',
+                  value: confirmFailItem.reason,
+                  tone: 'danger',
+                },
+              ]
+            : []
+        }
+      />
     </div>
   );
 }

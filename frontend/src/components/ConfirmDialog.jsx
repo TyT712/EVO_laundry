@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import Modal from './Modal';
 
@@ -13,6 +14,8 @@ export default function ConfirmDialog({
   variant = 'primary', // 'primary' | 'danger' | 'amber'
   loading = false,
 }) {
+  const descId = useId();
+
   const buttonClass =
     variant === 'danger'
       ? 'evo-btn-danger'
@@ -30,14 +33,16 @@ export default function ConfirmDialog({
   return (
     <Modal
       open={open}
-      onClose={loading ? undefined : onClose}
+      onClose={onClose}
+      closeDisabled={loading}
       title={title}
+      descriptionId={description ? descId : undefined}
       maxWidth="max-w-md"
-      zIndexClass="z-[60]"
       footer={
         <div className="flex items-center justify-end gap-2.5">
           <button
             type="button"
+            autoFocus={variant === 'danger'}
             disabled={loading}
             onClick={onClose}
             className="evo-btn-secondary"
@@ -62,11 +67,13 @@ export default function ConfirmDialog({
           >
             <AlertTriangle aria-hidden="true" className="h-5 w-5" />
           </div>
-          <p className="text-sm text-slate-700 leading-relaxed">{description}</p>
+          <p id={descId} className="text-sm text-slate-700 leading-relaxed">
+            {description}
+          </p>
         </div>
 
         {details.length > 0 && (
-          <dl className="rounded-xl border border-[#D8E4F0] bg-[#F5F9FD] p-3.5 space-y-2 text-sm">
+          <dl className="rounded-xl border border-border-subtle bg-surface-subtle p-3.5 space-y-2 text-sm">
             {details.map((row) => (
               <div
                 key={row.label}

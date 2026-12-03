@@ -10,6 +10,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { api } from '../../api/client';
+import MoneyInput from '../../components/MoneyInput';
 import { formatCurrency, formatDateTime } from '../../utils/format';
 
 export default function PosInventoryPage() {
@@ -380,18 +381,14 @@ export default function PosInventoryPage() {
                       <label htmlFor={`pos-imp-price-${idx}`} className="block text-xs text-slate-600 mb-0.5">
                         Đơn giá dự kiến (đ)
                       </label>
-                      <input
+                      <MoneyInput
                         id={`pos-imp-price-${idx}`}
                         name={`donGiaNhap_${idx}`}
-                        type="number"
-                        min="0"
-                        step="1000"
-                        autoComplete="off"
                         value={row.donGiaNhap}
-                        onChange={(e) =>
-                          handleUpdateImportRow(idx, { donGiaNhap: e.target.value })
+                        onChange={(val) =>
+                          handleUpdateImportRow(idx, { donGiaNhap: val })
                         }
-                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold text-[#0F172A]"
+                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-base sm:text-xs font-bold font-data text-[#0F172A]"
                       />
                     </div>
                   </div>

@@ -323,5 +323,56 @@ CREATE TABLE dbo.NHATKYTHAOTAC (
 );
 GO
 
+-- ----------------------------------------------------------------------------
+-- BỔ SUNG CHỈ MỤC PHỤ (NONCLUSTERED INDEXES) TỐI ƯU TRUY VẤN & GIẢM MEMORY GRANT
+-- ----------------------------------------------------------------------------
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+
+CREATE NONCLUSTERED INDEX IX_DONGIATSAY_ThoiDiemTao
+ON dbo.DONGIATSAY (ThoiDiemTao DESC)
+INCLUDE (MaKhachHang, MaNhanVien, TrangThaiDon, TrangThaiThanhToan, MaCaLamViec);
+GO
+
+CREATE NONCLUSTERED INDEX IX_DONGIATSAY_ThanhToan
+ON dbo.DONGIATSAY (TrangThaiThanhToan, ThoiDiemThanhToan)
+INCLUDE (MaKhachHang, MaCaLamViec, PhuongThucThanhToan);
+GO
+
+CREATE NONCLUSTERED INDEX IX_DONGIATSAY_MaKhachHang
+ON dbo.DONGIATSAY (MaKhachHang)
+INCLUDE (ThoiDiemTao, TrangThaiThanhToan);
+GO
+
+CREATE NONCLUSTERED INDEX IX_DONGIATSAY_MaCaLamViec
+ON dbo.DONGIATSAY (MaCaLamViec)
+INCLUDE (TrangThaiThanhToan, PhuongThucThanhToan);
+GO
+
+CREATE NONCLUSTERED INDEX IX_CHITIETDONGIAT_ChoCan
+ON dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu)
+WHERE SoLuong = 0;
+GO
+
+CREATE NONCLUSTERED INDEX IX_YEUCAUGIAONHAN_MaDonGiat
+ON dbo.YEUCAUGIAONHAN (MaDonGiat)
+INCLUDE (PhiGiaoNhan);
+GO
+
+CREATE NONCLUSTERED INDEX IX_CHITIETPHIEUNHAP_MaPhieuNhap
+ON dbo.CHITIETPHIEUNHAP (MaPhieuNhap)
+INCLUDE (SoLuongNhap, DonGiaNhap);
+GO
+
+CREATE NONCLUSTERED INDEX IX_PHIEUNHAPVATTU_Duyet_ThoiDiem
+ON dbo.PHIEUNHAPVATTU (TrangThaiDuyet, ThoiDiemNhap);
+GO
+
+CREATE NONCLUSTERED INDEX IX_SUCOBOITHUONG_TrangThai_ThoiDiem
+ON dbo.SUCOBOITHUONG (TrangThaiXuLy, ThoiDiemGhiNhan)
+INCLUDE (MucTienBoiThuong);
+GO
+
 PRINT N'==> [01] Đã khởi tạo thành công CSDL EVO_Laundry và 15 bảng chuẩn hóa.';
 GO

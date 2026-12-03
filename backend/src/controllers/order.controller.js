@@ -14,8 +14,144 @@ export async function listOrders(req, res, next) {
       limit: rawLimit,
     } = req.query;
     const pool = await getPool();
-    const request = pool.request();
 
+    if (paged === '1') {
+      const page = Math.max(1, parseInt(rawPage, 10) || 1);
+      const limit = Math.min(100, Math.max(1, parseInt(rawLimit, 10) || 30));
+      const offset = (page - 1) * limit;
+
+      const choCanExists =
+        "EXISTS (SELECT 1 FROM dbo.CHITIETDONGIAT ct INNER JOIN dbo.DICHVU dv ON ct.MaDichVu = dv.MaDichVu WHERE ct.MaDonGiat = dg.MaDonGiat AND dv.DonViTinh = N'Kg' AND ct.SoLuong = 0)";
+
+      const narrowConditions = [];
+      const bindings = [];
+
+      if (tab && tab !== 'Tất cả') {
+        if (tab === 'Cần xử lý') {
+          narrowConditions.push(
+            `((${choCanExists} AND dg.TrangThaiDon NOT IN (N'Đã trả hàng', N'Đã hủy')) OR dg.TrangThaiDon = N'Chờ trả hàng')`
+          );
+        } else if (tab === 'Chờ cân Kg') {
+          narrowConditions.push(
+            `(${choCanExists} AND dg.TrangThaiDon NOT IN (N'Đã trả hàng', N'Đã hủy'))`
+          );
+        } else {
+          bindings.push(['TabStatus', sql.NVarChar(30), tab]);
+          narrowConditions.push('dg.TrangThaiDon = @TabStatus');
+        }
+      } else if (trangThaiDon) {
+        bindings.push(['TrangThaiDon', sql.NVarChar(30), trangThaiDon]);
+        narrowConditions.push('dg.TrangThaiDon = @TrangThaiDon');
+      }
+
+      if (trangThaiThanhToan) {
+        bindings.push(['TrangThaiThanhToan', sql.NVarChar(30), trangThaiThanhToan]);
+        narrowConditions.push('dg.TrangThaiThanhToan = @TrangThaiThanhToan');
+      }
+
+      const trimmedSearch = search ? String(search).trim() : '';
+      const hasSearch = Boolean(trimmedSearch);
+      if (hasSearch) {
+        bindings.push(['Search', sql.NVarChar(120), `%${trimmedSearch}%`]);
+        narrowConditions.push(
+          '(dg.MaDonGiat LIKE @Search OR kh.HoTen LIKE @Search OR kh.SoDienThoai LIKE @Search)'
+        );
+      }
+
+      const searchJoin = hasSearch
+        ? 'INNER JOIN dbo.KHACHHANG kh ON dg.MaKhachHang = kh.MaKhachHang'
+        : '';
+      const narrowWhere =
+        narrowConditions.length > 0 ? `WHERE ${narrowConditions.join(' AND ')}` : '';
+      const narrowOrderBy =
+        tab === 'Cần xử lý'
+          ? `ORDER BY CASE WHEN ${choCanExists} AND dg.TrangThaiDon NOT IN (N'Đã trả hàng', N'Đã hủy') THEN 0 ELSE 1 END, dg.ThoiDiemTao DESC`
+          : 'ORDER BY dg.ThoiDiemTao DESC';
+      const viewOrderBy =
+        tab === 'Cần xử lý'
+          ? "ORDER BY CASE WHEN v.ConChoCanKg = 1 AND v.TrangThaiDon NOT IN (N'Đã trả hàng', N'Đã hủy') THEN 0 ELSE 1 END, v.ThoiDiemTao DESC"
+          : 'ORDER BY v.ThoiDiemTao DESC';
+
+      const bindParams = (reqObj) => {
+        for (const [name, type, value] of bindings) {
+          reqObj.input(name, type, value);
+        }
+        return reqObj;
+      };
+
+      const totalRes = await bindParams(pool.request()).query(
+        `SELECT COUNT(*) AS TotalFiltered
+         FROM dbo.DONGIATSAY dg
+         ${searchJoin}
+         ${narrowWhere}`
+      );
+      const total = Number(totalRes.recordset?.[0]?.TotalFiltered ?? 0);
+
+      let items = [];
+      if (total > 0 && offset < total) {
+        const itemsReq = bindParams(pool.request())
+          .input('Offset', sql.Int, offset)
+          .input('Limit', sql.Int, limit);
+        const itemsRes = await itemsReq.query(
+          `WITH PagedKeys AS (
+              SELECT dg.MaDonGiat
+              FROM dbo.DONGIATSAY dg
+              ${searchJoin}
+              ${narrowWhere}
+              ${narrowOrderBy}
+              OFFSET @Offset ROWS FETCH NEXT @Limit ROWS ONLY
+           )
+           SELECT v.*
+           FROM PagedKeys pk
+           INNER JOIN dbo.vw_DonGiatSay_TongHop v ON pk.MaDonGiat = v.MaDonGiat
+           ${viewOrderBy}`
+        );
+        items = itemsRes.recordset ?? [];
+      }
+
+      const countRes = await pool.request().query(
+        `SELECT
+            COUNT(*) AS totalAll,
+            SUM(CASE WHEN (w.ConChoCanKg = 1 AND dg.TrangThaiDon NOT IN (N'Đã trả hàng', N'Đã hủy')) OR dg.TrangThaiDon = N'Chờ trả hàng' THEN 1 ELSE 0 END) AS needAction,
+            SUM(CASE WHEN w.ConChoCanKg = 1 AND dg.TrangThaiDon NOT IN (N'Đã trả hàng', N'Đã hủy') THEN 1 ELSE 0 END) AS waitingWeight,
+            SUM(CASE WHEN dg.TrangThaiDon = N'Chờ trả hàng' THEN 1 ELSE 0 END) AS waitingPickup,
+            SUM(CASE WHEN dg.TrangThaiDon = N'Nhận đồ' THEN 1 ELSE 0 END) AS received,
+            SUM(CASE WHEN dg.TrangThaiDon = N'Thực hiện dịch vụ' THEN 1 ELSE 0 END) AS processing,
+            SUM(CASE WHEN dg.TrangThaiDon = N'Đã trả hàng' THEN 1 ELSE 0 END) AS returned
+         FROM dbo.DONGIATSAY dg
+         OUTER APPLY (
+            SELECT TOP (1) 1 AS ConChoCanKg
+            FROM dbo.CHITIETDONGIAT ct
+            INNER JOIN dbo.DICHVU dv ON ct.MaDichVu = dv.MaDichVu
+            WHERE ct.MaDonGiat = dg.MaDonGiat
+              AND dv.DonViTinh = N'Kg'
+              AND ct.SoLuong = 0
+         ) w`
+      );
+      const c = countRes.recordset?.[0] ?? {};
+
+      return res.json({
+        success: true,
+        data: {
+          items,
+          total,
+          page,
+          limit,
+          hasMore: offset + items.length < total,
+          counts: {
+            'Cần xử lý': Number(c.needAction ?? 0),
+            'Chờ cân Kg': Number(c.waitingWeight ?? 0),
+            'Chờ trả hàng': Number(c.waitingPickup ?? 0),
+            'Nhận đồ': Number(c.received ?? 0),
+            'Thực hiện dịch vụ': Number(c.processing ?? 0),
+            'Đã trả hàng': Number(c.returned ?? 0),
+            'Tất cả': Number(c.totalAll ?? 0),
+          },
+        },
+      });
+    }
+
+    const request = pool.request();
     const conditions = [];
     if (tab && tab !== 'Tất cả') {
       if (tab === 'Cần xử lý') {
@@ -52,61 +188,6 @@ export async function listOrders(req, res, next) {
       tab === 'Cần xử lý'
         ? "ORDER BY CASE WHEN ConChoCanKg = 1 AND TrangThaiDon NOT IN (N'Đã trả hàng', N'Đã hủy') THEN 0 ELSE 1 END, ThoiDiemTao DESC"
         : 'ORDER BY ThoiDiemTao DESC';
-
-    if (paged === '1') {
-      const page = Math.max(1, parseInt(rawPage, 10) || 1);
-      const limit = Math.min(100, Math.max(1, parseInt(rawLimit, 10) || 30));
-      const offset = (page - 1) * limit;
-
-      request.input('Offset', sql.Int, offset);
-      request.input('Limit', sql.Int, limit);
-
-      const [itemsRes, countRes] = await Promise.all([
-        request.query(
-          `SELECT *, COUNT(*) OVER() AS TotalFiltered
-           FROM dbo.vw_DonGiatSay_TongHop
-           ${whereClause}
-           ${orderBy}
-           OFFSET @Offset ROWS FETCH NEXT @Limit ROWS ONLY`
-        ),
-        pool.request().query(
-          `SELECT
-              COUNT(*) AS totalAll,
-              SUM(CASE WHEN (ConChoCanKg = 1 AND TrangThaiDon NOT IN (N'Đã trả hàng', N'Đã hủy')) OR TrangThaiDon = N'Chờ trả hàng' THEN 1 ELSE 0 END) AS needAction,
-              SUM(CASE WHEN ConChoCanKg = 1 AND TrangThaiDon NOT IN (N'Đã trả hàng', N'Đã hủy') THEN 1 ELSE 0 END) AS waitingWeight,
-              SUM(CASE WHEN TrangThaiDon = N'Chờ trả hàng' THEN 1 ELSE 0 END) AS waitingPickup,
-              SUM(CASE WHEN TrangThaiDon = N'Nhận đồ' THEN 1 ELSE 0 END) AS received,
-              SUM(CASE WHEN TrangThaiDon = N'Thực hiện dịch vụ' THEN 1 ELSE 0 END) AS processing,
-              SUM(CASE WHEN TrangThaiDon = N'Đã trả hàng' THEN 1 ELSE 0 END) AS returned
-           FROM dbo.vw_DonGiatSay_TongHop`
-        ),
-      ]);
-
-      const rows = itemsRes.recordset ?? [];
-      const total = rows.length > 0 ? Number(rows[0].TotalFiltered) : 0;
-      const items = rows.map(({ TotalFiltered, ...rest }) => rest);
-      const c = countRes.recordset?.[0] ?? {};
-
-      return res.json({
-        success: true,
-        data: {
-          items,
-          total,
-          page,
-          limit,
-          hasMore: offset + items.length < total,
-          counts: {
-            'Cần xử lý': Number(c.needAction ?? 0),
-            'Chờ cân Kg': Number(c.waitingWeight ?? 0),
-            'Chờ trả hàng': Number(c.waitingPickup ?? 0),
-            'Nhận đồ': Number(c.received ?? 0),
-            'Thực hiện dịch vụ': Number(c.processing ?? 0),
-            'Đã trả hàng': Number(c.returned ?? 0),
-            'Tất cả': Number(c.totalAll ?? 0),
-          },
-        },
-      });
-    }
 
     const result = await request.query(
       `SELECT * FROM dbo.vw_DonGiatSay_TongHop ${whereClause} ${orderBy}`

@@ -99,12 +99,15 @@ export default function LoginPage() {
                   id="tenDangNhap"
                   name="tenDangNhap"
                   type="text"
+                  required
+                  aria-required="true"
+                  aria-invalid={Boolean(error)}
                   autoComplete="username"
                   spellCheck={false}
                   value={tenDangNhap}
                   onChange={(e) => setTenDangNhap(e.target.value)}
                   placeholder="Nhập tên đăng nhập…"
-                  className="w-full rounded-xl border border-slate-300 bg-[#F5F9FD] pl-10 pr-4 py-2.5 text-sm text-[#0F172A] placeholder:text-slate-500 focus:border-[#0369A1] focus:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1]/30"
+                  className="evo-input pl-10 pr-4 py-2.5"
                 />
               </div>
             </div>
@@ -122,11 +125,14 @@ export default function LoginPage() {
                   id="matKhau"
                   name="matKhau"
                   type="password"
+                  required
+                  aria-required="true"
+                  aria-invalid={Boolean(error)}
                   autoComplete="current-password"
                   value={matKhau}
                   onChange={(e) => setMatKhau(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full rounded-xl border border-slate-300 bg-[#F5F9FD] pl-10 pr-4 py-2.5 text-sm text-[#0F172A] placeholder:text-slate-500 focus:border-[#0369A1] focus:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1]/30"
+                  className="evo-input pl-10 pr-4 py-2.5"
                 />
               </div>
             </div>
@@ -141,33 +147,35 @@ export default function LoginPage() {
             </button>
           </form>
 
-          <div className="mt-6 pt-5 border-t border-[#E6EFF8]">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 mb-3">
-              <Zap aria-hidden="true" className="h-3.5 w-3.5 text-[#0E7490]" />
-              <span>Điền nhanh tài khoản mẫu (Demo / Kiểm thử)</span>
-            </div>
-            <div className="grid grid-cols-1 gap-2">
-              {QUICK_ACCOUNTS.map((acc) => (
-                <button
-                  key={acc.username}
-                  type="button"
-                  onClick={() => handleQuickFill(acc)}
-                  className="flex items-center justify-between rounded-xl border border-[#D8E4F0] bg-[#F5F9FD] px-3.5 py-2 text-left hover:border-[#0369A1]/60 hover:bg-sky-50/70 transition-colors cursor-pointer"
-                >
-                  <div>
-                    <span
-                      className={`inline-block rounded-full border px-2 py-0.5 text-xs font-semibold ${acc.badge}`}
-                    >
-                      {acc.label}
+          {import.meta.env.DEV && (
+            <div className="mt-6 pt-5 border-t border-[#E6EFF8]">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 mb-3">
+                <Zap aria-hidden="true" className="h-3.5 w-3.5 text-[#0E7490]" />
+                <span>Điền nhanh tài khoản mẫu (Demo / Kiểm thử)</span>
+              </div>
+              <div className="grid grid-cols-1 gap-2">
+                {QUICK_ACCOUNTS.map((acc) => (
+                  <button
+                    key={acc.username}
+                    type="button"
+                    onClick={() => handleQuickFill(acc)}
+                    className="flex items-center justify-between rounded-xl border border-[#D8E4F0] bg-[#F5F9FD] px-3.5 py-2 text-left hover:border-[#0369A1]/60 hover:bg-sky-50/70 transition-colors cursor-pointer"
+                  >
+                    <div>
+                      <span
+                        className={`inline-block rounded-full border px-2 py-0.5 text-xs font-semibold ${acc.badge}`}
+                      >
+                        {acc.label}
+                      </span>
+                    </div>
+                    <span className="font-data text-xs text-slate-700">
+                      {acc.username} / {acc.password}
                     </span>
-                  </div>
-                  <span className="font-data text-xs text-slate-700">
-                    {acc.username} / {acc.password}
-                  </span>
-                </button>
-              ))}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </div>
     </div>

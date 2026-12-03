@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   ClipboardList,
@@ -45,6 +45,9 @@ export default function CustomersPage() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
+  const hoTenRef = useRef(null);
+  const sdtRef = useRef(null);
 
   // Modal Lịch sử đơn của khách hàng
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -111,6 +114,7 @@ export default function CustomersPage() {
     setEditingCustomer(null);
     setForm(EMPTY_FORM);
     setFormError('');
+    setFieldErrors({});
     setModalOpen(true);
   };
 
@@ -125,18 +129,27 @@ export default function CustomersPage() {
       ghiChu: customer.GhiChu || '',
     });
     setFormError('');
+    setFieldErrors({});
     setModalOpen(true);
   };
 
   const handleSaveCustomer = async (e) => {
     e.preventDefault();
     setFormError('');
+    setFieldErrors({});
+
+    const nextErrs = {};
     if (!form.hoTen.trim()) {
-      setFormError('Vui lòng nhập họ tên khách hàng.');
-      return;
+      nextErrs.hoTen = 'Vui lòng nhập họ tên khách hàng.';
     }
     if (!form.isWalkIn && !form.soDienThoai.trim()) {
-      setFormError('Vui lòng nhập số điện thoại hoặc chọn Khách vãng lai.');
+      nextErrs.soDienThoai = 'Vui lòng nhập số điện thoại hoặc chọn Khách vãng lai.';
+    }
+    if (Object.keys(nextErrs).length > 0) {
+      setFieldErrors(nextErrs);
+      setFormError('Vui lòng kiểm tra các trường bắt buộc.');
+      if (nextErrs.hoTen) hoTenRef.current?.focus();
+      else if (nextErrs.soDienThoai) sdtRef.current?.focus();
       return;
     }
 
@@ -187,7 +200,7 @@ export default function CustomersPage() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Quản lý Khách hàng</h1>
+          <h1 className="text-2xl font-extrabold tracking-tight text-[#0F172A]">Quản lý Khách hàng</h1>
           <p className="text-sm text-slate-600">
             Tra cứu đối soát theo SĐT, cập nhật địa chỉ giao nhận tại TP. Huế và theo dõi lịch sử gửi đồ của khách.
           </p>
@@ -266,6 +279,7 @@ export default function CustomersPage() {
               <button
                 key={tab.id}
                 type="button"
+                aria-pressed={filterType === tab.id}
                 onClick={() => setFilterType(tab.id)}
                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1] ${
                   filterType === tab.id
@@ -296,18 +310,23 @@ export default function CustomersPage() {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
+        <div
+          tabIndex={0}
+          role="region"
+          aria-label="Bảng danh sách khách hàng"
+          className="overflow-x-auto"
+        >
+          <table className="w-full min-w-[920px] text-left text-sm">
             <thead className="bg-[#F7FAFE] text-xs uppercase text-slate-600 border-b border-[#D8E4F0]">
               <tr>
-                <th scope="col" className="px-4 py-3 font-semibold">Mã KH</th>
+                <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Mã KH</th>
                 <th scope="col" className="px-4 py-3 font-semibold">Họ tên</th>
-                <th scope="col" className="px-4 py-3 font-semibold">Số điện thoại</th>
+                <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Số điện thoại</th>
                 <th scope="col" className="px-4 py-3 font-semibold">Địa chỉ</th>
                 <th scope="col" className="px-4 py-3 font-semibold">Ghi chú</th>
-                <th scope="col" className="px-4 py-3 font-semibold text-right">Số đơn</th>
-                <th scope="col" className="px-4 py-3 font-semibold text-right">Tổng đã chi</th>
-                <th scope="col" className="px-4 py-3 font-semibold text-right">Thao tác</th>
+                <th scope="col" className="px-4 py-3 font-semibold text-right whitespace-nowrap">Số đơn</th>
+                <th scope="col" className="px-4 py-3 font-semibold text-right whitespace-nowrap">Tổng đã chi</th>
+                <th scope="col" className="px-4 py-3 font-semibold text-right whitespace-nowrap">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E6EFF8]">
@@ -320,11 +339,11 @@ export default function CustomersPage() {
               ) : (
                 filteredCustomers.map((c) => (
                   <tr key={c.MaKhachHang} className="hover:bg-[#F7FAFE]">
-                    <td className="px-4 py-3 font-mono text-xs font-semibold text-slate-600">
+                    <td className="px-4 py-3 font-mono text-xs font-semibold text-slate-600 whitespace-nowrap">
                       {c.MaKhachHang}
                     </td>
                     <td className="px-4 py-3 font-semibold text-slate-900">{c.HoTen}</td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3 whitespace-nowrap">
                       {c.SoDienThoai ? (
                         <a
                           href={`tel:${c.SoDienThoai}`}
@@ -352,15 +371,15 @@ export default function CustomersPage() {
                     <td className="px-4 py-3 text-xs text-slate-600 max-w-[180px] truncate">
                       {c.GhiChu || '—'}
                     </td>
-                    <td className="px-4 py-3 text-right tabular-nums">
+                    <td className="px-4 py-3 text-right tabular-nums whitespace-nowrap">
                       <span className="inline-flex items-center rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-xs font-bold text-[#0369A1]">
                         {c.SoDonDaGui || 0} đơn
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-right font-semibold text-slate-800 tabular-nums">
+                    <td className="px-4 py-3 text-right font-semibold text-slate-800 tabular-nums whitespace-nowrap">
                       {formatCurrency(c.TongChiTieu || 0)}
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-4 py-3 text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-1.5">
                         <button
                           type="button"
@@ -401,7 +420,7 @@ export default function CustomersPage() {
         }
         maxWidth="max-w-lg"
       >
-        <form onSubmit={handleSaveCustomer} className="space-y-4">
+        <form noValidate onSubmit={handleSaveCustomer} className="p-5 space-y-4">
           {formError && (
             <div
               role="alert"
@@ -436,16 +455,28 @@ export default function CustomersPage() {
               Họ và tên <span className="text-[#BE123C]">*</span>
             </label>
             <input
+              ref={hoTenRef}
               id="cust-hoten"
               name="hoTen"
               type="text"
               autoComplete="off"
               required
+              aria-required="true"
+              aria-invalid={Boolean(fieldErrors.hoTen)}
+              aria-describedby={fieldErrors.hoTen ? 'err-cust-hoten' : undefined}
               value={form.hoTen}
-              onChange={(e) => setForm((p) => ({ ...p, hoTen: e.target.value }))}
+              onChange={(e) => {
+                setForm((p) => ({ ...p, hoTen: e.target.value }));
+                if (fieldErrors.hoTen) setFieldErrors((p) => ({ ...p, hoTen: undefined }));
+              }}
               placeholder="VD: Nguyễn Thị Thanh Tâm"
-              className="evo-input"
+              className="evo-input aria-[invalid=true]:border-[#BE123C]"
             />
+            {fieldErrors.hoTen && (
+              <p id="err-cust-hoten" className="mt-1 text-xs font-medium text-[#BE123C]">
+                {fieldErrors.hoTen}
+              </p>
+            )}
           </div>
 
           <div>
@@ -459,30 +490,47 @@ export default function CustomersPage() {
                   name="isWalkIn"
                   type="checkbox"
                   checked={form.isWalkIn}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    const checked = e.target.checked;
                     setForm((p) => ({
                       ...p,
-                      isWalkIn: e.target.checked,
-                      soDienThoai: e.target.checked ? '' : p.soDienThoai,
-                    }))
-                  }
+                      isWalkIn: checked,
+                      soDienThoai: checked ? '' : p.soDienThoai,
+                    }));
+                    if (checked) setFieldErrors((p) => ({ ...p, soDienThoai: undefined }));
+                  }}
                   className="rounded border-slate-300 text-[#0369A1] focus-visible:ring-2 focus-visible:ring-[#0369A1]"
                 />
                 Khách vãng lai (không SĐT)
               </label>
             </div>
             <input
+              ref={sdtRef}
               id="cust-sdt"
               name="soDienThoai"
               type="tel"
               inputMode="tel"
               autoComplete="off"
               disabled={form.isWalkIn}
+              required={!form.isWalkIn}
+              aria-required={!form.isWalkIn ? 'true' : undefined}
+              aria-invalid={Boolean(fieldErrors.soDienThoai)}
+              aria-describedby={fieldErrors.soDienThoai ? 'err-cust-sdt' : undefined}
               value={form.soDienThoai}
-              onChange={(e) => setForm((p) => ({ ...p, soDienThoai: e.target.value }))}
+              onChange={(e) => {
+                setForm((p) => ({ ...p, soDienThoai: e.target.value }));
+                if (fieldErrors.soDienThoai) {
+                  setFieldErrors((p) => ({ ...p, soDienThoai: undefined }));
+                }
+              }}
               placeholder={form.isWalkIn ? 'Không cung cấp SĐT' : 'VD: 0914123456'}
-              className="evo-input disabled:bg-slate-100 disabled:text-slate-500"
+              className="evo-input disabled:bg-slate-100 disabled:text-slate-500 aria-[invalid=true]:border-[#BE123C]"
             />
+            {fieldErrors.soDienThoai && (
+              <p id="err-cust-sdt" className="mt-1 text-xs font-medium text-[#BE123C]">
+                {fieldErrors.soDienThoai}
+              </p>
+            )}
           </div>
 
           <div>

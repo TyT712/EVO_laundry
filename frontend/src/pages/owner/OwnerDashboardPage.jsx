@@ -25,11 +25,11 @@ function RevenueLineChart({ data, maxRevenue, mode }) {
   const pointRefs = useRef([]);
 
   const width = 820;
-  const height = 250;
+  const height = mode === 'week' ? 262 : 250;
   const padLeft = 88;
-  const padRight = 24;
+  const padRight = 32;
   const padTop = 28;
-  const padBottom = 36;
+  const padBottom = mode === 'week' ? 48 : 36;
   const plotW = width - padLeft - padRight;
   const plotH = height - padTop - padBottom;
 
@@ -108,14 +108,8 @@ function RevenueLineChart({ data, maxRevenue, mode }) {
 
   return (
     <div className="space-y-4">
-      {/* 3 chỉ số tóm gọn thanh thoát */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="rounded-xl bg-[#F5F9FD] border border-[#D8E4F0] px-3.5 py-2.5">
-          <p className="text-xs font-semibold text-slate-600">Tổng doanh thu kỳ</p>
-          <p className="mt-0.5 text-base font-bold text-[#0F172A] font-data">
-            {formatCurrency(periodStats.total)}
-          </p>
-        </div>
+      {/* 2 chỉ số tóm gọn thanh thoát */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="rounded-xl bg-cyan-50/80 border border-cyan-300/80 px-3.5 py-2.5">
           <p className="text-xs font-semibold text-[#0E7490]">
             Bình quân / {mode === 'day' ? 'ngày' : mode === 'week' ? 'tuần' : 'tháng'}
@@ -242,7 +236,7 @@ function RevenueLineChart({ data, maxRevenue, mode }) {
                   fill="transparent"
                 />
 
-                {(mode !== 'day' || isActive || isPeak) && (
+                {(isActive || (hoveredIdx === null && isPeak)) && (
                   <text
                     x={p.x}
                     y={Math.max(14, p.y - 11)}
@@ -278,13 +272,28 @@ function RevenueLineChart({ data, maxRevenue, mode }) {
                 {showXLabel && (
                   <text
                     x={p.x}
-                    y={padTop + plotH + 20}
+                    y={padTop + plotH + 18}
                     textAnchor="middle"
-                    className={`text-xs font-medium font-data ${
+                    className={`text-[11px] font-medium font-data ${
                       isActive ? 'fill-[#0369A1] font-bold' : 'fill-slate-600'
                     }`}
                   >
-                    {p.shortLabel}
+                    <tspan x={p.x} dy="0">
+                      {p.xLabel || p.shortLabel}
+                    </tspan>
+                    {p.xLabelSub && (
+                      <tspan
+                        x={p.x}
+                        dy="13"
+                        className={
+                          isActive
+                            ? 'fill-[#0369A1] text-[10px] font-semibold'
+                            : 'fill-slate-500 text-[10px] font-normal'
+                        }
+                      >
+                        {p.xLabelSub}
+                      </tspan>
+                    )}
                   </text>
                 )}
               </g>
@@ -391,13 +400,7 @@ function MonthlyProfitChart({ data, selectedMonth, onSelectMonth }) {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="rounded-xl bg-[#F5F9FD] border border-[#D8E4F0] px-3.5 py-2.5">
-          <p className="text-xs font-semibold text-slate-600">Tổng lợi nhuận gộp ({data.length} tháng)</p>
-          <p className="mt-0.5 text-base font-bold text-[#0F172A] font-data">
-            {formatCurrency(stats.total)}
-          </p>
-        </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="rounded-xl bg-emerald-50/80 border border-emerald-300/80 px-3.5 py-2.5">
           <p className="text-xs font-semibold text-[#047857]">
             Cao nhất ({stats.peak?.shortLabel || '—'})
@@ -528,7 +531,7 @@ function MonthlyProfitChart({ data, selectedMonth, onSelectMonth }) {
                   strokeWidth={isSelected || isHovered ? 2 : 0}
                 />
 
-                {(isHovered || isPeak || !isPositive) && (
+                {(isHovered || (hoveredKey === null && (isPeak || !isPositive))) && (
                   <text
                     x={cx}
                     y={isPositive ? Math.max(12, barY - 6) : Math.min(height - 18, barY + barH + 12)}
@@ -750,6 +753,8 @@ export default function OwnerDashboardPage() {
     if (revenueMode === 'day') {
       return [...source.slice(0, 30)].reverse().map((r) => ({
         key: String(r.NgayBaoCao),
+        xLabel: formatDate(r.NgayBaoCao).slice(0, 5),
+        xLabelSub: null,
         shortLabel: formatDate(r.NgayBaoCao).slice(0, 5),
         fullLabel: formatDate(r.NgayBaoCao),
         TongDoanhThu: Number(r.TongDoanhThu || 0),
@@ -765,6 +770,8 @@ export default function OwnerDashboardPage() {
       if (Number.isNaN(d.getTime())) continue;
 
       let key = '';
+      let xLabel = '';
+      let xLabelSub = null;
       let shortLabel = '';
       let fullLabel = '';
 
@@ -772,6 +779,7 @@ export default function OwnerDashboardPage() {
         const y = d.getUTCFullYear();
         const m = d.getUTCMonth() + 1;
         key = `${y}-${pad2(m)}`;
+        xLabel = `T${pad2(m)}/${String(y).slice(-2)}`;
         shortLabel = `T${pad2(m)}/${y}`;
         fullLabel = `Tháng ${pad2(m)}/${y}`;
       } else {
@@ -786,13 +794,17 @@ export default function OwnerDashboardPage() {
         key = `${mon.getUTCFullYear()}-${pad2(mon.getUTCMonth() + 1)}-${pad2(mon.getUTCDate())}`;
         const monStr = `${pad2(mon.getUTCDate())}/${pad2(mon.getUTCMonth() + 1)}`;
         const sunStr = `${pad2(sun.getUTCDate())}/${pad2(sun.getUTCMonth() + 1)}`;
-        shortLabel = `${monStr}-${sunStr}`;
+        xLabel = monStr;
+        xLabelSub = sunStr;
+        shortLabel = `${monStr}–${sunStr}`;
         fullLabel = `Tuần ${monStr} – ${sunStr}/${sun.getUTCFullYear()}`;
       }
 
       if (!groups.has(key)) {
         groups.set(key, {
           key,
+          xLabel,
+          xLabelSub,
           shortLabel,
           fullLabel,
           TongDoanhThu: 0,
@@ -990,7 +1002,7 @@ export default function OwnerDashboardPage() {
                 )}
                 <ArrowUpRight
                   aria-hidden="true"
-                  className="h-4 w-4 text-slate-400 transition-colors group-hover:text-[#0369A1]"
+                  className="h-4 w-4 text-slate-500 transition-colors group-hover:text-[#0369A1]"
                 />
               </div>
               {kpi.sub && (
@@ -1050,8 +1062,8 @@ export default function OwnerDashboardPage() {
 
             {reportsLoading && revenueChartData.length === 0 ? (
               <div className="space-y-4 py-2" aria-busy="true">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  {[1, 2, 3].map((k) => (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {[1, 2].map((k) => (
                     <div key={k} className="h-16 rounded-xl bg-slate-100 animate-pulse" />
                   ))}
                 </div>
@@ -1093,8 +1105,8 @@ export default function OwnerDashboardPage() {
 
             {reportsLoading && monthlyProfitData.length === 0 ? (
               <div className="space-y-4 py-2" aria-busy="true">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  {[1, 2, 3].map((k) => (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {[1, 2].map((k) => (
                     <div key={k} className="h-16 rounded-xl bg-slate-100 animate-pulse" />
                   ))}
                 </div>
@@ -1264,7 +1276,7 @@ export default function OwnerDashboardPage() {
                       </span>
                       <ArrowUpRight
                         aria-hidden="true"
-                        className="h-3.5 w-3.5 text-slate-400 group-hover:text-[#0369A1]"
+                        className="h-3.5 w-3.5 text-slate-500 group-hover:text-[#0369A1]"
                       />
                     </div>
                   </Link>

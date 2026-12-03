@@ -161,7 +161,7 @@ export default function OwnerStaffAuditPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">
+          <h1 className="text-2xl font-extrabold tracking-tight text-[#0F172A]">
             Quản lý Nhân sự & Nhật ký Thao tác
           </h1>
           <p className="text-sm text-slate-600">
@@ -201,6 +201,7 @@ export default function OwnerStaffAuditPage() {
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
+            aria-pressed={activeTab === 'staff'}
             onClick={() => setActiveTab('staff')}
             className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1] ${
               activeTab === 'staff'
@@ -213,6 +214,7 @@ export default function OwnerStaffAuditPage() {
           </button>
           <button
             type="button"
+            aria-pressed={activeTab === 'audit'}
             onClick={() => setActiveTab('audit')}
             className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1] ${
               activeTab === 'audit'
@@ -243,18 +245,23 @@ export default function OwnerStaffAuditPage() {
       {/* TAB 1: NHÂN SỰ */}
       {activeTab === 'staff' && (
         <div className="evo-card overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+          <div
+            tabIndex={0}
+            role="region"
+            aria-label="Bảng danh sách nhân sự"
+            className="overflow-x-auto"
+          >
+            <table className="w-full min-w-[880px] text-left text-sm">
               <thead className="bg-[#F7FAFE] text-xs uppercase text-slate-600 border-b border-[#D8E4F0]">
                 <tr>
-                  <th scope="col" className="px-4 py-3 font-semibold">Mã NV</th>
+                  <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Mã NV</th>
                   <th scope="col" className="px-4 py-3 font-semibold">Họ và tên</th>
-                  <th scope="col" className="px-4 py-3 font-semibold">Số điện thoại</th>
-                  <th scope="col" className="px-4 py-3 font-semibold">Số CCCD</th>
-                  <th scope="col" className="px-4 py-3 font-semibold">Tên đăng nhập</th>
-                  <th scope="col" className="px-4 py-3 font-semibold">Vai trò</th>
-                  <th scope="col" className="px-4 py-3 font-semibold">Trạng thái</th>
-                  <th scope="col" className="px-4 py-3 font-semibold text-right">Thao tác</th>
+                  <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Số điện thoại</th>
+                  <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Số CCCD</th>
+                  <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Tên đăng nhập</th>
+                  <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Vai trò</th>
+                  <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Trạng thái</th>
+                  <th scope="col" className="px-4 py-3 font-semibold text-right whitespace-nowrap">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E6EFF8]">
@@ -365,15 +372,20 @@ export default function OwnerStaffAuditPage() {
           </div>
 
           <div className="evo-card overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
+            <div
+              tabIndex={0}
+              role="region"
+              aria-label="Bảng nhật ký thao tác hệ thống"
+              className="overflow-x-auto"
+            >
+              <table className="w-full min-w-[880px] text-left text-sm">
                 <thead className="bg-[#F7FAFE] text-xs uppercase text-slate-600 border-b border-[#D8E4F0]">
                   <tr>
-                    <th scope="col" className="px-4 py-3 font-semibold">ID</th>
-                    <th scope="col" className="px-4 py-3 font-semibold">Thời điểm</th>
+                    <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">ID</th>
+                    <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Thời điểm</th>
                     <th scope="col" className="px-4 py-3 font-semibold">Người thực hiện</th>
-                    <th scope="col" className="px-4 py-3 font-semibold">Hành động</th>
-                    <th scope="col" className="px-4 py-3 font-semibold">Đối tượng</th>
+                    <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Hành động</th>
+                    <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Đối tượng</th>
                     <th scope="col" className="px-4 py-3 font-semibold">Chi tiết thay đổi</th>
                   </tr>
                 </thead>
@@ -431,7 +443,7 @@ export default function OwnerStaffAuditPage() {
         title="Thêm tài khoản nhân viên mới"
         maxWidth="max-w-lg"
       >
-        <form onSubmit={handleCreateStaff} className="space-y-3.5">
+        <form onSubmit={handleCreateStaff} className="p-5 space-y-3.5">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label

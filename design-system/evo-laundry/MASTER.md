@@ -15,40 +15,34 @@
 
 ## Global Rules
 
-### Color Palette
+### Color Palette (Arctic Mist & Royal Cobalt — WCAG 2.2 AA)
 
-| Role | Hex | CSS Variable |
+| Role | Hex | CSS / Tailwind Token |
 |------|-----|--------------|
-| Primary | `#1E40AF` | `--color-primary` |
-| On Primary | `#FFFFFF` | `--color-on-primary` |
-| Secondary | `#3B82F6` | `--color-secondary` |
-| On Secondary | `#000000` | `--color-on-secondary` |
-| Accent/CTA | `#D97706` | `--color-accent` |
-| On Accent/CTA | `#000000` | `--color-on-accent` |
-| Background | `#F8FAFC` | `--color-background` |
-| Foreground | `#1E3A8A` | `--color-foreground` |
-| Card | `#FFFFFF` | `--color-card` |
-| Card Foreground | `#1E3A8A` | `--color-card-foreground` |
-| Muted | `#E9EEF6` | `--color-muted` |
+| Primary | `#0369A1` | `--color-primary` / `bg-primary` |
+| Primary Hover | `#075985` | `--color-primary-hover` / `bg-primary-hover` |
+| On Primary | `#FFFFFF` | — |
+| Primary Soft | `#E0F2FE` | `--color-primary-soft` / `bg-primary-soft` |
+| Cyan Accent / Ink | `#06B6D4` / `#0E7490` | `--color-cyan-accent` / `--color-cyan-ink` |
+| Emerald Ink (Success) | `#047857` | `--color-emerald-ink` |
+| Amber Ink (Warning) | `#B45309` | `--color-amber-ink` |
+| Danger Ink (Destructive) | `#BE123C` | `--color-danger-ink` |
+| Canvas (Background) | `#EEF4FA` | `--color-canvas` / `bg-canvas` |
+| Surface (Card) | `#FFFFFF` | `--color-surface` / `bg-surface` |
+| Surface Subtle | `#F5F9FD` | `--color-surface-subtle` / `bg-surface-subtle` |
+| Foreground (Ink) | `#0F172A` | `--color-ink` / `text-ink` |
 | Muted Foreground | `#475569` | `--color-muted-foreground` |
-| Border | `#DBEAFE` | `--color-border` |
-| Destructive | `#DC2626` | `--color-destructive` |
-| On Destructive | `#FFFFFF` | `--color-on-destructive` |
-| Ring | `#1E40AF` | `--color-ring` |
+| Border Subtle / Soft | `#D8E4F0` / `#E6EFF8` | `--color-border-subtle` / `--color-border-soft` |
+| Ring | `#0369A1` | `--color-ring` |
 
-**Color Notes:** Blue data + amber highlights [Accent adjusted from #F59E0B]
+**Color Notes:** Arctic Mist canvas (`#EEF4FA`) + Royal Cobalt primary (`#0369A1`, 5.93:1 on white) + Cyan Studio accent (`#0E7490` ink, `#06B6D4` decorative/chart highlights).
 
 ### Typography
 
-- **Heading Font:** Fira Code
-- **Body Font:** Fira Sans
-- **Mood:** dashboard, data, analytics, code, technical, precise
-- **Google Fonts:** [Fira Code + Fira Sans](https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Fira+Sans:wght@300;400;500;600;700&display=swap)
-
-**CSS Import:**
-```css
-@import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Fira+Sans:wght@300;400;500;600;700&display=swap');
-```
+- **Body & UI Font:** Plus Jakarta Sans
+- **Numeric & Monospace Font (`.font-data`):** Fira Code (`tabular-nums`)
+- **Mood:** crisp studio POS, data-dense analytics, high legibility
+- **Google Fonts:** [Plus Jakarta Sans + Fira Code](https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap)
 
 ### Spacing Variables
 
@@ -80,31 +74,30 @@
 ### Buttons
 
 ```css
-/* Primary Button */
-.btn-primary {
-  background: #D97706;
-  color: white;
-  padding: 12px 24px;
-  border-radius: 8px;
+/* Primary Button (.evo-btn-primary) */
+.evo-btn-primary {
+  background: #0369A1;
+  color: #FFFFFF;
+  padding: 8px 16px;
+  border-radius: 12px;
   font-weight: 600;
-  transition: all 200ms ease;
+  transition: background-color 150ms ease;
   cursor: pointer;
 }
 
-.btn-primary:hover {
-  opacity: 0.9;
-  transform: translateY(-1px);
+.evo-btn-primary:hover {
+  background: #075985;
 }
 
-/* Secondary Button */
-.btn-secondary {
-  background: transparent;
-  color: #1E40AF;
-  border: 2px solid #1E40AF;
-  padding: 12px 24px;
-  border-radius: 8px;
+/* Secondary Button (.evo-btn-secondary) */
+.evo-btn-secondary {
+  background: #FFFFFF;
+  color: #334155;
+  border: 1px solid #D8E4F0;
+  padding: 8px 14px;
+  border-radius: 12px;
   font-weight: 600;
-  transition: all 200ms ease;
+  transition: background-color 150ms ease, color 150ms ease;
   cursor: pointer;
 }
 ```
@@ -112,36 +105,31 @@
 ### Cards
 
 ```css
-.card {
-  background: #F8FAFC;
-  border-radius: 12px;
-  padding: 24px;
-  box-shadow: var(--shadow-md);
-  transition: all 200ms ease;
-  cursor: pointer;
-}
-
-.card:hover {
-  box-shadow: var(--shadow-lg);
-  transform: translateY(-2px);
+.evo-card {
+  background: #FFFFFF;
+  border: 1px solid #D8E4F0;
+  border-radius: 16px;
+  box-shadow: 0 1px 2px rgba(12, 74, 110, 0.05);
 }
 ```
 
 ### Inputs
 
 ```css
-.input {
-  padding: 12px 16px;
-  border: 1px solid #E2E8F0;
-  border-radius: 8px;
-  font-size: 16px;
-  transition: border-color 200ms ease;
+.evo-input {
+  padding: 8px 12px;
+  border: 1px solid #CBD5E1;
+  background: #F5F9FD;
+  border-radius: 12px;
+  font-size: 16px; /* >=16px on mobile to prevent iOS auto-zoom, 14px on sm+ */
+  color: #0F172A;
 }
 
-.input:focus {
-  border-color: #1E40AF;
+.evo-input:focus {
+  border-color: #0369A1;
+  background: #FFFFFF;
   outline: none;
-  box-shadow: 0 0 0 3px #1E40AF20;
+  box-shadow: 0 0 0 2px rgba(3, 105, 161, 0.3);
 }
 ```
 

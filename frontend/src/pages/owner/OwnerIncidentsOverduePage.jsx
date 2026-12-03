@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { api } from '../../api/client';
 import ConfirmDialog from '../../components/ConfirmDialog';
+import MoneyInput from '../../components/MoneyInput';
 import {
   formatCurrency,
   formatDateTime,
@@ -158,7 +159,7 @@ export default function OwnerIncidentsOverduePage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">
+          <h1 className="text-2xl font-extrabold tracking-tight text-[#0F172A]">
             Xét duyệt Bồi thường & Cảnh báo Đồ quá hạn
           </h1>
           <p className="text-sm text-slate-600">
@@ -197,6 +198,7 @@ export default function OwnerIncidentsOverduePage() {
       <div className="flex flex-wrap gap-2 border-b border-[#D8E4F0] pb-3">
         <button
           type="button"
+          aria-pressed={activeTab === 'incidents'}
           onClick={() => switchTab('incidents')}
           className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1] ${
             activeTab === 'incidents'
@@ -215,6 +217,7 @@ export default function OwnerIncidentsOverduePage() {
 
         <button
           type="button"
+          aria-pressed={activeTab === 'overdue'}
           onClick={() => switchTab('overdue')}
           className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1] ${
             activeTab === 'overdue'
@@ -322,21 +325,18 @@ export default function OwnerIncidentsOverduePage() {
                             >
                               Mức tiền bồi thường duyệt (đ)
                             </label>
-                            <input
+                            <MoneyInput
                               id={`comp-${sc.MaSuCo}`}
                               name={`comp-${sc.MaSuCo}`}
-                              type="number"
-                              min="0"
-                              step="1000"
-                              autoComplete="off"
                               value={compensationInputs[sc.MaSuCo] ?? ''}
-                              onChange={(e) =>
+                              onChange={(val) =>
                                 setCompensationInputs((prev) => ({
                                   ...prev,
-                                  [sc.MaSuCo]: e.target.value,
+                                  [sc.MaSuCo]: val,
                                 }))
                               }
-                              className={`w-48 rounded-xl border px-3 py-2 text-sm font-bold tabular-nums focus-visible:outline-none focus-visible:ring-2 ${
+                              aria-invalid={overLimit}
+                              className={`w-48 rounded-xl border px-3 py-2 text-base sm:text-sm font-bold font-data tabular-nums focus-visible:outline-none focus-visible:ring-2 ${
                                 overLimit
                                   ? 'border-[#BE123C] bg-rose-50 text-[#BE123C] focus-visible:ring-[#BE123C]'
                                   : 'border-slate-300 bg-white text-slate-900 focus-visible:ring-[#0369A1]'
@@ -400,6 +400,7 @@ export default function OwnerIncidentsOverduePage() {
               <button
                 key={m.key}
                 type="button"
+                aria-pressed={milestoneFilter === m.key}
                 onClick={() => setMilestoneFilter(m.key)}
                 className={`rounded-xl px-3.5 py-2 text-xs sm:text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1] ${
                   milestoneFilter === m.key
@@ -413,18 +414,23 @@ export default function OwnerIncidentsOverduePage() {
           </div>
 
           <div className="evo-card overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
+            <div
+              tabIndex={0}
+              role="region"
+              aria-label="Bảng cảnh báo đồ tồn quá hạn"
+              className="overflow-x-auto"
+            >
+              <table className="w-full min-w-[900px] text-left text-sm">
                 <thead className="bg-[#F7FAFE] text-xs uppercase text-slate-600 border-b border-[#D8E4F0]">
                   <tr>
-                    <th scope="col" className="px-4 py-3 font-semibold">Mã đơn</th>
+                    <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Mã đơn</th>
                     <th scope="col" className="px-4 py-3 font-semibold">Khách hàng</th>
-                    <th scope="col" className="px-4 py-3 font-semibold">Ngày gửi đồ</th>
-                    <th scope="col" className="px-4 py-3 font-semibold">Trạng thái đơn</th>
-                    <th scope="col" className="px-4 py-3 font-semibold text-right">Tổng tiền</th>
-                    <th scope="col" className="px-4 py-3 font-semibold text-right">Lưu tiệm</th>
-                    <th scope="col" className="px-4 py-3 font-semibold">Mốc cảnh báo</th>
-                    <th scope="col" className="px-4 py-3 font-semibold text-right">Nhắc khách</th>
+                    <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Ngày gửi đồ</th>
+                    <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Trạng thái đơn</th>
+                    <th scope="col" className="px-4 py-3 font-semibold text-right whitespace-nowrap">Tổng tiền</th>
+                    <th scope="col" className="px-4 py-3 font-semibold text-right whitespace-nowrap">Lưu tiệm</th>
+                    <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Mốc cảnh báo</th>
+                    <th scope="col" className="px-4 py-3 font-semibold text-right whitespace-nowrap">Nhắc khách</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E6EFF8]">
@@ -450,7 +456,7 @@ export default function OwnerIncidentsOverduePage() {
                               : 'hover:bg-[#F7FAFE]'
                           }
                         >
-                          <td className="px-4 py-3 font-mono text-xs font-bold text-[#0369A1]">
+                          <td className="px-4 py-3 font-mono text-xs font-bold text-[#0369A1] whitespace-nowrap">
                             {o.MaDonGiat}
                           </td>
                           <td className="px-4 py-3">
@@ -461,10 +467,10 @@ export default function OwnerIncidentsOverduePage() {
                               {o.SoDienThoai || 'Khách vãng lai (chưa có SĐT)'}
                             </p>
                           </td>
-                          <td className="px-4 py-3 text-xs text-slate-600 tabular-nums">
+                          <td className="px-4 py-3 text-xs text-slate-600 tabular-nums whitespace-nowrap">
                             {formatDateTime(o.ThoiDiemTao)}
                           </td>
-                          <td className="px-4 py-3">
+                          <td className="px-4 py-3 whitespace-nowrap">
                             <span
                               className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold ${getOrderStatusBadge(
                                 o.TrangThaiDon
@@ -473,13 +479,13 @@ export default function OwnerIncidentsOverduePage() {
                               {o.TrangThaiDon}
                             </span>
                           </td>
-                          <td className="px-4 py-3 text-right font-bold text-slate-900 tabular-nums">
+                          <td className="px-4 py-3 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">
                             {formatCurrency(o.TongTienDon)}
                           </td>
-                          <td className="px-4 py-3 text-right font-extrabold text-[#BE123C] tabular-nums">
+                          <td className="px-4 py-3 text-right font-extrabold text-[#BE123C] tabular-nums whitespace-nowrap">
                             {days} ngày
                           </td>
-                          <td className="px-4 py-3">
+                          <td className="px-4 py-3 whitespace-nowrap">
                             <span
                               className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-bold ${
                                 isCharity
@@ -492,7 +498,7 @@ export default function OwnerIncidentsOverduePage() {
                               {o.MocCanhBao}
                             </span>
                           </td>
-                          <td className="px-4 py-3 text-right">
+                          <td className="px-4 py-3 text-right whitespace-nowrap">
                             {o.SoDienThoai ? (
                               <a
                                 href={`tel:${o.SoDienThoai}`}
@@ -502,7 +508,7 @@ export default function OwnerIncidentsOverduePage() {
                                 Gọi nhắc
                               </a>
                             ) : (
-                              <span className="text-xs text-slate-500">
+                              <span className="text-xs text-slate-600">
                                 Không có SĐT
                               </span>
                             )}

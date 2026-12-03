@@ -14,6 +14,7 @@ let poolPromise = null;
 function buildConfig() {
   const server = process.env.DB_SERVER || '.\\SQLEXPRESS';
   const database = process.env.DB_NAME || 'EVO_Laundry';
+  const requestTimeout = Number(process.env.DB_REQUEST_TIMEOUT || 30000);
 
   if (useSqlAuth) {
     return {
@@ -21,6 +22,7 @@ function buildConfig() {
       password: process.env.DB_PASSWORD,
       server,
       database,
+      requestTimeout,
       options: {
         encrypt: process.env.DB_ENCRYPT === 'true',
         trustServerCertificate: process.env.DB_TRUST_SERVER_CERTIFICATE !== 'false',
@@ -41,6 +43,7 @@ function buildConfig() {
   return {
     connectionString,
     driver: 'msnodesqlv8',
+    requestTimeout,
     pool: {
       max: 10,
       min: 0,

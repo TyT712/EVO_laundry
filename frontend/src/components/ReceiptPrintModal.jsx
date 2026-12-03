@@ -1,51 +1,41 @@
-import { useEffect } from 'react';
-import { Printer, X } from 'lucide-react';
+import { Printer } from 'lucide-react';
+import Modal from './Modal';
 import { formatCurrency, formatDateTime } from '../utils/format';
 
 export default function ReceiptPrintModal({ open, onClose, order, items = [], deliveries = [] }) {
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
-
-  if (!open || !order) return null;
-
   const handlePrint = () => {
     window.print();
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="k80-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs overscroll-contain"
-    >
-      <div className="flex max-h-[92vh] w-full max-w-md flex-col rounded-2xl bg-white shadow-2xl border border-[#D8E4F0] overflow-hidden">
-        <div className="flex items-center justify-between border-b border-[#D8E4F0] px-5 py-3.5 bg-[#F5F9FD]">
-          <div>
-            <h3 id="k80-modal-title" className="text-base font-bold text-[#0F172A]">
-              Phiếu Biên Nhận &amp; Dán Giỏ (K80)
-            </h3>
-            <p className="text-xs text-slate-600">
-              Khổ giấy nhiệt 80mm — dán trực tiếp lên giỏ nhựa của khách
-            </p>
-          </div>
+    <Modal
+      open={Boolean(open && order)}
+      onClose={onClose}
+      title="Phiếu Biên Nhận & Dán Giỏ (K80)"
+      subtitle="Khổ giấy nhiệt 80mm — dán trực tiếp lên giỏ nhựa của khách"
+      maxWidth="max-w-md"
+      footer={
+        <div className="flex items-center justify-end gap-2.5">
           <button
             type="button"
             onClick={onClose}
-            aria-label="Đóng"
-            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1] cursor-pointer"
+            className="evo-btn-secondary"
           >
-            <X aria-hidden="true" className="h-5 w-5" />
+            Đóng
+          </button>
+          <button
+            type="button"
+            onClick={handlePrint}
+            className="evo-btn-primary"
+          >
+            <Printer aria-hidden="true" className="h-4 w-4" />
+            In phiếu K80
           </button>
         </div>
-
-        <div className="overflow-y-auto overscroll-contain bg-slate-100 p-4 flex justify-center">
+      }
+    >
+      {order && (
+        <div className="bg-slate-100 p-4 flex justify-center">
           <div
             id="k80-receipt-print"
             className="w-[80mm] bg-white p-4 text-slate-900 shadow-sm border border-slate-200 font-mono text-[12px] leading-snug"
@@ -173,25 +163,7 @@ export default function ReceiptPrintModal({ open, onClose, order, items = [], de
             </div>
           </div>
         </div>
-
-        <div className="flex items-center justify-end gap-2.5 border-t border-[#D8E4F0] px-5 py-3.5 bg-white">
-          <button
-            type="button"
-            onClick={onClose}
-            className="evo-btn-secondary"
-          >
-            Đóng
-          </button>
-          <button
-            type="button"
-            onClick={handlePrint}
-            className="evo-btn-primary"
-          >
-            <Printer aria-hidden="true" className="h-4 w-4" />
-            In phiếu K80
-          </button>
-        </div>
-      </div>
-    </div>
+      )}
+    </Modal>
   );
 }

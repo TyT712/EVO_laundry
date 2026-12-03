@@ -1,5 +1,22 @@
 @import "tailwindcss";
 
+@theme {
+  --color-primary: #0369A1;
+  --color-primary-hover: #075985;
+  --color-primary-soft: #E0F2FE;
+  --color-cyan-accent: #06B6D4;
+  --color-cyan-ink: #0E7490;
+  --color-emerald-ink: #047857;
+  --color-amber-ink: #B45309;
+  --color-danger-ink: #BE123C;
+  --color-canvas: #EEF4FA;
+  --color-surface: #FFFFFF;
+  --color-surface-subtle: #F5F9FD;
+  --color-border-subtle: #D8E4F0;
+  --color-border-soft: #E6EFF8;
+  --color-ink: #0F172A;
+}
+
 :root {
   --color-primary: #0369A1;
   --color-primary-hover: #075985;
@@ -53,7 +70,7 @@
   }
 
   .evo-input {
-    @apply w-full rounded-xl border border-slate-300 bg-[#F5F9FD] px-3 py-2 text-sm text-[#0F172A] placeholder:text-slate-500 focus:border-[#0369A1] focus:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1]/30;
+    @apply w-full rounded-xl border border-slate-300 bg-[#F5F9FD] px-3 py-2 text-base sm:text-sm text-[#0F172A] placeholder:text-slate-500 focus:border-[#0369A1] focus:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1]/30;
   }
 
   .evo-btn-primary {
@@ -86,10 +103,82 @@
   }
 }
 
+/* Native top-layer modal dialogs & mobile drawer (Modern Web Guidance) */
+dialog.evo-dialog {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+dialog.evo-dialog[open] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.75rem;
+}
+
+@media (min-width: 640px) {
+  dialog.evo-dialog[open] {
+    padding: 1.25rem;
+  }
+}
+
+dialog.evo-dialog:modal,
+dialog.evo-drawer:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.evo-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgba(15, 23, 42, 0.5);
+  backdrop-filter: blur(4px);
+}
+
+dialog.evo-drawer {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+dialog.evo-drawer[open] {
+  display: flex;
+}
+
+dialog.evo-drawer::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgba(15, 23, 42, 0.4);
+  backdrop-filter: blur(4px);
+}
+
 /* Quy tắc in phiếu biên nhận / dán giỏ khổ K80 (80mm) */
 @media print {
   body * {
     visibility: hidden !important;
+  }
+
+  dialog.evo-dialog::backdrop {
+    display: none !important;
+  }
+
+  dialog.evo-dialog {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
   }
 
   #k80-receipt-print,

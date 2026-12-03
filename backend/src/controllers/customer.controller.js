@@ -6,19 +6,58 @@ export async function listCustomers(req, res, next) {
   try {
     const pool = await getPool();
     const result = await pool.request().query(
-      `SELECT
+      `WITH DonKhach AS (
+          SELECT
+              dg.MaKhachHang,
+              COUNT(*) AS SoDonDaGui,
+              MAX(dg.ThoiDiemTao) AS LanGuiGanNhat
+          FROM dbo.DONGIATSAY dg
+          GROUP BY dg.MaKhachHang
+       ),
+       ChiTieuKhach AS (
+          SELECT
+              t.MaKhachHang,
+              SUM(t.SoTien) AS TongChiTieu
+          FROM (
+              SELECT
+                  dg.MaKhachHang,
+                  CAST(
+                      CASE
+                          WHEN ct.SoLuong IS NULL OR ct.SoLuong <= 0 THEN 0
+                          WHEN dv.DonViTinh = N'Kg' AND ROUND(ct.SoLuong * ct.DonGiaApDung, 0) < dv.MucGiaToiThieu
+                              THEN dv.MucGiaToiThieu
+                          ELSE ROUND(ct.SoLuong * ct.DonGiaApDung, 0)
+                      END AS DECIMAL(14, 0)
+                  ) AS SoTien
+              FROM dbo.DONGIATSAY dg
+              INNER JOIN dbo.CHITIETDONGIAT ct ON dg.MaDonGiat = ct.MaDonGiat
+              INNER JOIN dbo.DICHVU dv ON ct.MaDichVu = dv.MaDichVu
+              WHERE dg.TrangThaiThanhToan = N'Đã thanh toán'
+
+              UNION ALL
+
+              SELECT
+                  dg.MaKhachHang,
+                  CAST(ISNULL(yc.PhiGiaoNhan, 0) AS DECIMAL(14, 0)) AS SoTien
+              FROM dbo.DONGIATSAY dg
+              INNER JOIN dbo.YEUCAUGIAONHAN yc ON dg.MaDonGiat = yc.MaDonGiat
+              WHERE dg.TrangThaiThanhToan = N'Đã thanh toán'
+          ) t
+          GROUP BY t.MaKhachHang
+       )
+       SELECT
           kh.MaKhachHang,
           kh.HoTen,
           kh.SoDienThoai,
           kh.DiaChi,
           kh.GhiChu,
-          COUNT(dg.MaDonGiat) AS SoDonDaGui,
-          ISNULL(SUM(CASE WHEN dg.TrangThaiThanhToan = N'Đã thanh toán' THEN dg.TongTienThanhToan ELSE 0 END), 0) AS TongChiTieu,
-          MAX(dg.ThoiDiemTao) AS LanGuiGanNhat
+          ISNULL(dk.SoDonDaGui, 0) AS SoDonDaGui,
+          ISNULL(ctk.TongChiTieu, CAST(0 AS DECIMAL(14, 0))) AS TongChiTieu,
+          dk.LanGuiGanNhat
        FROM dbo.KHACHHANG kh
-       LEFT JOIN dbo.vw_DonGiatSay_TongHop dg ON kh.MaKhachHang = dg.MaKhachHang
-       GROUP BY kh.MaKhachHang, kh.HoTen, kh.SoDienThoai, kh.DiaChi, kh.GhiChu
-       ORDER BY COUNT(dg.MaDonGiat) DESC, kh.MaKhachHang DESC`
+       LEFT JOIN DonKhach dk ON kh.MaKhachHang = dk.MaKhachHang
+       LEFT JOIN ChiTieuKhach ctk ON kh.MaKhachHang = ctk.MaKhachHang
+       ORDER BY ISNULL(dk.SoDonDaGui, 0) DESC, kh.MaKhachHang DESC`
     );
 
     return res.json({

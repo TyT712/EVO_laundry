@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   CheckCircle2,
   Minus,
@@ -23,14 +23,21 @@ import {
 const SERVICE_TABS = ['Áo quần', 'Chăn ga', 'Là hơi'];
 
 export default function PosCreateOrderPage() {
-  const navigate = useNavigate();
+  const formRef = useRef(null);
+  const submitSummaryRef = useRef(null);
+  const phoneRef = useRef(null);
+  const nameRef = useRef(null);
+  const dueRef = useRef(null);
+  const delivAddrRef = useRef(null);
 
   const [services, setServices] = useState([]);
   const [shippers, setShippers] = useState([]);
   const [activeTab, setActiveTab] = useState('Áo quần');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
+  const [isSubmitVisible, setIsSubmitVisible] = useState(true);
 
   // Giỏ dịch vụ: [{ MaDichVu, TenDichVu, NhomDichVu, DonViTinh, DonGiaNiemYet, MucGiaToiThieu, soLuong, weighLater }]
   const [cart, setCart] = useState([]);
@@ -180,25 +187,57 @@ export default function PosCreateOrderPage() {
     );
   };
 
+  useEffect(() => {
+    const el = submitSummaryRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return undefined;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        setIsSubmitVisible(Boolean(entries[0]?.isIntersecting));
+      },
+      { threshold: 0.1 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   const handleSubmitOrder = async (e) => {
     e.preventDefault();
     setError('');
+    setFieldErrors({});
 
     if (cart.length === 0) {
       setError('Vui lòng chọn ít nhất 1 dịch vụ giặt sấy hoặc là hơi.');
       return;
     }
 
+    const nextFieldErrors = {};
     if (!isWalkIn && !soDienThoaiKhach.trim()) {
-      setError(
-        'Vui lòng nhập Số điện thoại khách hàng (hoặc tích chọn "Khách vãng lai không cung cấp SĐT").'
-      );
-      return;
+      nextFieldErrors.phone =
+        'Vui lòng nhập số điện thoại khách hàng hoặc chọn Khách vãng lai.';
     }
 
     const finalName = hoTenKhach.trim() || (isWalkIn ? 'Khách vãng lai' : '');
     if (!finalName) {
-      setError('Vui lòng nhập Họ tên khách hàng.');
+      nextFieldErrors.name = 'Vui lòng nhập họ tên khách hàng.';
+    }
+
+    if (!thoiGianHenTra) {
+      nextFieldErrors.due = 'Vui lòng chọn giờ hẹn trả đồ.';
+    }
+
+    const finalPhoneShip = (soDienThoaiNhan || soDienThoaiKhach).trim();
+    const finalAddrShip = (diaChiLayGiao || diaChiKhach).trim();
+    if (enableDelivery && !finalAddrShip) {
+      nextFieldErrors.delivAddr = 'Vui lòng nhập địa chỉ lấy/giao đồ tận nơi.';
+    }
+
+    if (Object.keys(nextFieldErrors).length > 0) {
+      setFieldErrors(nextFieldErrors);
+      setError('Vui lòng kiểm tra các trường bắt buộc được đánh dấu bên dưới.');
+      if (nextFieldErrors.phone) phoneRef.current?.focus();
+      else if (nextFieldErrors.name) nameRef.current?.focus();
+      else if (nextFieldErrors.due) dueRef.current?.focus();
+      else if (nextFieldErrors.delivAddr) delivAddrRef.current?.focus();
       return;
     }
 
@@ -215,13 +254,9 @@ export default function PosCreateOrderPage() {
       }
     }
 
-    const finalPhoneShip = (soDienThoaiNhan || soDienThoaiKhach).trim();
-    const finalAddrShip = (diaChiLayGiao || diaChiKhach).trim();
-    if (enableDelivery) {
-      if (!finalAddrShip || !finalPhoneShip) {
-        setError('Vui lòng nhập đầy đủ Địa chỉ và SĐT nhận/lấy đồ tận nơi.');
-        return;
-      }
+    if (enableDelivery && !finalPhoneShip) {
+      setError('Vui lòng nhập SĐT nhận/lấy đồ tận nơi.');
+      return;
     }
 
     setSubmitting(true);
@@ -286,13 +321,15 @@ export default function PosCreateOrderPage() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 pb-24 lg:pb-0">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-xs font-bold uppercase tracking-widest text-[#0369A1]">
             EVO Laundry • Tiếp nhận đơn
           </p>
-          <h1 className="text-2xl font-bold tracking-tight text-[#0F172A]">Tiếp nhận Đơn Giặt Sấy Mới</h1>
+          <h1 className="text-2xl font-extrabold tracking-tight text-[#0F172A]">
+            Tiếp nhận Đơn Giặt Sấy Mới
+          </h1>
           <p className="text-sm text-slate-600">
             Mỗi khách giặt riêng 1 giỏ. Dịch vụ tính theo Kg có thể để trống để cân sau khi giặt xong.
           </p>
@@ -342,7 +379,7 @@ export default function PosCreateOrderPage() {
       )}
 
       {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">
+        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-[#BE123C]">
           {error}
         </div>
       )}
@@ -360,6 +397,7 @@ export default function PosCreateOrderPage() {
                   <button
                     key={tab}
                     type="button"
+                    aria-pressed={activeTab === tab}
                     onClick={() => setActiveTab(tab)}
                     className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                       activeTab === tab
@@ -450,7 +488,7 @@ export default function PosCreateOrderPage() {
             </div>
 
             {cart.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 py-8 text-center text-sm text-slate-500">
+              <div className="rounded-xl border border-dashed border-[#D8E4F0] bg-surface-subtle py-8 text-center text-sm text-slate-600">
                 Chạm vào dịch vụ phía trên để thêm vào giỏ đồ của khách.
               </div>
             ) : (
@@ -479,7 +517,7 @@ export default function PosCreateOrderPage() {
                           <p className="font-semibold text-sm text-slate-900">
                             {item.TenDichVu}
                           </p>
-                          <p className="text-xs text-slate-500">
+                          <p className="text-xs text-slate-600">
                             {formatCurrency(item.DonGiaNiemYet)}/{item.DonViTinh}
                             {item.MucGiaToiThieu > 0 &&
                               ` • Giá sàn tối thiểu ${formatCurrency(item.MucGiaToiThieu)}`}
@@ -490,16 +528,16 @@ export default function PosCreateOrderPage() {
                           <div className="text-right">
                             {isKg && item.weighLater ? (
                               <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 border border-rose-200 px-2.5 py-0.5 text-xs font-semibold text-rose-700">
-                                <Scale className="h-3 w-3" />
+                                <Scale aria-hidden="true" className="h-3 w-3" />
                                 Cân sau khi giặt
                               </span>
                             ) : (
                               <>
-                                <p className="text-sm font-bold text-[#0284C7] font-data">
+                                <p className="text-sm font-bold text-[#0369A1] font-data">
                                   {formatCurrency(lineTotal)}
                                 </p>
                                 {minApplied && (
-                                  <p className="text-[11px] font-medium text-amber-700">
+                                  <p className="text-xs font-medium text-[#B45309]">
                                     Áp mức giá tối thiểu
                                   </p>
                                 )}
@@ -508,10 +546,11 @@ export default function PosCreateOrderPage() {
                           </div>
                           <button
                             type="button"
+                            aria-label={`Xóa dịch vụ ${item.TenDichVu} khỏi giỏ`}
                             onClick={() => removeCartItem(item.MaDichVu)}
-                            className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-100 hover:text-rose-600 cursor-pointer"
+                            className="rounded-lg p-2.5 text-slate-500 hover:bg-rose-100 hover:text-[#BE123C] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BE123C]/40 cursor-pointer"
                           >
-                            <Trash2 className="h-4 w-4" />
+                            <Trash2 aria-hidden="true" className="h-4 w-4" />
                           </button>
                         </div>
                       </div>
@@ -620,6 +659,8 @@ export default function PosCreateOrderPage() {
 
         {/* CỘT PHẢI: Thông Tin Khách Hàng, Giờ Hẹn Trả & Giao Nhận */}
         <form
+          ref={formRef}
+          noValidate
           onSubmit={handleSubmitOrder}
           className="lg:col-span-5 rounded-2xl border border-[#D8E4F0] bg-white p-5 shadow-sm shadow-sky-900/5 space-y-4"
         >
@@ -644,7 +685,11 @@ export default function PosCreateOrderPage() {
                 setIsWalkIn(checked);
                 if (checked) {
                   setSoDienThoaiKhach('');
-                  if (!hoTenKhach.trim()) setHoTenKhach('Khách vãng lai');
+                  setFieldErrors((p) => ({ ...p, phone: undefined }));
+                  if (!hoTenKhach.trim()) {
+                    setHoTenKhach('Khách vãng lai');
+                    setFieldErrors((p) => ({ ...p, name: undefined }));
+                  }
                 } else if (hoTenKhach === 'Khách vãng lai') {
                   setHoTenKhach('');
                 }
@@ -660,31 +705,57 @@ export default function PosCreateOrderPage() {
                 Số điện thoại {!isWalkIn && <span className="text-[#BE123C]">*</span>}
               </label>
               <input
+                ref={phoneRef}
                 id="pos-new-phone"
                 name="soDienThoaiKhach"
                 type="tel"
                 autoComplete="off"
                 disabled={isWalkIn}
+                required={!isWalkIn}
+                aria-required={!isWalkIn ? 'true' : undefined}
+                aria-invalid={Boolean(fieldErrors.phone)}
+                aria-describedby={fieldErrors.phone ? 'err-pos-phone' : undefined}
                 value={soDienThoaiKhach}
-                onChange={(e) => setSoDienThoaiKhach(e.target.value)}
+                onChange={(e) => {
+                  setSoDienThoaiKhach(e.target.value);
+                  if (fieldErrors.phone) setFieldErrors((p) => ({ ...p, phone: undefined }));
+                }}
                 placeholder={isWalkIn ? 'Không cung cấp SĐT' : '0905 xxx xxx…'}
-                className="evo-input disabled:bg-slate-100 disabled:text-slate-500"
+                className="evo-input disabled:bg-slate-100 disabled:text-slate-500 aria-[invalid=true]:border-[#BE123C]"
               />
+              {fieldErrors.phone && (
+                <p id="err-pos-phone" className="mt-1 text-xs font-medium text-[#BE123C]">
+                  {fieldErrors.phone}
+                </p>
+              )}
             </div>
             <div>
               <label htmlFor="pos-new-name" className="block text-xs font-semibold text-slate-700 mb-1">
                 Họ tên khách <span className="text-[#BE123C]">*</span>
               </label>
               <input
+                ref={nameRef}
                 id="pos-new-name"
                 name="hoTenKhach"
                 type="text"
                 autoComplete="off"
+                required
+                aria-required="true"
+                aria-invalid={Boolean(fieldErrors.name)}
+                aria-describedby={fieldErrors.name ? 'err-pos-name' : undefined}
                 value={hoTenKhach}
-                onChange={(e) => setHoTenKhach(e.target.value)}
+                onChange={(e) => {
+                  setHoTenKhach(e.target.value);
+                  if (fieldErrors.name) setFieldErrors((p) => ({ ...p, name: undefined }));
+                }}
                 placeholder="VD: Phạm Minh Tuấn…"
-                className="evo-input"
+                className="evo-input aria-[invalid=true]:border-[#BE123C]"
               />
+              {fieldErrors.name && (
+                <p id="err-pos-name" className="mt-1 text-xs font-medium text-[#BE123C]">
+                  {fieldErrors.name}
+                </p>
+              )}
             </div>
           </div>
 
@@ -715,7 +786,7 @@ export default function PosCreateOrderPage() {
                     key={h}
                     type="button"
                     onClick={() => setPresetHours(h)}
-                    className="rounded-md bg-[#EEF4FA] px-2 py-0.5 text-xs font-semibold text-slate-700 hover:bg-sky-100 hover:text-[#0369A1] cursor-pointer"
+                    className="min-h-[28px] rounded-md bg-[#EEF4FA] px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-sky-100 hover:text-[#0369A1] cursor-pointer"
                   >
                     +{h}h
                   </button>
@@ -723,16 +794,27 @@ export default function PosCreateOrderPage() {
               </div>
             </div>
             <input
+              ref={dueRef}
               id="pos-new-due"
               name="thoiGianHenTra"
               type="datetime-local"
+              required
+              aria-required="true"
+              aria-invalid={Boolean(fieldErrors.due)}
+              aria-describedby={fieldErrors.due ? 'err-pos-due' : undefined}
               value={thoiGianHenTra}
               onChange={(e) => {
                 setManualTimeEdited(true);
                 setThoiGianHenTra(e.target.value);
+                if (fieldErrors.due) setFieldErrors((p) => ({ ...p, due: undefined }));
               }}
-              className="evo-input"
+              className="evo-input aria-[invalid=true]:border-[#BE123C]"
             />
+            {fieldErrors.due && (
+              <p id="err-pos-due" className="mt-1 text-xs font-medium text-[#BE123C]">
+                {fieldErrors.due}
+              </p>
+            )}
             {hasFastService && (
               <p className="mt-1 text-xs font-medium text-[#B45309]">
                 Đã phát hiện gói NHANH &lt; 4H — tự động gợi ý hẹn trả sau 4 tiếng.
@@ -779,6 +861,7 @@ export default function PosCreateOrderPage() {
                     <button
                       key={mode}
                       type="button"
+                      aria-pressed={deliveryMode === mode}
                       onClick={() => setDeliveryMode(mode)}
                       className={`rounded-lg px-2 py-1.5 text-xs font-semibold border cursor-pointer ${
                         deliveryMode === mode
@@ -796,15 +879,30 @@ export default function PosCreateOrderPage() {
                     Địa chỉ lấy / giao <span className="text-[#BE123C]">*</span>
                   </label>
                   <input
+                    ref={delivAddrRef}
                     id="pos-new-deliv-addr"
                     name="diaChiLayGiao"
                     type="text"
                     autoComplete="off"
+                    required={enableDelivery}
+                    aria-required={enableDelivery ? 'true' : undefined}
+                    aria-invalid={Boolean(fieldErrors.delivAddr)}
+                    aria-describedby={fieldErrors.delivAddr ? 'err-pos-deliv-addr' : undefined}
                     value={diaChiLayGiao}
-                    onChange={(e) => setDiaChiLayGiao(e.target.value)}
+                    onChange={(e) => {
+                      setDiaChiLayGiao(e.target.value);
+                      if (fieldErrors.delivAddr) {
+                        setFieldErrors((p) => ({ ...p, delivAddr: undefined }));
+                      }
+                    }}
                     placeholder={diaChiKhach || 'Nhập địa chỉ nhận/giao đồ tại TP. Huế…'}
-                    className="evo-input bg-white py-1.5"
+                    className="evo-input bg-white py-1.5 aria-[invalid=true]:border-[#BE123C]"
                   />
+                  {fieldErrors.delivAddr && (
+                    <p id="err-pos-deliv-addr" className="mt-1 text-xs font-medium text-[#BE123C]">
+                      {fieldErrors.delivAddr}
+                    </p>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-2 gap-2.5">
@@ -880,35 +978,61 @@ export default function PosCreateOrderPage() {
           </div>
 
           {/* Tổng kết tạm tính */}
-          <div className="rounded-xl bg-[#0F172A] p-4 text-white space-y-1.5">
-            <div className="flex justify-between text-xs text-slate-300">
-              <span>Tiền dịch vụ tạm tính</span>
-              <span className="font-data">{formatCurrency(serviceTotal)}</span>
+          <div ref={submitSummaryRef} className="space-y-4">
+            <div className="rounded-xl bg-[#0F172A] p-4 text-white space-y-1.5">
+              <div className="flex justify-between text-xs text-slate-300">
+                <span>Tiền dịch vụ tạm tính</span>
+                <span className="font-data">{formatCurrency(serviceTotal)}</span>
+              </div>
+              <div className="flex justify-between text-xs text-slate-300">
+                <span>Phí giao nhận tận nơi</span>
+                <span className="font-data">{formatCurrency(deliveryFee)}</span>
+              </div>
+              <div className="flex justify-between border-t border-slate-700 pt-2 text-base font-bold">
+                <span>Tổng tạm tính</span>
+                <span className="text-[#22D3EE] font-data">{formatCurrency(estimatedTotal)}</span>
+              </div>
+              {cart.some((i) => i.DonViTinh === 'Kg' && i.weighLater) && (
+                <p className="text-xs text-amber-300">
+                  * Có dịch vụ chờ cân sau giặt — tổng tiền chính thức sẽ tính sau khi nhập số Kg.
+                </p>
+              )}
             </div>
-            <div className="flex justify-between text-xs text-slate-300">
-              <span>Phí giao nhận tận nơi</span>
-              <span className="font-data">{formatCurrency(deliveryFee)}</span>
-            </div>
-            <div className="flex justify-between border-t border-slate-700 pt-2 text-base font-bold">
-              <span>Tổng tạm tính</span>
-              <span className="text-[#22D3EE] font-data">{formatCurrency(estimatedTotal)}</span>
-            </div>
-            {cart.some((i) => i.DonViTinh === 'Kg' && i.weighLater) && (
-              <p className="text-xs text-amber-300">
-                * Có dịch vụ chờ cân sau giặt — tổng tiền chính thức sẽ tính sau khi nhập số Kg.
-              </p>
-            )}
-          </div>
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full rounded-xl bg-gradient-to-r from-[#0369A1] to-[#0E7490] py-3 text-sm font-bold text-white shadow-sm shadow-sky-900/20 hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1]/50 disabled:opacity-60 transition-[filter] cursor-pointer"
-          >
-            {submitting ? 'Đang tạo đơn…' : 'Xác nhận Lập Đơn Giặt'}
-          </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="w-full rounded-xl bg-gradient-to-r from-[#0369A1] to-[#0E7490] py-3 text-sm font-bold text-white shadow-sm shadow-sky-900/20 hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1]/50 disabled:opacity-60 transition-[filter] cursor-pointer"
+            >
+              {submitting ? 'Đang tạo đơn…' : 'Xác nhận Lập Đơn Giặt'}
+            </button>
+          </div>
         </form>
       </div>
+
+      {/* Thanh dính đáy trên mobile/tablet khi tổng tiền bị cuộn khuất */}
+      {cart.length > 0 && !isSubmitVisible && (
+        <div className="lg:hidden fixed bottom-0 inset-x-0 z-20 border-t border-[#D8E4F0] bg-white/95 backdrop-blur-md px-4 py-3 shadow-lg">
+          <div className="mx-auto max-w-xl flex items-center justify-between gap-3">
+            <div>
+              <p className="text-xs text-slate-600">
+                Tổng tạm tính ({cart.length} dịch vụ)
+              </p>
+              <p className="text-base font-extrabold text-[#0369A1] font-data">
+                {formatCurrency(estimatedTotal)}
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => formRef.current?.requestSubmit()}
+              className="evo-btn-primary px-4 py-2.5 text-sm shrink-0"
+            >
+              {submitting ? 'Đang tạo…' : 'Xác nhận Lập Đơn'}
+            </button>
+          </div>
+        </div>
+      )}
 
       <ConfirmDialog
         open={clearCartConfirmOpen}

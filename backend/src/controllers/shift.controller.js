@@ -24,39 +24,50 @@ export async function listShifts(req, res, next) {
       const limit = Math.min(100, Math.max(1, parseInt(rawLimit, 10) || 30));
       const offset = (page - 1) * limit;
 
-      const listReq = pool
-        .request()
-        .input('Offset', sql.Int, offset)
-        .input('Limit', sql.Int, limit);
+      const trimmedStatus = status && status !== 'Tất cả' ? String(status).trim() : null;
+      const whereClause = trimmedStatus ? 'WHERE clv.TrangThaiChotCa = @Status' : '';
 
-      let whereClause = '';
-      if (status && status !== 'Tất cả') {
-        listReq.input('Status', sql.NVarChar(30), String(status).trim());
-        whereClause = 'WHERE TrangThaiChotCa = @Status';
+      const totalReq = pool.request();
+      if (trimmedStatus) totalReq.input('Status', sql.NVarChar(30), trimmedStatus);
+      const totalRes = await totalReq.query(
+        `SELECT COUNT(*) AS TotalCount FROM dbo.CALAMVIEC clv ${whereClause}`
+      );
+      const total = Number(totalRes.recordset?.[0]?.TotalCount ?? 0);
+
+      let items = [];
+      if (total > 0 && offset < total) {
+        const listReq = pool
+          .request()
+          .input('Offset', sql.Int, offset)
+          .input('Limit', sql.Int, limit);
+        if (trimmedStatus) listReq.input('Status', sql.NVarChar(30), trimmedStatus);
+
+        const itemsRes = await listReq.query(
+          `WITH PagedShifts AS (
+              SELECT clv.MaCaLamViec
+              FROM dbo.CALAMVIEC clv
+              INNER JOIN dbo.CA c ON clv.MaCa = c.MaCa
+              ${whereClause}
+              ORDER BY clv.NgayLamViec DESC, c.GioBatDau DESC
+              OFFSET @Offset ROWS FETCH NEXT @Limit ROWS ONLY
+           )
+           SELECT v.*
+           FROM PagedShifts ps
+           INNER JOIN dbo.vw_DoiSoatCaLamViec v ON ps.MaCaLamViec = v.MaCaLamViec
+           ORDER BY v.NgayLamViec DESC, v.GioBatDau DESC`
+        );
+        items = itemsRes.recordset ?? [];
       }
 
-      const [itemsRes, statsRes] = await Promise.all([
-        listReq.query(
-          `SELECT *, COUNT(*) OVER() AS TotalCount
-           FROM dbo.vw_DoiSoatCaLamViec
-           ${whereClause}
-           ORDER BY NgayLamViec DESC, GioBatDau DESC
-           OFFSET @Offset ROWS FETCH NEXT @Limit ROWS ONLY`
-        ),
-        pool.request().query(
-          `SELECT
-              COUNT(*) AS totalAll,
-              SUM(CASE WHEN TrangThaiChotCa = N'Đang mở ca' THEN 1 ELSE 0 END) AS openCount,
-              SUM(CASE WHEN TrangThaiChotCa = N'Đã chốt ca' THEN 1 ELSE 0 END) AS waitingCount,
-              SUM(CASE WHEN TrangThaiChotCa = N'Đã đối soát' THEN 1 ELSE 0 END) AS reconciledCount,
-              ISNULL(SUM(CASE WHEN SoTienThucNhan IS NOT NULL THEN (SoTienThucNhan - SoTienTheoSo) ELSE 0 END), 0) AS totalDiff
-           FROM dbo.CALAMVIEC`
-        ),
-      ]);
-
-      const rows = itemsRes.recordset ?? [];
-      const total = rows.length > 0 ? Number(rows[0].TotalCount) : 0;
-      const items = rows.map(({ TotalCount, ...rest }) => rest);
+      const statsRes = await pool.request().query(
+        `SELECT
+            COUNT(*) AS totalAll,
+            SUM(CASE WHEN TrangThaiChotCa = N'Đang mở ca' THEN 1 ELSE 0 END) AS openCount,
+            SUM(CASE WHEN TrangThaiChotCa = N'Đã chốt ca' THEN 1 ELSE 0 END) AS waitingCount,
+            SUM(CASE WHEN TrangThaiChotCa = N'Đã đối soát' THEN 1 ELSE 0 END) AS reconciledCount,
+            ISNULL(SUM(CASE WHEN SoTienThucNhan IS NOT NULL THEN (SoTienThucNhan - SoTienTheoSo) ELSE 0 END), 0) AS totalDiff
+         FROM dbo.CALAMVIEC`
+      );
       const st = statsRes.recordset?.[0] ?? {};
 
       return res.json({

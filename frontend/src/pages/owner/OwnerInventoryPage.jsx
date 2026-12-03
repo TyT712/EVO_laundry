@@ -13,6 +13,7 @@ import {
 import { api } from '../../api/client';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import Modal from '../../components/Modal';
+import MoneyInput from '../../components/MoneyInput';
 import { formatCurrency, formatDateTime } from '../../utils/format';
 
 export default function OwnerInventoryPage() {
@@ -249,7 +250,7 @@ export default function OwnerInventoryPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">
+          <h1 className="text-2xl font-extrabold tracking-tight text-[#0F172A]">
             Duyệt Phiếu nhập Kho, Vật tư & Nhà cung cấp
           </h1>
           <p className="text-sm text-slate-600">
@@ -289,6 +290,7 @@ export default function OwnerInventoryPage() {
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
+            aria-pressed={activeTab === 'imports'}
             onClick={() => setActiveTab('imports')}
             className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1] ${
               activeTab === 'imports'
@@ -307,6 +309,7 @@ export default function OwnerInventoryPage() {
 
           <button
             type="button"
+            aria-pressed={activeTab === 'materials'}
             onClick={() => setActiveTab('materials')}
             className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1] ${
               activeTab === 'materials'
@@ -325,6 +328,7 @@ export default function OwnerInventoryPage() {
 
           <button
             type="button"
+            aria-pressed={activeTab === 'suppliers'}
             onClick={() => setActiveTab('suppliers')}
             className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1] ${
               activeTab === 'suppliers'
@@ -434,15 +438,20 @@ export default function OwnerInventoryPage() {
                   </div>
 
                   {/* Chi tiết mặt hàng nhập */}
-                  <div className="overflow-x-auto rounded-xl border border-[#D8E4F0]">
-                    <table className="w-full text-left text-xs sm:text-sm">
+                  <div
+                    tabIndex={0}
+                    role="region"
+                    aria-label={`Chi tiết mặt hàng phiếu ${imp.MaPhieuNhap}`}
+                    className="overflow-x-auto rounded-xl border border-[#D8E4F0]"
+                  >
+                    <table className="w-full min-w-[600px] text-left text-xs sm:text-sm">
                       <thead className="bg-[#F7FAFE] text-xs uppercase text-slate-600 border-b border-[#D8E4F0]">
                         <tr>
-                          <th scope="col" className="px-3 py-2 font-semibold">Mã VT</th>
+                          <th scope="col" className="px-3 py-2 font-semibold whitespace-nowrap">Mã VT</th>
                           <th scope="col" className="px-3 py-2 font-semibold">Tên vật tư</th>
-                          <th scope="col" className="px-3 py-2 font-semibold text-right">SL nhập</th>
-                          <th scope="col" className="px-3 py-2 font-semibold text-right">Đơn giá nhập</th>
-                          <th scope="col" className="px-3 py-2 font-semibold text-right">Thành tiền</th>
+                          <th scope="col" className="px-3 py-2 font-semibold text-right whitespace-nowrap">SL nhập</th>
+                          <th scope="col" className="px-3 py-2 font-semibold text-right whitespace-nowrap">Đơn giá nhập</th>
+                          <th scope="col" className="px-3 py-2 font-semibold text-right whitespace-nowrap">Thành tiền</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[#E6EFF8]">
@@ -517,17 +526,22 @@ export default function OwnerInventoryPage() {
             </div>
           )}
           <div className="evo-card overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
+            <div
+              tabIndex={0}
+              role="region"
+              aria-label="Bảng danh mục vật tư và cảnh báo tồn kho"
+              className="overflow-x-auto"
+            >
+              <table className="w-full min-w-[780px] text-left text-sm">
                 <thead className="bg-[#F7FAFE] text-xs uppercase text-slate-600 border-b border-[#D8E4F0]">
                   <tr>
-                    <th scope="col" className="px-4 py-3 font-semibold">Mã vật tư</th>
+                    <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Mã vật tư</th>
                     <th scope="col" className="px-4 py-3 font-semibold">Tên vật tư</th>
-                    <th scope="col" className="px-4 py-3 font-semibold">ĐVT</th>
-                    <th scope="col" className="px-4 py-3 font-semibold text-right">Số lượng tồn</th>
-                    <th scope="col" className="px-4 py-3 font-semibold text-right">Mức tồn tối thiểu</th>
-                    <th scope="col" className="px-4 py-3 font-semibold text-right">Lượng dư an toàn</th>
-                    <th scope="col" className="px-4 py-3 font-semibold">Trạng thái cảnh báo</th>
+                    <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">ĐVT</th>
+                    <th scope="col" className="px-4 py-3 font-semibold text-right whitespace-nowrap">Số lượng tồn</th>
+                    <th scope="col" className="px-4 py-3 font-semibold text-right whitespace-nowrap">Mức tồn tối thiểu</th>
+                    <th scope="col" className="px-4 py-3 font-semibold text-right whitespace-nowrap">Lượng dư an toàn</th>
+                    <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Trạng thái cảnh báo</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E6EFF8]">
@@ -600,13 +614,18 @@ export default function OwnerInventoryPage() {
       {/* TAB 3: NHÀ CUNG CẤP */}
       {activeTab === 'suppliers' && (
         <div className="evo-card overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+          <div
+            tabIndex={0}
+            role="region"
+            aria-label="Bảng danh sách nhà cung cấp"
+            className="overflow-x-auto"
+          >
+            <table className="w-full min-w-[720px] text-left text-sm">
               <thead className="bg-[#F7FAFE] text-xs uppercase text-slate-600 border-b border-[#D8E4F0]">
                 <tr>
-                  <th scope="col" className="px-4 py-3 font-semibold">Mã NCC</th>
+                  <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Mã NCC</th>
                   <th scope="col" className="px-4 py-3 font-semibold">Tên nhà cung cấp</th>
-                  <th scope="col" className="px-4 py-3 font-semibold">Số điện thoại</th>
+                  <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Số điện thoại</th>
                   <th scope="col" className="px-4 py-3 font-semibold">Địa chỉ</th>
                   <th scope="col" className="px-4 py-3 font-semibold">Ghi chú</th>
                 </tr>
@@ -648,7 +667,7 @@ export default function OwnerInventoryPage() {
         title="Tạo phiếu nhập vật tư mới"
         maxWidth="max-w-xl"
       >
-        <form onSubmit={handleCreateImport} className="space-y-4">
+        <form onSubmit={handleCreateImport} className="p-5 space-y-4">
           <div>
             <label
               htmlFor="inv-import-supplier"
@@ -773,24 +792,20 @@ export default function OwnerInventoryPage() {
                     >
                       Đơn giá nhập (đ)
                     </label>
-                    <input
+                    <MoneyInput
                       id={`imp-price-${idx}`}
                       name={`imp-price-${idx}`}
-                      type="number"
-                      min="0"
-                      step="1000"
-                      autoComplete="off"
                       value={row.donGiaNhap}
-                      onChange={(e) =>
+                      onChange={(val) =>
                         setImportItems((prev) =>
                           prev.map((r, i) =>
                             i === idx
-                              ? { ...r, donGiaNhap: e.target.value }
+                              ? { ...r, donGiaNhap: val }
                               : r
                           )
                         )
                       }
-                      className="evo-input py-1.5 text-xs font-bold tabular-nums"
+                      className="evo-input py-1.5 text-base sm:text-xs font-bold font-data tabular-nums"
                     />
                   </div>
                 </div>
@@ -824,7 +839,7 @@ export default function OwnerInventoryPage() {
         title="Thêm vật tư mới"
         maxWidth="max-w-md"
       >
-        <form onSubmit={handleCreateMaterial} className="space-y-3.5">
+        <form onSubmit={handleCreateMaterial} className="p-5 space-y-3.5">
           <div>
             <label
               htmlFor="inv-mat-code"
@@ -940,7 +955,7 @@ export default function OwnerInventoryPage() {
         title="Thêm nhà cung cấp mới"
         maxWidth="max-w-md"
       >
-        <form onSubmit={handleCreateSupplier} className="space-y-3.5">
+        <form onSubmit={handleCreateSupplier} className="p-5 space-y-3.5">
           <div>
             <label
               htmlFor="inv-sup-code"

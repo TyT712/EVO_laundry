@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -36,6 +36,16 @@ export default function AppLayout() {
   const [currentShift, setCurrentShift] = useState(null);
   const [realtimeShift, setRealtimeShift] = useState(() => getRealtimeShift());
 
+  const drawerRef = useRef(null);
+  const drawerAsideRef = useRef(null);
+  const drawerOutsideRef = useRef(false);
+  const hamburgerRef = useRef(null);
+
+  const searchRef = useRef(null);
+  const searchInputRef = useRef(null);
+  const listboxId = useId();
+  const [activeIdx, setActiveIdx] = useState(-1);
+
   useEffect(() => {
     const tick = setInterval(() => {
       setRealtimeShift(getRealtimeShift());
@@ -44,12 +54,22 @@ export default function AppLayout() {
   }, []);
 
   useEffect(() => {
-    if (!mobileMenuOpen) return undefined;
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape') setMobileMenuOpen(false);
+    const drawerEl = drawerRef.current;
+    if (!mobileMenuOpen || !drawerEl) return undefined;
+    if (!drawerEl.open) {
+      drawerEl.showModal();
+    }
+    return () => {
+      if (drawerEl.open) {
+        drawerEl.close();
+      }
+      if (
+        hamburgerRef.current instanceof HTMLElement &&
+        (!document.activeElement || document.activeElement === document.body)
+      ) {
+        hamburgerRef.current.focus();
+      }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
   }, [mobileMenuOpen]);
 
   const canSearchPhone =
@@ -58,6 +78,31 @@ export default function AppLayout() {
   const [searchResults, setSearchResults] = useState([]);
   const [searching, setSearching] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+
+  useEffect(() => {
+    if (!searchOpen) return undefined;
+    const onDocClick = (e) => {
+      if (!searchRef.current?.contains(e.target)) {
+        setSearchOpen(false);
+      }
+    };
+    const onDocKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setSearchOpen(false);
+        searchInputRef.current?.focus();
+      }
+    };
+    document.addEventListener('mousedown', onDocClick);
+    document.addEventListener('keydown', onDocKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onDocClick);
+      document.removeEventListener('keydown', onDocKeyDown);
+    };
+  }, [searchOpen]);
+
+  useEffect(() => {
+    setActiveIdx(-1);
+  }, [searchResults]);
 
   const loadCurrentShift = async () => {
     if (!canSearchPhone) return;
@@ -177,9 +222,12 @@ export default function AppLayout() {
           <div className="flex h-15 items-center justify-between gap-2.5 sm:gap-3">
             <div className="flex items-center gap-3 sm:gap-4 min-w-0">
               <button
+                ref={hamburgerRef}
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
                 aria-label="Mở menu điều hướng"
+                aria-expanded={mobileMenuOpen}
+                aria-controls="mobile-nav-drawer"
                 className="lg:hidden rounded-xl border border-slate-300 p-2 text-slate-700 hover:bg-[#EEF4FA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1] cursor-pointer"
               >
                 <Menu aria-hidden="true" className="h-5 w-5" />
@@ -192,7 +240,7 @@ export default function AppLayout() {
                 <div className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#0369A1] to-[#0E7490] text-white shadow-sm shadow-sky-900/20">
                   <Sparkles aria-hidden="true" className="h-4 w-4" />
                 </div>
-                <div className="hidden sm:block">
+                <div className="hidden xl:block">
                   <p className="text-sm font-extrabold tracking-tight text-[#0F172A] leading-none">
                     EVO Laundry
                   </p>
@@ -204,7 +252,7 @@ export default function AppLayout() {
 
               {/* Bộ chuyển phân hệ cho Chủ tiệm */}
               {isOwner && (
-                <div className="hidden md:inline-flex items-center rounded-xl bg-[#EEF4FA] p-0.5 border border-[#D8E4F0]">
+                <div className="hidden lg:inline-flex items-center rounded-xl bg-[#EEF4FA] p-0.5 border border-[#D8E4F0]">
                   {[
                     { id: 'owner', label: 'Quản trị', to: '/owner' },
                     { id: 'pos', label: 'Quầy POS', to: '/pos' },
@@ -229,16 +277,24 @@ export default function AppLayout() {
             {/* Thanh tra cứu SĐT toàn cục + Ca hiện tại + User */}
             <div className="flex items-center gap-2 sm:gap-2.5">
               {canSearchPhone && (
-                <div className="relative w-40 sm:w-56 md:w-64">
+                <div ref={searchRef} className="relative w-40 sm:w-52 md:w-56 lg:w-64">
                   <Search
                     aria-hidden="true"
                     className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500"
                   />
                   <input
+                    ref={searchInputRef}
                     type="search"
                     name="quickSearchPhone"
                     inputMode="tel"
                     autoComplete="off"
+                    role="combobox"
+                    aria-expanded={Boolean(searchOpen && phoneQuery.trim().length >= 3)}
+                    aria-controls={listboxId}
+                    aria-autocomplete="list"
+                    aria-activedescendant={
+                      activeIdx >= 0 ? `${listboxId}-opt-${activeIdx}` : undefined
+                    }
                     aria-label="Tra cứu nhanh đơn giặt theo số điện thoại khách hàng"
                     value={phoneQuery}
                     onChange={(e) => {
@@ -246,10 +302,35 @@ export default function AppLayout() {
                       if (!e.target.value.trim()) setSearchOpen(false);
                     }}
                     onFocus={() => {
-                      if (searchResults.length > 0) setSearchOpen(true);
+                      if (phoneQuery.trim().length >= 3) setSearchOpen(true);
+                    }}
+                    onKeyDown={(e) => {
+                      if (!searchOpen || searchResults.length === 0) {
+                        if (e.key === 'Escape') setSearchOpen(false);
+                        return;
+                      }
+                      if (e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        setActiveIdx((i) => (i + 1) % searchResults.length);
+                      } else if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        setActiveIdx((i) =>
+                          i <= 0 ? searchResults.length - 1 : i - 1
+                        );
+                      } else if (e.key === 'Enter' && activeIdx >= 0) {
+                        e.preventDefault();
+                        const chosen = searchResults[activeIdx];
+                        if (chosen) {
+                          setSearchOpen(false);
+                          navigate(`/pos?order=${encodeURIComponent(chosen.MaDonGiat)}`);
+                        }
+                      } else if (e.key === 'Escape') {
+                        e.preventDefault();
+                        setSearchOpen(false);
+                      }
                     }}
                     placeholder="Tra cứu SĐT khách…"
-                    className="w-full rounded-xl border border-slate-300 bg-[#F5F9FD] pl-9 pr-8 py-1.5 text-sm text-[#0F172A] placeholder:text-slate-500 focus:border-[#0369A1] focus:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1]/30"
+                    className="w-full rounded-xl border border-slate-300 bg-[#F5F9FD] pl-9 pr-8 py-1.5 text-base sm:text-sm text-[#0F172A] placeholder:text-slate-500 focus:border-[#0369A1] focus:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1]/30"
                   />
                   {phoneQuery && (
                     <button
@@ -259,8 +340,9 @@ export default function AppLayout() {
                         setPhoneQuery('');
                         setSearchResults([]);
                         setSearchOpen(false);
+                        searchInputRef.current?.focus();
                       }}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800 cursor-pointer"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-500 hover:text-slate-800 cursor-pointer"
                     >
                       <X aria-hidden="true" className="h-4 w-4" />
                     </button>
@@ -268,16 +350,23 @@ export default function AppLayout() {
 
                   {searchOpen && phoneQuery.trim().length >= 3 && (
                     <div className="absolute right-0 mt-2 w-80 sm:w-96 max-h-96 overflow-y-auto overscroll-contain rounded-2xl border border-[#D8E4F0] bg-white shadow-xl shadow-sky-900/10 z-50 p-2">
-                      <div className="flex items-center justify-between px-2 py-1 text-xs font-medium text-slate-600">
-                        <span aria-live="polite">
-                          {searching
-                            ? 'Đang tìm đơn theo SĐT…'
-                            : `Tìm thấy ${searchResults.length} đơn`}
-                        </span>
+                      <div className="flex items-center justify-between gap-2 px-2 py-1 text-xs font-medium text-slate-600">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span aria-live="polite">
+                            {searching
+                              ? 'Đang tìm đơn theo SĐT…'
+                              : `Tìm thấy ${searchResults.length} đơn`}
+                          </span>
+                          {isOwner && activeSpace !== 'pos' && searchResults.length > 0 && (
+                            <span className="rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-[#0369A1]">
+                              Mở ở Quầy POS
+                            </span>
+                          )}
+                        </div>
                         <button
                           type="button"
                           onClick={() => setSearchOpen(false)}
-                          className="text-[#0369A1] font-semibold hover:underline cursor-pointer"
+                          className="min-h-[28px] px-2.5 py-1 rounded-lg text-[#0369A1] font-semibold hover:bg-sky-50 hover:underline cursor-pointer shrink-0"
                         >
                           Đóng
                         </button>
@@ -287,16 +376,29 @@ export default function AppLayout() {
                           Không có đơn nào khớp với SĐT &ldquo;{phoneQuery}&rdquo;.
                         </p>
                       )}
-                      <div className="divide-y divide-slate-100">
-                        {searchResults.map((order) => (
+                      <div
+                        id={listboxId}
+                        role="listbox"
+                        aria-label="Kết quả tìm kiếm đơn theo SĐT"
+                        className="divide-y divide-slate-100"
+                      >
+                        {searchResults.map((order, idx) => (
                           <button
                             key={order.MaDonGiat}
+                            id={`${listboxId}-opt-${idx}`}
+                            role="option"
+                            aria-selected={idx === activeIdx}
                             type="button"
+                            onMouseEnter={() => setActiveIdx(idx)}
                             onClick={() => {
                               setSearchOpen(false);
                               navigate(`/pos?order=${encodeURIComponent(order.MaDonGiat)}`);
                             }}
-                            className="w-full text-left px-3 py-2.5 hover:bg-sky-50/70 rounded-xl transition-colors cursor-pointer"
+                            className={`w-full text-left px-3 py-2.5 rounded-xl transition-colors cursor-pointer ${
+                              idx === activeIdx
+                                ? 'bg-sky-50 ring-1 ring-inset ring-primary/40'
+                                : 'hover:bg-sky-50/70'
+                            }`}
                           >
                             <div className="flex items-center justify-between gap-2">
                               <span className="font-bold text-sm text-[#0369A1] font-data">
@@ -343,7 +445,7 @@ export default function AppLayout() {
                       ? `Ca đang mở: ${currentShift.TenCa} (${currentShift.MaCaLamViec})`
                       : 'Chưa mở ca thu ngân — bấm để mở ca'
                   }
-                  className={`hidden sm:inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  className={`hidden md:inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
                     isShiftMismatch
                       ? 'border-amber-300 bg-amber-50 text-[#B45309] hover:bg-amber-100'
                       : !realtimeShift.isOperatingHours
@@ -384,10 +486,12 @@ export default function AppLayout() {
                 </Link>
               )}
 
-              <div className="hidden sm:flex items-center gap-2 rounded-full border border-[#D8E4F0] bg-[#F5F9FD] pl-3 pr-1.5 py-1">
+              <div className="hidden md:flex items-center gap-2 rounded-full border border-[#D8E4F0] bg-[#F5F9FD] pl-3 pr-1.5 py-1">
                 <div className="text-right leading-tight">
                   <p className="text-xs font-bold text-[#0F172A]">{user?.HoTen}</p>
-                  <p className="text-xs font-semibold text-[#0369A1]">{user?.VaiTro}</p>
+                  <p className="hidden lg:block text-xs font-semibold text-[#0369A1]">
+                    {user?.VaiTro}
+                  </p>
                 </div>
                 <button
                   type="button"
@@ -442,17 +546,45 @@ export default function AppLayout() {
 
       {/* Mobile Drawer sáng tinh khiết */}
       {mobileMenuOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
+        <dialog
+          ref={drawerRef}
+          id="mobile-nav-drawer"
           aria-label="Menu điều hướng"
-          className="fixed inset-0 z-50 lg:hidden flex overscroll-contain"
+          onCancel={(e) => {
+            e.preventDefault();
+            setMobileMenuOpen(false);
+          }}
+          onPointerDown={(e) => {
+            const rect = drawerAsideRef.current?.getBoundingClientRect();
+            drawerOutsideRef.current = Boolean(
+              rect &&
+                (e.clientX < rect.left ||
+                  e.clientX > rect.right ||
+                  e.clientY < rect.top ||
+                  e.clientY > rect.bottom)
+            );
+          }}
+          onPointerUp={(e) => {
+            const wasOutside = drawerOutsideRef.current;
+            drawerOutsideRef.current = false;
+            const rect = drawerAsideRef.current?.getBoundingClientRect();
+            const isOutside = Boolean(
+              rect &&
+                (e.clientX < rect.left ||
+                  e.clientX > rect.right ||
+                  e.clientY < rect.top ||
+                  e.clientY > rect.bottom)
+            );
+            if (wasOutside && isOutside) {
+              setMobileMenuOpen(false);
+            }
+          }}
+          className="evo-drawer lg:hidden"
         >
-          <div
-            className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs"
-            onClick={() => setMobileMenuOpen(false)}
-          />
-          <aside className="relative z-10 w-72 max-w-[85vw] bg-white text-[#0F172A] h-full shadow-2xl flex flex-col border-r border-[#D8E4F0]">
+          <aside
+            ref={drawerAsideRef}
+            className="relative z-10 w-72 max-w-[85vw] bg-white text-[#0F172A] h-full shadow-2xl flex flex-col border-r border-[#D8E4F0]"
+          >
             <div className="flex h-16 items-center justify-between px-4 border-b border-[#E6EFF8]">
               <div className="flex items-center gap-2.5">
                 <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-[#0369A1] to-[#0E7490] text-white">
@@ -462,9 +594,10 @@ export default function AppLayout() {
               </div>
               <button
                 type="button"
+                autoFocus
                 onClick={() => setMobileMenuOpen(false)}
                 aria-label="Đóng menu"
-                className="rounded-lg p-1.5 text-slate-500 hover:bg-[#EEF4FA] hover:text-slate-800 cursor-pointer"
+                className="rounded-lg p-2 text-slate-600 hover:bg-[#EEF4FA] hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1] cursor-pointer"
               >
                 <X aria-hidden="true" className="h-5 w-5" />
               </button>
@@ -553,7 +686,7 @@ export default function AppLayout() {
               </button>
             </div>
           </aside>
-        </div>
+        </dialog>
       )}
 
       {/* Nội dung chính trên nền xanh băng #EEF4FA */}

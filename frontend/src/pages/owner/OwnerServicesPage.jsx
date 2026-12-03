@@ -11,6 +11,7 @@ import {
 import { api } from '../../api/client';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import Modal from '../../components/Modal';
+import MoneyInput from '../../components/MoneyInput';
 import { formatCurrency, formatDate } from '../../utils/format';
 
 const GROUPS = ['Tất cả', 'Áo quần', 'Chăn ga', 'Là hơi'];
@@ -175,7 +176,7 @@ export default function OwnerServicesPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">
+          <h1 className="text-2xl font-extrabold tracking-tight text-[#0F172A]">
             Quản lý Bảng giá Dịch vụ
           </h1>
           <p className="text-sm text-slate-600">
@@ -245,6 +246,7 @@ export default function OwnerServicesPage() {
             <button
               key={group}
               type="button"
+              aria-pressed={active}
               onClick={() => setSelectedGroup(group)}
               className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1] ${
                 active
@@ -260,19 +262,24 @@ export default function OwnerServicesPage() {
 
       {/* Bảng danh sách dịch vụ */}
       <div className="evo-card overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
+        <div
+          tabIndex={0}
+          role="region"
+          aria-label="Bảng danh sách giá dịch vụ"
+          className="overflow-x-auto"
+        >
+          <table className="w-full min-w-[900px] text-left text-sm">
             <thead className="bg-[#F7FAFE] text-xs uppercase text-slate-600 border-b border-[#D8E4F0]">
               <tr>
-                <th scope="col" className="px-4 py-3 font-semibold">Mã DV</th>
-                <th scope="col" className="px-4 py-3 font-semibold">Nhóm</th>
+                <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Mã DV</th>
+                <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Nhóm</th>
                 <th scope="col" className="px-4 py-3 font-semibold">Tên dịch vụ</th>
-                <th scope="col" className="px-4 py-3 font-semibold">ĐVT</th>
-                <th scope="col" className="px-4 py-3 font-semibold text-right">Đơn giá niêm yết</th>
-                <th scope="col" className="px-4 py-3 font-semibold text-right">Giá sàn tối thiểu</th>
-                <th scope="col" className="px-4 py-3 font-semibold">Ngày hiệu lực</th>
-                <th scope="col" className="px-4 py-3 font-semibold">Trạng thái</th>
-                <th scope="col" className="px-4 py-3 font-semibold text-right">Thao tác</th>
+                <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">ĐVT</th>
+                <th scope="col" className="px-4 py-3 font-semibold text-right whitespace-nowrap">Đơn giá niêm yết</th>
+                <th scope="col" className="px-4 py-3 font-semibold text-right whitespace-nowrap">Giá sàn tối thiểu</th>
+                <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Ngày hiệu lực</th>
+                <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Trạng thái</th>
+                <th scope="col" className="px-4 py-3 font-semibold text-right whitespace-nowrap">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E6EFF8]">
@@ -369,7 +376,7 @@ export default function OwnerServicesPage() {
         maxWidth="max-w-md"
       >
         {editingService && (
-          <form onSubmit={handleSavePrice} className="space-y-4">
+          <form onSubmit={handleSavePrice} className="p-5 space-y-4">
             <div>
               <label
                 htmlFor="svc-edit-price"
@@ -377,17 +384,13 @@ export default function OwnerServicesPage() {
               >
                 Đơn giá niêm yết mới (đ / {editingService.DonViTinh})
               </label>
-              <input
+              <MoneyInput
                 id="svc-edit-price"
                 name="donGiaMoi"
-                type="number"
-                min="1000"
-                step="500"
                 required
-                autoComplete="off"
                 value={donGiaMoi}
-                onChange={(e) => setDonGiaMoi(e.target.value)}
-                className="evo-input font-bold tabular-nums"
+                onChange={setDonGiaMoi}
+                className="evo-input font-bold font-data tabular-nums"
               />
             </div>
 
@@ -398,17 +401,13 @@ export default function OwnerServicesPage() {
               >
                 Mức giá tối thiểu mới (đ)
               </label>
-              <input
+              <MoneyInput
                 id="svc-edit-min"
                 name="mucGiaToiThieuMoi"
-                type="number"
-                min="0"
-                step="1000"
                 required
-                autoComplete="off"
                 value={mucGiaToiThieuMoi}
-                onChange={(e) => setMucGiaToiThieuMoi(e.target.value)}
-                className="evo-input font-bold tabular-nums"
+                onChange={setMucGiaToiThieuMoi}
+                className="evo-input font-bold font-data tabular-nums"
               />
             </div>
 
@@ -439,7 +438,7 @@ export default function OwnerServicesPage() {
         title="Thêm gói dịch vụ mới"
         maxWidth="max-w-lg"
       >
-        <form onSubmit={handleCreateService} className="space-y-3.5">
+        <form onSubmit={handleCreateService} className="p-5 space-y-3.5">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label
@@ -545,23 +544,19 @@ export default function OwnerServicesPage() {
               >
                 Đơn giá niêm yết (đ)
               </label>
-              <input
+              <MoneyInput
                 id="svc-new-price"
                 name="donGiaNiemYet"
-                type="number"
-                min="1000"
-                step="500"
                 required
-                autoComplete="off"
                 value={newForm.donGiaNiemYet}
-                onChange={(e) =>
+                onChange={(val) =>
                   setNewForm((p) => ({
                     ...p,
-                    donGiaNiemYet: e.target.value,
+                    donGiaNiemYet: val,
                   }))
                 }
-                placeholder="20000"
-                className="evo-input font-bold tabular-nums"
+                placeholder="20.000"
+                className="evo-input font-bold font-data tabular-nums"
               />
             </div>
             <div>
@@ -571,22 +566,18 @@ export default function OwnerServicesPage() {
               >
                 Mức tối thiểu (đ)
               </label>
-              <input
+              <MoneyInput
                 id="svc-new-min"
                 name="mucGiaToiThieu"
-                type="number"
-                min="0"
-                step="1000"
                 required
-                autoComplete="off"
                 value={newForm.mucGiaToiThieu}
-                onChange={(e) =>
+                onChange={(val) =>
                   setNewForm((p) => ({
                     ...p,
-                    mucGiaToiThieu: e.target.value,
+                    mucGiaToiThieu: val,
                   }))
                 }
-                className="evo-input font-bold tabular-nums"
+                className="evo-input font-bold font-data tabular-nums"
               />
             </div>
           </div>

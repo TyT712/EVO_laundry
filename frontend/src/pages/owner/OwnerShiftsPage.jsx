@@ -120,7 +120,7 @@ export default function OwnerShiftsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">
+          <h1 className="text-2xl font-extrabold tracking-tight text-[#0F172A]">
             Đối soát Ca làm việc & Két tiền mặt
           </h1>
           <p className="text-sm text-slate-600">
@@ -209,6 +209,7 @@ export default function OwnerShiftsPage() {
           <button
             key={st}
             type="button"
+            aria-pressed={statusFilter === st}
             onClick={() => setStatusFilter(st)}
             className={`rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1] ${
               statusFilter === st
@@ -237,20 +238,25 @@ export default function OwnerShiftsPage() {
           )}
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
+        <div
+          tabIndex={0}
+          role="region"
+          aria-label="Bảng chi tiết đối soát ca làm việc"
+          className="overflow-x-auto"
+        >
+          <table className="w-full min-w-[980px] text-left text-sm">
             <thead className="bg-[#F7FAFE] text-xs uppercase text-slate-600 border-b border-[#D8E4F0]">
               <tr>
-                <th scope="col" className="px-4 py-3 font-semibold">Mã ca / Ngày</th>
-                <th scope="col" className="px-4 py-3 font-semibold">Khung ca</th>
+                <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Mã ca / Ngày</th>
+                <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Khung ca</th>
                 <th scope="col" className="px-4 py-3 font-semibold">Nhân viên trực ca</th>
-                <th scope="col" className="px-4 py-3 font-semibold text-right">Đơn thu</th>
-                <th scope="col" className="px-4 py-3 font-semibold text-right">Chuyển khoản</th>
-                <th scope="col" className="px-4 py-3 font-semibold text-right">Tiền mặt sổ</th>
-                <th scope="col" className="px-4 py-3 font-semibold text-right">Thực nhận</th>
-                <th scope="col" className="px-4 py-3 font-semibold text-right">Chênh lệch</th>
-                <th scope="col" className="px-4 py-3 font-semibold">Trạng thái</th>
-                <th scope="col" className="px-4 py-3 font-semibold text-right">Đối soát</th>
+                <th scope="col" className="px-4 py-3 font-semibold text-right whitespace-nowrap">Đơn thu</th>
+                <th scope="col" className="px-4 py-3 font-semibold text-right whitespace-nowrap">Chuyển khoản</th>
+                <th scope="col" className="px-4 py-3 font-semibold text-right whitespace-nowrap">Tiền mặt sổ</th>
+                <th scope="col" className="px-4 py-3 font-semibold text-right whitespace-nowrap">Thực nhận</th>
+                <th scope="col" className="px-4 py-3 font-semibold text-right whitespace-nowrap">Chênh lệch</th>
+                <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Trạng thái</th>
+                <th scope="col" className="px-4 py-3 font-semibold text-right whitespace-nowrap">Đối soát</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E6EFF8]">
@@ -273,7 +279,7 @@ export default function OwnerShiftsPage() {
 
                   return (
                     <tr key={s.MaCaLamViec} className="hover:bg-[#F7FAFE]">
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3 whitespace-nowrap">
                         <p className="font-mono text-xs font-bold text-[#0369A1]">
                           {s.MaCaLamViec}
                         </p>
@@ -281,7 +287,7 @@ export default function OwnerShiftsPage() {
                           {formatDate(s.NgayLamViec)}
                         </p>
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3 whitespace-nowrap">
                         <p className="font-bold text-slate-900">{s.TenCa}</p>
                         <p className="text-xs text-slate-600 tabular-nums">
                           {formatTime(s.GioBatDau)} – {formatTime(s.GioKetThuc)}
@@ -290,22 +296,22 @@ export default function OwnerShiftsPage() {
                       <td className="px-4 py-3 font-medium text-slate-800">
                         {s.TenNhanVienTrucCa}
                       </td>
-                      <td className="px-4 py-3 text-right font-medium tabular-nums">
+                      <td className="px-4 py-3 text-right font-medium tabular-nums whitespace-nowrap">
                         {s.TongSoDonThuTien ?? 0}
                       </td>
-                      <td className="px-4 py-3 text-right text-slate-700 tabular-nums">
+                      <td className="px-4 py-3 text-right text-slate-700 tabular-nums whitespace-nowrap">
                         {formatCurrency(s.DoanhThuChuyenKhoan ?? 0)}
                       </td>
-                      <td className="px-4 py-3 text-right font-bold text-slate-900 tabular-nums">
+                      <td className="px-4 py-3 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">
                         {formatCurrency(bookCash ?? 0)}
                       </td>
-                      <td className="px-4 py-3 text-right font-semibold text-slate-800 tabular-nums">
+                      <td className="px-4 py-3 text-right font-semibold text-slate-800 tabular-nums whitespace-nowrap">
                         {s.SoTienThucNhan !== null &&
                         s.SoTienThucNhan !== undefined
                           ? formatCurrency(s.SoTienThucNhan)
                           : '—'}
                       </td>
-                      <td className="px-4 py-3 text-right font-extrabold tabular-nums">
+                      <td className="px-4 py-3 text-right font-extrabold tabular-nums whitespace-nowrap">
                         {diffNum === null ? (
                           '—'
                         ) : (
@@ -337,7 +343,7 @@ export default function OwnerShiftsPage() {
                           </p>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-right">
+                      <td className="px-4 py-3 text-right whitespace-nowrap">
                         {canReconcile ? (
                           <button
                             type="button"
@@ -351,7 +357,7 @@ export default function OwnerShiftsPage() {
                               : 'Xác nhận Đối soát'}
                           </button>
                         ) : (
-                          <span className="text-xs text-slate-500">—</span>
+                          <span className="text-xs text-slate-600">—</span>
                         )}
                       </td>
                     </tr>
