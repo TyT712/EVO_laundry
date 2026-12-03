@@ -16,7 +16,41 @@ export async function listShiftCatalog(req, res, next) {
 
 export async function listShifts(req, res, next) {
   try {
+    const { paged, page: rawPage, limit: rawLimit } = req.query;
     const pool = await getPool();
+
+    if (paged === '1') {
+      const page = Math.max(1, parseInt(rawPage, 10) || 1);
+      const limit = Math.min(100, Math.max(1, parseInt(rawLimit, 10) || 30));
+      const offset = (page - 1) * limit;
+
+      const result = await pool
+        .request()
+        .input('Offset', sql.Int, offset)
+        .input('Limit', sql.Int, limit)
+        .query(
+          `SELECT *, COUNT(*) OVER() AS TotalCount
+           FROM dbo.vw_DoiSoatCaLamViec
+           ORDER BY NgayLamViec DESC, GioBatDau DESC
+           OFFSET @Offset ROWS FETCH NEXT @Limit ROWS ONLY`
+        );
+
+      const rows = result.recordset ?? [];
+      const total = rows.length > 0 ? Number(rows[0].TotalCount) : 0;
+      const items = rows.map(({ TotalCount, ...rest }) => rest);
+
+      return res.json({
+        success: true,
+        data: {
+          items,
+          total,
+          page,
+          limit,
+          hasMore: offset + items.length < total,
+        },
+      });
+    }
+
     const result = await pool
       .request()
       .query('SELECT * FROM dbo.vw_DoiSoatCaLamViec ORDER BY NgayLamViec DESC, GioBatDau DESC');

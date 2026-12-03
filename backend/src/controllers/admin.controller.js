@@ -32,13 +32,15 @@ export async function listCustomers(req, res, next) {
 export async function getDashboard(req, res, next) {
   try {
     const pool = await getPool();
-    const [kpiRes, report14Res] = await Promise.all([
+    const [kpiRes, shiftsByMonthRes] = await Promise.all([
       pool.request().query(
         `SELECT
             ISNULL((
-              SELECT TongDoanhThu
-              FROM dbo.vw_BaoCaoTaiChinhTheoNgay
-              WHERE NgayBaoCao = CAST(SYSDATETIME() AS DATE)
+              SELECT SUM(dbo.fn_TinhTongThanhToan(dg.MaDonGiat))
+              FROM dbo.DONGIATSAY dg
+              WHERE dg.TrangThaiThanhToan = N'Đã thanh toán'
+                AND dg.ThoiDiemThanhToan >= CAST(SYSDATETIME() AS DATE)
+                AND dg.ThoiDiemThanhToan < DATEADD(DAY, 1, CAST(SYSDATETIME() AS DATE))
             ), 0) AS DoanhThuHomNay,
             (
               SELECT COUNT(*)
@@ -66,9 +68,10 @@ export async function getDashboard(req, res, next) {
             ) AS SoSuCoChoDuyet`
       ),
       pool.request().query(
-        `SELECT TOP 14 *
-         FROM dbo.vw_BaoCaoTaiChinhTheoNgay
-         ORDER BY NgayBaoCao DESC`
+        `SELECT FORMAT(NgayLamViec, 'yyyy-MM') AS Thang, COUNT(*) AS SoCa
+         FROM dbo.CALAMVIEC
+         GROUP BY FORMAT(NgayLamViec, 'yyyy-MM')
+         ORDER BY Thang ASC`
       ),
     ]);
 
@@ -85,7 +88,8 @@ export async function getDashboard(req, res, next) {
       success: true,
       data: {
         ...kpi,
-        BaoCao14Ngay: report14Res.recordset ?? [],
+        BaoCao14Ngay: [],
+        CaTheoThang: shiftsByMonthRes.recordset ?? [],
       },
     });
   } catch (err) {

@@ -47,6 +47,54 @@ export function formatTime(val) {
   return d.toISOString().slice(11, 16);
 }
 
+export function getRealtimeShift(date = new Date()) {
+  const d = date instanceof Date ? date : new Date(date);
+  const pad = (n) => String(n).padStart(2, '0');
+  const h = d.getHours();
+  const m = d.getMinutes();
+  const timeText = `${pad(h)}:${pad(m)}`;
+  const dateStr = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+  if (h >= 7 && h < 12) {
+    return {
+      maCa: 'CA_SANG',
+      tenCa: 'Ca sáng',
+      khungGio: '07:00–12:00',
+      isOperatingHours: true,
+      timeText,
+      dateStr,
+    };
+  }
+  if (h >= 12 && h < 17) {
+    return {
+      maCa: 'CA_CHIEU',
+      tenCa: 'Ca chiều',
+      khungGio: '12:00–17:00',
+      isOperatingHours: true,
+      timeText,
+      dateStr,
+    };
+  }
+  if (h >= 17 && h < 22) {
+    return {
+      maCa: 'CA_TOI',
+      tenCa: 'Ca tối',
+      khungGio: '17:00–22:00',
+      isOperatingHours: true,
+      timeText,
+      dateStr,
+    };
+  }
+  return {
+    maCa: 'CA_SANG',
+    tenCa: 'Ngoài giờ',
+    khungGio: '22:00–07:00',
+    isOperatingHours: false,
+    timeText,
+    dateStr,
+  };
+}
+
 export function toLocalDateTimeInputValue(date) {
   const pad = (n) => String(n).padStart(2, '0');
   const y = date.getFullYear();
@@ -73,7 +121,7 @@ export function getOrderStatusBadge(status) {
     case 'Nhận đồ':
       return 'bg-amber-100 text-amber-800 border-amber-200';
     case 'Thực hiện dịch vụ':
-      return 'bg-blue-100 text-blue-800 border-blue-200';
+      return 'bg-cyan-50 text-[#0891B2] border-cyan-200';
     case 'Chờ trả hàng':
       return 'bg-emerald-100 text-emerald-800 border-emerald-200';
     case 'Đã trả hàng':
@@ -100,7 +148,7 @@ export function getDeliveryStatusBadge(status) {
     case 'Đã lấy đồ':
     case 'Đang xử lý':
     case 'Đang đi giao':
-      return 'bg-blue-100 text-blue-800 border-blue-200';
+      return 'bg-cyan-50 text-[#0891B2] border-cyan-200';
     case 'Giao thành công':
       return 'bg-emerald-100 text-emerald-800 border-emerald-200';
     case 'Giao thất bại/hẹn lại':
@@ -115,7 +163,7 @@ export function getShiftStatusBadge(status) {
     case 'Đang mở ca':
       return 'bg-emerald-100 text-emerald-800 border-emerald-200';
     case 'Đã chốt ca':
-      return 'bg-blue-100 text-blue-800 border-blue-200';
+      return 'bg-indigo-50 text-[#4F46E5] border-indigo-200';
     case 'Đã đối soát':
       return 'bg-slate-100 text-slate-700 border-slate-200';
     default:

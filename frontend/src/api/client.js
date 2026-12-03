@@ -67,14 +67,16 @@ export async function request(url, options = {}) {
 }
 
 export const api = {
-  get: (url) => request(url, { method: 'GET' }),
-  post: (url, body) =>
+  get: (url, options = {}) => request(url, { ...options, method: 'GET' }),
+  post: (url, body, options = {}) =>
     request(url, {
+      ...options,
       method: 'POST',
       body: body !== undefined ? JSON.stringify(body) : undefined,
     }),
-  patch: (url, body) =>
+  patch: (url, body, options = {}) =>
     request(url, {
+      ...options,
       method: 'PATCH',
       body: body !== undefined ? JSON.stringify(body) : undefined,
     }),

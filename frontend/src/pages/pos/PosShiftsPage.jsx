@@ -6,54 +6,83 @@ import {
   formatDate,
   formatDateTime,
   formatTime,
+  getRealtimeShift,
   getShiftStatusBadge,
 } from '../../utils/format';
 
 export default function PosShiftsPage() {
+  const [realtimeShift, setRealtimeShift] = useState(() => getRealtimeShift());
   const [catalog, setCatalog] = useState([]);
   const [shifts, setShifts] = useState([]);
+  const [shiftPage, setShiftPage] = useState(1);
+  const [totalShifts, setTotalShifts] = useState(0);
+  const [hasMoreShifts, setHasMoreShifts] = useState(false);
+  const [loadingMoreShifts, setLoadingMoreShifts] = useState(false);
   const [currentShift, setCurrentShift] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
-  // Form mở ca
-  const [selectedMaCa, setSelectedMaCa] = useState('CA_SANG');
-  const [ngayLamViec, setNgayLamViec] = useState(() =>
-    new Date().toISOString().slice(0, 10)
-  );
+  // Form mở ca — tự động chọn đúng ca và ngày theo thời gian thực
+  const [selectedMaCa, setSelectedMaCa] = useState(() => getRealtimeShift().maCa);
+  const [ngayLamViec, setNgayLamViec] = useState(() => getRealtimeShift().dateStr);
   const [opening, setOpening] = useState(false);
+
+  useEffect(() => {
+    const tick = setInterval(() => {
+      setRealtimeShift(getRealtimeShift());
+    }, 15000);
+    return () => clearInterval(tick);
+  }, []);
 
   // Form chốt ca
   const [soTienThucNhan, setSoTienThucNhan] = useState('');
   const [closing, setClosing] = useState(false);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
+  const loadData = useCallback(async ({ targetPage = 1, append = false } = {}) => {
+    if (append) {
+      setLoadingMoreShifts(true);
+    } else {
+      setLoading(true);
+    }
     setError('');
     try {
-      const [cat, list, cur] = await Promise.all([
-        api.get('/api/shifts/catalog'),
-        api.get('/api/shifts'),
-        api.get('/api/shifts/current').catch(() => null),
+      const [cat, listRes, cur] = await Promise.all([
+        append ? Promise.resolve(null) : api.get('/api/shifts/catalog'),
+        api.get(`/api/shifts?paged=1&page=${targetPage}&limit=25`),
+        append ? Promise.resolve(null) : api.get('/api/shifts/current').catch(() => null),
       ]);
-      const catList = Array.isArray(cat) ? cat : [];
-      setCatalog(catList);
-      if (catList.length > 0 && !catList.some((c) => c.MaCa === selectedMaCa)) {
-        setSelectedMaCa(catList[0].MaCa);
+      if (!append && cat) {
+        const catList = Array.isArray(cat) ? cat : [];
+        setCatalog(catList);
+        if (catList.length > 0 && !catList.some((c) => c.MaCa === selectedMaCa)) {
+          setSelectedMaCa(catList[0].MaCa);
+        }
       }
-      setShifts(Array.isArray(list) ? list : []);
-      const activeCur = Array.isArray(cur) ? cur[0] ?? null : cur ?? null;
-      setCurrentShift(activeCur);
-      if (activeCur) {
-        const expected =
-          activeCur.DoanhThuTienMatTinhToan ?? activeCur.SoTienTheoSo ?? 0;
-        setSoTienThucNhan(String(expected));
+      const items = Array.isArray(listRes?.items)
+        ? listRes.items
+        : Array.isArray(listRes)
+        ? listRes
+        : [];
+      setShifts((prev) => (append ? [...prev, ...items] : items));
+      setShiftPage(Number(listRes?.page || targetPage));
+      setTotalShifts(Number(listRes?.total || items.length));
+      setHasMoreShifts(Boolean(listRes?.hasMore));
+
+      if (!append) {
+        const activeCur = Array.isArray(cur) ? cur[0] ?? null : cur ?? null;
+        setCurrentShift(activeCur);
+        if (activeCur) {
+          const expected =
+            activeCur.DoanhThuTienMatTinhToan ?? activeCur.SoTienTheoSo ?? 0;
+          setSoTienThucNhan(String(expected));
+        }
       }
     } catch (err) {
       setError(err.message || 'Không thể tải dữ liệu ca làm việc.');
     } finally {
       setLoading(false);
+      setLoadingMoreShifts(false);
     }
   }, [selectedMaCa]);
 
@@ -263,10 +292,16 @@ export default function PosShiftsPage() {
         </div>
 
         {/* Card Mở ca mới */}
-        <div className="lg:col-span-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-          <div className="flex items-center gap-2 border-b border-slate-100 pb-3 mb-4">
-            <PlayCircle className="h-5 w-5 text-sky-600" />
-            <h2 className="text-base font-bold text-slate-900">Mở ca làm việc mới</h2>
+        <div className="lg:col-span-5 rounded-2xl border border-[#D8E4F0] bg-white p-5 shadow-sm shadow-sky-900/5">
+          <div className="flex items-center justify-between gap-2 border-b border-[#E6EFF8] pb-3 mb-4">
+            <div className="flex items-center gap-2">
+              <PlayCircle className="h-5 w-5 text-[#0284C7]" />
+              <h2 className="text-base font-bold text-[#0F172A]">Mở ca làm việc mới</h2>
+            </div>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-cyan-50 border border-cyan-200 px-2.5 py-0.5 text-[11px] font-bold text-[#0891B2] font-data">
+              <Clock className="h-3 w-3" />
+              {realtimeShift.timeText} • {realtimeShift.tenCa}
+            </span>
           </div>
 
           <form onSubmit={handleOpenShift} className="space-y-4">
@@ -275,32 +310,41 @@ export default function PosShiftsPage() {
                 Chọn khung ca cố định
               </label>
               <div className="space-y-2">
-                {catalog.map((ca) => (
-                  <label
-                    key={ca.MaCa}
-                    className={`flex items-center justify-between rounded-xl border p-3 cursor-pointer transition-colors ${
-                      selectedMaCa === ca.MaCa
-                        ? 'border-sky-500 bg-sky-50/70'
-                        : 'border-slate-200 hover:bg-slate-50'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <input
-                        type="radio"
-                        name="maCa"
-                        value={ca.MaCa}
-                        checked={selectedMaCa === ca.MaCa}
-                        onChange={(e) => setSelectedMaCa(e.target.value)}
-                        className="text-sky-600"
-                      />
-                      <span className="text-sm font-bold text-slate-900">{ca.TenCa}</span>
-                    </div>
-                    <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-600">
-                      <Clock className="h-3.5 w-3.5" />
-                      {formatTime(ca.GioBatDau)} – {formatTime(ca.GioKetThuc)}
-                    </span>
-                  </label>
-                ))}
+                {catalog.map((ca) => {
+                  const isNowShift =
+                    realtimeShift.isOperatingHours && realtimeShift.maCa === ca.MaCa;
+                  return (
+                    <label
+                      key={ca.MaCa}
+                      className={`flex items-center justify-between rounded-xl border p-3 cursor-pointer transition-colors ${
+                        selectedMaCa === ca.MaCa
+                          ? 'border-[#0284C7] bg-sky-50/70'
+                          : 'border-[#D8E4F0] hover:bg-[#F5F9FD]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <input
+                          type="radio"
+                          name="maCa"
+                          value={ca.MaCa}
+                          checked={selectedMaCa === ca.MaCa}
+                          onChange={(e) => setSelectedMaCa(e.target.value)}
+                          className="text-[#0284C7]"
+                        />
+                        <span className="text-sm font-bold text-[#0F172A]">{ca.TenCa}</span>
+                        {isNowShift && (
+                          <span className="rounded-full bg-cyan-100 px-2 py-0.5 text-[10px] font-bold text-[#0891B2]">
+                            Khung giờ hiện tại
+                          </span>
+                        )}
+                      </div>
+                      <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 font-data">
+                        <Clock className="h-3.5 w-3.5" />
+                        {formatTime(ca.GioBatDau)} – {formatTime(ca.GioKetThuc)}
+                      </span>
+                    </label>
+                  );
+                })}
               </div>
             </div>
 
@@ -424,6 +468,20 @@ export default function PosShiftsPage() {
             </tbody>
           </table>
         </div>
+        {hasMoreShifts && (
+          <div className="border-t border-slate-100 bg-slate-50/70 px-5 py-3 flex justify-center">
+            <button
+              type="button"
+              disabled={loadingMoreShifts}
+              onClick={() => loadData({ targetPage: shiftPage + 1, append: true })}
+              className="rounded-full border border-[#D8E4F0] bg-white px-5 py-1.5 text-xs font-bold text-[#0284C7] hover:bg-sky-50 disabled:opacity-60 cursor-pointer"
+            >
+              {loadingMoreShifts
+                ? 'Đang tải thêm…'
+                : `Xem thêm ca cũ (${shifts.length} / ${totalShifts})`}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

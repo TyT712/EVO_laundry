@@ -352,15 +352,17 @@ function listDatesBetween(startIso, endIso) {
 // Natural Daily Order Count Model (Never Flat!)
 // ----------------------------------------------------------------------------
 function generateDailyOrderCounts(dates, rng) {
-  // Simulate 2-3 rainy spells in Hue during the month
+  // Simulate realistic Huế rainy spells (more frequent in Jan-Feb and Sep-Dec)
   const rainySet = new Set();
   let idx = rng.int(2, 5);
   while (idx < dates.length - 1) {
-    const duration = rng.int(2, 4);
+    const month = parseInt(dates[idx].slice(5, 7), 10);
+    const isRainySeason = month <= 2 || month >= 9;
+    const duration = isRainySeason ? rng.int(2, 5) : rng.int(1, 3);
     for (let d = 0; d < duration && idx + d < dates.length; d += 1) {
       rainySet.add(dates[idx + d]);
     }
-    idx += duration + rng.int(4, 7);
+    idx += duration + (isRainySeason ? rng.int(3, 6) : rng.int(7, 13));
   }
 
   const counts = [];
@@ -368,18 +370,23 @@ function generateDailyOrderCounts(dates, rng) {
 
   for (const dateStr of dates) {
     const dow = new Date(`${dateStr}T00:00:00Z`).getUTCDay(); // 0=Sun..6=Sat
+    const month = parseInt(dateStr.slice(5, 7), 10);
+
+    // Huế seasonal demand factor: summer (May-Aug) slightly lighter, rainy season (Sep-Dec) & Tet/winter (Jan-Feb) busier
+    let seasonFactor = 1.0;
+    if (month >= 5 && month <= 8) seasonFactor = 0.85;
+    else if (month >= 9 && month <= 12) seasonFactor = 1.18;
+    else if (month <= 2) seasonFactor = 1.05;
+
     let baseMin = 5;
     let baseMax = 9;
     if (dow === 2 || dow === 3) {
-      // Tue / Wed slower
       baseMin = 4;
       baseMax = 7;
     } else if (dow === 4 || dow === 5) {
-      // Thu / Fri picking up
       baseMin = 6;
       baseMax = 11;
     } else if (dow === 0 || dow === 6) {
-      // Sat / Sun peak
       baseMin = 10;
       baseMax = 15;
     }
@@ -390,7 +397,8 @@ function generateDailyOrderCounts(dates, rng) {
       baseMax += 3;
     }
 
-    let count = rng.int(baseMin, baseMax);
+    let count = Math.round(rng.int(baseMin, baseMax) * seasonFactor);
+    count = Math.max(3, count);
     // Avoid consecutive days having the exact same order count too often
     if (count === prevCount && rng.next() < 0.85) {
       count += rng.next() < 0.5 ? -1 : 1;
@@ -508,48 +516,70 @@ function buildFullSeedSql(opts, rng) {
   const dates = listDatesBetween(opts.startDate, opts.endDate);
   const dailySchedule = generateDailyOrderCounts(dates, rng);
 
-  // Material Imports & Balanced Usage during historical month
-  const historicalImports = [
-    {
-      id: 'PN1101',
-      time: `${dates[Math.min(1, dates.length - 1)]} 09:24:18`,
+  // Material Imports & Balanced Usage per month across the simulated period
+  const datesByMonth = new Map();
+  for (const dStr of dates) {
+    const ym = dStr.slice(0, 7);
+    if (!datesByMonth.has(ym)) datesByMonth.set(ym, []);
+    datesByMonth.get(ym).push(dStr);
+  }
+
+  const historicalImports = [];
+  for (const [ym, mDates] of datesByMonth.entries()) {
+    const ymCompact = ym.replace('-', '').slice(2); // YYMM
+    const firstDate = mDates[Math.min(1, mDates.length - 1)];
+    historicalImports.push({
+      id: `PN${ymCompact}01`,
+      time: `${firstDate} 09:${pad2(rng.int(10, 48))}:${pad2(rng.int(10, 55))}`,
       supplier: 'NCC01',
       items: [
-        { vt: 'VT001', qty: 14, price: 145000 },
-        { vt: 'VT002', qty: 9, price: 135000 },
-        { vt: 'VT003', qty: 5, price: 48000 },
+        { vt: 'VT001', qty: rng.int(10, 15), price: 145000 },
+        { vt: 'VT002', qty: rng.int(7, 11), price: 135000 },
+        { vt: 'VT003', qty: rng.int(4, 6), price: 48000 },
       ],
-    },
-    {
-      id: 'PN1102',
-      time: `${dates[Math.min(9, dates.length - 1)]} 14:38:05`,
-      supplier: 'NCC02',
-      items: [
-        { vt: 'VT004', qty: 12, price: 52000 },
-        { vt: 'VT005', qty: 5, price: 95000 },
-      ],
-    },
-    {
-      id: 'PN1103',
-      time: `${dates[Math.min(17, dates.length - 1)]} 10:12:49`,
-      supplier: 'NCC01',
-      items: [
-        { vt: 'VT001', qty: 12, price: 145000 },
-        { vt: 'VT002', qty: 7, price: 135000 },
-        { vt: 'VT007', qty: 4, price: 65000 },
-      ],
-    },
-    {
-      id: 'PN1104',
-      time: `${dates[Math.min(24, dates.length - 1)]} 16:07:33`,
-      supplier: 'NCC03',
-      items: [
-        { vt: 'VT006', qty: 8, price: 35000 },
-        { vt: 'VT004', qty: 6, price: 52000 },
-        { vt: 'VT005', qty: 3, price: 95000 },
-      ],
-    },
-  ];
+    });
+
+    if (mDates.length >= 10) {
+      const midDate = mDates[Math.min(9, mDates.length - 1)];
+      historicalImports.push({
+        id: `PN${ymCompact}02`,
+        time: `${midDate} 14:${pad2(rng.int(10, 50))}:${pad2(rng.int(10, 55))}`,
+        supplier: 'NCC02',
+        items: [
+          { vt: 'VT004', qty: rng.int(10, 14), price: 52000 },
+          { vt: 'VT005', qty: rng.int(4, 7), price: 95000 },
+        ],
+      });
+    }
+
+    if (mDates.length >= 18) {
+      const lateDate1 = mDates[Math.min(17, mDates.length - 1)];
+      historicalImports.push({
+        id: `PN${ymCompact}03`,
+        time: `${lateDate1} 10:${pad2(rng.int(10, 50))}:${pad2(rng.int(10, 55))}`,
+        supplier: 'NCC01',
+        items: [
+          { vt: 'VT001', qty: rng.int(9, 13), price: 145000 },
+          { vt: 'VT002', qty: rng.int(5, 8), price: 135000 },
+          { vt: 'VT007', qty: rng.int(3, 5), price: 65000 },
+        ],
+      });
+    }
+
+    if (mDates.length >= 25) {
+      const lateDate2 = mDates[Math.min(24, mDates.length - 1)];
+      historicalImports.push({
+        id: `PN${ymCompact}04`,
+        time: `${lateDate2} 16:${pad2(rng.int(5, 45))}:${pad2(rng.int(10, 55))}`,
+        supplier: 'NCC03',
+        items: [
+          { vt: 'VT006', qty: rng.int(6, 9), price: 35000 },
+          { vt: 'VT004', qty: rng.int(5, 7), price: 52000 },
+          { vt: 'VT005', qty: rng.int(2, 4), price: 95000 },
+        ],
+      });
+    }
+  }
 
   const totalImportCost = historicalImports.reduce(
     (sum, imp) => sum + imp.items.reduce((s2, it) => s2 + it.qty * it.price, 0),
@@ -577,7 +607,7 @@ function buildFullSeedSql(opts, rng) {
       const mn = rng.int(0, 59);
       const sc = rng.int(0, 59);
       usageRecords.push({
-        id: `SD11${String(sdIndex++).padStart(3, '0')}`,
+        id: `SD${String(sdIndex++).padStart(5, '0')}`,
         vt,
         qty: chunk,
         time: formatDateTimeSql(dStr, hr, mn, sc),
@@ -677,9 +707,9 @@ function buildFullSeedSql(opts, rng) {
         }
       }
 
-      // ~1% unpaid overdue or pending on last day
-      const isUnpaidOverdue = dateStr === dates[Math.floor(dates.length / 2)] && k === 0;
-      const isLastDayPending = dateStr === dates[dates.length - 1] && k === count - 1;
+      // Keep 2 orders on last day pending pickup (Chờ trả hàng) and 1 unpaid mid-period overdue
+      const isUnpaidOverdue = dateStr === dates[Math.floor(dates.length * 0.75)] && k === 0;
+      const isLastDayPending = dateStr === dates[dates.length - 1] && k >= Math.max(1, count - 2);
       const isPaid = !isUnpaidOverdue && !isLastDayPending;
       const payMethod = rng.next() < 0.46 ? 'Tiền mặt' : 'Chuyển khoản';
 
