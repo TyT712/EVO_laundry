@@ -25,9 +25,9 @@ foreach ($fileName in $sqlFiles) {
     Write-Host "-> Dang chay $fileName ..." -ForegroundColor Yellow
 
     if ($fileName -match "^01_") {
-        & sqlcmd -S $ServerInstance -E -C -I -b -f 65001 -d master -i $fullPath
+        & sqlcmd -S $ServerInstance -E -C -I -b -t 0 -f 65001 -d master -i $fullPath
     } else {
-        & sqlcmd -S $ServerInstance -E -C -I -b -f 65001 -d EVO_Laundry -i $fullPath
+        & sqlcmd -S $ServerInstance -E -C -I -b -t 0 -f 65001 -d EVO_Laundry -i $fullPath
     }
 
     if ($LASTEXITCODE -ne 0) {

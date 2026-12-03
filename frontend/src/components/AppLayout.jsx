@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
   Boxes,
@@ -42,6 +42,15 @@ export default function AppLayout() {
     }, 15000);
     return () => clearInterval(tick);
   }, []);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileMenuOpen]);
 
   const canSearchPhone =
     user?.VaiTro === 'Chủ tiệm' || user?.VaiTro === 'Nhân viên tại quầy';
@@ -137,42 +146,57 @@ export default function AppLayout() {
     navigate('/login');
   };
 
+  const isShiftMismatch =
+    Boolean(currentShift) &&
+    realtimeShift.isOperatingHours &&
+    currentShift.MaCa !== realtimeShift.maCa;
+
+  const logoTarget = isOwner
+    ? activeSpace === 'pos'
+      ? '/pos'
+      : activeSpace === 'shipper'
+      ? '/shipper'
+      : '/owner'
+    : user?.VaiTro === 'Nhân viên tại quầy'
+    ? '/pos'
+    : '/shipper';
+
   return (
     <div className="min-h-screen bg-[#EEF4FA] text-[#0F172A] flex flex-col">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-xl focus:bg-[#0284C7] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-xl focus:bg-[#0369A1] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg"
       >
         Chuyển đến nội dung chính
       </a>
 
       {/* Floating Pill Header kính mờ trên nền xanh băng #EEF4FA */}
       <div className="sticky top-0 z-30 pt-3 px-4 sm:px-6 lg:px-8">
-        <header className="mx-auto max-w-[1440px] rounded-2xl border border-[#D8E4F0] bg-white/90 backdrop-blur-md shadow-sm shadow-sky-900/5 px-4 sm:px-5">
+        <header className="mx-auto max-w-[1440px] rounded-2xl border border-[#D8E4F0] bg-white/95 backdrop-blur-md shadow-sm shadow-sky-900/5 px-4 sm:px-5">
           {/* Hàng trên: Thương hiệu + Chuyển phân hệ + Tra cứu SĐT + Ca & Tài khoản */}
-          <div className="flex h-15 items-center justify-between gap-3">
-            <div className="flex items-center gap-4 min-w-0">
+          <div className="flex h-15 items-center justify-between gap-2.5 sm:gap-3">
+            <div className="flex items-center gap-3 sm:gap-4 min-w-0">
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
-                aria-label="Mở menu"
-                className="lg:hidden rounded-xl border border-[#D8E4F0] p-2 text-slate-700 hover:bg-[#EEF4FA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0284C7]/40 cursor-pointer"
+                aria-label="Mở menu điều hướng"
+                className="lg:hidden rounded-xl border border-slate-300 p-2 text-slate-700 hover:bg-[#EEF4FA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1] cursor-pointer"
               >
                 <Menu aria-hidden="true" className="h-5 w-5" />
               </button>
 
               <NavLink
-                to={isOwner ? '/owner' : user?.VaiTro === 'Nhân viên tại quầy' ? '/pos' : '/shipper'}
-                className="flex items-center gap-2.5 shrink-0"
+                to={logoTarget}
+                className="flex items-center gap-2.5 shrink-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1]"
               >
-                <div className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#0284C7] to-[#06B6D4] text-white shadow-sm shadow-sky-600/25">
+                <div className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#0369A1] to-[#0E7490] text-white shadow-sm shadow-sky-900/20">
                   <Sparkles aria-hidden="true" className="h-4 w-4" />
                 </div>
                 <div className="hidden sm:block">
                   <p className="text-sm font-extrabold tracking-tight text-[#0F172A] leading-none">
                     EVO Laundry
                   </p>
-                  <p className="mt-0.5 text-[10px] font-bold uppercase tracking-widest text-[#0284C7]">
+                  <p className="mt-0.5 text-xs font-bold tracking-wide text-[#0369A1]">
                     Huế Studio POS
                   </p>
                 </div>
@@ -186,30 +210,29 @@ export default function AppLayout() {
                     { id: 'pos', label: 'Quầy POS', to: '/pos' },
                     { id: 'shipper', label: 'Giao nhận', to: '/shipper' },
                   ].map((sp) => (
-                    <button
+                    <Link
                       key={sp.id}
-                      type="button"
-                      onClick={() => navigate(sp.to)}
-                      className={`rounded-lg px-3 py-1 text-xs font-semibold transition-colors cursor-pointer ${
+                      to={sp.to}
+                      className={`rounded-lg px-3 py-1 text-xs font-semibold transition-colors ${
                         activeSpace === sp.id
-                          ? 'bg-white text-[#0284C7] shadow-xs'
+                          ? 'bg-white text-[#0369A1] shadow-xs'
                           : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
                       {sp.label}
-                    </button>
+                    </Link>
                   ))}
                 </div>
               )}
             </div>
 
             {/* Thanh tra cứu SĐT toàn cục + Ca hiện tại + User */}
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2 sm:gap-2.5">
               {canSearchPhone && (
-                <div className="relative w-48 sm:w-64 md:w-72">
+                <div className="relative w-40 sm:w-56 md:w-64">
                   <Search
                     aria-hidden="true"
-                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400"
+                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500"
                   />
                   <input
                     type="search"
@@ -226,7 +249,7 @@ export default function AppLayout() {
                       if (searchResults.length > 0) setSearchOpen(true);
                     }}
                     placeholder="Tra cứu SĐT khách…"
-                    className="w-full rounded-xl border border-[#D8E4F0] bg-[#F5F9FD] pl-9 pr-8 py-1.5 text-sm text-[#0F172A] placeholder:text-slate-400 focus:border-[#0284C7] focus:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0284C7]/20"
+                    className="w-full rounded-xl border border-slate-300 bg-[#F5F9FD] pl-9 pr-8 py-1.5 text-sm text-[#0F172A] placeholder:text-slate-500 focus:border-[#0369A1] focus:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1]/30"
                   />
                   {phoneQuery && (
                     <button
@@ -237,7 +260,7 @@ export default function AppLayout() {
                         setSearchResults([]);
                         setSearchOpen(false);
                       }}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800 cursor-pointer"
                     >
                       <X aria-hidden="true" className="h-4 w-4" />
                     </button>
@@ -245,7 +268,7 @@ export default function AppLayout() {
 
                   {searchOpen && phoneQuery.trim().length >= 3 && (
                     <div className="absolute right-0 mt-2 w-80 sm:w-96 max-h-96 overflow-y-auto overscroll-contain rounded-2xl border border-[#D8E4F0] bg-white shadow-xl shadow-sky-900/10 z-50 p-2">
-                      <div className="flex items-center justify-between px-2 py-1 text-xs font-medium text-slate-500">
+                      <div className="flex items-center justify-between px-2 py-1 text-xs font-medium text-slate-600">
                         <span aria-live="polite">
                           {searching
                             ? 'Đang tìm đơn theo SĐT…'
@@ -254,13 +277,13 @@ export default function AppLayout() {
                         <button
                           type="button"
                           onClick={() => setSearchOpen(false)}
-                          className="text-[#0284C7] font-semibold hover:underline cursor-pointer"
+                          className="text-[#0369A1] font-semibold hover:underline cursor-pointer"
                         >
                           Đóng
                         </button>
                       </div>
                       {!searching && searchResults.length === 0 && (
-                        <p className="px-3 py-4 text-center text-sm text-slate-500">
+                        <p className="px-3 py-4 text-center text-sm text-slate-600">
                           Không có đơn nào khớp với SĐT &ldquo;{phoneQuery}&rdquo;.
                         </p>
                       )}
@@ -276,7 +299,7 @@ export default function AppLayout() {
                             className="w-full text-left px-3 py-2.5 hover:bg-sky-50/70 rounded-xl transition-colors cursor-pointer"
                           >
                             <div className="flex items-center justify-between gap-2">
-                              <span className="font-bold text-sm text-[#0284C7] font-data">
+                              <span className="font-bold text-sm text-[#0369A1] font-data">
                                 {order.MaDonGiat}
                               </span>
                               <span className="font-semibold text-sm text-[#0F172A] font-data">
@@ -284,18 +307,18 @@ export default function AppLayout() {
                               </span>
                             </div>
                             <p className="mt-0.5 text-xs text-slate-600">
-                              {order.TenKhachHang} • {order.SoDienThoaiKhach || 'Vãng lai'}
+                              {order.TenKhachHang} • {order.SoDienThoaiKhach || 'Khách vãng lai'}
                             </p>
                             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                               <span
-                                className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium ${getOrderStatusBadge(
+                                className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium ${getOrderStatusBadge(
                                   order.TrangThaiDon
                                 )}`}
                               >
                                 {order.TrangThaiDon}
                               </span>
                               <span
-                                className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium ${getPaymentStatusBadge(
+                                className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium ${getPaymentStatusBadge(
                                   order.TrangThaiThanhToan
                                 )}`}
                               >
@@ -311,53 +334,67 @@ export default function AppLayout() {
               )}
 
               {canSearchPhone && (
-                <button
-                  type="button"
-                  onClick={() => navigate('/pos/shifts')}
+                <Link
+                  to="/pos/shifts"
                   title={
-                    currentShift
-                      ? `Ca đang mở trên hệ thống: ${currentShift.TenCa} (${currentShift.MaCaLamViec})`
+                    isShiftMismatch
+                      ? `Đang mở ca khác khung giờ (${currentShift.TenCa} - ${currentShift.MaCaLamViec}). Bấm để chốt/mở ca đúng giờ.`
+                      : currentShift
+                      ? `Ca đang mở: ${currentShift.TenCa} (${currentShift.MaCaLamViec})`
                       : 'Chưa mở ca thu ngân — bấm để mở ca'
                   }
-                  className={`hidden xl:inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                    !realtimeShift.isOperatingHours
-                      ? 'border-slate-200 bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  className={`hidden sm:inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    isShiftMismatch
+                      ? 'border-amber-300 bg-amber-50 text-[#B45309] hover:bg-amber-100'
+                      : !realtimeShift.isOperatingHours
+                      ? 'border-slate-300 bg-slate-100 text-slate-700 hover:bg-slate-200'
                       : currentShift
-                      ? 'border-cyan-200 bg-cyan-50 text-[#0891B2] hover:bg-cyan-100'
-                      : 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                      ? 'border-cyan-300 bg-cyan-50 text-[#0E7490] hover:bg-cyan-100'
+                      : 'border-amber-300 bg-amber-50 text-[#B45309] hover:bg-amber-100'
                   }`}
                 >
                   <span
                     className={`h-2 w-2 rounded-full ${
-                      !realtimeShift.isOperatingHours
-                        ? 'bg-slate-400'
+                      isShiftMismatch
+                        ? 'bg-amber-600'
+                        : !realtimeShift.isOperatingHours
+                        ? 'bg-slate-500'
                         : currentShift
                         ? 'bg-[#06B6D4]'
-                        : 'bg-amber-500'
+                        : 'bg-amber-600'
                     }`}
                   />
-                  <span className="font-data">
-                    {realtimeShift.tenCa} ({realtimeShift.khungGio}) • {realtimeShift.timeText}
-                  </span>
+                  {isShiftMismatch ? (
+                    <span className="font-data">
+                      Đang mở: {currentShift.TenCa}
+                      <span className="hidden xl:inline"> ({realtimeShift.timeText})</span>
+                    </span>
+                  ) : (
+                    <span className="font-data">
+                      {realtimeShift.tenCa}
+                      <span className="hidden xl:inline"> ({realtimeShift.khungGio})</span> •{' '}
+                      {realtimeShift.timeText}
+                    </span>
+                  )}
                   {realtimeShift.isOperatingHours && !currentShift && (
-                    <span className="rounded-full bg-amber-200/70 px-1.5 py-0.2 text-[10px] font-bold text-amber-900">
+                    <span className="rounded-full bg-amber-200/80 px-1.5 py-0.2 text-xs font-bold text-amber-950">
                       Chưa mở
                     </span>
                   )}
-                </button>
+                </Link>
               )}
 
               <div className="hidden sm:flex items-center gap-2 rounded-full border border-[#D8E4F0] bg-[#F5F9FD] pl-3 pr-1.5 py-1">
                 <div className="text-right leading-tight">
                   <p className="text-xs font-bold text-[#0F172A]">{user?.HoTen}</p>
-                  <p className="text-[10px] font-semibold text-[#0284C7]">{user?.VaiTro}</p>
+                  <p className="text-xs font-semibold text-[#0369A1]">{user?.VaiTro}</p>
                 </div>
                 <button
                   type="button"
                   onClick={handleLogout}
                   title="Đăng xuất"
                   aria-label="Đăng xuất"
-                  className="rounded-full p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/50 transition-colors cursor-pointer"
+                  className="rounded-full p-1.5 text-slate-600 hover:bg-rose-50 hover:text-[#BE123C] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40 transition-colors cursor-pointer"
                 >
                   <LogOut aria-hidden="true" className="h-4 w-4" />
                 </button>
@@ -380,8 +417,8 @@ export default function AppLayout() {
                   className={({ isActive }) =>
                     `inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
                       isActive
-                        ? 'bg-[#0284C7] text-white shadow-xs shadow-sky-600/25'
-                        : 'text-slate-600 hover:bg-[#EEF4FA] hover:text-[#0284C7]'
+                        ? 'bg-[#0369A1] text-white shadow-xs shadow-sky-900/20'
+                        : 'text-slate-700 hover:bg-[#EEF4FA] hover:text-[#0369A1]'
                     }`
                   }
                 >
@@ -390,7 +427,7 @@ export default function AppLayout() {
                       <Icon
                         aria-hidden="true"
                         className={`h-3.5 w-3.5 shrink-0 ${
-                          isActive ? 'text-sky-100' : 'text-slate-400'
+                          isActive ? 'text-sky-100' : 'text-slate-500'
                         }`}
                       />
                       <span>{item.label}</span>
@@ -405,15 +442,20 @@ export default function AppLayout() {
 
       {/* Mobile Drawer sáng tinh khiết */}
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Menu điều hướng"
+          className="fixed inset-0 z-50 lg:hidden flex overscroll-contain"
+        >
           <div
-            className="fixed inset-0 bg-slate-900/35 backdrop-blur-xs"
+            className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs"
             onClick={() => setMobileMenuOpen(false)}
           />
           <aside className="relative z-10 w-72 max-w-[85vw] bg-white text-[#0F172A] h-full shadow-2xl flex flex-col border-r border-[#D8E4F0]">
             <div className="flex h-16 items-center justify-between px-4 border-b border-[#E6EFF8]">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-[#0284C7] to-[#06B6D4] text-white">
+                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-[#0369A1] to-[#0E7490] text-white">
                   <Sparkles aria-hidden="true" className="h-4 w-4" />
                 </div>
                 <span className="text-sm font-extrabold text-[#0F172A]">EVO Laundry</span>
@@ -422,7 +464,7 @@ export default function AppLayout() {
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
                 aria-label="Đóng menu"
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-[#EEF4FA] hover:text-slate-700 cursor-pointer"
+                className="rounded-lg p-1.5 text-slate-500 hover:bg-[#EEF4FA] hover:text-slate-800 cursor-pointer"
               >
                 <X aria-hidden="true" className="h-5 w-5" />
               </button>
@@ -435,26 +477,44 @@ export default function AppLayout() {
                   { id: 'pos', label: 'POS', to: '/pos' },
                   { id: 'shipper', label: 'Ship', to: '/shipper' },
                 ].map((sp) => (
-                  <button
+                  <Link
                     key={sp.id}
-                    type="button"
-                    onClick={() => {
-                      navigate(sp.to);
-                      setMobileMenuOpen(false);
-                    }}
-                    className={`rounded-lg py-1.5 text-xs font-semibold cursor-pointer ${
+                    to={sp.to}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={`rounded-lg py-1.5 text-center text-xs font-semibold ${
                       activeSpace === sp.id
-                        ? 'bg-[#0284C7] text-white'
-                        : 'bg-[#EEF4FA] text-slate-600'
+                        ? 'bg-[#0369A1] text-white'
+                        : 'bg-[#EEF4FA] text-slate-700'
                     }`}
                   >
                     {sp.label}
-                  </button>
+                  </Link>
                 ))}
               </div>
             )}
 
-            <nav className="flex-1 overflow-y-auto p-3 space-y-1">
+            {canSearchPhone && (
+              <div className="px-3 pt-3">
+                <Link
+                  to="/pos/shifts"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={`flex items-center justify-between rounded-xl border px-3 py-2 text-xs font-semibold ${
+                    isShiftMismatch || (realtimeShift.isOperatingHours && !currentShift)
+                      ? 'border-amber-300 bg-amber-50 text-[#B45309]'
+                      : 'border-cyan-300 bg-cyan-50 text-[#0E7490]'
+                  }`}
+                >
+                  <span>
+                    {isShiftMismatch
+                      ? `Đang mở: ${currentShift.TenCa}`
+                      : `${realtimeShift.tenCa} (${realtimeShift.timeText})`}
+                  </span>
+                  <span>{currentShift ? 'Chi tiết' : 'Chưa mở'}</span>
+                </Link>
+              </div>
+            )}
+
+            <nav className="flex-1 overflow-y-auto overscroll-contain p-3 space-y-1">
               {currentNavItems.map((item) => {
                 const Icon = item.icon;
                 return (
@@ -466,8 +526,8 @@ export default function AppLayout() {
                     className={({ isActive }) =>
                       `flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors ${
                         isActive
-                          ? 'bg-[#0284C7] text-white'
-                          : 'text-slate-700 hover:bg-[#EEF4FA] hover:text-[#0284C7]'
+                          ? 'bg-[#0369A1] text-white'
+                          : 'text-slate-700 hover:bg-[#EEF4FA] hover:text-[#0369A1]'
                       }`
                     }
                   >
@@ -481,12 +541,12 @@ export default function AppLayout() {
             <div className="p-3 border-t border-[#E6EFF8] flex items-center justify-between">
               <div className="min-w-0">
                 <p className="text-xs font-bold text-[#0F172A] truncate">{user?.HoTen}</p>
-                <p className="text-[11px] font-semibold text-[#0284C7]">{user?.VaiTro}</p>
+                <p className="text-xs font-semibold text-[#0369A1]">{user?.VaiTro}</p>
               </div>
               <button
                 type="button"
                 onClick={handleLogout}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-[#BE123C] hover:bg-rose-100 cursor-pointer"
               >
                 <LogOut aria-hidden="true" className="h-3.5 w-3.5" />
                 Thoát

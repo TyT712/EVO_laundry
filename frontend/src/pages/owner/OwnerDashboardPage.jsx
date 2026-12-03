@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -21,6 +21,8 @@ const DAILY_OPERATING_COST = 300000;
 
 function RevenueLineChart({ data, maxRevenue, mode }) {
   const [hoveredIdx, setHoveredIdx] = useState(null);
+  const [focusIdx, setFocusIdx] = useState(0);
+  const pointRefs = useRef([]);
 
   const width = 820;
   const height = 250;
@@ -88,30 +90,45 @@ function RevenueLineChart({ data, maxRevenue, mode }) {
 
   const labelStep = mode === 'day' && points.length > 14 ? 3 : 1;
   const activePoint = hoveredIdx !== null ? points[hoveredIdx] : null;
+  const safeFocusIdx = Math.min(focusIdx, Math.max(0, points.length - 1));
+
+  const handlePointKeyDown = (idx, e) => {
+    let nextIdx = null;
+    if (e.key === 'ArrowRight') nextIdx = Math.min(points.length - 1, idx + 1);
+    else if (e.key === 'ArrowLeft') nextIdx = Math.max(0, idx - 1);
+    else if (e.key === 'Home') nextIdx = 0;
+    else if (e.key === 'End') nextIdx = points.length - 1;
+    if (nextIdx !== null) {
+      e.preventDefault();
+      setFocusIdx(nextIdx);
+      setHoveredIdx(nextIdx);
+      pointRefs.current[nextIdx]?.focus();
+    }
+  };
 
   return (
     <div className="space-y-4">
       {/* 3 chỉ số tóm gọn thanh thoát */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div className="rounded-xl bg-[#F5F9FD] border border-[#D8E4F0] px-3.5 py-2.5">
-          <p className="text-[11px] font-semibold text-slate-500">Tổng doanh thu kỳ</p>
+          <p className="text-xs font-semibold text-slate-600">Tổng doanh thu kỳ</p>
           <p className="mt-0.5 text-base font-bold text-[#0F172A] font-data">
             {formatCurrency(periodStats.total)}
           </p>
         </div>
-        <div className="rounded-xl bg-cyan-50/70 border border-cyan-200/80 px-3.5 py-2.5">
-          <p className="text-[11px] font-semibold text-[#0891B2]">
+        <div className="rounded-xl bg-cyan-50/80 border border-cyan-300/80 px-3.5 py-2.5">
+          <p className="text-xs font-semibold text-[#0E7490]">
             Bình quân / {mode === 'day' ? 'ngày' : mode === 'week' ? 'tuần' : 'tháng'}
           </p>
-          <p className="mt-0.5 text-base font-bold text-[#0891B2] font-data">
+          <p className="mt-0.5 text-base font-bold text-[#0E7490] font-data">
             {formatCurrency(periodStats.avg)}
           </p>
         </div>
-        <div className="rounded-xl bg-sky-50/80 border border-sky-200/80 px-3.5 py-2.5">
-          <p className="text-[11px] font-semibold text-[#0369A1]">
+        <div className="rounded-xl bg-sky-50/90 border border-sky-300/80 px-3.5 py-2.5">
+          <p className="text-xs font-semibold text-[#0369A1]">
             Đỉnh cao nhất ({periodStats.peak?.shortLabel || '—'})
           </p>
-          <p className="mt-0.5 text-base font-bold text-[#0284C7] font-data">
+          <p className="mt-0.5 text-base font-bold text-[#0369A1] font-data">
             {formatCurrency(periodStats.peak?.rev || 0)}
           </p>
         </div>
@@ -121,13 +138,13 @@ function RevenueLineChart({ data, maxRevenue, mode }) {
         {activePoint && (
           <div
             aria-live="polite"
-            className="pointer-events-none absolute right-2 top-0 z-10 inline-flex items-center gap-2.5 rounded-full border border-cyan-200 bg-white/95 px-3 py-1 text-xs shadow-xs backdrop-blur"
+            className="pointer-events-none absolute right-2 top-0 z-10 inline-flex items-center gap-2.5 rounded-full border border-cyan-300 bg-white/95 px-3 py-1 text-xs shadow-xs backdrop-blur"
           >
             <strong className="text-[#0F172A]">{activePoint.fullLabel}</strong>
-            <span className="font-bold text-[#0891B2] font-data">
+            <span className="font-bold text-[#0E7490] font-data">
               {formatCurrency(activePoint.rev)}
             </span>
-            <span className="text-slate-500 font-data">
+            <span className="text-slate-600 font-data">
               ({activePoint.SoDonDaThanhToan} đơn)
             </span>
           </div>
@@ -136,12 +153,12 @@ function RevenueLineChart({ data, maxRevenue, mode }) {
           viewBox={`0 0 ${width} ${height}`}
           className="w-full min-w-[580px] h-60 select-none overflow-visible"
           role="img"
-          aria-label="Biểu đồ đường doanh thu EVO Laundry"
+          aria-label="Biểu đồ đường doanh thu EVO Laundry (dùng phím mũi tên trái/phải để duyệt từng mốc)"
         >
           <defs>
             <linearGradient id="evoCyanAreaGrad" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="#06B6D4" stopOpacity="0.25" />
-              <stop offset="100%" stopColor="#0284C7" stopOpacity="0.01" />
+              <stop offset="100%" stopColor="#0369A1" stopOpacity="0.01" />
             </linearGradient>
           </defs>
 
@@ -152,14 +169,14 @@ function RevenueLineChart({ data, maxRevenue, mode }) {
                 y1={t.y}
                 x2={width - padRight}
                 y2={t.y}
-                stroke="#E2E8F0"
+                stroke="#CBD5E1"
                 strokeDasharray={t.ratio === 0 ? undefined : '4 4'}
               />
               <text
                 x={padLeft - 10}
                 y={t.y + 4}
                 textAnchor="end"
-                className="fill-slate-400 text-[11px] font-medium font-data"
+                className="fill-slate-600 text-xs font-medium font-data"
               >
                 {formatCurrency(t.val)}
               </text>
@@ -174,10 +191,10 @@ function RevenueLineChart({ data, maxRevenue, mode }) {
               y1={padTop}
               x2={activePoint.x}
               y2={padTop + plotH}
-              stroke="#06B6D4"
+              stroke="#0E7490"
               strokeWidth="1.5"
               strokeDasharray="3 3"
-              opacity="0.65"
+              opacity="0.7"
             />
           )}
 
@@ -201,14 +218,21 @@ function RevenueLineChart({ data, maxRevenue, mode }) {
             return (
               <g
                 key={p.key}
-                tabIndex={0}
+                ref={(el) => {
+                  pointRefs.current[p.idx] = el;
+                }}
+                tabIndex={p.idx === safeFocusIdx ? 0 : -1}
                 role="button"
                 aria-label={`${p.fullLabel}: ${formatCurrency(p.rev)}, ${p.SoDonDaThanhToan} đơn`}
                 className="cursor-pointer focus:outline-none"
                 onMouseEnter={() => setHoveredIdx(p.idx)}
                 onMouseLeave={() => setHoveredIdx(null)}
-                onFocus={() => setHoveredIdx(p.idx)}
+                onFocus={() => {
+                  setFocusIdx(p.idx);
+                  setHoveredIdx(p.idx);
+                }}
                 onBlur={() => setHoveredIdx(null)}
+                onKeyDown={(e) => handlePointKeyDown(p.idx, e)}
               >
                 <rect
                   x={p.x - Math.max(10, plotW / Math.max(points.length * 2, 1))}
@@ -221,22 +245,33 @@ function RevenueLineChart({ data, maxRevenue, mode }) {
                 {(mode !== 'day' || isActive || isPeak) && (
                   <text
                     x={p.x}
-                    y={Math.max(14, p.y - 10)}
+                    y={Math.max(14, p.y - 11)}
                     textAnchor="middle"
-                    className={`text-[11px] font-bold font-data ${
-                      isPeak ? 'fill-[#0284C7]' : 'fill-[#0891B2]'
+                    className={`text-xs font-bold font-data ${
+                      isPeak ? 'fill-[#0369A1]' : 'fill-[#0E7490]'
                     }`}
                   >
                     {formatCurrency(p.rev)}
                   </text>
                 )}
 
+                {isActive && (
+                  <circle
+                    cx={p.x}
+                    cy={p.y}
+                    r={10}
+                    fill="none"
+                    stroke="#0369A1"
+                    strokeWidth="2"
+                  />
+                )}
+
                 <circle
                   cx={p.x}
                   cy={p.y}
                   r={isActive ? 6 : isPeak ? 5 : mode === 'day' ? 3.5 : 4.5}
-                  fill={isPeak ? '#0284C7' : isActive ? '#06B6D4' : '#FFFFFF'}
-                  stroke={isPeak ? '#0369A1' : '#06B6D4'}
+                  fill={isPeak ? '#0369A1' : isActive ? '#06B6D4' : '#FFFFFF'}
+                  stroke={isPeak ? '#075985' : '#0E7490'}
                   strokeWidth={isActive ? 3 : 2.25}
                 />
 
@@ -245,8 +280,8 @@ function RevenueLineChart({ data, maxRevenue, mode }) {
                     x={p.x}
                     y={padTop + plotH + 20}
                     textAnchor="middle"
-                    className={`text-[11px] font-medium font-data ${
-                      isActive ? 'fill-[#0284C7] font-bold' : 'fill-slate-500'
+                    className={`text-xs font-medium font-data ${
+                      isActive ? 'fill-[#0369A1] font-bold' : 'fill-slate-600'
                     }`}
                   >
                     {p.shortLabel}
@@ -263,6 +298,8 @@ function RevenueLineChart({ data, maxRevenue, mode }) {
 
 function MonthlyProfitChart({ data, selectedMonth, onSelectMonth }) {
   const [hoveredKey, setHoveredKey] = useState(null);
+  const [focusIdx, setFocusIdx] = useState(0);
+  const barRefs = useRef([]);
 
   const stats = useMemo(() => {
     if (data.length === 0) return { total: 0, avg: 0, peak: null, maxPos: 1, maxNeg: 0 };
@@ -333,27 +370,45 @@ function MonthlyProfitChart({ data, selectedMonth, onSelectMonth }) {
   };
 
   const activeItem = data.find((m) => m.key === hoveredKey) || null;
+  const safeFocusIdx = Math.min(focusIdx, Math.max(0, data.length - 1));
+
+  const handleBarKeyDown = (idx, m, e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      onSelectMonth?.(m.key);
+      return;
+    }
+    let nextIdx = null;
+    if (e.key === 'ArrowRight') nextIdx = Math.min(data.length - 1, idx + 1);
+    else if (e.key === 'ArrowLeft') nextIdx = Math.max(0, idx - 1);
+    if (nextIdx !== null) {
+      e.preventDefault();
+      setFocusIdx(nextIdx);
+      setHoveredKey(data[nextIdx].key);
+      barRefs.current[nextIdx]?.focus();
+    }
+  };
 
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div className="rounded-xl bg-[#F5F9FD] border border-[#D8E4F0] px-3.5 py-2.5">
-          <p className="text-[11px] font-semibold text-slate-500">Tổng lợi nhuận ({data.length} tháng)</p>
+          <p className="text-xs font-semibold text-slate-600">Tổng lợi nhuận gộp ({data.length} tháng)</p>
           <p className="mt-0.5 text-base font-bold text-[#0F172A] font-data">
             {formatCurrency(stats.total)}
           </p>
         </div>
-        <div className="rounded-xl bg-emerald-50/70 border border-emerald-200/80 px-3.5 py-2.5">
-          <p className="text-[11px] font-semibold text-emerald-700">
+        <div className="rounded-xl bg-emerald-50/80 border border-emerald-300/80 px-3.5 py-2.5">
+          <p className="text-xs font-semibold text-[#047857]">
             Cao nhất ({stats.peak?.shortLabel || '—'})
           </p>
-          <p className="mt-0.5 text-base font-bold text-emerald-700 font-data">
+          <p className="mt-0.5 text-base font-bold text-[#047857] font-data">
             {formatCurrency(stats.peak?.LoiNhuanThuan || 0)}
           </p>
         </div>
-        <div className="rounded-xl bg-sky-50/80 border border-sky-200/80 px-3.5 py-2.5">
-          <p className="text-[11px] font-semibold text-[#0369A1]">Bình quân / tháng</p>
-          <p className="mt-0.5 text-base font-bold text-[#0284C7] font-data">
+        <div className="rounded-xl bg-sky-50/90 border border-sky-300/80 px-3.5 py-2.5">
+          <p className="text-xs font-semibold text-[#0369A1]">Bình quân / tháng</p>
+          <p className="mt-0.5 text-base font-bold text-[#0369A1] font-data">
             {formatCurrency(stats.avg)}
           </p>
         </div>
@@ -363,21 +418,21 @@ function MonthlyProfitChart({ data, selectedMonth, onSelectMonth }) {
         {activeItem && (
           <div
             aria-live="polite"
-            className="pointer-events-none absolute right-2 top-0 z-10 inline-flex flex-wrap items-center gap-2.5 rounded-full border border-emerald-200 bg-white/95 px-3 py-1 text-xs shadow-xs backdrop-blur"
+            className="pointer-events-none absolute right-2 top-0 z-10 inline-flex flex-wrap items-center gap-2.5 rounded-full border border-emerald-300 bg-white/95 px-3 py-1 text-xs shadow-xs backdrop-blur"
           >
             <strong className="text-[#0F172A]">{activeItem.label}</strong>
-            <span className="text-[#0284C7] font-semibold font-data">
+            <span className="text-[#0369A1] font-semibold font-data">
               Thu: {formatCurrency(activeItem.TongDoanhThu)}
             </span>
             <span
               className={`font-bold font-data ${
-                activeItem.LoiNhuanThuan >= 0 ? 'text-emerald-700' : 'text-rose-600'
+                activeItem.LoiNhuanThuan >= 0 ? 'text-[#047857]' : 'text-[#BE123C]'
               }`}
             >
-              Lãi: {activeItem.LoiNhuanThuan >= 0 ? '+' : ''}
+              Lãi gộp: {activeItem.LoiNhuanThuan >= 0 ? '+' : ''}
               {formatCurrency(activeItem.LoiNhuanThuan)}
             </span>
-            <span className="text-slate-500 font-data">
+            <span className="text-slate-600 font-data">
               ({activeItem.SoDonDaThanhToan} đơn)
             </span>
           </div>
@@ -387,7 +442,7 @@ function MonthlyProfitChart({ data, selectedMonth, onSelectMonth }) {
           viewBox={`0 0 ${width} ${height}`}
           className="w-full min-w-[560px] h-60 select-none overflow-visible"
           role="img"
-          aria-label="Biểu đồ cột thống kê lợi nhuận theo tháng"
+          aria-label="Biểu đồ cột lợi nhuận gộp theo tháng (Enter để xem cơ cấu chi phí tháng đó)"
         >
           {yTicks.map((t) => (
             <g key={t.val}>
@@ -396,7 +451,7 @@ function MonthlyProfitChart({ data, selectedMonth, onSelectMonth }) {
                 y1={t.y}
                 x2={width - padRight}
                 y2={t.y}
-                stroke={t.val === 0 ? '#94A3B8' : '#E2E8F0'}
+                stroke={t.val === 0 ? '#64748B' : '#CBD5E1'}
                 strokeWidth={t.val === 0 ? 1.25 : 1}
                 strokeDasharray={t.val === 0 ? undefined : '4 4'}
               />
@@ -404,7 +459,7 @@ function MonthlyProfitChart({ data, selectedMonth, onSelectMonth }) {
                 x={padLeft - 10}
                 y={t.y + 4}
                 textAnchor="end"
-                className="fill-slate-400 text-[11px] font-medium font-data"
+                className="fill-slate-600 text-xs font-medium font-data"
               >
                 {t.val === 0 ? '0đ' : formatCompactTrieu(t.val)}
               </text>
@@ -426,15 +481,23 @@ function MonthlyProfitChart({ data, selectedMonth, onSelectMonth }) {
             return (
               <g
                 key={m.key}
-                tabIndex={0}
+                ref={(el) => {
+                  barRefs.current[idx] = el;
+                }}
+                tabIndex={idx === safeFocusIdx ? 0 : -1}
                 role="button"
-                aria-label={`${m.label}: Thu ${formatCurrency(m.TongDoanhThu)}, Lãi ${formatCurrency(profit)}`}
+                aria-pressed={isSelected}
+                aria-label={`${m.label}: Thu ${formatCurrency(m.TongDoanhThu)}, Lãi gộp ${formatCurrency(profit)}. Bấm để xem chi phí tháng.`}
                 className="cursor-pointer focus:outline-none"
                 onMouseEnter={() => setHoveredKey(m.key)}
                 onMouseLeave={() => setHoveredKey(null)}
-                onFocus={() => setHoveredKey(m.key)}
+                onFocus={() => {
+                  setFocusIdx(idx);
+                  setHoveredKey(m.key);
+                }}
                 onBlur={() => setHoveredKey(null)}
                 onClick={() => onSelectMonth?.(m.key)}
+                onKeyDown={(e) => handleBarKeyDown(idx, m, e)}
               >
                 <rect
                   x={padLeft + slotW * idx}
@@ -453,16 +516,16 @@ function MonthlyProfitChart({ data, selectedMonth, onSelectMonth }) {
                   fill={
                     !isPositive
                       ? isHovered
-                        ? '#E11D48'
-                        : '#F43F5E'
+                        ? '#BE123C'
+                        : '#E11D48'
                       : isHovered || isSelected
-                      ? '#059669'
+                      ? '#047857'
                       : isPeak
                       ? '#10B981'
                       : '#34D399'
                   }
-                  stroke={isSelected ? '#0F172A' : 'none'}
-                  strokeWidth={isSelected ? 1.5 : 0}
+                  stroke={isSelected ? '#0F172A' : isHovered ? '#0369A1' : 'none'}
+                  strokeWidth={isSelected || isHovered ? 2 : 0}
                 />
 
                 {(isHovered || isPeak || !isPositive) && (
@@ -470,8 +533,8 @@ function MonthlyProfitChart({ data, selectedMonth, onSelectMonth }) {
                     x={cx}
                     y={isPositive ? Math.max(12, barY - 6) : Math.min(height - 18, barY + barH + 12)}
                     textAnchor="middle"
-                    className={`text-[10px] font-bold font-data ${
-                      isPositive ? 'fill-emerald-700' : 'fill-rose-600'
+                    className={`text-xs font-bold font-data ${
+                      isPositive ? 'fill-[#047857]' : 'fill-[#BE123C]'
                     }`}
                   >
                     {formatCompactTrieu(profit)}
@@ -482,10 +545,10 @@ function MonthlyProfitChart({ data, selectedMonth, onSelectMonth }) {
                   x={cx}
                   y={padTop + plotH + 20}
                   textAnchor="middle"
-                  className={`text-[11px] font-data ${
+                  className={`text-xs font-data ${
                     isHovered || isSelected
-                      ? 'fill-[#0284C7] font-bold'
-                      : 'fill-slate-500 font-medium'
+                      ? 'fill-[#0369A1] font-bold'
+                      : 'fill-slate-600 font-medium'
                   }`}
                 >
                   {monthShort}
@@ -500,34 +563,71 @@ function MonthlyProfitChart({ data, selectedMonth, onSelectMonth }) {
 }
 
 export default function OwnerDashboardPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialPeriod = ['day', 'week', 'month'].includes(searchParams.get('period'))
+    ? searchParams.get('period')
+    : 'day';
+  const initialMonth = searchParams.get('month') || '';
+
   const [dashboard, setDashboard] = useState(null);
   const [reports, setReports] = useState([]);
-  const [revenueMode, setRevenueMode] = useState('day');
-  const [selectedMonth, setSelectedMonth] = useState('');
+  const [revenueMode, setRevenueMode] = useState(initialPeriod);
+  const [selectedMonth, setSelectedMonth] = useState(initialMonth);
   const [activeExpenseKey, setActiveExpenseKey] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [kpiLoading, setKpiLoading] = useState(true);
+  const [reportsLoading, setReportsLoading] = useState(true);
   const [error, setError] = useState('');
 
   const loadData = useCallback(async () => {
-    setLoading(true);
+    setKpiLoading(true);
+    setReportsLoading(true);
     setError('');
-    try {
-      const [dashData, reportList] = await Promise.all([
-        api.get('/api/admin/dashboard'),
-        api.get('/api/admin/reports/daily'),
-      ]);
-      setDashboard(dashData || {});
-      setReports(Array.isArray(reportList) ? reportList : []);
-    } catch (err) {
-      setError(err.message || 'Không thể tải dữ liệu tổng quan Chủ tiệm.');
-    } finally {
-      setLoading(false);
-    }
+
+    const dashPromise = api
+      .get('/api/admin/dashboard')
+      .then((dashData) => {
+        setDashboard(dashData || {});
+      })
+      .catch((err) => {
+        setError((prev) => prev || err.message || 'Không thể tải dữ liệu tổng quan Chủ tiệm.');
+      })
+      .finally(() => setKpiLoading(false));
+
+    const reportsPromise = api
+      .get('/api/admin/reports/daily')
+      .then((reportList) => {
+        setReports(Array.isArray(reportList) ? reportList : []);
+      })
+      .catch((err) => {
+        setError((prev) => prev || err.message || 'Không thể tải báo cáo doanh thu.');
+      })
+      .finally(() => setReportsLoading(false));
+
+    await Promise.all([dashPromise, reportsPromise]);
   }, []);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  const handleChangeRevenueMode = (nextMode) => {
+    setRevenueMode(nextMode);
+    const next = new URLSearchParams(searchParams);
+    if (nextMode === 'day') next.delete('period');
+    else next.set('period', nextMode);
+    setSearchParams(next, { replace: true });
+  };
+
+  const handleSelectMonth = useCallback(
+    (nextMonth) => {
+      setSelectedMonth(nextMonth);
+      const next = new URLSearchParams(searchParams);
+      if (nextMonth) next.set('month', nextMonth);
+      else next.delete('month');
+      setSearchParams(next, { replace: true });
+    },
+    [searchParams, setSearchParams]
+  );
 
   const shiftCountByMonth = useMemo(() => {
     const map = new Map();
@@ -556,43 +656,61 @@ export default function OwnerDashboardPage() {
     if (availableMonths.length === 0) return;
     if (!selectedMonth || !availableMonths.includes(selectedMonth)) {
       const nov = availableMonths.find((m) => m.endsWith('-11'));
-      setSelectedMonth(nov || availableMonths[0]);
+      handleSelectMonth(nov || availableMonths[0]);
     }
-  }, [availableMonths, selectedMonth]);
+  }, [availableMonths, selectedMonth, handleSelectMonth]);
+
+  const avg30DaysRevenue = useMemo(() => {
+    if (reports.length === 0) return null;
+    const recent = reports.slice(0, 30);
+    const total = recent.reduce((s, r) => s + Number(r.TongDoanhThu || 0), 0);
+    return Math.round(total / recent.length);
+  }, [reports]);
+
+  const todayRev = Number(dashboard?.DoanhThuHomNay ?? 0);
+  const todayRevSub = useMemo(() => {
+    if (!avg30DaysRevenue || avg30DaysRevenue <= 0) return null;
+    const pct = Math.round(((todayRev - avg30DaysRevenue) / avg30DaysRevenue) * 100);
+    return `${pct >= 0 ? '↑' : '↓'} ${Math.abs(pct)}% so với TB 30 ngày (${formatCurrency(avg30DaysRevenue)})`;
+  }, [todayRev, avg30DaysRevenue]);
 
   // 4 Thẻ KPI tối giản trên 1 hàng gọn gàng (Bento Top Row)
   const topKpis = [
     {
       label: 'Doanh thu hôm nay',
-      value: formatCurrency(dashboard?.DoanhThuHomNay ?? 0),
+      value: formatCurrency(todayRev),
+      sub: todayRevSub,
       to: '/owner/shifts',
       icon: TrendingUp,
-      iconTone: 'bg-sky-50 text-[#0284C7]',
-      valueTone: 'text-[#0284C7]',
+      iconTone: 'bg-sky-50 text-[#0369A1]',
+      valueTone: 'text-[#0369A1]',
     },
     {
       label: 'Đơn đang xử lý',
       value: `${dashboard?.SoDonDangXuLy ?? 0} đơn`,
+      sub: 'Tại quầy & đang giặt',
       to: '/pos',
       icon: ClipboardList,
-      iconTone: 'bg-cyan-50 text-[#0891B2]',
+      iconTone: 'bg-cyan-50 text-[#0E7490]',
       valueTone: 'text-[#0F172A]',
     },
     {
       label: 'Đơn tồn quá hạn',
       value: `${dashboard?.SoDonQuaHan ?? 0} đơn`,
+      sub: 'Mốc >= 10 ngày lưu tiệm',
       to: '/owner/incidents?tab=overdue',
       icon: Clock,
-      iconTone: 'bg-amber-50 text-amber-600',
-      valueTone: Number(dashboard?.SoDonQuaHan ?? 0) > 0 ? 'text-amber-700' : 'text-[#0F172A]',
+      iconTone: 'bg-amber-50 text-[#B45309]',
+      valueTone: Number(dashboard?.SoDonQuaHan ?? 0) > 0 ? 'text-[#B45309]' : 'text-[#0F172A]',
     },
     {
       label: 'Vật tư cảnh báo tồn',
       value: `${dashboard?.SoVatTuCanhBao ?? 0} loại`,
+      sub: 'Dưới hoặc bằng tồn tối thiểu',
       to: '/owner/inventory',
       icon: Boxes,
-      iconTone: 'bg-rose-50 text-rose-600',
-      valueTone: Number(dashboard?.SoVatTuCanhBao ?? 0) > 0 ? 'text-rose-600' : 'text-[#0F172A]',
+      iconTone: 'bg-rose-50 text-[#BE123C]',
+      valueTone: Number(dashboard?.SoVatTuCanhBao ?? 0) > 0 ? 'text-[#BE123C]' : 'text-[#0F172A]',
     },
   ];
 
@@ -601,26 +719,23 @@ export default function OwnerDashboardPage() {
     {
       label: 'Phiếu nhập kho chờ duyệt',
       count: Number(dashboard?.SoPhieuNhapChoDuyet ?? 0),
-      sub: 'Duyệt để Trigger tự cộng tồn kho',
       to: '/owner/inventory',
       icon: FileCheck2,
-      badgeTone: 'bg-sky-50 text-[#0284C7]',
+      badgeTone: 'bg-sky-50 text-[#0369A1]',
     },
     {
       label: 'Sự cố bồi thường chờ xử lý',
       count: Number(dashboard?.SoSuCoChoDuyet ?? 0),
-      sub: 'Giới hạn đền bù <= 10x phí dịch vụ',
       to: '/owner/incidents',
       icon: AlertTriangle,
-      badgeTone: 'bg-rose-50 text-rose-600',
+      badgeTone: 'bg-rose-50 text-[#BE123C]',
     },
     {
       label: 'Đồ tồn quá hạn cần nhắc',
       count: Number(dashboard?.SoDonQuaHan ?? 0),
-      sub: 'Theo dõi mốc 10 ngày → > 1 năm',
       to: '/owner/incidents?tab=overdue',
       icon: Clock,
-      badgeTone: 'bg-amber-50 text-amber-700',
+      badgeTone: 'bg-amber-50 text-[#B45309]',
     },
   ];
 
@@ -729,12 +844,12 @@ export default function OwnerDashboardPage() {
         label: 'Chi phí vật tư',
         sub: 'Phiếu nhập kho đã duyệt',
         amount: materialCost,
-        color: '#0284C7',
-        dotClass: 'bg-[#0284C7]',
+        color: '#0369A1',
+        dotClass: 'bg-[#0369A1]',
       },
       {
         key: 'salary',
-        label: 'Lương nhân viên',
+        label: 'Lương nhân viên (ước tính)',
         sub: `${shiftCount} ca × ${formatCurrency(SALARY_PER_SHIFT)}`,
         amount: salaryCost,
         color: '#06B6D4',
@@ -742,11 +857,11 @@ export default function OwnerDashboardPage() {
       },
       {
         key: 'daily',
-        label: 'Chi phí thường ngày',
+        label: 'Chi phí thường ngày (ước tính)',
         sub: `${activeDays} ngày điện, nước, mặt bằng + đền bù`,
         amount: dailyCost,
-        color: '#F43F5E',
-        dotClass: 'bg-rose-500',
+        color: '#E11D48',
+        dotClass: 'bg-[#E11D48]',
       },
     ]
       .sort((a, b) => b.amount - a.amount)
@@ -829,11 +944,11 @@ export default function OwnerDashboardPage() {
         <button
           type="button"
           onClick={loadData}
-          className="inline-flex items-center gap-1.5 rounded-full border border-[#D8E4F0] bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-sky-50 hover:text-[#0284C7] shadow-xs shadow-sky-900/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0284C7]/40 transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-full border border-[#D8E4F0] bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-sky-50 hover:text-[#0369A1] shadow-xs shadow-sky-900/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1]/40 transition-colors cursor-pointer"
         >
           <RefreshCw
             aria-hidden="true"
-            className={`h-3.5 w-3.5 ${loading ? 'animate-spin motion-reduce:animate-none' : ''}`}
+            className={`h-3.5 w-3.5 ${kpiLoading || reportsLoading ? 'animate-spin motion-reduce:animate-none' : ''}`}
           />
           Làm mới
         </button>
@@ -843,7 +958,7 @@ export default function OwnerDashboardPage() {
         <div
           role="alert"
           aria-live="polite"
-          className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700"
+          className="rounded-2xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm font-medium text-[#BE123C]"
         >
           {error}
         </div>
@@ -857,23 +972,30 @@ export default function OwnerDashboardPage() {
             <Link
               key={kpi.label}
               to={kpi.to}
-              className="group rounded-2xl border border-[#D8E4F0] bg-white p-4 shadow-sm shadow-sky-900/5 transition-all hover:shadow-md hover:border-sky-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0284C7]"
+              className="group rounded-2xl border border-[#D8E4F0] bg-white p-4 shadow-sm shadow-sky-900/5 transition-[box-shadow,border-color] hover:shadow-md hover:border-[#0369A1]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1]"
             >
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-500">{kpi.label}</span>
+                <span className="text-xs font-semibold text-slate-600">{kpi.label}</span>
                 <div className={`flex h-8 w-8 items-center justify-center rounded-xl ${kpi.iconTone}`}>
                   <Icon aria-hidden="true" className="h-4 w-4" />
                 </div>
               </div>
               <div className="mt-3 flex items-baseline justify-between gap-2">
-                <p className={`text-xl sm:text-2xl font-extrabold font-data ${kpi.valueTone}`}>
-                  {loading && !dashboard ? '…' : kpi.value}
-                </p>
+                {kpiLoading && !dashboard ? (
+                  <div className="h-7 w-28 rounded-lg bg-slate-200/70 animate-pulse" />
+                ) : (
+                  <p className={`text-xl sm:text-2xl font-extrabold font-data ${kpi.valueTone}`}>
+                    {kpi.value}
+                  </p>
+                )}
                 <ArrowUpRight
                   aria-hidden="true"
-                  className="h-4 w-4 text-slate-300 transition-colors group-hover:text-[#0284C7]"
+                  className="h-4 w-4 text-slate-400 transition-colors group-hover:text-[#0369A1]"
                 />
               </div>
+              {kpi.sub && (
+                <p className="mt-1.5 text-xs text-slate-600 truncate font-data">{kpi.sub}</p>
+              )}
             </Link>
           );
         })}
@@ -881,13 +1003,13 @@ export default function OwnerDashboardPage() {
 
       {/* Hàng 2: Lưới Bento Bất Đối Xứng 8 / 4 */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-        {/* CỘT TRÁI (8 CỘT): Biểu đồ Đường Doanh thu + Biểu đồ Lợi nhuận theo tháng */}
+        {/* CỘT TRÁI (8 CỘT): Biểu đồ Đường Doanh thu + Biểu đồ Lợi nhuận gộp theo tháng */}
         <div className="xl:col-span-8 space-y-6">
           {/* Biểu đồ Đường Doanh thu */}
           <div className="rounded-2xl border border-[#D8E4F0] bg-white p-5 shadow-sm shadow-sky-900/5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-50 text-[#0891B2]">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-50 text-[#0E7490]">
                   <LineChart aria-hidden="true" className="h-5 w-5" />
                 </div>
                 <h2 className="text-base font-bold text-[#0F172A]">
@@ -913,11 +1035,11 @@ export default function OwnerDashboardPage() {
                   <button
                     key={m.id}
                     type="button"
-                    onClick={() => setRevenueMode(m.id)}
+                    onClick={() => handleChangeRevenueMode(m.id)}
                     className={`rounded-full px-3.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
                       revenueMode === m.id
-                        ? 'bg-[#0284C7] text-white shadow-xs'
-                        : 'text-slate-600 hover:text-[#0284C7]'
+                        ? 'bg-[#0369A1] text-white shadow-xs'
+                        : 'text-slate-700 hover:text-[#0369A1]'
                     }`}
                   >
                     {m.label}
@@ -926,8 +1048,17 @@ export default function OwnerDashboardPage() {
               </div>
             </div>
 
-            {revenueChartData.length === 0 ? (
-              <p className="py-10 text-center text-sm text-slate-500">
+            {reportsLoading && revenueChartData.length === 0 ? (
+              <div className="space-y-4 py-2" aria-busy="true">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {[1, 2, 3].map((k) => (
+                    <div key={k} className="h-16 rounded-xl bg-slate-100 animate-pulse" />
+                  ))}
+                </div>
+                <div className="h-56 w-full rounded-xl bg-slate-100 animate-pulse" />
+              </div>
+            ) : revenueChartData.length === 0 ? (
+              <p className="py-10 text-center text-sm text-slate-600">
                 Chưa có phát sinh doanh thu để vẽ biểu đồ.
               </p>
             ) : (
@@ -939,33 +1070,45 @@ export default function OwnerDashboardPage() {
             )}
           </div>
 
-          {/* Biểu đồ Thống kê Lợi nhuận theo tháng */}
+          {/* Biểu đồ Thống kê Lợi nhuận gộp theo tháng */}
           <div className="rounded-2xl border border-[#D8E4F0] bg-white p-5 shadow-sm shadow-sky-900/5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-[#10B981]">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-[#047857]">
                   <TrendingUp aria-hidden="true" className="h-5 w-5" />
                 </div>
-                <h2 className="text-base font-bold text-[#0F172A]">
-                  Thống kê Lợi nhuận theo tháng
+                <h2
+                  title="Thu − Nhập vật tư − Bồi thường sự cố"
+                  className="text-base font-bold text-[#0F172A]"
+                >
+                  Lợi nhuận gộp theo tháng
                 </h2>
               </div>
               {selectedMonth && (
-                <span className="rounded-full bg-[#F5F9FD] border border-[#D8E4F0] px-3 py-1 text-[11px] font-semibold text-slate-600">
-                  Đang xem chi phí: <strong className="text-[#0284C7]">{formatMonthLabel(selectedMonth)}</strong>
+                <span className="rounded-full bg-[#F5F9FD] border border-[#D8E4F0] px-3 py-1 text-xs font-semibold text-slate-600">
+                  Đang xem chi phí: <strong className="text-[#0369A1]">{formatMonthLabel(selectedMonth)}</strong>
                 </span>
               )}
             </div>
 
-            {monthlyProfitData.length === 0 ? (
-              <p className="py-10 text-center text-sm text-slate-500">
+            {reportsLoading && monthlyProfitData.length === 0 ? (
+              <div className="space-y-4 py-2" aria-busy="true">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {[1, 2, 3].map((k) => (
+                    <div key={k} className="h-16 rounded-xl bg-slate-100 animate-pulse" />
+                  ))}
+                </div>
+                <div className="h-56 w-full rounded-xl bg-slate-100 animate-pulse" />
+              </div>
+            ) : monthlyProfitData.length === 0 ? (
+              <p className="py-10 text-center text-sm text-slate-600">
                 Chưa có dữ liệu lợi nhuận theo tháng.
               </p>
             ) : (
               <MonthlyProfitChart
                 data={monthlyProfitData}
                 selectedMonth={selectedMonth}
-                onSelectMonth={setSelectedMonth}
+                onSelectMonth={handleSelectMonth}
               />
             )}
           </div>
@@ -977,7 +1120,7 @@ export default function OwnerDashboardPage() {
           <div className="rounded-2xl border border-[#D8E4F0] bg-white p-5 shadow-sm shadow-sky-900/5 space-y-5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-sky-50 text-[#0284C7]">
+                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-sky-50 text-[#0369A1]">
                   <PieChart aria-hidden="true" className="h-4 w-4" />
                 </div>
                 <h2 className="text-base font-bold text-[#0F172A]">Chi phí tháng</h2>
@@ -991,11 +1134,11 @@ export default function OwnerDashboardPage() {
                   id="expense-month-select"
                   name="expenseMonth"
                   value={selectedMonth}
-                  onChange={(e) => setSelectedMonth(e.target.value)}
-                  className="rounded-full border border-[#D8E4F0] bg-[#F5F9FD] text-slate-800 px-3 py-1 text-xs font-semibold focus:border-[#0284C7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0284C7]/25 cursor-pointer"
+                  onChange={(e) => handleSelectMonth(e.target.value)}
+                  className="rounded-full border border-slate-300 bg-[#F5F9FD] text-slate-800 px-3 py-1 text-xs font-semibold focus:border-[#0369A1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1]/30 cursor-pointer"
                 >
                   {availableMonths.length === 0 ? (
-                    <option value="">Chưa có tháng</option>
+                    <option value="">Đang tải…</option>
                   ) : (
                     availableMonths.map((ym) => (
                       <option key={ym} value={ym}>
@@ -1007,8 +1150,17 @@ export default function OwnerDashboardPage() {
               </div>
             </div>
 
-            {monthlyExpenseBreakdown.total === 0 ? (
-              <p className="py-10 text-center text-sm text-slate-500">
+            {reportsLoading && monthlyExpenseBreakdown.total === 0 ? (
+              <div className="space-y-4 py-2" aria-busy="true">
+                <div className="mx-auto h-44 w-44 rounded-full bg-slate-100 animate-pulse" />
+                <div className="space-y-2">
+                  {[1, 2, 3].map((k) => (
+                    <div key={k} className="h-12 rounded-xl bg-slate-100 animate-pulse" />
+                  ))}
+                </div>
+              </div>
+            ) : monthlyExpenseBreakdown.total === 0 ? (
+              <p className="py-10 text-center text-sm text-slate-600">
                 Chưa có chi phí trong tháng đã chọn.
               </p>
             ) : (
@@ -1022,7 +1174,7 @@ export default function OwnerDashboardPage() {
                       aria-label={`Biểu đồ tròn cơ cấu chi phí ${formatMonthLabel(selectedMonth)}`}
                     />
                     <div className="absolute flex h-28 w-28 flex-col items-center justify-center rounded-full bg-white text-center shadow-xs px-2">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      <span className="text-xs font-bold text-slate-600">
                         {activeExpenseItem ? `${activeExpenseItem.percent}%` : 'Tổng chi'}
                       </span>
                       <span className="mt-0.5 text-sm font-bold text-[#0F172A] font-data">
@@ -1033,7 +1185,7 @@ export default function OwnerDashboardPage() {
                         )}
                       </span>
                       {activeExpenseItem && (
-                        <span className="mt-0.5 text-[10px] text-slate-500 line-clamp-1">
+                        <span className="mt-0.5 text-xs text-slate-600 line-clamp-1">
                           {activeExpenseItem.label}
                         </span>
                       )}
@@ -1052,9 +1204,9 @@ export default function OwnerDashboardPage() {
                         onMouseLeave={() => setActiveExpenseKey(null)}
                         onFocus={() => setActiveExpenseKey(item.key)}
                         onBlur={() => setActiveExpenseKey(null)}
-                        className={`rounded-xl border px-3 py-2.5 flex items-center justify-between gap-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0284C7] ${
+                        className={`rounded-xl border px-3 py-2.5 flex items-center justify-between gap-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1] ${
                           isFocused
-                            ? 'border-[#0284C7] bg-sky-50/70'
+                            ? 'border-[#0369A1] bg-sky-50/70'
                             : 'border-[#D8E4F0] bg-[#F5F9FD]'
                         }`}
                       >
@@ -1070,7 +1222,7 @@ export default function OwnerDashboardPage() {
                           <p className="text-xs font-bold text-[#0F172A]">
                             {formatCurrency(item.amount)}
                           </p>
-                          <p className="text-[11px] font-semibold text-slate-500">
+                          <p className="text-xs font-semibold text-slate-600">
                             {item.percent}%
                           </p>
                         </div>
@@ -1088,7 +1240,7 @@ export default function OwnerDashboardPage() {
               <h2 className="text-sm font-bold text-[#0F172A]">
                 Cần duyệt &amp; Cảnh báo vận hành
               </h2>
-              <CheckCircle2 aria-hidden="true" className="h-4 w-4 text-[#06B6D4]" />
+              <CheckCircle2 aria-hidden="true" className="h-4 w-4 text-[#0E7490]" />
             </div>
 
             <div className="space-y-2">
@@ -1098,7 +1250,7 @@ export default function OwnerDashboardPage() {
                   <Link
                     key={act.label}
                     to={act.to}
-                    className="group flex items-center justify-between gap-3 rounded-xl border border-[#D8E4F0] bg-[#F5F9FD] px-3.5 py-3 hover:border-[#0284C7]/60 hover:bg-sky-50/70 transition-colors"
+                    className="group flex items-center justify-between gap-3 rounded-xl border border-[#D8E4F0] bg-[#F5F9FD] px-3.5 py-3 hover:border-[#0369A1] hover:bg-sky-50/80 transition-colors"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${act.badgeTone}`}>
@@ -1106,9 +1258,15 @@ export default function OwnerDashboardPage() {
                       </div>
                       <p className="text-xs font-bold text-[#0F172A] truncate">{act.label}</p>
                     </div>
-                    <span className="shrink-0 rounded-full bg-white border border-[#D8E4F0] px-2.5 py-0.5 text-xs font-extrabold text-slate-800 font-data group-hover:border-[#0284C7] group-hover:text-[#0284C7]">
-                      {act.count}
-                    </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="rounded-full bg-white border border-slate-300 px-2.5 py-0.5 text-xs font-extrabold text-slate-800 font-data group-hover:border-[#0369A1] group-hover:text-[#0369A1]">
+                        {act.count}
+                      </span>
+                      <ArrowUpRight
+                        aria-hidden="true"
+                        className="h-3.5 w-3.5 text-slate-400 group-hover:text-[#0369A1]"
+                      />
+                    </div>
                   </Link>
                 );
               })}

@@ -53,6 +53,7 @@ INSERT INTO dbo.VATTU (MaVatTu, TenVatTu, DonViTinh, SoLuongTon, MucTonToiThieu)
 ('VT007', N'Nước vệ sinh lồng giặt',      N'Chai 500ml',4,  2);
 
 -- 5. Nhà cung cấp tại TP. Huế & Phiếu nhập kho
+GO
 INSERT INTO dbo.NHACUNGCAP (MaNhaCungCap, TenNhaCungCap, SoDienThoai, DiaChi, GhiChu) VALUES
 ('NCC01', N'Đại lý Hóa phẩm Giặt là Minh Tâm', '0905371846', N'120 Hùng Vương, Phú Hội, TP. Huế', N'Chuyên nước giặt, nước xả, tẩy chuyên dụng'),
 ('NCC02', N'Xưởng Bao bì Nhựa Thành Công', '0914628395', N'45 An Dương Vương, An Đông, TP. Huế', N'Chuyên túi nilon, màng bọc PE cỡ lớn'),
@@ -238,46 +239,55 @@ INSERT INTO dbo.CHITIETPHIEUNHAP (MaVatTu, MaPhieuNhap, SoLuongNhap, DonGiaNhap)
 
 EXEC dbo.sp_DuyetPhieuNhapVatTu @MaPhieuNhap = 'PN002', @MaChuTiem = 'NV001';
 EXEC dbo.sp_DuyetPhieuNhapVatTu @MaPhieuNhap = 'PN260101', @MaChuTiem = 'NV001';
+GO
 EXEC dbo.sp_DuyetPhieuNhapVatTu @MaPhieuNhap = 'PN260102', @MaChuTiem = 'NV001';
 EXEC dbo.sp_DuyetPhieuNhapVatTu @MaPhieuNhap = 'PN260103', @MaChuTiem = 'NV001';
 EXEC dbo.sp_DuyetPhieuNhapVatTu @MaPhieuNhap = 'PN260104', @MaChuTiem = 'NV001';
 EXEC dbo.sp_DuyetPhieuNhapVatTu @MaPhieuNhap = 'PN260201', @MaChuTiem = 'NV001';
 EXEC dbo.sp_DuyetPhieuNhapVatTu @MaPhieuNhap = 'PN260202', @MaChuTiem = 'NV001';
+GO
 EXEC dbo.sp_DuyetPhieuNhapVatTu @MaPhieuNhap = 'PN260203', @MaChuTiem = 'NV001';
 EXEC dbo.sp_DuyetPhieuNhapVatTu @MaPhieuNhap = 'PN260204', @MaChuTiem = 'NV001';
 EXEC dbo.sp_DuyetPhieuNhapVatTu @MaPhieuNhap = 'PN260301', @MaChuTiem = 'NV001';
 EXEC dbo.sp_DuyetPhieuNhapVatTu @MaPhieuNhap = 'PN260302', @MaChuTiem = 'NV001';
 EXEC dbo.sp_DuyetPhieuNhapVatTu @MaPhieuNhap = 'PN260303', @MaChuTiem = 'NV001';
+GO
 EXEC dbo.sp_DuyetPhieuNhapVatTu @MaPhieuNhap = 'PN260304', @MaChuTiem = 'NV001';
 EXEC dbo.sp_DuyetPhieuNhapVatTu @MaPhieuNhap = 'PN260401', @MaChuTiem = 'NV001';
 EXEC dbo.sp_DuyetPhieuNhapVatTu @MaPhieuNhap = 'PN260402', @MaChuTiem = 'NV001';
 EXEC dbo.sp_DuyetPhieuNhapVatTu @MaPhieuNhap = 'PN260403', @MaChuTiem = 'NV001';
 EXEC dbo.sp_DuyetPhieuNhapVatTu @MaPhieuNhap = 'PN260404', @MaChuTiem = 'NV001';
+GO
 EXEC dbo.sp_DuyetPhieuNhapVatTu @MaPhieuNhap = 'PN260501', @MaChuTiem = 'NV001';
 EXEC dbo.sp_DuyetPhieuNhapVatTu @MaPhieuNhap = 'PN260502', @MaChuTiem = 'NV001';
 EXEC dbo.sp_DuyetPhieuNhapVatTu @MaPhieuNhap = 'PN260503', @MaChuTiem = 'NV001';
 EXEC dbo.sp_DuyetPhieuNhapVatTu @MaPhieuNhap = 'PN260504', @MaChuTiem = 'NV001';
 EXEC dbo.sp_DuyetPhieuNhapVatTu @MaPhieuNhap = 'PN260601', @MaChuTiem = 'NV001';
+GO
 EXEC dbo.sp_DuyetPhieuNhapVatTu @MaPhieuNhap = 'PN260602', @MaChuTiem = 'NV001';
 EXEC dbo.sp_DuyetPhieuNhapVatTu @MaPhieuNhap = 'PN260603', @MaChuTiem = 'NV001';
 EXEC dbo.sp_DuyetPhieuNhapVatTu @MaPhieuNhap = 'PN260604', @MaChuTiem = 'NV001';
 EXEC dbo.sp_DuyetPhieuNhapVatTu @MaPhieuNhap = 'PN260701', @MaChuTiem = 'NV001';
 EXEC dbo.sp_DuyetPhieuNhapVatTu @MaPhieuNhap = 'PN260702', @MaChuTiem = 'NV001';
+GO
 EXEC dbo.sp_DuyetPhieuNhapVatTu @MaPhieuNhap = 'PN260703', @MaChuTiem = 'NV001';
 EXEC dbo.sp_DuyetPhieuNhapVatTu @MaPhieuNhap = 'PN260704', @MaChuTiem = 'NV001';
 EXEC dbo.sp_DuyetPhieuNhapVatTu @MaPhieuNhap = 'PN260801', @MaChuTiem = 'NV001';
 EXEC dbo.sp_DuyetPhieuNhapVatTu @MaPhieuNhap = 'PN260802', @MaChuTiem = 'NV001';
 EXEC dbo.sp_DuyetPhieuNhapVatTu @MaPhieuNhap = 'PN260803', @MaChuTiem = 'NV001';
+GO
 EXEC dbo.sp_DuyetPhieuNhapVatTu @MaPhieuNhap = 'PN260804', @MaChuTiem = 'NV001';
 EXEC dbo.sp_DuyetPhieuNhapVatTu @MaPhieuNhap = 'PN260901', @MaChuTiem = 'NV001';
 EXEC dbo.sp_DuyetPhieuNhapVatTu @MaPhieuNhap = 'PN260902', @MaChuTiem = 'NV001';
 EXEC dbo.sp_DuyetPhieuNhapVatTu @MaPhieuNhap = 'PN260903', @MaChuTiem = 'NV001';
 EXEC dbo.sp_DuyetPhieuNhapVatTu @MaPhieuNhap = 'PN260904', @MaChuTiem = 'NV001';
+GO
 EXEC dbo.sp_DuyetPhieuNhapVatTu @MaPhieuNhap = 'PN261001', @MaChuTiem = 'NV001';
 EXEC dbo.sp_DuyetPhieuNhapVatTu @MaPhieuNhap = 'PN261002', @MaChuTiem = 'NV001';
 EXEC dbo.sp_DuyetPhieuNhapVatTu @MaPhieuNhap = 'PN261003', @MaChuTiem = 'NV001';
 EXEC dbo.sp_DuyetPhieuNhapVatTu @MaPhieuNhap = 'PN261004', @MaChuTiem = 'NV001';
 EXEC dbo.sp_DuyetPhieuNhapVatTu @MaPhieuNhap = 'PN261101', @MaChuTiem = 'NV001';
+GO
 EXEC dbo.sp_DuyetPhieuNhapVatTu @MaPhieuNhap = 'PN261102', @MaChuTiem = 'NV001';
 EXEC dbo.sp_DuyetPhieuNhapVatTu @MaPhieuNhap = 'PN261103', @MaChuTiem = 'NV001';
 EXEC dbo.sp_DuyetPhieuNhapVatTu @MaPhieuNhap = 'PN261104', @MaChuTiem = 'NV001';
@@ -758,6 +768,7 @@ INSERT INTO dbo.SUDUNGVATTU (MaLanSuDung, SoLuongXuatDung, ThoiDiemCapNhat, MaVa
 ('SD00205', 1, '2026-12-02 17:50:57', 'VT002', 'NV002');
 
 -- 6. Danh sách 120 Khách hàng tại TP. Huế (SĐT ngẫu nhiên thực tế + Khách vãng lai)
+GO
 INSERT INTO dbo.KHACHHANG (MaKhachHang, HoTen, SoDienThoai, DiaChi, GhiChu) VALUES
 ('KH0001', N'Phạm Minh Tuấn', '0988294072', N'Số 18 Kiệt 42 Nguyễn Huệ, Vĩnh Ninh, TP. Huế', N'Khách quen sinh viên ĐH Khoa học Huế'),
 ('KH0002', N'Hoàng Thu Trang', '0974185208', N'P502 Chung cư Aranya, Xuân Phú, TP. Huế', N'Hay đặt lấy & giao tận nơi'),
@@ -941,6 +952,7 @@ INSERT INTO dbo.CALAMVIEC (MaCaLamViec, NgayLamViec, SoTienTheoSo, SoTienThucNha
 ('CLV0117_S', '2026-01-17', 0, 0, '2026-01-17 12:01:26', N'Đã đối soát', 'NV003', 'CA_SANG'),
 ('CLV0117_C', '2026-01-17', 0, 0, '2026-01-17 17:04:43', N'Đã đối soát', 'NV005', 'CA_CHIEU');
 
+GO
 INSERT INTO dbo.CALAMVIEC (MaCaLamViec, NgayLamViec, SoTienTheoSo, SoTienThucNhan, ThoiGianBanGiao, TrangThaiChotCa, MaNhanVien, MaCa) VALUES
 ('CLV0117_T', '2026-01-17', 0, 0, '2026-01-17 22:10:02', N'Đã đối soát', 'NV002', 'CA_TOI'),
 ('CLV0118_S', '2026-01-18', 0, 0, '2026-01-18 12:13:33', N'Đã đối soát', 'NV003', 'CA_SANG'),
@@ -1201,6 +1213,7 @@ INSERT INTO dbo.CALAMVIEC (MaCaLamViec, NgayLamViec, SoTienTheoSo, SoTienThucNha
 ('CLV0410_C', '2026-04-10', 0, 0, '2026-04-10 17:09:09', N'Đã đối soát', 'NV003', 'CA_CHIEU'),
 ('CLV0410_T', '2026-04-10', 0, 0, '2026-04-10 22:04:06', N'Đã đối soát', 'NV005', 'CA_TOI');
 
+GO
 INSERT INTO dbo.CALAMVIEC (MaCaLamViec, NgayLamViec, SoTienTheoSo, SoTienThucNhan, ThoiGianBanGiao, TrangThaiChotCa, MaNhanVien, MaCa) VALUES
 ('CLV0411_S', '2026-04-11', 0, 0, '2026-04-11 12:14:19', N'Đã đối soát', 'NV005', 'CA_SANG'),
 ('CLV0411_C', '2026-04-11', 0, 0, '2026-04-11 17:11:06', N'Đã đối soát', 'NV002', 'CA_CHIEU'),
@@ -1461,6 +1474,7 @@ INSERT INTO dbo.CALAMVIEC (MaCaLamViec, NgayLamViec, SoTienTheoSo, SoTienThucNha
 ('CLV0702_T', '2026-07-02', 0, 0, '2026-07-02 22:08:11', N'Đã đối soát', 'NV002', 'CA_TOI'),
 ('CLV0703_S', '2026-07-03', 0, 0, '2026-07-03 12:06:22', N'Đã đối soát', 'NV002', 'CA_SANG');
 
+GO
 INSERT INTO dbo.CALAMVIEC (MaCaLamViec, NgayLamViec, SoTienTheoSo, SoTienThucNhan, ThoiGianBanGiao, TrangThaiChotCa, MaNhanVien, MaCa) VALUES
 ('CLV0703_C', '2026-07-03', 0, 0, '2026-07-03 17:10:10', N'Đã đối soát', 'NV003', 'CA_CHIEU'),
 ('CLV0703_T', '2026-07-03', 0, 0, '2026-07-03 22:03:30', N'Đã đối soát', 'NV005', 'CA_TOI'),
@@ -1721,6 +1735,7 @@ INSERT INTO dbo.CALAMVIEC (MaCaLamViec, NgayLamViec, SoTienTheoSo, SoTienThucNha
 ('CLV0924_S', '2026-09-24', 0, 0, '2026-09-24 12:06:41', N'Đã đối soát', 'NV003', 'CA_SANG'),
 ('CLV0924_C', '2026-09-24', 0, 0, '2026-09-24 17:10:17', N'Đã đối soát', 'NV005', 'CA_CHIEU');
 
+GO
 INSERT INTO dbo.CALAMVIEC (MaCaLamViec, NgayLamViec, SoTienTheoSo, SoTienThucNhan, ThoiGianBanGiao, TrangThaiChotCa, MaNhanVien, MaCa) VALUES
 ('CLV0924_T', '2026-09-24', 0, 0, '2026-09-24 22:04:13', N'Đã đối soát', 'NV002', 'CA_TOI'),
 ('CLV0925_S', '2026-09-25', 0, 0, '2026-09-25 12:06:09', N'Đã đối soát', 'NV003', 'CA_SANG'),
@@ -1940,6 +1955,7 @@ INSERT INTO dbo.CALAMVIEC (MaCaLamViec, NgayLamViec, SoTienTheoSo, SoTienThucNha
 ('CLV1202_T', '2026-12-02', 0, 0, '2026-12-02 22:12:22', N'Đã chốt ca', 'NV003', 'CA_TOI');
 
 -- 8. Các đơn giặt neo kiểm thử hôm nay & đủ các mốc cảnh báo đồ tồn quá hạn
+GO
 EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = 'NV002';
 
 INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, TrangThaiDon, TrangThaiThanhToan, MaKhachHang, MaNhanVien)
@@ -1950,6 +1966,7 @@ INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALU
 EXEC dbo.sp_ThanhToanDonGiat @MaDonGiat = 'DG0001', @PhuongThucThanhToan = N'Tiền mặt', @MaCaLamViec = 'CLV_HOMNAY_S', @MaNhanVienThucHien = 'NV002', @TraDoNgay = 1;
 EXEC dbo.sp_ChotVaBanGiaoCa @MaCaLamViec = 'CLV_HOMNAY_S', @SoTienThucNhan = 55000, @MaNhanVienThucHien = 'NV002';
 
+GO
 INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, TrangThaiDon, TrangThaiThanhToan, GhiChu, MaKhachHang, MaNhanVien)
 VALUES ('DG0002', DATEADD(MINUTE, -118, SYSDATETIME()), DATEADD(MINUTE, 240, SYSDATETIME()), N'Thực hiện dịch vụ', N'Chưa thanh toán', N'Chăn lông cừu giặt riêng túi lưới', 'KH0002', 'NV003');
 INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALUES ('DG0002', 'DV_CG_GS_DAY', 0, 25000);
@@ -1970,6 +1987,7 @@ INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALU
 ('DG0007', 'DV_CG_GS_DAY',  3.6, 25000);
 
 -- 9. Dữ liệu 3134 Đơn giặt biến thiên tự nhiên theo ngày (2026-01-01 -> 2026-12-02)
+GO
 INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraDo, TrangThaiDon, TrangThaiThanhToan, PhuongThucThanhToan, ThoiDiemThanhToan, GhiChu, MaKhachHang, MaNhanVien, MaCaLamViec) VALUES
 ('DG0101001', '2026-01-01 17:50:57', '2026-01-01 21:50:00', '2026-01-01 19:11:30', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-01-01 19:11:30', N'Không sấy nhiệt cao với áo len mỏng', 'KH0030', 'NV005', 'CLV0101_T'),
 ('DG0101002', '2026-01-01 18:45:27', '2026-01-01 22:45:00', '2026-01-01 21:06:28', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-01-01 21:06:28', NULL, 'KH0023', 'NV005', 'CLV0101_T'),
@@ -2180,6 +2198,7 @@ INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraD
 ('DG0118199', '2026-01-18 20:45:42', '2026-01-18 22:45:00', '2026-01-18 21:13:24', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-01-18 21:13:24', NULL, 'KH0057', 'NV002', 'CLV0118_T'),
 ('DG0118200', '2026-01-18 14:33:40', '2026-01-18 18:33:00', '2026-01-18 16:28:20', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-01-18 16:28:20', N'Khách hẹn lấy sau giờ tan làm', 'KH0065', 'NV005', 'CLV0118_C');
 
+GO
 INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraDo, TrangThaiDon, TrangThaiThanhToan, PhuongThucThanhToan, ThoiDiemThanhToan, GhiChu, MaKhachHang, MaNhanVien, MaCaLamViec) VALUES
 ('DG0118201', '2026-01-18 17:21:36', '2026-01-18 21:21:00', '2026-01-18 20:13:21', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-01-18 20:13:21', NULL, 'KH0092', 'NV002', 'CLV0118_T'),
 ('DG0118202', '2026-01-18 17:16:54', '2026-01-18 21:16:00', '2026-01-18 20:48:42', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-01-18 20:48:42', N'Gấp gọn cho vào 2 túi nilon', 'KH0108', 'NV002', 'CLV0118_T'),
@@ -2390,6 +2409,7 @@ INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraD
 ('DG0207399', '2026-02-07 19:53:54', '2026-02-07 22:53:00', '2026-02-07 21:55:11', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-02-07 21:55:11', NULL, 'KH0079', 'NV002', 'CLV0207_T'),
 ('DG0207400', '2026-02-07 19:24:01', '2026-02-07 22:24:00', '2026-02-07 21:31:27', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-02-07 21:31:27', N'Không sấy nhiệt cao với áo len mỏng', 'KH0109', 'NV002', 'CLV0207_T');
 
+GO
 INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraDo, TrangThaiDon, TrangThaiThanhToan, PhuongThucThanhToan, ThoiDiemThanhToan, GhiChu, MaKhachHang, MaNhanVien, MaCaLamViec) VALUES
 ('DG0207401', '2026-02-07 15:54:15', '2026-02-07 19:54:00', '2026-02-07 18:14:36', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-02-07 18:14:36', NULL, 'KH0069', 'NV005', 'CLV0207_C'),
 ('DG0207402', '2026-02-07 14:10:05', '2026-02-07 18:10:00', '2026-02-07 16:56:35', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-02-07 16:56:35', NULL, 'KH0040', 'NV005', 'CLV0207_C'),
@@ -2600,6 +2620,7 @@ INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraD
 ('DG0226599', '2026-02-26 19:20:52', '2026-02-26 22:20:00', '2026-02-26 21:59:38', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-02-26 21:59:38', NULL, 'KH0009', 'NV005', 'CLV0226_T'),
 ('DG0226600', '2026-02-26 13:58:00', '2026-02-26 17:58:00', '2026-02-26 17:30:13', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-02-26 17:30:13', N'Gấp gọn cho vào 2 túi nilon', 'KH0025', 'NV002', 'CLV0226_C');
 
+GO
 INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraDo, TrangThaiDon, TrangThaiThanhToan, PhuongThucThanhToan, ThoiDiemThanhToan, GhiChu, MaKhachHang, MaNhanVien, MaCaLamViec) VALUES
 ('DG0227601', '2026-02-27 20:37:11', '2026-02-27 22:37:00', '2026-02-27 21:19:41', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-02-27 21:19:41', N'Khách hẹn lấy sau giờ tan làm', 'KH0065', 'NV002', 'CLV0227_T'),
 ('DG0227602', '2026-02-27 20:12:24', '2026-02-27 22:12:00', '2026-02-27 21:30:26', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-02-27 21:30:26', N'Khách hẹn lấy sau giờ tan làm', 'KH0112', 'NV002', 'CLV0227_T'),
@@ -2810,6 +2831,7 @@ INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraD
 ('DG0319799', '2026-03-19 07:05:10', '2026-03-19 11:05:00', '2026-03-19 10:02:47', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-03-19 10:02:47', N'Chăn mền dày giặt túi lưới riêng', 'KH0035', 'NV005', 'CLV0319_S'),
 ('DG0319800', '2026-03-19 20:00:44', '2026-03-19 22:00:00', '2026-03-19 21:25:16', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-03-19 21:25:16', N'Khách hẹn lấy sau giờ tan làm', 'KH0079', 'NV002', 'CLV0319_T');
 
+GO
 INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraDo, TrangThaiDon, TrangThaiThanhToan, PhuongThucThanhToan, ThoiDiemThanhToan, GhiChu, MaKhachHang, MaNhanVien, MaCaLamViec) VALUES
 ('DG0319801', '2026-03-19 19:43:41', '2026-03-19 22:43:00', '2026-03-19 21:56:42', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-03-19 21:56:42', NULL, 'KH0057', 'NV002', 'CLV0319_T'),
 ('DG0320802', '2026-03-20 18:41:36', '2026-03-20 22:41:00', '2026-03-20 21:55:48', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-03-20 21:55:48', N'Phân loại riêng áo màu sẫm', 'KH0036', 'NV005', 'CLV0320_T'),
@@ -3020,6 +3042,7 @@ INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraD
 ('DG0410999', '2026-04-10 19:16:45', '2026-04-10 22:16:00', '2026-04-10 21:22:38', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-04-10 21:22:38', NULL, 'KH0104', 'NV005', 'CLV0410_T'),
 ('DG04101000', '2026-04-10 15:58:08', '2026-04-10 19:58:00', '2026-04-10 17:30:38', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-04-10 17:30:38', N'Phân loại riêng áo màu sẫm', 'KH0038', 'NV003', 'CLV0410_C');
 
+GO
 INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraDo, TrangThaiDon, TrangThaiThanhToan, PhuongThucThanhToan, ThoiDiemThanhToan, GhiChu, MaKhachHang, MaNhanVien, MaCaLamViec) VALUES
 ('DG04101001', '2026-04-10 20:32:26', '2026-04-10 22:32:00', '2026-04-10 21:55:31', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-04-10 21:55:31', NULL, 'KH0099', 'NV005', 'CLV0410_T'),
 ('DG04101002', '2026-04-10 08:33:32', '2026-04-10 12:33:00', '2026-04-10 11:55:29', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-04-10 11:55:29', N'Phân loại riêng áo màu sẫm', 'KH0024', 'NV002', 'CLV0410_S'),
@@ -3230,6 +3253,7 @@ INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraD
 ('DG05021199', '2026-05-02 13:44:12', '2026-05-02 17:44:00', '2026-05-02 17:41:13', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-05-02 17:41:13', N'Khách hẹn lấy sau giờ tan làm', 'KH0030', 'NV005', 'CLV0502_C'),
 ('DG05031200', '2026-05-03 20:27:35', '2026-05-03 22:27:00', '2026-05-03 21:18:19', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-05-03 21:18:19', NULL, 'KH0014', 'NV005', 'CLV0503_T');
 
+GO
 INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraDo, TrangThaiDon, TrangThaiThanhToan, PhuongThucThanhToan, ThoiDiemThanhToan, GhiChu, MaKhachHang, MaNhanVien, MaCaLamViec) VALUES
 ('DG05031201', '2026-05-03 08:51:49', '2026-05-03 12:51:00', '2026-05-03 12:12:34', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-05-03 12:12:34', NULL, 'KH0044', 'NV002', 'CLV0503_S'),
 ('DG05031202', '2026-05-03 17:32:32', '2026-05-03 21:32:00', '2026-05-03 20:52:51', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-05-03 20:52:51', N'Không sấy nhiệt cao với áo len mỏng', 'KH0060', 'NV005', 'CLV0503_T'),
@@ -3440,6 +3464,7 @@ INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraD
 ('DG05301399', '2026-05-30 17:49:34', '2026-05-30 21:49:00', '2026-05-30 19:48:10', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-05-30 19:48:10', N'Phân loại riêng áo màu sẫm', 'KH0065', 'NV002', 'CLV0530_T'),
 ('DG05301400', '2026-05-30 17:03:39', '2026-05-30 21:03:00', '2026-05-30 20:41:19', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-05-30 20:41:19', N'Khách hẹn lấy sau giờ tan làm', 'KH0013', 'NV002', 'CLV0530_T');
 
+GO
 INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraDo, TrangThaiDon, TrangThaiThanhToan, PhuongThucThanhToan, ThoiDiemThanhToan, GhiChu, MaKhachHang, MaNhanVien, MaCaLamViec) VALUES
 ('DG05301401', '2026-05-30 15:33:53', '2026-05-30 19:33:00', '2026-05-30 18:39:31', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-05-30 18:39:31', N'Kiểm tra kỹ cổ áo sơ mi trước khi là hơi', 'KH0058', 'NV005', 'CLV0530_C'),
 ('DG05301402', '2026-05-30 20:21:43', '2026-05-30 22:21:00', '2026-05-30 21:52:04', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-05-30 21:52:04', N'Gấp gọn cho vào 2 túi nilon', 'KH0025', 'NV002', 'CLV0530_T'),
@@ -3650,6 +3675,7 @@ INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraD
 ('DG06271599', '2026-06-27 18:09:14', '2026-06-27 22:09:00', '2026-06-27 21:08:39', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-06-27 21:08:39', N'Gấp gọn cho vào 2 túi nilon', 'KH0113', 'NV005', 'CLV0627_T'),
 ('DG06271600', '2026-06-27 19:29:28', '2026-06-27 22:29:00', '2026-06-27 21:12:14', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-06-27 21:12:14', NULL, 'KH0112', 'NV005', 'CLV0627_T');
 
+GO
 INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraDo, TrangThaiDon, TrangThaiThanhToan, PhuongThucThanhToan, ThoiDiemThanhToan, GhiChu, MaKhachHang, MaNhanVien, MaCaLamViec) VALUES
 ('DG06271601', '2026-06-27 07:44:04', '2026-06-27 11:44:00', '2026-06-27 11:17:47', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-06-27 11:17:47', N'Kiểm tra kỹ cổ áo sơ mi trước khi là hơi', 'KH0007', 'NV002', 'CLV0627_S'),
 ('DG06281602', '2026-06-28 20:01:06', '2026-06-28 22:01:00', '2026-06-28 21:33:42', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-06-28 21:33:42', N'Phân loại riêng áo màu sẫm', 'KH0081', 'NV005', 'CLV0628_T'),
@@ -3860,6 +3886,7 @@ INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraD
 ('DG07261799', '2026-07-26 10:31:16', '2026-07-26 14:31:00', '2026-07-26 14:33:33', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-07-26 14:33:33', NULL, 'KH0068', 'NV002', 'CLV0726_S'),
 ('DG07261800', '2026-07-26 12:40:19', '2026-07-26 16:40:00', '2026-07-26 15:41:33', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-07-26 15:41:33', N'Phân loại riêng áo màu sẫm', 'KH0025', 'NV003', 'CLV0726_C');
 
+GO
 INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraDo, TrangThaiDon, TrangThaiThanhToan, PhuongThucThanhToan, ThoiDiemThanhToan, GhiChu, MaKhachHang, MaNhanVien, MaCaLamViec) VALUES
 ('DG07261801', '2026-07-26 13:14:44', '2026-07-26 17:14:00', '2026-07-26 17:50:08', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-07-26 17:50:08', N'Gấp gọn cho vào 2 túi nilon', 'KH0101', 'NV003', 'CLV0726_C'),
 ('DG07261802', '2026-07-26 09:37:16', '2026-07-26 13:37:00', '2026-07-26 12:34:34', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-07-26 12:34:34', N'Chăn mền dày giặt túi lưới riêng', 'KH0019', 'NV002', 'CLV0726_S'),
@@ -4070,6 +4097,7 @@ INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraD
 ('DG08221999', '2026-08-22 12:05:51', '2026-08-22 16:05:00', '2026-08-22 16:17:41', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-08-22 16:17:41', N'Chăn mền dày giặt túi lưới riêng', 'KH0086', 'NV003', 'CLV0822_C'),
 ('DG08222000', '2026-08-22 18:08:36', '2026-08-22 22:08:00', '2026-08-22 20:19:44', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-08-22 20:19:44', NULL, 'KH0031', 'NV005', 'CLV0822_T');
 
+GO
 INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraDo, TrangThaiDon, TrangThaiThanhToan, PhuongThucThanhToan, ThoiDiemThanhToan, GhiChu, MaKhachHang, MaNhanVien, MaCaLamViec) VALUES
 ('DG08222001', '2026-08-22 20:38:53', '2026-08-22 22:38:00', '2026-08-22 21:37:55', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-08-22 21:37:55', N'Gấp gọn cho vào 2 túi nilon', 'KH0014', 'NV005', 'CLV0822_T'),
 ('DG08222002', '2026-08-22 18:19:59', '2026-08-22 22:19:00', '2026-08-22 20:02:46', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-08-22 20:02:46', NULL, 'KH0069', 'NV005', 'CLV0822_T'),
@@ -4280,6 +4308,7 @@ INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraD
 ('DG09132199', '2026-09-13 18:53:34', '2026-09-13 22:53:00', '2026-09-13 21:33:38', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-09-13 21:33:38', NULL, 'KH0040', 'NV005', 'CLV0913_T'),
 ('DG09132200', '2026-09-13 15:31:03', '2026-09-13 19:31:00', '2026-09-13 19:21:03', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-09-13 19:21:03', N'Khách hẹn lấy sau giờ tan làm', 'KH0062', 'NV003', 'CLV0913_C');
 
+GO
 INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraDo, TrangThaiDon, TrangThaiThanhToan, PhuongThucThanhToan, ThoiDiemThanhToan, GhiChu, MaKhachHang, MaNhanVien, MaCaLamViec) VALUES
 ('DG09132201', '2026-09-13 12:40:05', '2026-09-13 16:40:00', '2026-09-13 15:32:30', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-09-13 15:32:30', N'Phân loại riêng áo màu sẫm', 'KH0118', 'NV003', 'CLV0913_C'),
 ('DG09132202', '2026-09-13 07:41:16', '2026-09-13 11:41:00', '2026-09-13 10:05:18', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-09-13 10:05:18', N'Chăn mền dày giặt túi lưới riêng', 'KH0104', 'NV002', 'CLV0913_S'),
@@ -4490,6 +4519,7 @@ INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraD
 ('DG10012399', '2026-10-01 20:30:33', '2026-10-01 22:30:00', '2026-10-01 21:11:31', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-10-01 21:11:31', N'Không sấy nhiệt cao với áo len mỏng', 'KH0040', 'NV002', 'CLV1001_T'),
 ('DG10012400', '2026-10-01 15:47:51', '2026-10-01 19:47:00', '2026-10-01 19:48:52', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-10-01 19:48:52', N'Phân loại riêng áo màu sẫm', 'KH0067', 'NV005', 'CLV1001_C');
 
+GO
 INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraDo, TrangThaiDon, TrangThaiThanhToan, PhuongThucThanhToan, ThoiDiemThanhToan, GhiChu, MaKhachHang, MaNhanVien, MaCaLamViec) VALUES
 ('DG10012401', '2026-10-01 20:32:46', '2026-10-01 22:32:00', '2026-10-01 21:26:44', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-10-01 21:26:44', NULL, 'KH0065', 'NV002', 'CLV1001_T'),
 ('DG10012402', '2026-10-01 07:00:59', '2026-10-01 11:00:00', '2026-10-01 10:38:05', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-10-01 10:38:05', N'Chăn mền dày giặt túi lưới riêng', 'KH0099', 'NV003', 'CLV1001_S'),
@@ -4700,6 +4730,7 @@ INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraD
 ('DG10182599', '2026-10-18 17:47:07', '2026-10-18 21:47:00', '2026-10-18 20:44:29', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-10-18 20:44:29', N'Khách hẹn lấy sau giờ tan làm', 'KH0104', 'NV005', 'CLV1018_T'),
 ('DG10182600', '2026-10-18 14:44:21', '2026-10-18 18:44:00', '2026-10-18 18:14:05', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-10-18 18:14:05', N'Chăn mền dày giặt túi lưới riêng', 'KH0097', 'NV002', 'CLV1018_C');
 
+GO
 INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraDo, TrangThaiDon, TrangThaiThanhToan, PhuongThucThanhToan, ThoiDiemThanhToan, GhiChu, MaKhachHang, MaNhanVien, MaCaLamViec) VALUES
 ('DG10182601', '2026-10-18 08:33:28', '2026-10-18 12:33:00', '2026-10-18 10:03:15', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-10-18 10:03:15', NULL, 'KH0106', 'NV003', 'CLV1018_S'),
 ('DG10182602', '2026-10-18 07:44:32', '2026-10-18 11:44:00', '2026-10-18 10:00:53', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-10-18 10:00:53', N'Chăn mền dày giặt túi lưới riêng', 'KH0025', 'NV003', 'CLV1018_S'),
@@ -4910,6 +4941,7 @@ INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraD
 ('DG11022799', '2026-11-02 20:51:38', '2026-11-02 22:51:00', '2026-11-02 21:31:42', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-02 21:31:42', NULL, 'KH0031', 'NV002', 'CLV1102_T'),
 ('DG11022800', '2026-11-02 08:30:52', '2026-11-02 12:30:00', '2026-11-02 10:41:59', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-02 10:41:59', N'Gấp gọn cho vào 2 túi nilon', 'KH0109', 'NV003', 'CLV1102_S');
 
+GO
 INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraDo, TrangThaiDon, TrangThaiThanhToan, PhuongThucThanhToan, ThoiDiemThanhToan, GhiChu, MaKhachHang, MaNhanVien, MaCaLamViec) VALUES
 ('DG11022801', '2026-11-02 07:54:11', '2026-11-02 11:54:00', '2026-11-02 09:57:08', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-02 09:57:08', N'Gấp gọn cho vào 2 túi nilon', 'KH0092', 'NV003', 'CLV1102_S'),
 ('DG11022802', '2026-11-02 12:38:52', '2026-11-02 16:38:00', '2026-11-02 14:00:35', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-02 14:00:35', N'Khách hẹn lấy sau giờ tan làm', 'KH0030', 'NV005', 'CLV1102_C'),
@@ -5120,6 +5152,7 @@ INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraD
 ('DG11202999', '2026-11-20 17:23:45', '2026-11-20 21:23:00', '2026-11-20 20:03:13', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-20 20:03:13', N'Chăn mền dày giặt túi lưới riêng', 'KH0104', 'NV003', 'CLV1120_T'),
 ('DG11203000', '2026-11-20 18:42:46', '2026-11-20 22:42:00', '2026-11-20 21:39:05', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-20 21:39:05', N'Khách hẹn lấy sau giờ tan làm', 'KH0040', 'NV003', 'CLV1120_T');
 
+GO
 INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraDo, TrangThaiDon, TrangThaiThanhToan, PhuongThucThanhToan, ThoiDiemThanhToan, GhiChu, MaKhachHang, MaNhanVien, MaCaLamViec) VALUES
 ('DG11203001', '2026-11-20 18:29:17', '2026-11-20 22:29:00', '2026-11-20 21:16:17', N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', '2026-11-20 21:16:17', N'Không sấy nhiệt cao với áo len mỏng', 'KH0081', 'NV003', 'CLV1120_T'),
 ('DG11203002', '2026-11-20 17:37:52', '2026-11-20 21:37:00', '2026-11-20 21:19:57', N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', '2026-11-20 21:19:57', NULL, 'KH0060', 'NV003', 'CLV1120_T'),
@@ -5344,6 +5377,7 @@ INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALU
 ('DG0104041', 'DV_CG_GS_DAY', 9.80, 25000),
 ('DG0104042', 'DV_LH_PHONG', 5.00, 15000);
 
+GO
 INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALUES
 ('DG0104042', 'DV_AQ_NHANH', 5.90, 25000),
 ('DG0104043', 'DV_CG_GS_MONG', 1.90, 20000),
@@ -5754,6 +5788,7 @@ INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALU
 ('DG0125266', 'DV_AQ_SAY', 2.60, 12000),
 ('DG0125266', 'DV_LH_QUAN', 4.00, 25000);
 
+GO
 INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALUES
 ('DG0125267', 'DV_AQ_GS', 6.50, 17000),
 ('DG0125268', 'DV_LH_PHONG', 4.00, 15000),
@@ -6164,6 +6199,7 @@ INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALU
 ('DG0216496', 'DV_AQ_SAY', 1.90, 12000),
 ('DG0216497', 'DV_AQ_GS', 10.00, 17000);
 
+GO
 INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALUES
 ('DG0216497', 'DV_AQ_NHANH', 4.00, 25000),
 ('DG0216498', 'DV_LH_QUAN', 4.00, 25000),
@@ -6574,6 +6610,7 @@ INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALU
 ('DG0311718', 'DV_CG_GS_DAY', 3.20, 25000),
 ('DG0311718', 'DV_LH_SOMI', 6.00, 15000);
 
+GO
 INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALUES
 ('DG0311719', 'DV_CG_GS_DAY', 8.50, 25000),
 ('DG0311719', 'DV_CG_NHANH', 11.00, 30000),
@@ -6984,6 +7021,7 @@ INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALU
 ('DG0404948', 'DV_LH_SOMI', 5.00, 15000),
 ('DG0405949', 'DV_CG_GS_DAY', 6.00, 25000);
 
+GO
 INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALUES
 ('DG0405949', 'DV_LH_SOMI', 6.00, 15000),
 ('DG0405950', 'DV_AQ_GIAT', 2.60, 7000),
@@ -7394,6 +7432,7 @@ INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALU
 ('DG04281165', 'DV_LH_QUAN', 2.00, 25000),
 ('DG04281166', 'DV_AQ_NHANH', 4.60, 25000);
 
+GO
 INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALUES
 ('DG04281166', 'DV_AQ_SAY', 8.20, 12000),
 ('DG04281167', 'DV_CG_GS_DAY', 6.10, 25000),
@@ -7804,6 +7843,7 @@ INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALU
 ('DG05301391', 'DV_AQ_GIAT', 6.60, 7000),
 ('DG05301391', 'DV_AQ_GS', 4.50, 17000);
 
+GO
 INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALUES
 ('DG05301391', 'DV_CG_GS_MONG', 10.80, 20000),
 ('DG05301392', 'DV_AQ_GS', 5.60, 17000),
@@ -8214,6 +8254,7 @@ INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALU
 ('DG06291611', 'DV_CG_GIAT', 2.50, 10000),
 ('DG06291611', 'DV_CG_GS_DAY', 10.60, 25000);
 
+GO
 INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALUES
 ('DG06291612', 'DV_AQ_NHANH', 8.60, 25000),
 ('DG06291612', 'DV_CG_GS_DAY', 2.90, 25000),
@@ -8624,6 +8665,7 @@ INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALU
 ('DG07311832', 'DV_AQ_GIAT', 7.00, 7000),
 ('DG07311833', 'DV_LH_QUAN', 5.00, 25000);
 
+GO
 INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALUES
 ('DG07311834', 'DV_CG_GS_DAY', 4.50, 25000),
 ('DG07311835', 'DV_AQ_GIAT', 8.10, 7000),
@@ -9034,6 +9076,7 @@ INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALU
 ('DG08292054', 'DV_LH_QUAN', 6.00, 25000),
 ('DG08292055', 'DV_LH_PHONG', 2.00, 15000);
 
+GO
 INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALUES
 ('DG08292056', 'DV_CG_GS_MONG', 3.10, 20000),
 ('DG08292057', 'DV_CG_GS_MONG', 4.30, 20000),
@@ -9444,6 +9487,7 @@ INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALU
 ('DG09202280', 'DV_AQ_SAY', 4.80, 12000),
 ('DG09202281', 'DV_AQ_NHANH', 10.60, 25000);
 
+GO
 INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALUES
 ('DG09202281', 'DV_AQ_SAY', 2.60, 12000),
 ('DG09202282', 'DV_CG_GIAT', 2.60, 10000),
@@ -9854,6 +9898,7 @@ INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALU
 ('DG10102505', 'DV_AQ_GS', 4.20, 17000),
 ('DG10102506', 'DV_LH_VEST', 6.00, 30000);
 
+GO
 INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALUES
 ('DG10102507', 'DV_CG_GS_DAY', 5.80, 25000),
 ('DG10102507', 'DV_LH_SOMI', 6.00, 15000),
@@ -10264,6 +10309,7 @@ INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALU
 ('DG10282731', 'DV_LH_QUAN', 2.00, 25000),
 ('DG10282732', 'DV_CG_GS_DAY', 7.90, 25000);
 
+GO
 INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALUES
 ('DG10282733', 'DV_CG_GIAT', 7.30, 10000),
 ('DG10282733', 'DV_AQ_NHANH', 5.00, 25000),
@@ -10674,6 +10720,7 @@ INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALU
 ('DG11152953', 'DV_AQ_SAY', 3.00, 12000),
 ('DG11152954', 'DV_CG_NHANH', 7.90, 30000);
 
+GO
 INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALUES
 ('DG11152954', 'DV_CG_GS_DAY', 11.20, 25000),
 ('DG11152955', 'DV_CG_GS_DAY', 7.50, 25000),
@@ -11052,6 +11099,7 @@ INSERT INTO dbo.YEUCAUGIAONHAN (MaYeuCauGiaoNhan, LoaiLuot, DiaChiLayGiao, SoDie
 ('YC0122049', N'Lấy đồ tận nơi', N'108 Bà Triệu, Xuân Phú, TP. Huế', '0395006883', '2026-01-22 19:15:29', 20000, 0, N'Đã lấy đồ', '2026-01-22 19:15:29', N'Đã nhận giỏ đồ tại nhà khách', 'DG0122233', 'NV004'),
 ('YC0122050', N'Giao trả tận nơi', N'108 Bà Triệu, Xuân Phú, TP. Huế', '0395006883', '2026-01-22 21:26:16', 20000, 0, N'Giao thành công', '2026-01-22 21:26:16', N'Đã giao tận tay khách', 'DG0122233', 'NV004');
 
+GO
 INSERT INTO dbo.YEUCAUGIAONHAN (MaYeuCauGiaoNhan, LoaiLuot, DiaChiLayGiao, SoDienThoaiNhan, ThoiGianHen, PhiGiaoNhan, SoTienThuHo, TrangThaiGiaoNhan, ThoiDiemCapNhat, GhiChu, MaDonGiat, MaNhanVien) VALUES
 ('YC0123051', N'Giao trả tận nơi', N'P502 Chung cư Aranya, Xuân Phú, TP. Huế', '0974185208', '2026-01-23 14:36:57', 20000, 0, N'Giao thành công', '2026-01-23 14:36:57', N'Đã giao tận tay khách', 'DG0123234', 'NV004'),
 ('YC0123052', N'Lấy đồ tận nơi', N'Số 11 Kiệt 148 Phạm Văn Đồng, Vỹ Dạ, TP. Huế', '0974392491', '2026-01-23 13:30:53', 20000, 0, N'Đã lấy đồ', '2026-01-23 13:30:53', N'Đã nhận giỏ đồ tại nhà khách', 'DG0123235', 'NV006'),
@@ -11312,6 +11360,7 @@ INSERT INTO dbo.YEUCAUGIAONHAN (MaYeuCauGiaoNhan, LoaiLuot, DiaChiLayGiao, SoDie
 ('YC0514299', N'Giao trả tận nơi', N'190 Phạm Văn Đồng, Vỹ Dạ, TP. Huế', '0356282929', '2026-05-14 21:00:08', 20000, 0, N'Giao thành công', '2026-05-14 21:00:08', N'Đã giao tận tay khách', 'DG05141282', 'NV006'),
 ('YC0515300', N'Giao trả tận nơi', N'Số 13 Kiệt 16 Trường Chinh, An Đông, TP. Huế', '0988737953', '2026-05-15 14:29:36', 20000, 0, N'Giao thành công', '2026-05-15 14:29:36', N'Đã giao tận tay khách', 'DG05151286', 'NV006');
 
+GO
 INSERT INTO dbo.YEUCAUGIAONHAN (MaYeuCauGiaoNhan, LoaiLuot, DiaChiLayGiao, SoDienThoaiNhan, ThoiGianHen, PhiGiaoNhan, SoTienThuHo, TrangThaiGiaoNhan, ThoiDiemCapNhat, GhiChu, MaDonGiat, MaNhanVien) VALUES
 ('YC0516301', N'Lấy đồ tận nơi', N'Số 21 Kiệt 52 Phan Bội Châu, Trường An, TP. Huế', '0906778285', '2026-05-16 18:27:32', 20000, 0, N'Đã lấy đồ', '2026-05-16 18:27:32', N'Đã nhận giỏ đồ tại nhà khách', 'DG05161290', 'NV004'),
 ('YC0516302', N'Giao trả tận nơi', N'Số 21 Kiệt 52 Phan Bội Châu, Trường An, TP. Huế', '0906778285', '2026-05-16 21:18:22', 20000, 0, N'Giao thành công', '2026-05-16 21:18:22', N'Đã giao tận tay khách', 'DG05161290', 'NV004'),
@@ -11572,6 +11621,7 @@ INSERT INTO dbo.YEUCAUGIAONHAN (MaYeuCauGiaoNhan, LoaiLuot, DiaChiLayGiao, SoDie
 ('YC0926549', N'Lấy đồ tận nơi', N'Phòng 309 KTX Đống Đa, Phú Nhuận, TP. Huế', '0395508486', '2026-09-26 12:41:25', 20000, 0, N'Đã lấy đồ', '2026-09-26 12:41:25', N'Đã nhận giỏ đồ tại nhà khách', 'DG09262339', 'NV004'),
 ('YC0926550', N'Giao trả tận nơi', N'Phòng 309 KTX Đống Đa, Phú Nhuận, TP. Huế', '0395508486', '2026-09-26 17:55:15', 20000, 0, N'Giao thành công', '2026-09-26 17:55:15', N'Đã giao tận tay khách', 'DG09262339', 'NV004');
 
+GO
 INSERT INTO dbo.YEUCAUGIAONHAN (MaYeuCauGiaoNhan, LoaiLuot, DiaChiLayGiao, SoDienThoaiNhan, ThoiGianHen, PhiGiaoNhan, SoTienThuHo, TrangThaiGiaoNhan, ThoiDiemCapNhat, GhiChu, MaDonGiat, MaNhanVien) VALUES
 ('YC0926551', N'Giao trả tận nơi', N'Số 13 Kiệt 97 Mai Thúc Loan, Thuận Thành, TP. Huế', '0914341278', '2026-09-26 19:56:21', 20000, 0, N'Giao thành công', '2026-09-26 19:56:21', N'Đã giao tận tay khách', 'DG09262341', 'NV004'),
 ('YC0926552', N'Giao trả tận nơi', N'Số 43 Kiệt 153 Bà Triệu, Xuân Phú, TP. Huế', '0702554913', '2026-09-26 13:57:46', 20000, 0, N'Giao thành công', '2026-09-26 13:57:46', N'Đã giao tận tay khách', 'DG09262344', 'NV004'),

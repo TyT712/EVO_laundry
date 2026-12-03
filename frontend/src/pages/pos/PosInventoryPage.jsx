@@ -156,48 +156,48 @@ export default function PosInventoryPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">
-            Vật tư Tiêu hao & Đề xuất Nhập kho
+          <h1 className="text-2xl font-extrabold text-[#0F172A]">
+            Vật tư Tiêu hao &amp; Đề xuất Nhập kho
           </h1>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-slate-600">
             Ghi nhận xuất dùng hết vật tư (tồn kho tự động trừ) và lập phiếu nhập kho chờ Chủ tiệm duyệt.
           </p>
         </div>
         <button
           type="button"
           onClick={loadData}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+          className="evo-btn-secondary"
         >
-          <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+          <RefreshCw aria-hidden="true" className={`h-4 w-4 ${loading ? 'animate-spin motion-reduce:animate-none' : ''}`} />
           Làm mới
         </button>
       </div>
 
       {lowStockCount > 0 && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800 flex items-center gap-2">
-          <AlertTriangle className="h-5 w-5 text-rose-600 shrink-0" />
+        <div role="status" aria-live="polite" className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm font-semibold text-[#BE123C] flex items-center gap-2">
+          <AlertTriangle aria-hidden="true" className="h-5 w-5 text-[#BE123C] shrink-0" />
           Có {lowStockCount} loại vật tư đang chạm hoặc dưới mức tồn tối thiểu — cần lập phiếu nhập bổ sung!
         </div>
       )}
 
       {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">
+        <div role="alert" aria-live="polite" className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm font-medium text-[#BE123C]">
           {error}
         </div>
       )}
       {success && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700 flex items-center gap-2">
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
+        <div role="status" aria-live="polite" className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-medium text-[#047857] flex items-center gap-2">
+          <CheckCircle2 aria-hidden="true" className="h-4 w-4 shrink-0" />
           {success}
         </div>
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Danh mục tồn kho & xuất dùng nhanh */}
-        <div className="lg:col-span-7 rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
-          <div className="flex items-center gap-2 px-5 py-3.5 border-b border-slate-200 bg-slate-50">
-            <Boxes className="h-5 w-5 text-sky-600" />
-            <h2 className="text-base font-bold text-slate-900">
+        <div className="lg:col-span-7 evo-card overflow-hidden">
+          <div className="flex items-center gap-2 px-5 py-3.5 border-b border-[#D8E4F0] bg-[#F5F9FD]">
+            <Boxes aria-hidden="true" className="h-5 w-5 text-[#0369A1]" />
+            <h2 className="text-base font-bold text-[#0F172A]">
               Tồn kho vật tư hiện tại ({materials.length})
             </h2>
           </div>
@@ -206,6 +206,7 @@ export default function PosInventoryPage() {
             {materials.map((m) => {
               const isLow = Number(m.SoLuongTon) <= Number(m.MucTonToiThieu);
               const isOut = Number(m.SoLuongTon) <= 0;
+              const qtyInputId = `pos-usage-${m.MaVatTu}`;
               return (
                 <div
                   key={m.MaVatTu}
@@ -215,24 +216,24 @@ export default function PosInventoryPage() {
                 >
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="font-bold text-sm text-slate-900">
+                      <span className="font-bold text-sm text-[#0F172A]">
                         {m.TenVatTu}
                       </span>
                       <span
-                        className={`rounded-full px-2 py-0.5 text-[11px] font-bold border ${
+                        className={`rounded-full px-2 py-0.5 text-xs font-bold border ${
                           isOut
-                            ? 'bg-rose-100 text-rose-700 border-rose-200'
+                            ? 'bg-rose-50 text-[#BE123C] border-rose-300'
                             : isLow
-                            ? 'bg-amber-100 text-amber-800 border-amber-200'
-                            : 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                            ? 'bg-amber-50 text-[#B45309] border-amber-300'
+                            : 'bg-emerald-50 text-[#047857] border-emerald-300'
                         }`}
                       >
                         {m.TrangThaiTonKho || (isLow ? 'Sắp hết' : 'Đủ dùng')}
                       </span>
                     </div>
-                    <p className="text-xs text-slate-600 mt-1">
+                    <p className="text-xs text-slate-600 mt-1 font-data">
                       Tồn kho:{' '}
-                      <strong className={isLow ? 'text-rose-700' : 'text-blue-700'}>
+                      <strong className={isLow ? 'text-[#BE123C]' : 'text-[#0369A1]'}>
                         {m.SoLuongTon} {m.DonViTinh}
                       </strong>{' '}
                       • Mức tối thiểu: {m.MucTonToiThieu} {m.DonViTinh}
@@ -240,10 +241,16 @@ export default function PosInventoryPage() {
                   </div>
 
                   <div className="flex items-center gap-2">
+                    <label htmlFor={qtyInputId} className="sr-only">
+                      Số lượng xuất dùng {m.TenVatTu}
+                    </label>
                     <input
+                      id={qtyInputId}
+                      name={`usage_${m.MaVatTu}`}
                       type="number"
                       min="0.5"
                       step="0.5"
+                      autoComplete="off"
                       value={usageAmounts[m.MaVatTu] ?? '1'}
                       onChange={(e) =>
                         setUsageAmounts((prev) => ({
@@ -251,17 +258,17 @@ export default function PosInventoryPage() {
                           [m.MaVatTu]: e.target.value,
                         }))
                       }
-                      className="w-16 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-center text-xs font-bold"
+                      className="w-16 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-center text-xs font-bold text-[#0F172A]"
                     />
                     <button
                       type="button"
                       disabled={submittingUsage === m.MaVatTu || isOut}
                       onClick={() => handleRecordUsage(m)}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-700 disabled:opacity-50 cursor-pointer"
+                      className="evo-btn-primary px-3 py-1.5 text-xs"
                     >
-                      <MinusCircle className="h-3.5 w-3.5" />
+                      <MinusCircle aria-hidden="true" className="h-3.5 w-3.5" />
                       {submittingUsage === m.MaVatTu
-                        ? 'Đang ghi...'
+                        ? 'Đang ghi…'
                         : 'Ghi nhận dùng hết vật tư'}
                     </button>
                   </div>
@@ -272,23 +279,25 @@ export default function PosInventoryPage() {
         </div>
 
         {/* Form Lập phiếu nhập vật tư chờ Chủ tiệm duyệt */}
-        <div className="lg:col-span-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
-          <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-            <PackagePlus className="h-5 w-5 text-sky-600" />
-            <h2 className="text-base font-bold text-slate-900">
+        <div className="lg:col-span-5 evo-card p-5 space-y-4">
+          <div className="flex items-center gap-2 border-b border-[#E6EFF8] pb-3">
+            <PackagePlus aria-hidden="true" className="h-5 w-5 text-[#0369A1]" />
+            <h2 className="text-base font-bold text-[#0F172A]">
               Lập phiếu nhập vật tư (Chờ duyệt)
             </h2>
           </div>
 
           <form onSubmit={handleSubmitImport} className="space-y-3.5">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label htmlFor="pos-inv-supplier" className="block text-xs font-semibold text-slate-700 mb-1">
                 Nhà cung cấp
               </label>
               <select
+                id="pos-inv-supplier"
+                name="maNhaCungCap"
                 value={maNhaCungCap}
                 onChange={(e) => setMaNhaCungCap(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium"
+                className="evo-input font-medium"
               >
                 {suppliers.map((s) => (
                   <option key={s.MaNhaCungCap} value={s.MaNhaCungCap}>
@@ -306,9 +315,9 @@ export default function PosInventoryPage() {
                 <button
                   type="button"
                   onClick={handleAddImportRow}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-sky-600 hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#0369A1] hover:underline cursor-pointer"
                 >
-                  <Plus className="h-3.5 w-3.5" />
+                  <Plus aria-hidden="true" className="h-3.5 w-3.5" />
                   Thêm dòng
                 </button>
               </div>
@@ -316,15 +325,20 @@ export default function PosInventoryPage() {
               {importItems.map((row, idx) => (
                 <div
                   key={idx}
-                  className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2"
+                  className="rounded-xl border border-[#D8E4F0] bg-[#F5F9FD] p-3 space-y-2"
                 >
                   <div className="flex items-center gap-2">
+                    <label htmlFor={`pos-imp-vt-${idx}`} className="sr-only">
+                      Chọn vật tư dòng {idx + 1}
+                    </label>
                     <select
+                      id={`pos-imp-vt-${idx}`}
+                      name={`maVatTu_${idx}`}
                       value={row.maVatTu}
                       onChange={(e) =>
                         handleUpdateImportRow(idx, { maVatTu: e.target.value })
                       }
-                      className="flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold"
+                      className="flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#0F172A]"
                     >
                       {materials.map((m) => (
                         <option key={m.MaVatTu} value={m.MaVatTu}>
@@ -335,42 +349,49 @@ export default function PosInventoryPage() {
                     {importItems.length > 1 && (
                       <button
                         type="button"
+                        aria-label={`Xóa dòng vật tư ${idx + 1}`}
                         onClick={() => handleRemoveImportRow(idx)}
-                        className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                        className="p-1 text-slate-500 hover:text-[#BE123C] cursor-pointer"
                       >
-                        <Trash2 className="h-4 w-4" />
+                        <Trash2 aria-hidden="true" className="h-4 w-4" />
                       </button>
                     )}
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="block text-[11px] text-slate-500 mb-0.5">
+                      <label htmlFor={`pos-imp-qty-${idx}`} className="block text-xs text-slate-600 mb-0.5">
                         Số lượng nhập
                       </label>
                       <input
+                        id={`pos-imp-qty-${idx}`}
+                        name={`soLuongNhap_${idx}`}
                         type="number"
                         min="1"
                         step="0.5"
+                        autoComplete="off"
                         value={row.soLuongNhap}
                         onChange={(e) =>
                           handleUpdateImportRow(idx, { soLuongNhap: e.target.value })
                         }
-                        className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold"
+                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold text-[#0F172A]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] text-slate-500 mb-0.5">
+                      <label htmlFor={`pos-imp-price-${idx}`} className="block text-xs text-slate-600 mb-0.5">
                         Đơn giá dự kiến (đ)
                       </label>
                       <input
+                        id={`pos-imp-price-${idx}`}
+                        name={`donGiaNhap_${idx}`}
                         type="number"
                         min="0"
                         step="1000"
+                        autoComplete="off"
                         value={row.donGiaNhap}
                         onChange={(e) =>
                           handleUpdateImportRow(idx, { donGiaNhap: e.target.value })
                         }
-                        className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold"
+                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold text-[#0F172A]"
                       />
                     </div>
                   </div>
@@ -381,9 +402,9 @@ export default function PosInventoryPage() {
             <button
               type="submit"
               disabled={submittingImport}
-              className="w-full rounded-xl bg-blue-700 py-2.5 text-sm font-bold text-white hover:bg-blue-800 disabled:opacity-60 cursor-pointer"
+              className="evo-btn-primary w-full py-2.5 font-bold"
             >
-              {submittingImport ? 'Đang gửi phiếu...' : 'Gửi phiếu nhập chờ Chủ tiệm duyệt'}
+              {submittingImport ? 'Đang gửi phiếu…' : 'Gửi phiếu nhập chờ Chủ tiệm duyệt'}
             </button>
           </form>
         </div>
@@ -391,21 +412,21 @@ export default function PosInventoryPage() {
 
       {/* Lịch sử phiếu nhập & xuất dùng gần đây */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
-          <div className="px-5 py-3 border-b border-slate-200 bg-slate-50">
-            <h3 className="text-sm font-bold text-slate-900">Phiếu nhập vật tư gần đây</h3>
+        <div className="evo-card overflow-hidden">
+          <div className="px-5 py-3 border-b border-[#D8E4F0] bg-[#F5F9FD]">
+            <h3 className="text-sm font-bold text-[#0F172A]">Phiếu nhập vật tư gần đây</h3>
           </div>
-          <div className="divide-y divide-slate-100 max-h-72 overflow-y-auto">
+          <div className="divide-y divide-slate-100 max-h-72 overflow-y-auto overscroll-contain">
             {imports.length === 0 ? (
-              <p className="p-6 text-center text-xs text-slate-500">Chưa có phiếu nhập nào.</p>
+              <p className="p-6 text-center text-xs text-slate-600">Chưa có phiếu nhập nào.</p>
             ) : (
               imports.map((imp) => (
                 <div key={imp.MaPhieuNhap} className="p-3.5 flex items-center justify-between text-xs">
                   <div>
-                    <p className="font-bold text-slate-900">
+                    <p className="font-bold text-[#0F172A]">
                       {imp.MaPhieuNhap} • {imp.TenNhaCungCap || imp.MaNhaCungCap}
                     </p>
-                    <p className="text-slate-500 mt-0.5">
+                    <p className="text-slate-600 mt-0.5 font-data">
                       {formatDateTime(imp.ThoiDiemNhap)}
                       {(imp.TongTienPhieuNhap ?? imp.TongTienNhap) !== undefined &&
                         ` • Tổng: ${formatCurrency(
@@ -416,10 +437,10 @@ export default function PosInventoryPage() {
                   <span
                     className={`rounded-full border px-2.5 py-0.5 font-semibold ${
                       imp.TrangThaiDuyet === 'Đã duyệt'
-                        ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                        ? 'bg-emerald-50 text-[#047857] border-emerald-300'
                         : imp.TrangThaiDuyet === 'Đã hủy'
-                        ? 'bg-rose-100 text-rose-700 border-rose-200'
-                        : 'bg-amber-100 text-amber-800 border-amber-200'
+                        ? 'bg-rose-50 text-[#BE123C] border-rose-300'
+                        : 'bg-amber-50 text-[#B45309] border-amber-300'
                     }`}
                   >
                     {imp.TrangThaiDuyet}
@@ -430,25 +451,25 @@ export default function PosInventoryPage() {
           </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
-          <div className="px-5 py-3 border-b border-slate-200 bg-slate-50">
-            <h3 className="text-sm font-bold text-slate-900">Lịch sử xuất dùng vật tư</h3>
+        <div className="evo-card overflow-hidden">
+          <div className="px-5 py-3 border-b border-[#D8E4F0] bg-[#F5F9FD]">
+            <h3 className="text-sm font-bold text-[#0F172A]">Lịch sử xuất dùng vật tư</h3>
           </div>
-          <div className="divide-y divide-slate-100 max-h-72 overflow-y-auto">
+          <div className="divide-y divide-slate-100 max-h-72 overflow-y-auto overscroll-contain">
             {usageList.length === 0 ? (
-              <p className="p-6 text-center text-xs text-slate-500">Chưa có lịch sử xuất dùng.</p>
+              <p className="p-6 text-center text-xs text-slate-600">Chưa có lịch sử xuất dùng.</p>
             ) : (
               usageList.map((u) => (
                 <div key={u.MaLanSuDung} className="p-3.5 flex items-center justify-between text-xs">
                   <div>
-                    <p className="font-bold text-slate-900">
+                    <p className="font-bold text-[#0F172A]">
                       {u.TenVatTu || u.MaVatTu} (-{u.SoLuongXuatDung} {u.DonViTinh || ''})
                     </p>
-                    <p className="text-slate-500 mt-0.5">
+                    <p className="text-slate-600 mt-0.5 font-data">
                       NV: {u.TenNhanVien || u.MaNhanVien} • {formatDateTime(u.ThoiDiemCapNhat)}
                     </p>
                   </div>
-                  <span className="font-mono text-slate-400">{u.MaLanSuDung}</span>
+                  <span className="font-data text-slate-600">{u.MaLanSuDung}</span>
                 </div>
               ))
             )}

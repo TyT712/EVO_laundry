@@ -8,19 +8,19 @@ const QUICK_ACCOUNTS = [
     label: 'Chủ tiệm',
     username: 'chutiem',
     password: '123456',
-    badge: 'bg-sky-50 text-[#0284C7] border-sky-200',
+    badge: 'bg-sky-50 text-[#0369A1] border-sky-300',
   },
   {
     label: 'Nhân viên quầy',
     username: 'nvquay01',
     password: '123456',
-    badge: 'bg-cyan-50 text-[#0891B2] border-cyan-200',
+    badge: 'bg-cyan-50 text-[#0E7490] border-cyan-300',
   },
   {
     label: 'Giao hàng',
     username: 'shipper01',
     password: '123456',
-    badge: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+    badge: 'bg-emerald-50 text-[#047857] border-emerald-300',
   },
 ];
 
@@ -63,7 +63,7 @@ export default function LoginPage() {
     <div className="min-h-screen bg-[#EEF4FA] flex flex-col justify-center px-4 py-10">
       <div className="mx-auto w-full max-w-md">
         <div className="text-center mb-8">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#0284C7] to-[#06B6D4] text-white shadow-lg shadow-sky-600/25">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#0369A1] to-[#0E7490] text-white shadow-lg shadow-sky-900/20">
             <Sparkles aria-hidden="true" className="h-7 w-7" />
           </div>
           <h1 className="text-2xl font-extrabold tracking-tight text-[#0F172A]">
@@ -80,7 +80,7 @@ export default function LoginPage() {
               <div
                 role="alert"
                 aria-live="polite"
-                className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-[#E11D48]"
+                className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm font-medium text-[#BE123C]"
               >
                 {error}
               </div>
@@ -94,7 +94,7 @@ export default function LoginPage() {
                 Tên đăng nhập
               </label>
               <div className="relative">
-                <User aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                <User aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
                 <input
                   id="tenDangNhap"
                   name="tenDangNhap"
@@ -104,7 +104,7 @@ export default function LoginPage() {
                   value={tenDangNhap}
                   onChange={(e) => setTenDangNhap(e.target.value)}
                   placeholder="Nhập tên đăng nhập…"
-                  className="w-full rounded-xl border border-[#D8E4F0] bg-[#F5F9FD] pl-10 pr-4 py-2.5 text-sm text-[#0F172A] placeholder:text-slate-400 focus:border-[#0284C7] focus:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0284C7]/25"
+                  className="w-full rounded-xl border border-slate-300 bg-[#F5F9FD] pl-10 pr-4 py-2.5 text-sm text-[#0F172A] placeholder:text-slate-500 focus:border-[#0369A1] focus:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1]/30"
                 />
               </div>
             </div>
@@ -117,7 +117,7 @@ export default function LoginPage() {
                 Mật khẩu
               </label>
               <div className="relative">
-                <Lock aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                <Lock aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
                 <input
                   id="matKhau"
                   name="matKhau"
@@ -126,7 +126,7 @@ export default function LoginPage() {
                   value={matKhau}
                   onChange={(e) => setMatKhau(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full rounded-xl border border-[#D8E4F0] bg-[#F5F9FD] pl-10 pr-4 py-2.5 text-sm text-[#0F172A] placeholder:text-slate-400 focus:border-[#0284C7] focus:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0284C7]/25"
+                  className="w-full rounded-xl border border-slate-300 bg-[#F5F9FD] pl-10 pr-4 py-2.5 text-sm text-[#0F172A] placeholder:text-slate-500 focus:border-[#0369A1] focus:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1]/30"
                 />
               </div>
             </div>
@@ -134,7 +134,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0284C7] to-[#06B6D4] px-4 py-3 text-sm font-semibold text-white shadow-sm shadow-sky-600/25 hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0284C7]/50 disabled:opacity-60 cursor-pointer transition-all"
+              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0369A1] to-[#0E7490] px-4 py-3 text-sm font-semibold text-white shadow-sm shadow-sky-900/20 hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1]/50 disabled:opacity-60 cursor-pointer transition-[filter]"
             >
               <LogIn aria-hidden="true" className="h-4 w-4" />
               {submitting ? 'Đang đăng nhập…' : 'Đăng nhập hệ thống'}
@@ -142,8 +142,8 @@ export default function LoginPage() {
           </form>
 
           <div className="mt-6 pt-5 border-t border-[#E6EFF8]">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 mb-3">
-              <Zap aria-hidden="true" className="h-3.5 w-3.5 text-[#06B6D4]" />
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 mb-3">
+              <Zap aria-hidden="true" className="h-3.5 w-3.5 text-[#0E7490]" />
               <span>Điền nhanh tài khoản mẫu (Demo / Kiểm thử)</span>
             </div>
             <div className="grid grid-cols-1 gap-2">
@@ -152,16 +152,16 @@ export default function LoginPage() {
                   key={acc.username}
                   type="button"
                   onClick={() => handleQuickFill(acc)}
-                  className="flex items-center justify-between rounded-xl border border-[#D8E4F0] bg-[#F5F9FD] px-3.5 py-2 text-left hover:border-[#0284C7]/50 hover:bg-sky-50/70 transition-colors cursor-pointer"
+                  className="flex items-center justify-between rounded-xl border border-[#D8E4F0] bg-[#F5F9FD] px-3.5 py-2 text-left hover:border-[#0369A1]/60 hover:bg-sky-50/70 transition-colors cursor-pointer"
                 >
                   <div>
                     <span
-                      className={`inline-block rounded-full border px-2 py-0.5 text-[11px] font-semibold ${acc.badge}`}
+                      className={`inline-block rounded-full border px-2 py-0.5 text-xs font-semibold ${acc.badge}`}
                     >
                       {acc.label}
                     </span>
                   </div>
-                  <span className="font-data text-xs text-slate-600">
+                  <span className="font-data text-xs text-slate-700">
                     {acc.username} / {acc.password}
                   </span>
                 </button>

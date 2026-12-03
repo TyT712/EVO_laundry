@@ -83,22 +83,22 @@ export default function ShipperDashboardPage() {
           <h1 className="text-xl font-extrabold text-slate-900">
             Lịch Giao Nhận Shipper
           </h1>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-600">
             Kiểm tra kỹ trạng thái thu hộ (COD) trước khi thu tiền khách.
           </p>
         </div>
         <button
           type="button"
           onClick={loadDeliveries}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+          className="evo-btn-secondary px-3 py-2 text-xs"
         >
-          <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+          <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
           Tải lại
         </button>
       </div>
 
       {/* Tabs Mobile-first */}
-      <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-slate-200/70 p-1">
+      <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-[#E6EFF8] border border-[#D8E4F0] p-1">
         {[
           { key: 'pending', label: 'Cần xử lý' },
           { key: 'done', label: 'Đã xong' },
@@ -108,10 +108,10 @@ export default function ShipperDashboardPage() {
             key={t.key}
             type="button"
             onClick={() => setFilter(t.key)}
-            className={`rounded-xl py-2 text-xs font-bold transition-colors cursor-pointer ${
+            className={`rounded-xl py-2 text-xs font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1] ${
               filter === t.key
-                ? 'bg-sky-600 text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-[#0369A1] text-white shadow-xs'
+                : 'text-slate-700 hover:text-slate-900'
             }`}
           >
             {t.label}
@@ -120,23 +120,29 @@ export default function ShipperDashboardPage() {
       </div>
 
       {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-[#BE123C]"
+        >
           {error}
         </div>
       )}
       {success && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700 flex items-center gap-2">
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
+        <div
+          role="status"
+          className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-[#047857] flex items-center gap-2"
+        >
+          <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
           {success}
         </div>
       )}
 
       {loading ? (
-        <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
-          Đang tải chuyến giao nhận...
+        <div className="evo-card p-8 text-center text-sm text-slate-600">
+          Đang tải chuyến giao nhận…
         </div>
       ) : filtered.length === 0 ? (
-        <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+        <div className="evo-card p-8 text-center text-sm text-slate-600">
           Không có lượt giao nhận nào trong mục này.
         </div>
       ) : (
@@ -151,18 +157,18 @@ export default function ShipperDashboardPage() {
             return (
               <div
                 key={item.MaYeuCauGiaoNhan}
-                className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-3.5"
+                className="evo-card p-4 space-y-3.5"
               >
                 {/* Header loại lượt + trạng thái */}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold ${
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-extrabold ${
                       isPickup
-                        ? 'bg-amber-100 text-amber-800'
-                        : 'bg-sky-100 text-blue-800'
+                        ? 'bg-amber-50 text-[#B45309] border-amber-200'
+                        : 'bg-sky-50 text-[#0E7490] border-sky-200'
                     }`}
                   >
-                    <Truck className="h-3.5 w-3.5" />
+                    <Truck className="h-3.5 w-3.5" aria-hidden="true" />
                     {item.LoaiLuot}
                   </span>
 
@@ -176,36 +182,36 @@ export default function ShipperDashboardPage() {
                 </div>
 
                 {/* Mã đơn & Giờ hẹn */}
-                <div className="flex items-center justify-between text-xs text-slate-500">
+                <div className="flex items-center justify-between text-xs text-slate-600">
                   <span>
-                    Đơn: <strong className="text-blue-700">{item.MaDonGiat}</strong> •{' '}
+                    Đơn: <strong className="text-[#0369A1]">{item.MaDonGiat}</strong> •{' '}
                     {item.MaYeuCauGiaoNhan}
                   </span>
-                  <span>Hẹn: {formatDateTime(item.ThoiGianHen)}</span>
+                  <span className="tabular-nums">Hẹn: {formatDateTime(item.ThoiGianHen)}</span>
                 </div>
 
                 {/* Thông tin khách + nút gọi điện */}
-                <div className="rounded-xl bg-slate-50 p-3.5 space-y-2 border border-slate-100">
+                <div className="rounded-xl bg-[#F7FAFE] p-3.5 space-y-2 border border-[#D8E4F0]">
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-base font-bold text-slate-900">
                       {item.TenKhachHang}
                     </p>
                     <a
                       href={`tel:${item.SoDienThoaiNhan}`}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-emerald-700"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#047857] px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#047857] tabular-nums"
                     >
-                      <Phone className="h-3.5 w-3.5" />
+                      <Phone className="h-3.5 w-3.5" aria-hidden="true" />
                       {item.SoDienThoaiNhan}
                     </a>
                   </div>
 
                   <div className="flex items-start gap-2 text-sm text-slate-700">
-                    <MapPin className="h-4 w-4 text-sky-600 shrink-0 mt-0.5" />
+                    <MapPin className="h-4 w-4 text-[#0369A1] shrink-0 mt-0.5" aria-hidden="true" />
                     <span className="font-medium">{item.DiaChiLayGiao}</span>
                   </div>
 
                   {item.GhiChu && (
-                    <p className="text-xs text-slate-600 bg-white rounded-lg px-2.5 py-1.5 border border-slate-200/70">
+                    <p className="text-xs text-slate-600 bg-white rounded-lg px-2.5 py-1.5 border border-[#D8E4F0]">
                       Ghi chú: {item.GhiChu}
                     </p>
                   )}
@@ -214,11 +220,11 @@ export default function ShipperDashboardPage() {
                 {/* Hộp hiển thị Số tiền thu hộ COD (Chống thu 2 lần) */}
                 {noCod ? (
                   <div className="rounded-xl border-2 border-emerald-300 bg-emerald-50 p-3.5 text-center">
-                    <div className="inline-flex items-center gap-1.5 text-emerald-800 font-extrabold text-sm">
-                      <ShieldCheck className="h-5 w-5" />
+                    <div className="inline-flex items-center gap-1.5 text-[#047857] font-extrabold text-sm">
+                      <ShieldCheck className="h-5 w-5" aria-hidden="true" />
                       KHÔNG THU TIỀN HỘ (0đ)
                     </div>
-                    <p className="text-xs text-emerald-700 mt-0.5">
+                    <p className="text-xs text-[#047857] mt-0.5">
                       {item.TrangThaiThanhToan === 'Đã thanh toán'
                         ? 'Đơn đã thanh toán trước tại quầy / chuyển khoản — tuyệt đối không thu lần 2.'
                         : 'Lượt này chỉ lấy/giao đồ, không thu tiền hộ.'}
@@ -226,13 +232,13 @@ export default function ShipperDashboardPage() {
                   </div>
                 ) : (
                   <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-3.5 text-center">
-                    <p className="text-xs font-bold uppercase tracking-wide text-amber-800">
+                    <p className="text-xs font-bold uppercase tracking-wide text-[#B45309]">
                       SỐ TIỀN CẦN THU HỘ (COD)
                     </p>
-                    <p className="text-2xl font-black text-rose-700 mt-0.5">
+                    <p className="text-2xl font-black text-[#BE123C] mt-0.5 tabular-nums">
                       {formatCurrency(item.SoTienCanThuHo)}
                     </p>
-                    <p className="text-[11px] text-amber-800 mt-0.5">
+                    <p className="text-[11px] text-[#B45309] mt-0.5 tabular-nums">
                       (Đã gồm phí ship {formatCurrency(item.PhiGiaoNhan)})
                     </p>
                   </div>
@@ -245,9 +251,9 @@ export default function ShipperDashboardPage() {
                       type="button"
                       disabled={isBusy || item.TrangThaiGiaoNhan === 'Đã lấy đồ'}
                       onClick={() => updateStatus(item.MaYeuCauGiaoNhan, 'Đã lấy đồ')}
-                      className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 py-3 text-sm font-bold text-white hover:bg-sky-700 disabled:opacity-50 cursor-pointer"
+                      className="evo-btn-primary py-3 text-sm"
                     >
-                      <PackageCheck className="h-4 w-4" />
+                      <PackageCheck className="h-4 w-4" aria-hidden="true" />
                       Đã lấy đồ
                     </button>
                   ) : (
@@ -260,18 +266,18 @@ export default function ShipperDashboardPage() {
                           item.TrangThaiGiaoNhan === 'Giao thành công'
                         }
                         onClick={() => updateStatus(item.MaYeuCauGiaoNhan, 'Đang đi giao')}
-                        className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 py-3 text-sm font-bold text-white hover:bg-sky-700 disabled:opacity-50 cursor-pointer"
+                        className="evo-btn-primary py-3 text-sm"
                       >
-                        <Truck className="h-4 w-4" />
+                        <Truck className="h-4 w-4" aria-hidden="true" />
                         Đang đi giao
                       </button>
                       <button
                         type="button"
                         disabled={isBusy || item.TrangThaiGiaoNhan === 'Giao thành công'}
                         onClick={() => updateStatus(item.MaYeuCauGiaoNhan, 'Giao thành công')}
-                        className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
+                        className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#047857] py-3 text-sm font-bold text-white hover:bg-emerald-800 disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#047857]"
                       >
-                        <CheckCircle2 className="h-4 w-4" />
+                        <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                         Giao thành công
                       </button>
                     </>
@@ -286,32 +292,38 @@ export default function ShipperDashboardPage() {
                       );
                       setFailReason('');
                     }}
-                    className={`inline-flex items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 py-3 text-sm font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-50 cursor-pointer ${
+                    className={`evo-btn-danger py-3 text-sm ${
                       isPickup ? '' : 'sm:col-span-2'
                     }`}
                   >
-                    <XCircle className="h-4 w-4" />
+                    <XCircle className="h-4 w-4" aria-hidden="true" />
                     Giao thất bại / hẹn lại
                   </button>
                 </div>
 
                 {failTargetId === item.MaYeuCauGiaoNhan && (
                   <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-3 space-y-2">
-                    <label className="block text-xs font-semibold text-rose-800">
+                    <label
+                      htmlFor={`fail-reason-${item.MaYeuCauGiaoNhan}`}
+                      className="block text-xs font-semibold text-[#BE123C]"
+                    >
                       Lý do giao thất bại / giờ hẹn lại
                     </label>
                     <input
+                      id={`fail-reason-${item.MaYeuCauGiaoNhan}`}
+                      name={`fail-reason-${item.MaYeuCauGiaoNhan}`}
                       type="text"
+                      autoComplete="off"
                       value={failReason}
                       onChange={(e) => setFailReason(e.target.value)}
-                      placeholder="VD: Khách không nghe máy, hẹn giao lại 18h..."
-                      className="w-full rounded-lg border border-rose-200 bg-white px-3 py-2 text-sm"
+                      placeholder="VD: Khách không nghe máy, hẹn giao lại 18h…"
+                      className="evo-input"
                     />
                     <div className="flex justify-end gap-2">
                       <button
                         type="button"
                         onClick={() => setFailTargetId('')}
-                        className="rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-white cursor-pointer"
+                        className="evo-btn-secondary px-3 py-1.5 text-xs"
                       >
                         Hủy
                       </button>
@@ -325,7 +337,7 @@ export default function ShipperDashboardPage() {
                             failReason.trim()
                           )
                         }
-                        className="rounded-lg bg-rose-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-rose-700 disabled:opacity-50 cursor-pointer"
+                        className="rounded-lg bg-[#BE123C] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-rose-800 disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BE123C]"
                       >
                         Xác nhận hẹn lại
                       </button>

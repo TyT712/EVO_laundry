@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, Clock, Lock, PlayCircle, RefreshCw, Wallet } from 'lucide-react';
 import { api } from '../../api/client';
+import ConfirmDialog from '../../components/ConfirmDialog';
 import {
   formatCurrency,
   formatDate,
@@ -38,6 +39,7 @@ export default function PosShiftsPage() {
   // Form chốt ca
   const [soTienThucNhan, setSoTienThucNhan] = useState('');
   const [closing, setClosing] = useState(false);
+  const [closeConfirmOpen, setCloseConfirmOpen] = useState(false);
 
   const loadData = useCallback(async ({ targetPage = 1, append = false } = {}) => {
     if (append) {
@@ -110,15 +112,9 @@ export default function PosShiftsPage() {
     }
   };
 
-  const handleCloseShift = async (e) => {
-    e.preventDefault();
+  const executeCloseShift = async () => {
     if (!currentShift) return;
     const actualCash = Number(soTienThucNhan);
-    if (soTienThucNhan === '' || Number.isNaN(actualCash) || actualCash < 0) {
-      setError('Vui lòng nhập số tiền mặt thực nhận hợp lệ (>= 0).');
-      return;
-    }
-
     setError('');
     setSuccess('');
     setClosing(true);
@@ -127,14 +123,28 @@ export default function PosShiftsPage() {
         `/api/shifts/${encodeURIComponent(currentShift.MaCaLamViec)}/close`,
         { soTienThucNhan: actualCash }
       );
+      setCloseConfirmOpen(false);
       setSuccess('Đã chốt & bàn giao ca làm việc thành công!');
       window.dispatchEvent(new CustomEvent('evo:shift-updated'));
       await loadData();
     } catch (err) {
       setError(err.message);
+      setCloseConfirmOpen(false);
     } finally {
       setClosing(false);
     }
+  };
+
+  const handleCloseShift = (e) => {
+    e.preventDefault();
+    if (!currentShift) return;
+    const actualCash = Number(soTienThucNhan);
+    if (soTienThucNhan === '' || Number.isNaN(actualCash) || actualCash < 0) {
+      setError('Vui lòng nhập số tiền mặt thực nhận hợp lệ (>= 0).');
+      return;
+    }
+    setError('');
+    setCloseConfirmOpen(true);
   };
 
   const expectedCash = currentShift
@@ -151,10 +161,10 @@ export default function PosShiftsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">
-            Quản lý Ca Làm Việc & Chốt Két Tiền Mặt
+          <h1 className="text-2xl font-extrabold text-[#0F172A]">
+            Quản lý Ca Làm Việc &amp; Chốt Két Tiền Mặt
           </h1>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-slate-600">
             3 ca cố định: Ca sáng (07:00–12:00), Ca chiều (12:00–17:00), Ca tối (17:00–22:00).
             Tiền chuyển khoản về thẳng Chủ tiệm, không cộng vào két tiền mặt bàn giao.
           </p>
@@ -162,37 +172,37 @@ export default function PosShiftsPage() {
         <button
           type="button"
           onClick={loadData}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+          className="evo-btn-secondary"
         >
-          <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+          <RefreshCw aria-hidden="true" className={`h-4 w-4 ${loading ? 'animate-spin motion-reduce:animate-none' : ''}`} />
           Làm mới
         </button>
       </div>
 
       {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">
+        <div role="alert" aria-live="polite" className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm font-medium text-[#BE123C]">
           {error}
         </div>
       )}
       {success && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700 flex items-center gap-2">
-          <CheckCircle2 className="h-4 w-4" />
+        <div role="status" aria-live="polite" className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-medium text-[#047857] flex items-center gap-2">
+          <CheckCircle2 aria-hidden="true" className="h-4 w-4 shrink-0" />
           {success}
         </div>
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Card Ca hiện tại & Chốt ca */}
-        <div className="lg:col-span-7 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div className="lg:col-span-7 evo-card p-5 space-y-4">
+          <div className="flex items-center justify-between border-b border-[#E6EFF8] pb-3">
             <div className="flex items-center gap-2">
-              <Wallet className="h-5 w-5 text-sky-600" />
-              <h2 className="text-base font-bold text-slate-900">
-                Ca làm việc đang mở & Bàn giao tiền mặt
+              <Wallet aria-hidden="true" className="h-5 w-5 text-[#0369A1]" />
+              <h2 className="text-base font-bold text-[#0F172A]">
+                Ca làm việc đang mở &amp; Bàn giao tiền mặt
               </h2>
             </div>
             {currentShift && (
-              <span className="rounded-full border border-emerald-200 bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
+              <span className="rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-[#047857] font-data">
                 {currentShift.TenCa} ({formatTime(currentShift.GioBatDau)}–
                 {formatTime(currentShift.GioKetThuc)})
               </span>
@@ -200,68 +210,71 @@ export default function PosShiftsPage() {
           </div>
 
           {!currentShift ? (
-            <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 py-8 px-4 text-center text-sm text-slate-500">
+            <div className="rounded-xl border border-dashed border-[#D8E4F0] bg-[#F5F9FD] py-8 px-4 text-center text-sm text-slate-600">
               Hiện chưa có ca nào đang mở. Hãy chọn khung ca bên phải để mở ca trước khi thu tiền đơn giặt.
             </div>
           ) : (
             <form onSubmit={handleCloseShift} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="rounded-xl bg-slate-50 p-3.5 border border-slate-100">
-                  <p className="text-xs text-slate-500">Số đơn đã thu trong ca</p>
-                  <p className="mt-1 text-xl font-extrabold text-slate-900">
+                <div className="rounded-xl bg-[#F5F9FD] p-3.5 border border-[#D8E4F0]">
+                  <p className="text-xs text-slate-600">Số đơn đã thu trong ca</p>
+                  <p className="mt-1 text-xl font-extrabold text-[#0F172A] font-data">
                     {currentShift.TongSoDonThuTien ?? 0} đơn
                   </p>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
+                  <p className="text-xs text-slate-600 mt-0.5">
                     Trực ca: {currentShift.TenNhanVienTrucCa}
                   </p>
                 </div>
-                <div className="rounded-xl bg-sky-50 p-3.5 border border-sky-200">
-                  <p className="text-xs font-semibold text-sky-700">
+                <div className="rounded-xl bg-sky-50 p-3.5 border border-sky-300">
+                  <p className="text-xs font-semibold text-[#0369A1]">
                     Tiền mặt theo sổ (Két)
                   </p>
-                  <p className="mt-1 text-xl font-extrabold text-blue-700">
+                  <p className="mt-1 text-xl font-extrabold text-[#0369A1] font-data">
                     {formatCurrency(expectedCash)}
                   </p>
-                  <p className="text-[11px] text-sky-700 mt-0.5">
+                  <p className="text-xs text-[#0369A1] mt-0.5">
                     Chỉ tính đơn thu Tiền mặt
                   </p>
                 </div>
-                <div className="rounded-xl bg-slate-50 p-3.5 border border-slate-100">
-                  <p className="text-xs text-slate-500">Chuyển khoản (Tham khảo)</p>
-                  <p className="mt-1 text-xl font-extrabold text-slate-700">
+                <div className="rounded-xl bg-[#F5F9FD] p-3.5 border border-[#D8E4F0]">
+                  <p className="text-xs text-slate-600">Chuyển khoản (Tham khảo)</p>
+                  <p className="mt-1 text-xl font-extrabold text-slate-700 font-data">
                     {formatCurrency(currentShift.DoanhThuChuyenKhoan ?? 0)}
                   </p>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
+                  <p className="text-xs text-slate-600 mt-0.5">
                     Về thẳng TK Chủ tiệm
                   </p>
                 </div>
               </div>
 
-              <div className="rounded-xl border border-slate-200 p-4 space-y-3 bg-slate-50/50">
+              <div className="rounded-xl border border-[#D8E4F0] p-4 space-y-3 bg-[#F5F9FD]">
                 <div>
-                  <label className="block text-sm font-semibold text-slate-800 mb-1.5">
+                  <label htmlFor="pos-shift-actual-cash" className="block text-sm font-semibold text-slate-800 mb-1.5">
                     Số tiền mặt thực tế đếm tại két (VNĐ)
                   </label>
                   <input
+                    id="pos-shift-actual-cash"
+                    name="soTienThucNhan"
                     type="number"
                     min="0"
                     step="1000"
                     required
+                    autoComplete="off"
                     value={soTienThucNhan}
                     onChange={(e) => setSoTienThucNhan(e.target.value)}
-                    placeholder="Nhập số tiền thực đếm..."
-                    className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-base font-bold text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
+                    placeholder="Nhập số tiền thực đếm…"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-base font-bold text-[#0F172A] focus:border-[#0369A1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1]/30"
                   />
                 </div>
 
                 {diffCash !== null && (
                   <div
-                    className={`rounded-xl border px-3.5 py-2.5 text-sm font-bold flex items-center justify-between ${
+                    className={`rounded-xl border px-3.5 py-2.5 text-sm font-bold flex items-center justify-between font-data ${
                       diffCash === 0
-                        ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                        ? 'border-emerald-300 bg-emerald-50 text-[#047857]'
                         : diffCash > 0
-                        ? 'border-sky-200 bg-sky-50 text-sky-800'
-                        : 'border-rose-200 bg-rose-50 text-rose-700'
+                        ? 'border-sky-300 bg-sky-50 text-[#0369A1]'
+                        : 'border-rose-300 bg-rose-50 text-[#BE123C]'
                     }`}
                   >
                     <span>
@@ -281,10 +294,10 @@ export default function PosShiftsPage() {
                 <button
                   type="submit"
                   disabled={closing}
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-blue-700 py-2.5 text-sm font-bold text-white hover:bg-blue-800 disabled:opacity-60 cursor-pointer"
+                  className="evo-btn-primary w-full py-2.5 font-bold"
                 >
-                  <Lock className="h-4 w-4" />
-                  {closing ? 'Đang chốt ca...' : 'Chốt & Bàn giao ca làm việc'}
+                  <Lock aria-hidden="true" className="h-4 w-4" />
+                  {closing ? 'Đang chốt ca…' : 'Chốt & Bàn giao ca làm việc'}
                 </button>
               </div>
             </form>
@@ -292,23 +305,23 @@ export default function PosShiftsPage() {
         </div>
 
         {/* Card Mở ca mới */}
-        <div className="lg:col-span-5 rounded-2xl border border-[#D8E4F0] bg-white p-5 shadow-sm shadow-sky-900/5">
+        <div className="lg:col-span-5 evo-card p-5">
           <div className="flex items-center justify-between gap-2 border-b border-[#E6EFF8] pb-3 mb-4">
             <div className="flex items-center gap-2">
-              <PlayCircle className="h-5 w-5 text-[#0284C7]" />
+              <PlayCircle aria-hidden="true" className="h-5 w-5 text-[#0369A1]" />
               <h2 className="text-base font-bold text-[#0F172A]">Mở ca làm việc mới</h2>
             </div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-cyan-50 border border-cyan-200 px-2.5 py-0.5 text-[11px] font-bold text-[#0891B2] font-data">
-              <Clock className="h-3 w-3" />
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-cyan-50 border border-cyan-300 px-2.5 py-0.5 text-xs font-bold text-[#0E7490] font-data">
+              <Clock aria-hidden="true" className="h-3 w-3" />
               {realtimeShift.timeText} • {realtimeShift.tenCa}
             </span>
           </div>
 
           <form onSubmit={handleOpenShift} className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              <p className="block text-xs font-semibold text-slate-700 mb-1.5">
                 Chọn khung ca cố định
-              </label>
+              </p>
               <div className="space-y-2">
                 {catalog.map((ca) => {
                   const isNowShift =
@@ -318,7 +331,7 @@ export default function PosShiftsPage() {
                       key={ca.MaCa}
                       className={`flex items-center justify-between rounded-xl border p-3 cursor-pointer transition-colors ${
                         selectedMaCa === ca.MaCa
-                          ? 'border-[#0284C7] bg-sky-50/70'
+                          ? 'border-[#0369A1] bg-sky-50/70'
                           : 'border-[#D8E4F0] hover:bg-[#F5F9FD]'
                       }`}
                     >
@@ -329,17 +342,17 @@ export default function PosShiftsPage() {
                           value={ca.MaCa}
                           checked={selectedMaCa === ca.MaCa}
                           onChange={(e) => setSelectedMaCa(e.target.value)}
-                          className="text-[#0284C7]"
+                          className="text-[#0369A1]"
                         />
                         <span className="text-sm font-bold text-[#0F172A]">{ca.TenCa}</span>
                         {isNowShift && (
-                          <span className="rounded-full bg-cyan-100 px-2 py-0.5 text-[10px] font-bold text-[#0891B2]">
+                          <span className="rounded-full bg-cyan-100 px-2 py-0.5 text-xs font-bold text-[#0E7490]">
                             Khung giờ hiện tại
                           </span>
                         )}
                       </div>
                       <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 font-data">
-                        <Clock className="h-3.5 w-3.5" />
+                        <Clock aria-hidden="true" className="h-3.5 w-3.5" />
                         {formatTime(ca.GioBatDau)} – {formatTime(ca.GioKetThuc)}
                       </span>
                     </label>
@@ -349,53 +362,55 @@ export default function PosShiftsPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label htmlFor="pos-shift-date" className="block text-xs font-semibold text-slate-700 mb-1">
                 Ngày làm việc
               </label>
               <input
+                id="pos-shift-date"
+                name="ngayLamViec"
                 type="date"
                 value={ngayLamViec}
                 onChange={(e) => setNgayLamViec(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-sky-500 focus:bg-white focus:outline-none"
+                className="evo-input"
               />
             </div>
 
             <button
               type="submit"
               disabled={opening}
-              className="w-full rounded-xl bg-sky-600 py-2.5 text-sm font-bold text-white hover:bg-sky-700 disabled:opacity-60 cursor-pointer"
+              className="evo-btn-primary w-full py-2.5 font-bold"
             >
-              {opening ? 'Đang mở ca...' : 'Xác nhận Mở ca làm việc'}
+              {opening ? 'Đang mở ca…' : 'Xác nhận Mở ca làm việc'}
             </button>
           </form>
         </div>
       </div>
 
       {/* Bảng lịch sử các ca */}
-      <div className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-slate-200 bg-slate-50">
-          <h2 className="text-base font-bold text-slate-900">
-            Lịch sử & Đối soát Ca làm việc
+      <div className="evo-card overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-[#D8E4F0] bg-[#F5F9FD]">
+          <h2 className="text-base font-bold text-[#0F172A]">
+            Lịch sử &amp; Đối soát Ca làm việc
           </h2>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
+            <thead className="bg-[#F5F9FD] text-xs uppercase text-slate-600 border-b border-[#D8E4F0]">
               <tr>
-                <th className="px-4 py-3 font-semibold">Ngày / Ca</th>
-                <th className="px-4 py-3 font-semibold">Nhân viên trực</th>
-                <th className="px-4 py-3 font-semibold text-right">Số đơn</th>
-                <th className="px-4 py-3 font-semibold text-right">Tiền mặt sổ</th>
-                <th className="px-4 py-3 font-semibold text-right">Thực nhận</th>
-                <th className="px-4 py-3 font-semibold text-right">Chênh lệch</th>
-                <th className="px-4 py-3 font-semibold text-right">Chuyển khoản</th>
-                <th className="px-4 py-3 font-semibold">Trạng thái</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Ngày / Ca</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Nhân viên trực</th>
+                <th scope="col" className="px-4 py-3 font-semibold text-right">Số đơn</th>
+                <th scope="col" className="px-4 py-3 font-semibold text-right">Tiền mặt sổ</th>
+                <th scope="col" className="px-4 py-3 font-semibold text-right">Thực nhận</th>
+                <th scope="col" className="px-4 py-3 font-semibold text-right">Chênh lệch</th>
+                <th scope="col" className="px-4 py-3 font-semibold text-right">Chuyển khoản</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Trạng thái</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {shifts.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-8 text-center text-slate-500">
+                  <td colSpan={8} className="px-4 py-8 text-center text-slate-600">
                     Chưa có dữ liệu ca làm việc.
                   </td>
                 </tr>
@@ -403,40 +418,40 @@ export default function PosShiftsPage() {
                 shifts.map((s) => {
                   const diff = s.ChenhLechTienMat;
                   return (
-                    <tr key={s.MaCaLamViec} className="hover:bg-slate-50/70">
+                    <tr key={s.MaCaLamViec} className="hover:bg-[#F5F9FD]">
                       <td className="px-4 py-3">
-                        <p className="font-bold text-slate-900">{s.TenCa}</p>
-                        <p className="text-xs text-slate-500">
+                        <p className="font-bold text-[#0F172A]">{s.TenCa}</p>
+                        <p className="text-xs text-slate-600 font-data">
                           {formatDate(s.NgayLamViec)} • {s.MaCaLamViec}
                         </p>
                       </td>
                       <td className="px-4 py-3 text-slate-700">{s.TenNhanVienTrucCa}</td>
-                      <td className="px-4 py-3 text-right font-medium">
+                      <td className="px-4 py-3 text-right font-medium font-data">
                         {s.TongSoDonThuTien}
                       </td>
-                      <td className="px-4 py-3 text-right font-semibold text-slate-900">
+                      <td className="px-4 py-3 text-right font-semibold text-[#0F172A] font-data">
                         {formatCurrency(
                           s.TrangThaiChotCa === 'Đang mở ca'
                             ? s.DoanhThuTienMatTinhToan
                             : s.SoTienTheoSo
                         )}
                       </td>
-                      <td className="px-4 py-3 text-right font-semibold">
+                      <td className="px-4 py-3 text-right font-semibold font-data">
                         {s.SoTienThucNhan !== null && s.SoTienThucNhan !== undefined
                           ? formatCurrency(s.SoTienThucNhan)
                           : '—'}
                       </td>
-                      <td className="px-4 py-3 text-right font-bold">
+                      <td className="px-4 py-3 text-right font-bold font-data">
                         {diff === null || diff === undefined ? (
                           '—'
                         ) : (
                           <span
                             className={
                               Number(diff) === 0
-                                ? 'text-emerald-600'
+                                ? 'text-[#047857]'
                                 : Number(diff) > 0
-                                ? 'text-sky-600'
-                                : 'text-rose-600'
+                                ? 'text-[#0369A1]'
+                                : 'text-[#BE123C]'
                             }
                           >
                             {Number(diff) > 0 ? '+' : ''}
@@ -444,7 +459,7 @@ export default function PosShiftsPage() {
                           </span>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-right text-slate-600">
+                      <td className="px-4 py-3 text-right text-slate-600 font-data">
                         {formatCurrency(s.DoanhThuChuyenKhoan)}
                       </td>
                       <td className="px-4 py-3">
@@ -456,7 +471,7 @@ export default function PosShiftsPage() {
                           {s.TrangThaiChotCa}
                         </span>
                         {s.ThoiGianBanGiao && (
-                          <p className="text-[11px] text-slate-400 mt-0.5">
+                          <p className="text-xs text-slate-600 mt-0.5 font-data">
                             {formatDateTime(s.ThoiGianBanGiao)}
                           </p>
                         )}
@@ -469,12 +484,12 @@ export default function PosShiftsPage() {
           </table>
         </div>
         {hasMoreShifts && (
-          <div className="border-t border-slate-100 bg-slate-50/70 px-5 py-3 flex justify-center">
+          <div className="border-t border-[#E6EFF8] bg-[#F5F9FD] px-5 py-3 flex justify-center">
             <button
               type="button"
               disabled={loadingMoreShifts}
               onClick={() => loadData({ targetPage: shiftPage + 1, append: true })}
-              className="rounded-full border border-[#D8E4F0] bg-white px-5 py-1.5 text-xs font-bold text-[#0284C7] hover:bg-sky-50 disabled:opacity-60 cursor-pointer"
+              className="rounded-full border border-[#D8E4F0] bg-white px-5 py-1.5 text-xs font-bold text-[#0369A1] hover:bg-sky-50 disabled:opacity-60 cursor-pointer"
             >
               {loadingMoreShifts
                 ? 'Đang tải thêm…'
@@ -483,6 +498,31 @@ export default function PosShiftsPage() {
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={closeConfirmOpen}
+        onClose={() => setCloseConfirmOpen(false)}
+        onConfirm={executeCloseShift}
+        title="Xác nhận Chốt & Bàn giao ca?"
+        description="Sau khi chốt ca, bạn không thể nhận thêm thanh toán tiền mặt vào ca này và số liệu sẽ chuyển sang Chủ tiệm đối soát."
+        confirmLabel="Xác nhận chốt ca"
+        variant={diffCash && diffCash < 0 ? 'amber' : 'primary'}
+        loading={closing}
+        details={
+          currentShift
+            ? [
+                { label: 'Ca làm việc', value: `${currentShift.TenCa} (${currentShift.MaCaLamViec})` },
+                { label: 'Tiền mặt theo sổ', value: formatCurrency(expectedCash) },
+                { label: 'Tiền mặt thực đếm', value: formatCurrency(actualInputNum || 0) },
+                {
+                  label: 'Chênh lệch',
+                  value: `${diffCash > 0 ? '+' : ''}${formatCurrency(diffCash || 0)}`,
+                  tone: diffCash === 0 ? 'emerald' : diffCash < 0 ? 'danger' : undefined,
+                },
+              ]
+            : []
+        }
+      />
     </div>
   );
 }

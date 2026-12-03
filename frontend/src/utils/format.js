@@ -116,57 +116,65 @@ export function calcLineAmount(soLuong, donGia, mucGiaToiThieu, donViTinh) {
   return Math.round(qty * price);
 }
 
+export function getOverdueDays(thoiDiemTao) {
+  if (!thoiDiemTao) return 0;
+  const created = new Date(thoiDiemTao);
+  if (Number.isNaN(created.getTime())) return 0;
+  const diffMs = Date.now() - created.getTime();
+  return Math.max(0, Math.floor(diffMs / 86400000));
+}
+
 export function getOrderStatusBadge(status) {
   switch (status) {
     case 'Nhận đồ':
-      return 'bg-amber-100 text-amber-800 border-amber-200';
+      return 'bg-amber-50 text-[#B45309] border-amber-300';
     case 'Thực hiện dịch vụ':
-      return 'bg-cyan-50 text-[#0891B2] border-cyan-200';
+      return 'bg-cyan-50 text-[#0E7490] border-cyan-300';
     case 'Chờ trả hàng':
-      return 'bg-emerald-100 text-emerald-800 border-emerald-200';
+      return 'bg-emerald-50 text-[#047857] border-emerald-300';
     case 'Đã trả hàng':
-      return 'bg-slate-100 text-slate-700 border-slate-200';
+      return 'bg-slate-100 text-slate-700 border-slate-300';
     case 'Đã hủy':
-      return 'bg-rose-100 text-rose-700 border-rose-200';
+      return 'bg-rose-50 text-[#BE123C] border-rose-300';
     default:
-      return 'bg-slate-100 text-slate-700 border-slate-200';
+      return 'bg-slate-100 text-slate-700 border-slate-300';
   }
 }
 
 export function getPaymentStatusBadge(status) {
   if (status === 'Đã thanh toán') {
-    return 'bg-emerald-100 text-emerald-800 border-emerald-200';
+    return 'bg-emerald-50 text-[#047857] border-emerald-300';
   }
-  return 'bg-amber-100 text-amber-800 border-amber-200';
+  return 'bg-amber-50 text-[#B45309] border-amber-300';
 }
 
 export function getDeliveryStatusBadge(status) {
   switch (status) {
     case 'Chờ lấy đồ':
     case 'Chờ giao trả':
-      return 'bg-amber-100 text-amber-800 border-amber-200';
+      return 'bg-amber-50 text-[#B45309] border-amber-300';
     case 'Đã lấy đồ':
     case 'Đang xử lý':
     case 'Đang đi giao':
-      return 'bg-cyan-50 text-[#0891B2] border-cyan-200';
+      return 'bg-cyan-50 text-[#0E7490] border-cyan-300';
     case 'Giao thành công':
-      return 'bg-emerald-100 text-emerald-800 border-emerald-200';
+      return 'bg-emerald-50 text-[#047857] border-emerald-300';
     case 'Giao thất bại/hẹn lại':
-      return 'bg-rose-100 text-rose-700 border-rose-200';
+      return 'bg-rose-50 text-[#BE123C] border-rose-300';
     default:
-      return 'bg-slate-100 text-slate-700 border-slate-200';
+      return 'bg-slate-100 text-slate-700 border-slate-300';
   }
 }
 
 export function getShiftStatusBadge(status) {
   switch (status) {
     case 'Đang mở ca':
-      return 'bg-emerald-100 text-emerald-800 border-emerald-200';
+      return 'bg-emerald-50 text-[#047857] border-emerald-300';
     case 'Đã chốt ca':
-      return 'bg-indigo-50 text-[#4F46E5] border-indigo-200';
+      return 'bg-sky-50 text-[#0369A1] border-sky-300';
     case 'Đã đối soát':
-      return 'bg-slate-100 text-slate-700 border-slate-200';
+      return 'bg-slate-100 text-slate-700 border-slate-300';
     default:
-      return 'bg-slate-100 text-slate-700 border-slate-200';
+      return 'bg-slate-100 text-slate-700 border-slate-300';
   }
 }

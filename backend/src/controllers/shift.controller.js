@@ -16,7 +16,7 @@ export async function listShiftCatalog(req, res, next) {
 
 export async function listShifts(req, res, next) {
   try {
-    const { paged, page: rawPage, limit: rawLimit } = req.query;
+    const { paged, page: rawPage, limit: rawLimit, status } = req.query;
     const pool = await getPool();
 
     if (paged === '1') {
@@ -24,20 +24,40 @@ export async function listShifts(req, res, next) {
       const limit = Math.min(100, Math.max(1, parseInt(rawLimit, 10) || 30));
       const offset = (page - 1) * limit;
 
-      const result = await pool
+      const listReq = pool
         .request()
         .input('Offset', sql.Int, offset)
-        .input('Limit', sql.Int, limit)
-        .query(
+        .input('Limit', sql.Int, limit);
+
+      let whereClause = '';
+      if (status && status !== 'Tất cả') {
+        listReq.input('Status', sql.NVarChar(30), String(status).trim());
+        whereClause = 'WHERE TrangThaiChotCa = @Status';
+      }
+
+      const [itemsRes, statsRes] = await Promise.all([
+        listReq.query(
           `SELECT *, COUNT(*) OVER() AS TotalCount
            FROM dbo.vw_DoiSoatCaLamViec
+           ${whereClause}
            ORDER BY NgayLamViec DESC, GioBatDau DESC
            OFFSET @Offset ROWS FETCH NEXT @Limit ROWS ONLY`
-        );
+        ),
+        pool.request().query(
+          `SELECT
+              COUNT(*) AS totalAll,
+              SUM(CASE WHEN TrangThaiChotCa = N'Đang mở ca' THEN 1 ELSE 0 END) AS openCount,
+              SUM(CASE WHEN TrangThaiChotCa = N'Đã chốt ca' THEN 1 ELSE 0 END) AS waitingCount,
+              SUM(CASE WHEN TrangThaiChotCa = N'Đã đối soát' THEN 1 ELSE 0 END) AS reconciledCount,
+              ISNULL(SUM(CASE WHEN SoTienThucNhan IS NOT NULL THEN (SoTienThucNhan - SoTienTheoSo) ELSE 0 END), 0) AS totalDiff
+           FROM dbo.CALAMVIEC`
+        ),
+      ]);
 
-      const rows = result.recordset ?? [];
+      const rows = itemsRes.recordset ?? [];
       const total = rows.length > 0 ? Number(rows[0].TotalCount) : 0;
       const items = rows.map(({ TotalCount, ...rest }) => rest);
+      const st = statsRes.recordset?.[0] ?? {};
 
       return res.json({
         success: true,
@@ -47,6 +67,13 @@ export async function listShifts(req, res, next) {
           page,
           limit,
           hasMore: offset + items.length < total,
+          stats: {
+            totalAll: Number(st.totalAll ?? 0),
+            openCount: Number(st.openCount ?? 0),
+            waitingCount: Number(st.waitingCount ?? 0),
+            reconciledCount: Number(st.reconciledCount ?? 0),
+            totalDiff: Number(st.totalDiff ?? 0),
+          },
         },
       });
     }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   CheckCircle2,
   ClipboardCheck,
@@ -6,6 +6,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { api } from '../../api/client';
+import ConfirmDialog from '../../components/ConfirmDialog';
 import {
   formatCurrency,
   formatDate,
@@ -14,32 +15,80 @@ import {
   getShiftStatusBadge,
 } from '../../utils/format';
 
+const PAGE_LIMIT = 30;
+
 export default function OwnerShiftsPage() {
   const [shifts, setShifts] = useState([]);
+  const [stats, setStats] = useState({
+    totalAll: 0,
+    openCount: 0,
+    waitingCount: 0,
+    reconciledCount: 0,
+    totalDiff: 0,
+  });
   const [statusFilter, setStatusFilter] = useState('Tất cả');
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [reconcilingId, setReconcilingId] = useState('');
+  const [confirmShift, setConfirmShift] = useState(null);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
-  const loadShifts = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const list = await api.get('/api/shifts');
-      setShifts(Array.isArray(list) ? list : []);
-    } catch (err) {
-      setError(err.message || 'Không thể tải danh sách ca làm việc.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const loadShifts = useCallback(
+    async (targetPage = 1, append = false, status = statusFilter) => {
+      if (append) {
+        setLoadingMore(true);
+      } else {
+        setLoading(true);
+      }
+      setError('');
+      try {
+        const params = new URLSearchParams({
+          paged: '1',
+          page: String(targetPage),
+          limit: String(PAGE_LIMIT),
+        });
+        if (status && status !== 'Tất cả') {
+          params.set('status', status);
+        }
+        const data = await api.get(`/api/shifts?${params.toString()}`);
+        const items = Array.isArray(data?.items)
+          ? data.items
+          : Array.isArray(data)
+          ? data
+          : [];
+        setShifts((prev) => (append ? [...prev, ...items] : items));
+        setPage(data?.page ?? targetPage);
+        setTotal(Number(data?.total ?? items.length));
+        setHasMore(Boolean(data?.hasMore));
+        if (data?.stats) {
+          setStats({
+            totalAll: Number(data.stats.totalAll ?? 0),
+            openCount: Number(data.stats.openCount ?? 0),
+            waitingCount: Number(data.stats.waitingCount ?? 0),
+            reconciledCount: Number(data.stats.reconciledCount ?? 0),
+            totalDiff: Number(data.stats.totalDiff ?? 0),
+          });
+        }
+      } catch (err) {
+        setError(err.message || 'Không thể tải danh sách ca làm việc.');
+      } finally {
+        setLoading(false);
+        setLoadingMore(false);
+      }
+    },
+    [statusFilter]
+  );
 
   useEffect(() => {
-    loadShifts();
-  }, [loadShifts]);
+    loadShifts(1, false, statusFilter);
+  }, [loadShifts, statusFilter]);
 
   const handleReconcile = async (shift) => {
+    if (!shift) return;
     setReconcilingId(shift.MaCaLamViec);
     setError('');
     setSuccess('');
@@ -52,7 +101,8 @@ export default function OwnerShiftsPage() {
           shift.NgayLamViec
         )} - ${shift.MaCaLamViec}).`
       );
-      await loadShifts();
+      setConfirmShift(null);
+      await loadShifts(1, false, statusFilter);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -60,29 +110,11 @@ export default function OwnerShiftsPage() {
     }
   };
 
-  const stats = useMemo(() => {
-    const waiting = shifts.filter((s) => s.TrangThaiChotCa === 'Đã chốt ca');
-    const reconciled = shifts.filter((s) => s.TrangThaiChotCa === 'Đã đối soát');
-    const open = shifts.filter((s) => s.TrangThaiChotCa === 'Đang mở ca');
-    const totalDiff = shifts.reduce(
-      (sum, s) =>
-        s.ChenhLechTienMat !== null && s.ChenhLechTienMat !== undefined
-          ? sum + Number(s.ChenhLechTienMat)
-          : sum,
-      0
-    );
-    return {
-      waitingCount: waiting.length,
-      reconciledCount: reconciled.length,
-      openCount: open.length,
-      totalDiff,
-    };
-  }, [shifts]);
-
-  const filteredShifts = useMemo(() => {
-    if (statusFilter === 'Tất cả') return shifts;
-    return shifts.filter((s) => s.TrangThaiChotCa === statusFilter);
-  }, [shifts, statusFilter]);
+  const confirmDiff =
+    confirmShift?.ChenhLechTienMat !== null &&
+    confirmShift?.ChenhLechTienMat !== undefined
+      ? Number(confirmShift.ChenhLechTienMat)
+      : null;
 
   return (
     <div className="space-y-6">
@@ -91,69 +123,78 @@ export default function OwnerShiftsPage() {
           <h1 className="text-2xl font-bold text-slate-900">
             Đối soát Ca làm việc & Két tiền mặt
           </h1>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-slate-600">
             Kiểm tra tiền mặt theo sổ (chỉ tính đơn thanh toán Tiền mặt trong ca), tiền thực nhận bàn giao và xác nhận đối soát.
           </p>
         </div>
         <button
           type="button"
-          onClick={loadShifts}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+          onClick={() => loadShifts(1, false, statusFilter)}
+          className="evo-btn-secondary px-3.5 py-2 text-sm"
         >
-          <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+          <RefreshCw
+            className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`}
+            aria-hidden="true"
+          />
           Làm mới
         </button>
       </div>
 
       {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-[#BE123C]"
+        >
           {error}
         </div>
       )}
       {success && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700 flex items-center gap-2">
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
+        <div
+          role="status"
+          className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-[#047857] flex items-center gap-2"
+        >
+          <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
           {success}
         </div>
       )}
 
       {/* Thẻ tổng hợp nhanh */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-2xl border border-blue-200 bg-blue-50/60 p-4">
-          <p className="text-xs font-semibold uppercase text-blue-700">
+        <div className="rounded-2xl border border-sky-200 bg-sky-50/70 p-4">
+          <p className="text-xs font-semibold uppercase text-[#0369A1]">
             Chờ Chủ tiệm đối soát
           </p>
-          <p className="mt-1 text-2xl font-extrabold text-slate-900">
+          <p className="mt-1 text-2xl font-extrabold text-slate-900 tabular-nums">
             {stats.waitingCount} ca
           </p>
         </div>
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4">
-          <p className="text-xs font-semibold uppercase text-emerald-700">
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
+          <p className="text-xs font-semibold uppercase text-[#047857]">
             Đang mở ca
           </p>
-          <p className="mt-1 text-2xl font-extrabold text-slate-900">
+          <p className="mt-1 text-2xl font-extrabold text-slate-900 tabular-nums">
             {stats.openCount} ca
           </p>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-4">
-          <p className="text-xs font-semibold uppercase text-slate-500">
+        <div className="evo-card p-4">
+          <p className="text-xs font-semibold uppercase text-slate-600">
             Đã đối soát hoàn tất
           </p>
-          <p className="mt-1 text-2xl font-extrabold text-slate-900">
+          <p className="mt-1 text-2xl font-extrabold text-slate-900 tabular-nums">
             {stats.reconciledCount} ca
           </p>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-4">
-          <p className="text-xs font-semibold uppercase text-slate-500">
+        <div className="evo-card p-4">
+          <p className="text-xs font-semibold uppercase text-slate-600">
             Tổng chênh lệch két
           </p>
           <p
-            className={`mt-1 text-2xl font-extrabold ${
+            className={`mt-1 text-2xl font-extrabold tabular-nums ${
               stats.totalDiff === 0
-                ? 'text-emerald-600'
+                ? 'text-[#047857]'
                 : stats.totalDiff < 0
-                ? 'text-rose-600'
-                : 'text-amber-600'
+                ? 'text-[#BE123C]'
+                : 'text-[#B45309]'
             }`}
           >
             {stats.totalDiff > 0 ? '+' : ''}
@@ -169,10 +210,10 @@ export default function OwnerShiftsPage() {
             key={st}
             type="button"
             onClick={() => setStatusFilter(st)}
-            className={`rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer ${
+            className={`rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1] ${
               statusFilter === st
-                ? 'bg-blue-700 text-white shadow-xs'
-                : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                ? 'bg-[#0369A1] text-white shadow-xs'
+                : 'border border-[#D8E4F0] bg-white text-slate-700 hover:bg-[#F7FAFE]'
             }`}
           >
             {st}
@@ -181,39 +222,46 @@ export default function OwnerShiftsPage() {
       </div>
 
       {/* Bảng đối soát ca */}
-      <div className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
-        <div className="flex items-center gap-2 px-5 py-3.5 border-b border-slate-200 bg-slate-50">
-          <Wallet className="h-5 w-5 text-sky-600" />
-          <h2 className="text-base font-bold text-slate-900">
-            Chi tiết Đối soát Ca làm việc ({filteredShifts.length})
-          </h2>
+      <div className="evo-card overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-[#D8E4F0] bg-[#F7FAFE]">
+          <div className="flex items-center gap-2">
+            <Wallet className="h-5 w-5 text-[#0369A1]" aria-hidden="true" />
+            <h2 className="text-base font-bold text-slate-900">
+              Chi tiết Đối soát Ca làm việc ({shifts.length}/{total})
+            </h2>
+          </div>
+          {stats.totalAll > 0 && (
+            <span className="text-xs font-medium text-slate-600 tabular-nums">
+              Tổng cộng {stats.totalAll} ca trong hệ thống
+            </span>
+          )}
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
+            <thead className="bg-[#F7FAFE] text-xs uppercase text-slate-600 border-b border-[#D8E4F0]">
               <tr>
-                <th className="px-4 py-3 font-semibold">Mã ca / Ngày</th>
-                <th className="px-4 py-3 font-semibold">Khung ca</th>
-                <th className="px-4 py-3 font-semibold">Nhân viên trực ca</th>
-                <th className="px-4 py-3 font-semibold text-right">Đơn thu</th>
-                <th className="px-4 py-3 font-semibold text-right">Chuyển khoản</th>
-                <th className="px-4 py-3 font-semibold text-right">Tiền mặt sổ</th>
-                <th className="px-4 py-3 font-semibold text-right">Thực nhận</th>
-                <th className="px-4 py-3 font-semibold text-right">Chênh lệch</th>
-                <th className="px-4 py-3 font-semibold">Trạng thái</th>
-                <th className="px-4 py-3 font-semibold text-right">Đối soát</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Mã ca / Ngày</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Khung ca</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Nhân viên trực ca</th>
+                <th scope="col" className="px-4 py-3 font-semibold text-right">Đơn thu</th>
+                <th scope="col" className="px-4 py-3 font-semibold text-right">Chuyển khoản</th>
+                <th scope="col" className="px-4 py-3 font-semibold text-right">Tiền mặt sổ</th>
+                <th scope="col" className="px-4 py-3 font-semibold text-right">Thực nhận</th>
+                <th scope="col" className="px-4 py-3 font-semibold text-right">Chênh lệch</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Trạng thái</th>
+                <th scope="col" className="px-4 py-3 font-semibold text-right">Đối soát</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filteredShifts.length === 0 ? (
+            <tbody className="divide-y divide-[#E6EFF8]">
+              {shifts.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="px-4 py-8 text-center text-slate-500">
-                    {loading ? 'Đang tải dữ liệu ca...' : 'Không có ca làm việc nào.'}
+                  <td colSpan={10} className="px-4 py-8 text-center text-slate-600">
+                    {loading ? 'Đang tải dữ liệu ca…' : 'Không có ca làm việc nào.'}
                   </td>
                 </tr>
               ) : (
-                filteredShifts.map((s) => {
+                shifts.map((s) => {
                   const isOpen = s.TrangThaiChotCa === 'Đang mở ca';
                   const canReconcile = s.TrangThaiChotCa === 'Đã chốt ca';
                   const bookCash = isOpen
@@ -224,50 +272,50 @@ export default function OwnerShiftsPage() {
                     diff === null || diff === undefined ? null : Number(diff);
 
                   return (
-                    <tr key={s.MaCaLamViec} className="hover:bg-slate-50/70">
+                    <tr key={s.MaCaLamViec} className="hover:bg-[#F7FAFE]">
                       <td className="px-4 py-3">
-                        <p className="font-mono text-xs font-bold text-blue-700">
+                        <p className="font-mono text-xs font-bold text-[#0369A1]">
                           {s.MaCaLamViec}
                         </p>
-                        <p className="text-xs text-slate-500">
+                        <p className="text-xs text-slate-600 tabular-nums">
                           {formatDate(s.NgayLamViec)}
                         </p>
                       </td>
                       <td className="px-4 py-3">
                         <p className="font-bold text-slate-900">{s.TenCa}</p>
-                        <p className="text-xs text-slate-500">
+                        <p className="text-xs text-slate-600 tabular-nums">
                           {formatTime(s.GioBatDau)} – {formatTime(s.GioKetThuc)}
                         </p>
                       </td>
                       <td className="px-4 py-3 font-medium text-slate-800">
                         {s.TenNhanVienTrucCa}
                       </td>
-                      <td className="px-4 py-3 text-right font-medium">
+                      <td className="px-4 py-3 text-right font-medium tabular-nums">
                         {s.TongSoDonThuTien ?? 0}
                       </td>
-                      <td className="px-4 py-3 text-right text-slate-600">
+                      <td className="px-4 py-3 text-right text-slate-700 tabular-nums">
                         {formatCurrency(s.DoanhThuChuyenKhoan ?? 0)}
                       </td>
-                      <td className="px-4 py-3 text-right font-bold text-slate-900">
+                      <td className="px-4 py-3 text-right font-bold text-slate-900 tabular-nums">
                         {formatCurrency(bookCash ?? 0)}
                       </td>
-                      <td className="px-4 py-3 text-right font-semibold text-slate-800">
+                      <td className="px-4 py-3 text-right font-semibold text-slate-800 tabular-nums">
                         {s.SoTienThucNhan !== null &&
                         s.SoTienThucNhan !== undefined
                           ? formatCurrency(s.SoTienThucNhan)
                           : '—'}
                       </td>
-                      <td className="px-4 py-3 text-right font-extrabold">
+                      <td className="px-4 py-3 text-right font-extrabold tabular-nums">
                         {diffNum === null ? (
                           '—'
                         ) : (
                           <span
                             className={`inline-flex rounded-lg px-2 py-0.5 text-xs ${
                               diffNum === 0
-                                ? 'bg-emerald-50 text-emerald-700'
+                                ? 'bg-emerald-50 text-[#047857]'
                                 : diffNum < 0
-                                ? 'bg-rose-50 text-rose-700'
-                                : 'bg-amber-50 text-amber-700'
+                                ? 'bg-rose-50 text-[#BE123C]'
+                                : 'bg-amber-50 text-[#B45309]'
                             }`}
                           >
                             {diffNum > 0 ? '+' : ''}
@@ -284,7 +332,7 @@ export default function OwnerShiftsPage() {
                           {s.TrangThaiChotCa}
                         </span>
                         {s.ThoiGianBanGiao && (
-                          <p className="text-[11px] text-slate-400 mt-0.5">
+                          <p className="text-[11px] text-slate-600 mt-0.5 tabular-nums">
                             {formatDateTime(s.ThoiGianBanGiao)}
                           </p>
                         )}
@@ -294,16 +342,16 @@ export default function OwnerShiftsPage() {
                           <button
                             type="button"
                             disabled={reconcilingId === s.MaCaLamViec}
-                            onClick={() => handleReconcile(s)}
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-blue-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-blue-800 disabled:opacity-50 cursor-pointer"
+                            onClick={() => setConfirmShift(s)}
+                            className="evo-btn-primary px-3 py-1.5 text-xs"
                           >
-                            <ClipboardCheck className="h-3.5 w-3.5" />
+                            <ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" />
                             {reconcilingId === s.MaCaLamViec
-                              ? 'Đang duyệt...'
+                              ? 'Đang duyệt…'
                               : 'Xác nhận Đối soát'}
                           </button>
                         ) : (
-                          <span className="text-xs text-slate-400">—</span>
+                          <span className="text-xs text-slate-500">—</span>
                         )}
                       </td>
                     </tr>
@@ -313,7 +361,75 @@ export default function OwnerShiftsPage() {
             </tbody>
           </table>
         </div>
+
+        {hasMore && (
+          <div className="flex items-center justify-between border-t border-[#D8E4F0] bg-[#F7FAFE] px-5 py-3">
+            <span className="text-xs text-slate-600 tabular-nums">
+              Đang hiển thị {shifts.length} / {total} ca
+            </span>
+            <button
+              type="button"
+              disabled={loadingMore}
+              onClick={() => loadShifts(page + 1, true, statusFilter)}
+              className="evo-btn-secondary px-4 py-1.5 text-xs"
+            >
+              {loadingMore ? 'Đang tải thêm…' : `Xem thêm ca (còn ${total - shifts.length})`}
+            </button>
+          </div>
+        )}
       </div>
+
+      <ConfirmDialog
+        open={Boolean(confirmShift)}
+        onClose={() => setConfirmShift(null)}
+        onConfirm={() => handleReconcile(confirmShift)}
+        title="Xác nhận Đối soát Ca làm việc"
+        description="Hành động này sẽ chốt hoàn tất đối soát két tiền mặt của ca làm việc và không thể hoàn tác."
+        variant="primary"
+        confirmLabel="Xác nhận đối soát"
+        loading={Boolean(confirmShift && reconcilingId === confirmShift.MaCaLamViec)}
+        details={
+          confirmShift
+            ? [
+                {
+                  label: 'Mã ca / Ngày',
+                  value: `${confirmShift.MaCaLamViec} (${formatDate(
+                    confirmShift.NgayLamViec
+                  )})`,
+                },
+                {
+                  label: 'Khung ca & Nhân viên',
+                  value: `${confirmShift.TenCa} • ${confirmShift.TenNhanVienTrucCa}`,
+                },
+                {
+                  label: 'Tiền mặt theo sổ',
+                  value: formatCurrency(confirmShift.SoTienTheoSo ?? 0),
+                },
+                {
+                  label: 'Thực nhận bàn giao',
+                  value:
+                    confirmShift.SoTienThucNhan !== null &&
+                    confirmShift.SoTienThucNhan !== undefined
+                      ? formatCurrency(confirmShift.SoTienThucNhan)
+                      : '—',
+                },
+                {
+                  label: 'Chênh lệch két',
+                  value:
+                    confirmDiff === null
+                      ? '—'
+                      : `${confirmDiff > 0 ? '+' : ''}${formatCurrency(confirmDiff)}`,
+                  tone:
+                    confirmDiff === 0
+                      ? 'emerald'
+                      : confirmDiff < 0
+                      ? 'danger'
+                      : 'amber',
+                },
+              ]
+            : []
+        }
+      />
     </div>
   );
 }

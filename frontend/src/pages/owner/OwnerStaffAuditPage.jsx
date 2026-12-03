@@ -3,15 +3,15 @@ import {
   CheckCircle2,
   History,
   Lock,
-  Plus,
   RefreshCw,
   Search,
   Unlock,
   UserPlus,
   Users,
-  X,
 } from 'lucide-react';
 import { api } from '../../api/client';
+import ConfirmDialog from '../../components/ConfirmDialog';
+import Modal from '../../components/Modal';
 import { formatDateTime } from '../../utils/format';
 
 export default function OwnerStaffAuditPage() {
@@ -23,6 +23,7 @@ export default function OwnerStaffAuditPage() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [togglingId, setTogglingId] = useState('');
+  const [confirmStaff, setConfirmStaff] = useState(null);
 
   // Modal thêm nhân viên
   const [createOpen, setCreateOpen] = useState(false);
@@ -104,6 +105,7 @@ export default function OwnerStaffAuditPage() {
   };
 
   const handleToggleStaffStatus = async (member) => {
+    if (!member) return;
     const nextStatus =
       member.TrangThaiLamViec === 'Đang làm việc'
         ? 'Đã nghỉ/Khóa'
@@ -120,6 +122,7 @@ export default function OwnerStaffAuditPage() {
       setSuccess(
         `Đã chuyển trạng thái tài khoản "${member.HoTen}" thành "${nextStatus}".`
       );
+      setConfirmStaff(null);
       await loadData();
     } catch (err) {
       setError(err.message);
@@ -144,11 +147,11 @@ export default function OwnerStaffAuditPage() {
   const getRoleBadge = (role) => {
     switch (role) {
       case 'Chủ tiệm':
-        return 'bg-purple-100 text-purple-800 border-purple-200';
+        return 'bg-purple-50 text-purple-800 border-purple-200';
       case 'Nhân viên tại quầy':
-        return 'bg-sky-100 text-sky-800 border-sky-200';
+        return 'bg-sky-50 text-[#0369A1] border-sky-200';
       case 'Nhân viên giao hàng':
-        return 'bg-amber-100 text-amber-800 border-amber-200';
+        return 'bg-amber-50 text-[#B45309] border-amber-200';
       default:
         return 'bg-slate-100 text-slate-700 border-slate-200';
     }
@@ -161,57 +164,63 @@ export default function OwnerStaffAuditPage() {
           <h1 className="text-2xl font-bold text-slate-900">
             Quản lý Nhân sự & Nhật ký Thao tác
           </h1>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-slate-600">
             Quản trị tài khoản 3 vai trò (Chủ tiệm, Nhân viên tại quầy, Nhân viên giao hàng) và truy vết lịch sử Trigger trong NHATKYTHAOTAC.
           </p>
         </div>
         <button
           type="button"
           onClick={loadData}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+          className="evo-btn-secondary px-3.5 py-2 text-sm"
         >
-          <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+          <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
           Làm mới
         </button>
       </div>
 
       {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-[#BE123C]"
+        >
           {error}
         </div>
       )}
       {success && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700 flex items-center gap-2">
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
+        <div
+          role="status"
+          className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-[#047857] flex items-center gap-2"
+        >
+          <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
           {success}
         </div>
       )}
 
       {/* 2 Tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#D8E4F0] pb-3">
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
             onClick={() => setActiveTab('staff')}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer ${
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1] ${
               activeTab === 'staff'
-                ? 'bg-blue-700 text-white shadow-xs'
-                : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                ? 'bg-[#0369A1] text-white shadow-xs'
+                : 'border border-[#D8E4F0] bg-white text-slate-700 hover:bg-[#F7FAFE]'
             }`}
           >
-            <Users className="h-4 w-4" />
+            <Users className="h-4 w-4" aria-hidden="true" />
             Nhân sự 3 vai trò ({staff.length})
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('audit')}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer ${
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1] ${
               activeTab === 'audit'
-                ? 'bg-blue-700 text-white shadow-xs'
-                : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                ? 'bg-[#0369A1] text-white shadow-xs'
+                : 'border border-[#D8E4F0] bg-white text-slate-700 hover:bg-[#F7FAFE]'
             }`}
           >
-            <History className="h-4 w-4" />
+            <History className="h-4 w-4" aria-hidden="true" />
             Nhật ký thao tác ({auditLogs.length})
           </button>
         </div>
@@ -223,9 +232,9 @@ export default function OwnerStaffAuditPage() {
               setCreateOpen(true);
               setError('');
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2 text-sm font-bold text-white hover:bg-sky-700 cursor-pointer"
+            className="evo-btn-primary px-4 py-2 text-sm"
           >
-            <UserPlus className="h-4 w-4" />
+            <UserPlus className="h-4 w-4" aria-hidden="true" />
             Thêm nhân viên mới
           </button>
         )}
@@ -233,44 +242,44 @@ export default function OwnerStaffAuditPage() {
 
       {/* TAB 1: NHÂN SỰ */}
       {activeTab === 'staff' && (
-        <div className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
+        <div className="evo-card overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
+              <thead className="bg-[#F7FAFE] text-xs uppercase text-slate-600 border-b border-[#D8E4F0]">
                 <tr>
-                  <th className="px-4 py-3 font-semibold">Mã NV</th>
-                  <th className="px-4 py-3 font-semibold">Họ và tên</th>
-                  <th className="px-4 py-3 font-semibold">Số điện thoại</th>
-                  <th className="px-4 py-3 font-semibold">Số CCCD</th>
-                  <th className="px-4 py-3 font-semibold">Tên đăng nhập</th>
-                  <th className="px-4 py-3 font-semibold">Vai trò</th>
-                  <th className="px-4 py-3 font-semibold">Trạng thái</th>
-                  <th className="px-4 py-3 font-semibold text-right">Thao tác</th>
+                  <th scope="col" className="px-4 py-3 font-semibold">Mã NV</th>
+                  <th scope="col" className="px-4 py-3 font-semibold">Họ và tên</th>
+                  <th scope="col" className="px-4 py-3 font-semibold">Số điện thoại</th>
+                  <th scope="col" className="px-4 py-3 font-semibold">Số CCCD</th>
+                  <th scope="col" className="px-4 py-3 font-semibold">Tên đăng nhập</th>
+                  <th scope="col" className="px-4 py-3 font-semibold">Vai trò</th>
+                  <th scope="col" className="px-4 py-3 font-semibold">Trạng thái</th>
+                  <th scope="col" className="px-4 py-3 font-semibold text-right">Thao tác</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[#E6EFF8]">
                 {staff.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="px-4 py-8 text-center text-slate-500">
-                      {loading ? 'Đang tải danh sách nhân sự...' : 'Chưa có nhân viên nào.'}
+                    <td colSpan={8} className="px-4 py-8 text-center text-slate-600">
+                      {loading ? 'Đang tải danh sách nhân sự…' : 'Chưa có nhân viên nào.'}
                     </td>
                   </tr>
                 ) : (
                   staff.map((nv) => {
                     const isWorking = nv.TrangThaiLamViec === 'Đang làm việc';
                     return (
-                      <tr key={nv.MaNhanVien} className="hover:bg-slate-50/70">
+                      <tr key={nv.MaNhanVien} className="hover:bg-[#F7FAFE]">
                         <td className="px-4 py-3 font-mono text-xs font-semibold text-slate-600">
                           {nv.MaNhanVien}
                         </td>
                         <td className="px-4 py-3 font-bold text-slate-900">
                           {nv.HoTen}
                         </td>
-                        <td className="px-4 py-3 text-slate-700">{nv.SoDienThoai}</td>
+                        <td className="px-4 py-3 text-slate-700 tabular-nums">{nv.SoDienThoai}</td>
                         <td className="px-4 py-3 font-mono text-xs text-slate-600">
                           {nv.SoCCCD}
                         </td>
-                        <td className="px-4 py-3 font-mono text-xs font-semibold text-blue-700">
+                        <td className="px-4 py-3 font-mono text-xs font-semibold text-[#0369A1]">
                           {nv.TenDangNhap}
                         </td>
                         <td className="px-4 py-3">
@@ -286,8 +295,8 @@ export default function OwnerStaffAuditPage() {
                           <span
                             className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
                               isWorking
-                                ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
-                                : 'bg-rose-100 text-rose-700 border-rose-200'
+                                ? 'bg-emerald-50 text-[#047857] border-emerald-200'
+                                : 'bg-rose-50 text-[#BE123C] border-rose-200'
                             }`}
                           >
                             {nv.TrangThaiLamViec}
@@ -297,21 +306,21 @@ export default function OwnerStaffAuditPage() {
                           <button
                             type="button"
                             disabled={togglingId === nv.MaNhanVien}
-                            onClick={() => handleToggleStaffStatus(nv)}
-                            className={`inline-flex items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-50 ${
+                            onClick={() => setConfirmStaff(nv)}
+                            className={`inline-flex items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1] ${
                               isWorking
-                                ? 'border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100'
-                                : 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                                ? 'border-rose-200 bg-rose-50 text-[#BE123C] hover:bg-rose-100'
+                                : 'border-emerald-200 bg-emerald-50 text-[#047857] hover:bg-emerald-100'
                             }`}
                           >
                             {isWorking ? (
                               <>
-                                <Lock className="h-3.5 w-3.5" />
+                                <Lock className="h-3.5 w-3.5" aria-hidden="true" />
                                 Khóa tài khoản
                               </>
                             ) : (
                               <>
-                                <Unlock className="h-3.5 w-3.5" />
+                                <Unlock className="h-3.5 w-3.5" aria-hidden="true" />
                                 Mở khóa
                               </>
                             )}
@@ -332,47 +341,56 @@ export default function OwnerStaffAuditPage() {
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="relative w-full sm:w-96">
-              <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              <label htmlFor="audit-log-search" className="sr-only">
+                Tìm kiếm nhật ký thao tác
+              </label>
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500"
+                aria-hidden="true"
+              />
               <input
-                type="text"
+                id="audit-log-search"
+                name="logSearch"
+                type="search"
+                autoComplete="off"
                 value={logSearch}
                 onChange={(e) => setLogSearch(e.target.value)}
-                placeholder="Tìm theo nhân viên, hành động, mã đối tượng, chi tiết..."
-                className="w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:border-sky-500 focus:outline-none"
+                placeholder="Tìm theo nhân viên, hành động, mã đối tượng, chi tiết…"
+                className="evo-input pl-9 pr-3"
               />
             </div>
-            <span className="text-xs font-medium text-slate-500">
+            <span className="text-xs font-medium text-slate-600 tabular-nums">
               Hiển thị {filteredLogs.length} / {auditLogs.length} bản ghi gần nhất
             </span>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
+          <div className="evo-card overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
+                <thead className="bg-[#F7FAFE] text-xs uppercase text-slate-600 border-b border-[#D8E4F0]">
                   <tr>
-                    <th className="px-4 py-3 font-semibold">ID</th>
-                    <th className="px-4 py-3 font-semibold">Thời điểm</th>
-                    <th className="px-4 py-3 font-semibold">Người thực hiện</th>
-                    <th className="px-4 py-3 font-semibold">Hành động</th>
-                    <th className="px-4 py-3 font-semibold">Đối tượng</th>
-                    <th className="px-4 py-3 font-semibold">Chi tiết thay đổi</th>
+                    <th scope="col" className="px-4 py-3 font-semibold">ID</th>
+                    <th scope="col" className="px-4 py-3 font-semibold">Thời điểm</th>
+                    <th scope="col" className="px-4 py-3 font-semibold">Người thực hiện</th>
+                    <th scope="col" className="px-4 py-3 font-semibold">Hành động</th>
+                    <th scope="col" className="px-4 py-3 font-semibold">Đối tượng</th>
+                    <th scope="col" className="px-4 py-3 font-semibold">Chi tiết thay đổi</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-[#E6EFF8]">
                   {filteredLogs.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
+                      <td colSpan={6} className="px-4 py-8 text-center text-slate-600">
                         Không có bản ghi nhật ký nào khớp từ khóa.
                       </td>
                     </tr>
                   ) : (
                     filteredLogs.map((log) => (
-                      <tr key={log.MaNhatKy} className="hover:bg-slate-50/70">
-                        <td className="px-4 py-3 font-mono text-xs text-slate-500">
+                      <tr key={log.MaNhatKy} className="hover:bg-[#F7FAFE]">
+                        <td className="px-4 py-3 font-mono text-xs text-slate-600 tabular-nums">
                           #{log.MaNhatKy}
                         </td>
-                        <td className="px-4 py-3 text-xs text-slate-600 whitespace-nowrap">
+                        <td className="px-4 py-3 text-xs text-slate-600 whitespace-nowrap tabular-nums">
                           {formatDateTime(log.ThoiDiemThaoTac)}
                         </td>
                         <td className="px-4 py-3">
@@ -387,13 +405,13 @@ export default function OwnerStaffAuditPage() {
                             {log.VaiTro}
                           </span>
                         </td>
-                        <td className="px-4 py-3 font-semibold text-blue-700">
+                        <td className="px-4 py-3 font-semibold text-[#0369A1]">
                           {log.HanhDong}
                         </td>
                         <td className="px-4 py-3 font-mono text-xs font-semibold text-slate-700">
                           {log.DoiTuongTacDong}
                         </td>
-                        <td className="px-4 py-3 text-xs sm:text-sm text-slate-600 max-w-md">
+                        <td className="px-4 py-3 text-xs sm:text-sm text-slate-700 max-w-md">
                           {log.ChiTietThayDoi || '—'}
                         </td>
                       </tr>
@@ -407,161 +425,226 @@ export default function OwnerStaffAuditPage() {
       )}
 
       {/* MODAL THÊM NHÂN VIÊN MỚI */}
-      {createOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div className="flex items-center gap-2">
-                <Plus className="h-5 w-5 text-sky-600" />
-                <h3 className="text-lg font-bold text-slate-900">
-                  Thêm tài khoản nhân viên mới
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setCreateOpen(false)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"
+      <Modal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        title="Thêm tài khoản nhân viên mới"
+        maxWidth="max-w-lg"
+      >
+        <form onSubmit={handleCreateStaff} className="space-y-3.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label
+                htmlFor="staff-new-id"
+                className="block text-xs font-semibold text-slate-700 mb-1"
               >
-                <X className="h-5 w-5" />
-              </button>
+                Mã nhân viên (tùy chọn)
+              </label>
+              <input
+                id="staff-new-id"
+                name="maNhanVien"
+                type="text"
+                autoComplete="off"
+                value={staffForm.maNhanVien}
+                onChange={(e) =>
+                  setStaffForm((p) => ({ ...p, maNhanVien: e.target.value }))
+                }
+                placeholder="Để trống để tự sinh"
+                className="evo-input"
+              />
             </div>
-
-            <form onSubmit={handleCreateStaff} className="space-y-3.5">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Mã nhân viên (tùy chọn)
-                  </label>
-                  <input
-                    type="text"
-                    value={staffForm.maNhanVien}
-                    onChange={(e) =>
-                      setStaffForm((p) => ({ ...p, maNhanVien: e.target.value }))
-                    }
-                    placeholder="Để trống để tự sinh"
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Vai trò
-                  </label>
-                  <select
-                    value={staffForm.vaiTro}
-                    onChange={(e) =>
-                      setStaffForm((p) => ({ ...p, vaiTro: e.target.value }))
-                    }
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium"
-                  >
-                    <option value="Nhân viên tại quầy">Nhân viên tại quầy</option>
-                    <option value="Nhân viên giao hàng">Nhân viên giao hàng</option>
-                    <option value="Chủ tiệm">Chủ tiệm</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Họ và tên
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={staffForm.hoTen}
-                  onChange={(e) =>
-                    setStaffForm((p) => ({ ...p, hoTen: e.target.value }))
-                  }
-                  placeholder="Nguyễn Văn A"
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Số điện thoại
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={staffForm.soDienThoai}
-                    onChange={(e) =>
-                      setStaffForm((p) => ({ ...p, soDienThoai: e.target.value }))
-                    }
-                    placeholder="0912345678"
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Số CCCD
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={staffForm.soCCCD}
-                    onChange={(e) =>
-                      setStaffForm((p) => ({ ...p, soCCCD: e.target.value }))
-                    }
-                    placeholder="001200012345"
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Tên đăng nhập
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={staffForm.tenDangNhap}
-                    onChange={(e) =>
-                      setStaffForm((p) => ({ ...p, tenDangNhap: e.target.value }))
-                    }
-                    placeholder="nv_quay02"
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Mật khẩu khởi tạo
-                  </label>
-                  <input
-                    type="password"
-                    required
-                    value={staffForm.matKhau}
-                    onChange={(e) =>
-                      setStaffForm((p) => ({ ...p, matKhau: e.target.value }))
-                    }
-                    placeholder="••••••"
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setCreateOpen(false)}
-                  className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  disabled={creating}
-                  className="rounded-xl bg-sky-600 px-4 py-2 text-sm font-bold text-white hover:bg-sky-700 disabled:opacity-60 cursor-pointer"
-                >
-                  {creating ? 'Đang tạo...' : 'Tạo tài khoản'}
-                </button>
-              </div>
-            </form>
+            <div>
+              <label
+                htmlFor="staff-new-role"
+                className="block text-xs font-semibold text-slate-700 mb-1"
+              >
+                Vai trò
+              </label>
+              <select
+                id="staff-new-role"
+                name="vaiTro"
+                value={staffForm.vaiTro}
+                onChange={(e) =>
+                  setStaffForm((p) => ({ ...p, vaiTro: e.target.value }))
+                }
+                className="evo-input font-medium"
+              >
+                <option value="Nhân viên tại quầy">Nhân viên tại quầy</option>
+                <option value="Nhân viên giao hàng">Nhân viên giao hàng</option>
+                <option value="Chủ tiệm">Chủ tiệm</option>
+              </select>
+            </div>
           </div>
-        </div>
-      )}
+
+          <div>
+            <label
+              htmlFor="staff-new-name"
+              className="block text-xs font-semibold text-slate-700 mb-1"
+            >
+              Họ và tên
+            </label>
+            <input
+              id="staff-new-name"
+              name="hoTen"
+              type="text"
+              required
+              autoComplete="off"
+              value={staffForm.hoTen}
+              onChange={(e) =>
+                setStaffForm((p) => ({ ...p, hoTen: e.target.value }))
+              }
+              placeholder="Nguyễn Văn A"
+              className="evo-input"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label
+                htmlFor="staff-new-phone"
+                className="block text-xs font-semibold text-slate-700 mb-1"
+              >
+                Số điện thoại
+              </label>
+              <input
+                id="staff-new-phone"
+                name="soDienThoai"
+                type="tel"
+                required
+                autoComplete="off"
+                value={staffForm.soDienThoai}
+                onChange={(e) =>
+                  setStaffForm((p) => ({ ...p, soDienThoai: e.target.value }))
+                }
+                placeholder="0912345678"
+                className="evo-input"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="staff-new-cccd"
+                className="block text-xs font-semibold text-slate-700 mb-1"
+              >
+                Số CCCD
+              </label>
+              <input
+                id="staff-new-cccd"
+                name="soCCCD"
+                type="text"
+                required
+                autoComplete="off"
+                value={staffForm.soCCCD}
+                onChange={(e) =>
+                  setStaffForm((p) => ({ ...p, soCCCD: e.target.value }))
+                }
+                placeholder="001200012345"
+                className="evo-input"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label
+                htmlFor="staff-new-username"
+                className="block text-xs font-semibold text-slate-700 mb-1"
+              >
+                Tên đăng nhập
+              </label>
+              <input
+                id="staff-new-username"
+                name="tenDangNhap"
+                type="text"
+                required
+                autoComplete="off"
+                value={staffForm.tenDangNhap}
+                onChange={(e) =>
+                  setStaffForm((p) => ({ ...p, tenDangNhap: e.target.value }))
+                }
+                placeholder="nv_quay02"
+                className="evo-input"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="staff-new-password"
+                className="block text-xs font-semibold text-slate-700 mb-1"
+              >
+                Mật khẩu khởi tạo
+              </label>
+              <input
+                id="staff-new-password"
+                name="matKhau"
+                type="password"
+                required
+                autoComplete="off"
+                value={staffForm.matKhau}
+                onChange={(e) =>
+                  setStaffForm((p) => ({ ...p, matKhau: e.target.value }))
+                }
+                placeholder="••••••"
+                className="evo-input"
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#E6EFF8]">
+            <button
+              type="button"
+              onClick={() => setCreateOpen(false)}
+              className="evo-btn-secondary px-4 py-2 text-sm"
+            >
+              Hủy
+            </button>
+            <button
+              type="submit"
+              disabled={creating}
+              className="evo-btn-primary px-4 py-2 text-sm"
+            >
+              {creating ? 'Đang tạo…' : 'Tạo tài khoản'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      <ConfirmDialog
+        open={Boolean(confirmStaff)}
+        onClose={() => setConfirmStaff(null)}
+        onConfirm={() => handleToggleStaffStatus(confirmStaff)}
+        title={
+          confirmStaff?.TrangThaiLamViec === 'Đang làm việc'
+            ? 'Khóa tài khoản nhân viên'
+            : 'Mở khóa tài khoản nhân viên'
+        }
+        description={
+          confirmStaff?.TrangThaiLamViec === 'Đang làm việc'
+            ? 'Nhân viên bị khóa sẽ không thể đăng nhập và thao tác trên hệ thống nữa.'
+            : 'Tài khoản nhân viên sẽ được kích hoạt trở lại để đăng nhập làm việc.'
+        }
+        variant={
+          confirmStaff?.TrangThaiLamViec === 'Đang làm việc' ? 'danger' : 'primary'
+        }
+        confirmLabel={
+          confirmStaff?.TrangThaiLamViec === 'Đang làm việc'
+            ? 'Xác nhận khóa'
+            : 'Xác nhận mở khóa'
+        }
+        loading={Boolean(confirmStaff && togglingId === confirmStaff.MaNhanVien)}
+        details={
+          confirmStaff
+            ? [
+                {
+                  label: 'Mã NV / Họ tên',
+                  value: `${confirmStaff.MaNhanVien} • ${confirmStaff.HoTen}`,
+                },
+                {
+                  label: 'Tên đăng nhập / Vai trò',
+                  value: `${confirmStaff.TenDangNhap} (${confirmStaff.VaiTro})`,
+                },
+              ]
+            : []
+        }
+      />
     </div>
   );
 }

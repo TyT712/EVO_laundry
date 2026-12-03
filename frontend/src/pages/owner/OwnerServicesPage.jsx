@@ -7,9 +7,10 @@ import {
   Power,
   RefreshCw,
   Tags,
-  X,
 } from 'lucide-react';
 import { api } from '../../api/client';
+import ConfirmDialog from '../../components/ConfirmDialog';
+import Modal from '../../components/Modal';
 import { formatCurrency, formatDate } from '../../utils/format';
 
 const GROUPS = ['Tất cả', 'Áo quần', 'Chăn ga', 'Là hơi'];
@@ -39,6 +40,7 @@ export default function OwnerServicesPage() {
   });
   const [creating, setCreating] = useState(false);
   const [togglingId, setTogglingId] = useState('');
+  const [confirmToggle, setConfirmToggle] = useState(null);
 
   const loadServices = useCallback(async () => {
     setLoading(true);
@@ -104,6 +106,7 @@ export default function OwnerServicesPage() {
   };
 
   const handleToggleStatus = async (service) => {
+    if (!service) return;
     const nextStatus =
       service.TrangThaiApDung === 'Đang áp dụng'
         ? 'Ngừng áp dụng'
@@ -120,6 +123,7 @@ export default function OwnerServicesPage() {
       setSuccess(
         `Đã chuyển "${service.TenDichVu}" sang trạng thái "${nextStatus}".`
       );
+      setConfirmToggle(null);
       await loadServices();
     } catch (err) {
       setError(err.message);
@@ -174,7 +178,7 @@ export default function OwnerServicesPage() {
           <h1 className="text-2xl font-bold text-slate-900">
             Quản lý Bảng giá Dịch vụ
           </h1>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-slate-600">
             Quản lý danh mục dịch vụ Giặt sấy, Chăn ga, Là hơi, đơn giá niêm yết và giá sàn tối thiểu.
           </p>
         </div>
@@ -182,9 +186,9 @@ export default function OwnerServicesPage() {
           <button
             type="button"
             onClick={loadServices}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+            className="evo-btn-secondary px-3.5 py-2 text-sm"
           >
-            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
             Làm mới
           </button>
           <button
@@ -193,17 +197,17 @@ export default function OwnerServicesPage() {
               setCreateOpen(true);
               setError('');
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2 text-sm font-bold text-white hover:bg-sky-700 cursor-pointer"
+            className="evo-btn-primary px-4 py-2 text-sm"
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-4 w-4" aria-hidden="true" />
             Thêm gói dịch vụ
           </button>
         </div>
       </div>
 
       {/* Hộp thông báo bảo toàn đơn giá lịch sử */}
-      <div className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900 flex items-start gap-2.5">
-        <Info className="h-5 w-5 text-sky-600 shrink-0 mt-0.5" />
+      <div className="rounded-xl border border-sky-200 bg-sky-50/70 px-4 py-3 text-sm text-[#075985] flex items-start gap-2.5">
+        <Info className="h-5 w-5 text-[#0369A1] shrink-0 mt-0.5" aria-hidden="true" />
         <p>
           <strong>Bảo toàn đơn giá lịch sử:</strong> Khi điều chỉnh giá niêm yết,
           chỉ các đơn lập mới từ thời điểm này áp dụng giá mới; các đơn cũ giữ
@@ -212,13 +216,19 @@ export default function OwnerServicesPage() {
       </div>
 
       {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-[#BE123C]"
+        >
           {error}
         </div>
       )}
       {success && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700 flex items-center gap-2">
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
+        <div
+          role="status"
+          className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-[#047857] flex items-center gap-2"
+        >
+          <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
           {success}
         </div>
       )}
@@ -236,10 +246,10 @@ export default function OwnerServicesPage() {
               key={group}
               type="button"
               onClick={() => setSelectedGroup(group)}
-              className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors cursor-pointer ${
+              className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1] ${
                 active
-                  ? 'bg-blue-700 text-white shadow-xs'
-                  : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                  ? 'bg-[#0369A1] text-white shadow-xs'
+                  : 'border border-[#D8E4F0] bg-white text-slate-700 hover:bg-[#F7FAFE]'
               }`}
             >
               {group} ({count})
@@ -249,63 +259,63 @@ export default function OwnerServicesPage() {
       </div>
 
       {/* Bảng danh sách dịch vụ */}
-      <div className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
+      <div className="evo-card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
+            <thead className="bg-[#F7FAFE] text-xs uppercase text-slate-600 border-b border-[#D8E4F0]">
               <tr>
-                <th className="px-4 py-3 font-semibold">Mã DV</th>
-                <th className="px-4 py-3 font-semibold">Nhóm</th>
-                <th className="px-4 py-3 font-semibold">Tên dịch vụ</th>
-                <th className="px-4 py-3 font-semibold">ĐVT</th>
-                <th className="px-4 py-3 font-semibold text-right">Đơn giá niêm yết</th>
-                <th className="px-4 py-3 font-semibold text-right">Giá sàn tối thiểu</th>
-                <th className="px-4 py-3 font-semibold">Ngày hiệu lực</th>
-                <th className="px-4 py-3 font-semibold">Trạng thái</th>
-                <th className="px-4 py-3 font-semibold text-right">Thao tác</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Mã DV</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Nhóm</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Tên dịch vụ</th>
+                <th scope="col" className="px-4 py-3 font-semibold">ĐVT</th>
+                <th scope="col" className="px-4 py-3 font-semibold text-right">Đơn giá niêm yết</th>
+                <th scope="col" className="px-4 py-3 font-semibold text-right">Giá sàn tối thiểu</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Ngày hiệu lực</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Trạng thái</th>
+                <th scope="col" className="px-4 py-3 font-semibold text-right">Thao tác</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-[#E6EFF8]">
               {filteredServices.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="px-4 py-8 text-center text-slate-500">
-                    {loading ? 'Đang tải bảng giá...' : 'Không có dịch vụ nào trong nhóm này.'}
+                  <td colSpan={9} className="px-4 py-8 text-center text-slate-600">
+                    {loading ? 'Đang tải bảng giá…' : 'Không có dịch vụ nào trong nhóm này.'}
                   </td>
                 </tr>
               ) : (
                 filteredServices.map((s) => {
                   const isActive = s.TrangThaiApDung === 'Đang áp dụng';
                   return (
-                    <tr key={s.MaDichVu} className="hover:bg-slate-50/70">
+                    <tr key={s.MaDichVu} className="hover:bg-[#F7FAFE]">
                       <td className="px-4 py-3 font-mono text-xs font-semibold text-slate-600">
                         {s.MaDichVu}
                       </td>
                       <td className="px-4 py-3">
-                        <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
-                          <Tags className="h-3 w-3 text-sky-600" />
+                        <span className="inline-flex items-center gap-1 rounded-lg bg-[#F7FAFE] border border-[#D8E4F0] px-2 py-0.5 text-xs font-semibold text-slate-700">
+                          <Tags className="h-3 w-3 text-[#0369A1]" aria-hidden="true" />
                           {s.NhomDichVu}
                         </span>
                       </td>
                       <td className="px-4 py-3 font-bold text-slate-900">
                         {s.TenDichVu}
                       </td>
-                      <td className="px-4 py-3 text-slate-600">{s.DonViTinh}</td>
-                      <td className="px-4 py-3 text-right font-extrabold text-blue-700">
+                      <td className="px-4 py-3 text-slate-700">{s.DonViTinh}</td>
+                      <td className="px-4 py-3 text-right font-extrabold text-[#0369A1] tabular-nums">
                         {formatCurrency(s.DonGiaNiemYet)}
                       </td>
-                      <td className="px-4 py-3 text-right font-semibold text-slate-700">
+                      <td className="px-4 py-3 text-right font-semibold text-slate-700 tabular-nums">
                         {Number(s.MucGiaToiThieu) > 0
                           ? formatCurrency(s.MucGiaToiThieu)
                           : 'Không áp dụng'}
                       </td>
-                      <td className="px-4 py-3 text-xs text-slate-500">
+                      <td className="px-4 py-3 text-xs text-slate-600 tabular-nums">
                         {formatDate(s.NgayHieuLuc)}
                       </td>
                       <td className="px-4 py-3">
                         <span
                           className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
                             isActive
-                              ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                              ? 'bg-emerald-50 text-[#047857] border-emerald-200'
                               : 'bg-slate-100 text-slate-600 border-slate-200'
                           }`}
                         >
@@ -317,22 +327,22 @@ export default function OwnerServicesPage() {
                           <button
                             type="button"
                             onClick={() => openEditPriceModal(s)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100 cursor-pointer"
+                            className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs font-semibold text-[#0369A1] hover:bg-sky-100 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1]"
                           >
-                            <Edit3 className="h-3.5 w-3.5" />
+                            <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
                             Sửa giá
                           </button>
                           <button
                             type="button"
                             disabled={togglingId === s.MaDichVu}
-                            onClick={() => handleToggleStatus(s)}
-                            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-50 ${
+                            onClick={() => setConfirmToggle(s)}
+                            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1] ${
                               isActive
-                                ? 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
-                                : 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                                ? 'border-amber-200 bg-amber-50 text-[#B45309] hover:bg-amber-100'
+                                : 'border-emerald-200 bg-emerald-50 text-[#047857] hover:bg-emerald-100'
                             }`}
                           >
-                            <Power className="h-3.5 w-3.5" />
+                            <Power className="h-3.5 w-3.5" aria-hidden="true" />
                             {isActive ? 'Ngừng' : 'Kích hoạt'}
                           </button>
                         </div>
@@ -347,235 +357,297 @@ export default function OwnerServicesPage() {
       </div>
 
       {/* Modal Sửa giá */}
-      {editingService && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div>
-                <h3 className="text-lg font-bold text-slate-900">
-                  Điều chỉnh giá dịch vụ
-                </h3>
-                <p className="text-xs text-slate-500">
-                  {editingService.MaDichVu} • {editingService.TenDichVu} (
-                  {editingService.DonViTinh})
-                </p>
-              </div>
+      <Modal
+        open={Boolean(editingService)}
+        onClose={() => setEditingService(null)}
+        title="Điều chỉnh giá dịch vụ"
+        subtitle={
+          editingService
+            ? `${editingService.MaDichVu} • ${editingService.TenDichVu} (${editingService.DonViTinh})`
+            : ''
+        }
+        maxWidth="max-w-md"
+      >
+        {editingService && (
+          <form onSubmit={handleSavePrice} className="space-y-4">
+            <div>
+              <label
+                htmlFor="svc-edit-price"
+                className="block text-xs font-semibold text-slate-700 mb-1"
+              >
+                Đơn giá niêm yết mới (đ / {editingService.DonViTinh})
+              </label>
+              <input
+                id="svc-edit-price"
+                name="donGiaMoi"
+                type="number"
+                min="1000"
+                step="500"
+                required
+                autoComplete="off"
+                value={donGiaMoi}
+                onChange={(e) => setDonGiaMoi(e.target.value)}
+                className="evo-input font-bold tabular-nums"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="svc-edit-min"
+                className="block text-xs font-semibold text-slate-700 mb-1"
+              >
+                Mức giá tối thiểu mới (đ)
+              </label>
+              <input
+                id="svc-edit-min"
+                name="mucGiaToiThieuMoi"
+                type="number"
+                min="0"
+                step="1000"
+                required
+                autoComplete="off"
+                value={mucGiaToiThieuMoi}
+                onChange={(e) => setMucGiaToiThieuMoi(e.target.value)}
+                className="evo-input font-bold tabular-nums"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#E6EFF8]">
               <button
                 type="button"
                 onClick={() => setEditingService(null)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"
+                className="evo-btn-secondary px-4 py-2 text-sm"
               >
-                <X className="h-5 w-5" />
+                Hủy
+              </button>
+              <button
+                type="submit"
+                disabled={savingPrice}
+                className="evo-btn-primary px-4 py-2 text-sm"
+              >
+                {savingPrice ? 'Đang lưu…' : 'Lưu bảng giá mới'}
               </button>
             </div>
-
-            <form onSubmit={handleSavePrice} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Đơn giá niêm yết mới (đ / {editingService.DonViTinh})
-                </label>
-                <input
-                  type="number"
-                  min="1000"
-                  step="500"
-                  required
-                  value={donGiaMoi}
-                  onChange={(e) => setDonGiaMoi(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-bold text-slate-900 focus:border-sky-500 focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Mức giá tối thiểu mới (đ)
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  step="1000"
-                  required
-                  value={mucGiaToiThieuMoi}
-                  onChange={(e) => setMucGiaToiThieuMoi(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-bold text-slate-900 focus:border-sky-500 focus:outline-none"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setEditingService(null)}
-                  className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingPrice}
-                  className="rounded-xl bg-blue-700 px-4 py-2 text-sm font-bold text-white hover:bg-blue-800 disabled:opacity-60 cursor-pointer"
-                >
-                  {savingPrice ? 'Đang lưu...' : 'Lưu bảng giá mới'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+          </form>
+        )}
+      </Modal>
 
       {/* Modal Thêm dịch vụ mới */}
-      {createOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="text-lg font-bold text-slate-900">
-                Thêm gói dịch vụ mới
-              </h3>
-              <button
-                type="button"
-                onClick={() => setCreateOpen(false)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"
+      <Modal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        title="Thêm gói dịch vụ mới"
+        maxWidth="max-w-lg"
+      >
+        <form onSubmit={handleCreateService} className="space-y-3.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label
+                htmlFor="svc-new-code"
+                className="block text-xs font-semibold text-slate-700 mb-1"
               >
-                <X className="h-5 w-5" />
-              </button>
+                Mã dịch vụ (để trống sẽ tự sinh)
+              </label>
+              <input
+                id="svc-new-code"
+                name="maDichVu"
+                type="text"
+                autoComplete="off"
+                value={newForm.maDichVu}
+                onChange={(e) =>
+                  setNewForm((p) => ({ ...p, maDichVu: e.target.value }))
+                }
+                placeholder="VD: DV_CHAN_CAO_CAP"
+                className="evo-input"
+              />
             </div>
-
-            <form onSubmit={handleCreateService} className="space-y-3.5">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Mã dịch vụ (để trống sẽ tự sinh)
-                  </label>
-                  <input
-                    type="text"
-                    value={newForm.maDichVu}
-                    onChange={(e) =>
-                      setNewForm((p) => ({ ...p, maDichVu: e.target.value }))
-                    }
-                    placeholder="VD: DV_CHAN_CAO_CAP"
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Nhóm dịch vụ
-                  </label>
-                  <select
-                    value={newForm.nhomDichVu}
-                    onChange={(e) => {
-                      const nhom = e.target.value;
-                      setNewForm((p) => ({
-                        ...p,
-                        nhomDichVu: nhom,
-                        donViTinh: nhom === 'Là hơi' ? 'Chiếc' : 'Kg',
-                        mucGiaToiThieu:
-                          nhom === 'Là hơi'
-                            ? '0'
-                            : nhom === 'Chăn ga'
-                            ? '50000'
-                            : '25000',
-                      }));
-                    }}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium"
-                  >
-                    <option value="Áo quần">Áo quần</option>
-                    <option value="Chăn ga">Chăn ga</option>
-                    <option value="Là hơi">Là hơi</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Tên dịch vụ
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={newForm.tenDichVu}
-                  onChange={(e) =>
-                    setNewForm((p) => ({ ...p, tenDichVu: e.target.value }))
-                  }
-                  placeholder="VD: Giặt sấy thơm cao cấp"
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Đơn vị tính
-                  </label>
-                  <select
-                    value={newForm.donViTinh}
-                    onChange={(e) =>
-                      setNewForm((p) => ({ ...p, donViTinh: e.target.value }))
-                    }
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium"
-                  >
-                    <option value="Kg">Kg</option>
-                    <option value="Chiếc">Chiếc</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Đơn giá niêm yết (đ)
-                  </label>
-                  <input
-                    type="number"
-                    min="1000"
-                    step="500"
-                    required
-                    value={newForm.donGiaNiemYet}
-                    onChange={(e) =>
-                      setNewForm((p) => ({
-                        ...p,
-                        donGiaNiemYet: e.target.value,
-                      }))
-                    }
-                    placeholder="20000"
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Mức tối thiểu (đ)
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="1000"
-                    required
-                    value={newForm.mucGiaToiThieu}
-                    onChange={(e) =>
-                      setNewForm((p) => ({
-                        ...p,
-                        mucGiaToiThieu: e.target.value,
-                      }))
-                    }
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold"
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setCreateOpen(false)}
-                  className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  disabled={creating}
-                  className="rounded-xl bg-sky-600 px-4 py-2 text-sm font-bold text-white hover:bg-sky-700 disabled:opacity-60 cursor-pointer"
-                >
-                  {creating ? 'Đang tạo...' : 'Tạo gói dịch vụ'}
-                </button>
-              </div>
-            </form>
+            <div>
+              <label
+                htmlFor="svc-new-group"
+                className="block text-xs font-semibold text-slate-700 mb-1"
+              >
+                Nhóm dịch vụ
+              </label>
+              <select
+                id="svc-new-group"
+                name="nhomDichVu"
+                value={newForm.nhomDichVu}
+                onChange={(e) => {
+                  const nhom = e.target.value;
+                  setNewForm((p) => ({
+                    ...p,
+                    nhomDichVu: nhom,
+                    donViTinh: nhom === 'Là hơi' ? 'Chiếc' : 'Kg',
+                    mucGiaToiThieu:
+                      nhom === 'Là hơi'
+                        ? '0'
+                        : nhom === 'Chăn ga'
+                        ? '50000'
+                        : '25000',
+                  }));
+                }}
+                className="evo-input font-medium"
+              >
+                <option value="Áo quần">Áo quần</option>
+                <option value="Chăn ga">Chăn ga</option>
+                <option value="Là hơi">Là hơi</option>
+              </select>
+            </div>
           </div>
-        </div>
-      )}
+
+          <div>
+            <label
+              htmlFor="svc-new-name"
+              className="block text-xs font-semibold text-slate-700 mb-1"
+            >
+              Tên dịch vụ
+            </label>
+            <input
+              id="svc-new-name"
+              name="tenDichVu"
+              type="text"
+              required
+              autoComplete="off"
+              value={newForm.tenDichVu}
+              onChange={(e) =>
+                setNewForm((p) => ({ ...p, tenDichVu: e.target.value }))
+              }
+              placeholder="VD: Giặt sấy thơm cao cấp"
+              className="evo-input"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label
+                htmlFor="svc-new-unit"
+                className="block text-xs font-semibold text-slate-700 mb-1"
+              >
+                Đơn vị tính
+              </label>
+              <select
+                id="svc-new-unit"
+                name="donViTinh"
+                value={newForm.donViTinh}
+                onChange={(e) =>
+                  setNewForm((p) => ({ ...p, donViTinh: e.target.value }))
+                }
+                className="evo-input font-medium"
+              >
+                <option value="Kg">Kg</option>
+                <option value="Chiếc">Chiếc</option>
+              </select>
+            </div>
+            <div>
+              <label
+                htmlFor="svc-new-price"
+                className="block text-xs font-semibold text-slate-700 mb-1"
+              >
+                Đơn giá niêm yết (đ)
+              </label>
+              <input
+                id="svc-new-price"
+                name="donGiaNiemYet"
+                type="number"
+                min="1000"
+                step="500"
+                required
+                autoComplete="off"
+                value={newForm.donGiaNiemYet}
+                onChange={(e) =>
+                  setNewForm((p) => ({
+                    ...p,
+                    donGiaNiemYet: e.target.value,
+                  }))
+                }
+                placeholder="20000"
+                className="evo-input font-bold tabular-nums"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="svc-new-min"
+                className="block text-xs font-semibold text-slate-700 mb-1"
+              >
+                Mức tối thiểu (đ)
+              </label>
+              <input
+                id="svc-new-min"
+                name="mucGiaToiThieu"
+                type="number"
+                min="0"
+                step="1000"
+                required
+                autoComplete="off"
+                value={newForm.mucGiaToiThieu}
+                onChange={(e) =>
+                  setNewForm((p) => ({
+                    ...p,
+                    mucGiaToiThieu: e.target.value,
+                  }))
+                }
+                className="evo-input font-bold tabular-nums"
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#E6EFF8]">
+            <button
+              type="button"
+              onClick={() => setCreateOpen(false)}
+              className="evo-btn-secondary px-4 py-2 text-sm"
+            >
+              Hủy
+            </button>
+            <button
+              type="submit"
+              disabled={creating}
+              className="evo-btn-primary px-4 py-2 text-sm"
+            >
+              {creating ? 'Đang tạo…' : 'Tạo gói dịch vụ'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      <ConfirmDialog
+        open={Boolean(confirmToggle)}
+        onClose={() => setConfirmToggle(null)}
+        onConfirm={() => handleToggleStatus(confirmToggle)}
+        title={
+          confirmToggle?.TrangThaiApDung === 'Đang áp dụng'
+            ? 'Ngừng áp dụng gói dịch vụ'
+            : 'Kích hoạt lại gói dịch vụ'
+        }
+        description={
+          confirmToggle?.TrangThaiApDung === 'Đang áp dụng'
+            ? 'Gói dịch vụ sẽ bị ẩn khỏi màn hình nhận đơn mới tại quầy. Các đơn cũ đã lập vẫn giữ nguyên lịch sử.'
+            : 'Gói dịch vụ sẽ hiển thị trở lại để nhân viên chọn khi tạo đơn mới.'
+        }
+        variant={
+          confirmToggle?.TrangThaiApDung === 'Đang áp dụng' ? 'amber' : 'primary'
+        }
+        confirmLabel={
+          confirmToggle?.TrangThaiApDung === 'Đang áp dụng'
+            ? 'Ngừng áp dụng'
+            : 'Kích hoạt lại'
+        }
+        loading={Boolean(confirmToggle && togglingId === confirmToggle.MaDichVu)}
+        details={
+          confirmToggle
+            ? [
+                {
+                  label: 'Mã / Tên dịch vụ',
+                  value: `${confirmToggle.MaDichVu} • ${confirmToggle.TenDichVu}`,
+                },
+                {
+                  label: 'Đơn giá niêm yết',
+                  value: `${formatCurrency(confirmToggle.DonGiaNiemYet)} / ${confirmToggle.DonViTinh}`,
+                },
+              ]
+            : []
+        }
+      />
     </div>
   );
 }

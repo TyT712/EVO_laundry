@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   ClipboardList,
   Edit3,
@@ -11,9 +12,9 @@ import {
   UserCheck,
   UserPlus,
   Users,
-  X,
 } from 'lucide-react';
 import { api } from '../api/client';
+import Modal from '../components/Modal';
 import {
   formatCurrency,
   formatDateTime,
@@ -31,10 +32,11 @@ const EMPTY_FORM = {
 };
 
 export default function CustomersPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [customers, setCustomers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(() => searchParams.get('q') || '');
   const [filterType, setFilterType] = useState('ALL'); // ALL | PHONE | WALKIN | LOYAL
 
   // Modal Thêm / Sửa khách hàng
@@ -67,16 +69,17 @@ export default function CustomersPage() {
   }, [loadCustomers]);
 
   useEffect(() => {
-    if (!modalOpen && !historyOpen) return undefined;
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        setModalOpen(false);
-        setHistoryOpen(false);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [modalOpen, historyOpen]);
+    const trimmed = search.trim();
+    const current = searchParams.get('q') || '';
+    if (trimmed === current) return;
+    const next = new URLSearchParams(searchParams);
+    if (trimmed) {
+      next.set('q', trimmed);
+    } else {
+      next.delete('q');
+    }
+    setSearchParams(next, { replace: true });
+  }, [search, searchParams, setSearchParams]);
 
   const stats = useMemo(() => {
     const total = customers.length;
@@ -185,7 +188,7 @@ export default function CustomersPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Quản lý Khách hàng</h1>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-slate-600">
             Tra cứu đối soát theo SĐT, cập nhật địa chỉ giao nhận tại TP. Huế và theo dõi lịch sử gửi đồ của khách.
           </p>
         </div>
@@ -193,7 +196,7 @@ export default function CustomersPage() {
           <button
             type="button"
             onClick={loadCustomers}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/40 cursor-pointer"
+            className="evo-btn-secondary px-3.5 py-2 text-sm"
           >
             <RefreshCw aria-hidden="true" className={`h-4 w-4 ${loading ? 'animate-spin motion-reduce:animate-none' : ''}`} />
             Làm mới
@@ -201,55 +204,58 @@ export default function CustomersPage() {
           <button
             type="button"
             onClick={openCreateModal}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-sky-700 cursor-pointer"
+            className="evo-btn-primary px-4 py-2 text-sm"
           >
-            <UserPlus className="h-4 w-4" />
+            <UserPlus aria-hidden="true" className="h-4 w-4" />
             Thêm khách hàng
           </button>
         </div>
       </div>
 
       {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-[#BE123C]"
+        >
           {error}
         </div>
       )}
 
       {/* Thẻ thống kê nhanh */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+        <div className="evo-card p-4">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase text-slate-500">Tổng khách hàng</span>
-            <Users className="h-4 w-4 text-sky-600" />
+            <span className="text-xs font-semibold uppercase text-slate-600">Tổng khách hàng</span>
+            <Users aria-hidden="true" className="h-4 w-4 text-[#0369A1]" />
           </div>
-          <p className="mt-2 text-2xl font-extrabold text-slate-900">{stats.total}</p>
+          <p className="mt-2 text-2xl font-extrabold text-slate-900 tabular-nums">{stats.total}</p>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+        <div className="evo-card p-4">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase text-slate-500">Khách có SĐT</span>
-            <Phone className="h-4 w-4 text-emerald-600" />
+            <span className="text-xs font-semibold uppercase text-slate-600">Khách có SĐT</span>
+            <Phone aria-hidden="true" className="h-4 w-4 text-[#047857]" />
           </div>
-          <p className="mt-2 text-2xl font-extrabold text-emerald-700">{stats.withPhone}</p>
+          <p className="mt-2 text-2xl font-extrabold text-[#047857] tabular-nums">{stats.withPhone}</p>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+        <div className="evo-card p-4">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase text-slate-500">Khách vãng lai</span>
-            <UserCheck className="h-4 w-4 text-amber-600" />
+            <span className="text-xs font-semibold uppercase text-slate-600">Khách vãng lai</span>
+            <UserCheck aria-hidden="true" className="h-4 w-4 text-[#B45309]" />
           </div>
-          <p className="mt-2 text-2xl font-extrabold text-amber-700">{stats.walkIn}</p>
+          <p className="mt-2 text-2xl font-extrabold text-[#B45309] tabular-nums">{stats.walkIn}</p>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+        <div className="evo-card p-4">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase text-slate-500">Khách thân thiết (&ge;3 đơn)</span>
-            <ClipboardList className="h-4 w-4 text-blue-700" />
+            <span className="text-xs font-semibold uppercase text-slate-600">Khách thân thiết (&ge;3 đơn)</span>
+            <ClipboardList aria-hidden="true" className="h-4 w-4 text-[#0369A1]" />
           </div>
-          <p className="mt-2 text-2xl font-extrabold text-blue-700">{stats.loyal}</p>
+          <p className="mt-2 text-2xl font-extrabold text-[#0369A1] tabular-nums">{stats.loyal}</p>
         </div>
       </div>
 
       {/* Bộ lọc & Tìm kiếm */}
-      <div className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-200 bg-slate-50">
+      <div className="evo-card overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-b border-[#D8E4F0] bg-[#F7FAFE]">
           <div className="flex flex-wrap items-center gap-1.5">
             {[
               { id: 'ALL', label: 'Tất cả' },
@@ -261,10 +267,10 @@ export default function CustomersPage() {
                 key={tab.id}
                 type="button"
                 onClick={() => setFilterType(tab.id)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1] ${
                   filterType === tab.id
-                    ? 'bg-sky-600 text-white shadow-xs'
-                    : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+                    ? 'bg-[#0369A1] text-white shadow-xs'
+                    : 'bg-white text-slate-700 border border-[#D8E4F0] hover:bg-sky-50 hover:text-[#0369A1]'
                 }`}
               >
                 {tab.label}
@@ -273,44 +279,47 @@ export default function CustomersPage() {
           </div>
 
           <div className="relative w-full sm:w-80">
-            <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+            <label htmlFor="cust-search" className="sr-only">
+              Tìm kiếm khách hàng theo tên, SĐT, mã khách hàng hoặc địa chỉ
+            </label>
+            <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
             <input
+              id="cust-search"
               type="search"
               name="customerSearch"
               autoComplete="off"
-              aria-label="Tìm kiếm khách hàng theo tên, SĐT, mã khách hàng hoặc địa chỉ"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Tìm tên, SĐT, mã KH, địa chỉ Huế…"
-              className="w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:border-sky-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/25"
+              className="evo-input pl-9 pr-3"
             />
           </div>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
+            <thead className="bg-[#F7FAFE] text-xs uppercase text-slate-600 border-b border-[#D8E4F0]">
               <tr>
-                <th className="px-4 py-3 font-semibold">Mã KH</th>
-                <th className="px-4 py-3 font-semibold">Họ tên</th>
-                <th className="px-4 py-3 font-semibold">Số điện thoại</th>
-                <th className="px-4 py-3 font-semibold">Địa chỉ</th>
-                <th className="px-4 py-3 font-semibold">Ghi chú</th>
-                <th className="px-4 py-3 font-semibold text-right">Số đơn</th>
-                <th className="px-4 py-3 font-semibold text-right">Tổng đã chi</th>
-                <th className="px-4 py-3 font-semibold text-right">Thao tác</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Mã KH</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Họ tên</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Số điện thoại</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Địa chỉ</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Ghi chú</th>
+                <th scope="col" className="px-4 py-3 font-semibold text-right">Số đơn</th>
+                <th scope="col" className="px-4 py-3 font-semibold text-right">Tổng đã chi</th>
+                <th scope="col" className="px-4 py-3 font-semibold text-right">Thao tác</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-[#E6EFF8]">
               {filteredCustomers.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-10 text-center text-slate-500">
+                  <td colSpan={8} className="px-4 py-10 text-center text-slate-600">
                     {loading ? 'Đang tải danh sách khách hàng…' : 'Không tìm thấy khách hàng phù hợp.'}
                   </td>
                 </tr>
               ) : (
                 filteredCustomers.map((c) => (
-                  <tr key={c.MaKhachHang} className="hover:bg-slate-50/70">
+                  <tr key={c.MaKhachHang} className="hover:bg-[#F7FAFE]">
                     <td className="px-4 py-3 font-mono text-xs font-semibold text-slate-600">
                       {c.MaKhachHang}
                     </td>
@@ -319,32 +328,32 @@ export default function CustomersPage() {
                       {c.SoDienThoai ? (
                         <a
                           href={`tel:${c.SoDienThoai}`}
-                          className="inline-flex items-center gap-1 font-medium text-sky-700 hover:underline tabular-nums"
+                          className="inline-flex items-center gap-1 font-medium text-[#0369A1] hover:underline tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1] rounded-sm"
                         >
                           <Phone aria-hidden="true" className="h-3.5 w-3.5" />
                           {c.SoDienThoai}
                         </a>
                       ) : (
-                        <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
+                        <span className="inline-flex items-center rounded-full border border-[#D8E4F0] bg-[#F7FAFE] px-2.5 py-0.5 text-xs font-medium text-slate-600">
                           Khách vãng lai
                         </span>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-slate-600 max-w-xs">
+                    <td className="px-4 py-3 text-slate-700 max-w-xs">
                       {c.DiaChi ? (
                         <span className="inline-flex items-start gap-1">
-                          <MapPin aria-hidden="true" className="h-3.5 w-3.5 shrink-0 mt-0.5 text-slate-400" />
+                          <MapPin aria-hidden="true" className="h-3.5 w-3.5 shrink-0 mt-0.5 text-slate-500" />
                           <span>{c.DiaChi}</span>
                         </span>
                       ) : (
                         '—'
                       )}
                     </td>
-                    <td className="px-4 py-3 text-xs text-slate-500 max-w-[180px] truncate">
+                    <td className="px-4 py-3 text-xs text-slate-600 max-w-[180px] truncate">
                       {c.GhiChu || '—'}
                     </td>
                     <td className="px-4 py-3 text-right tabular-nums">
-                      <span className="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-bold text-sky-700">
+                      <span className="inline-flex items-center rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-xs font-bold text-[#0369A1]">
                         {c.SoDonDaGui || 0} đơn
                       </span>
                     </td>
@@ -356,19 +365,19 @@ export default function CustomersPage() {
                         <button
                           type="button"
                           onClick={() => openHistoryModal(c)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                          className="evo-btn-secondary px-2.5 py-1.5 text-xs"
                           title="Xem lịch sử đơn giặt"
                         >
-                          <History className="h-3.5 w-3.5 text-sky-600" />
+                          <History aria-hidden="true" className="h-3.5 w-3.5 text-[#0369A1]" />
                           Đơn hàng
                         </button>
                         <button
                           type="button"
                           onClick={() => openEditModal(c)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100 cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs font-semibold text-[#0369A1] hover:bg-sky-100 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1]"
                           title="Chỉnh sửa thông tin khách"
                         >
-                          <Edit3 className="h-3.5 w-3.5" />
+                          <Edit3 aria-hidden="true" className="h-3.5 w-3.5" />
                           Sửa
                         </button>
                       </div>
@@ -382,251 +391,217 @@ export default function CustomersPage() {
       </div>
 
       {/* Modal Thêm / Sửa Khách hàng */}
-      {modalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="customer-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 overscroll-contain"
-        >
-          <div className="w-full max-w-lg rounded-2xl bg-white shadow-xl overflow-hidden">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
-              <h3 id="customer-modal-title" className="text-lg font-bold text-slate-900">
-                {editingCustomer
-                  ? `Cập nhật khách hàng (${editingCustomer.MaKhachHang})`
-                  : 'Thêm khách hàng mới'}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                aria-label="Đóng"
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/40 cursor-pointer"
-              >
-                <X aria-hidden="true" className="h-5 w-5" />
-              </button>
+      <Modal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title={
+          editingCustomer
+            ? `Cập nhật khách hàng (${editingCustomer.MaKhachHang})`
+            : 'Thêm khách hàng mới'
+        }
+        maxWidth="max-w-lg"
+      >
+        <form onSubmit={handleSaveCustomer} className="space-y-4">
+          {formError && (
+            <div
+              role="alert"
+              aria-live="polite"
+              className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-[#BE123C]"
+            >
+              {formError}
             </div>
+          )}
 
-            <form onSubmit={handleSaveCustomer} className="p-5 space-y-4">
-              {formError && (
-                <div
-                  role="alert"
-                  aria-live="polite"
-                  className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700"
-                >
-                  {formError}
-                </div>
-              )}
+          {!editingCustomer && (
+            <div>
+              <label htmlFor="cust-ma" className="block text-xs font-semibold text-slate-700 mb-1">
+                Mã khách hàng (tuỳ chọn)
+              </label>
+              <input
+                id="cust-ma"
+                name="maKhachHang"
+                type="text"
+                autoComplete="off"
+                spellCheck={false}
+                value={form.maKhachHang}
+                onChange={(e) => setForm((p) => ({ ...p, maKhachHang: e.target.value }))}
+                placeholder="Để trống để hệ thống tự sinh (VD: KH…)"
+                className="evo-input"
+              />
+            </div>
+          )}
 
-              {!editingCustomer && (
-                <div>
-                  <label htmlFor="cust-ma" className="block text-xs font-semibold text-slate-700 mb-1">
-                    Mã khách hàng (tuỳ chọn)
-                  </label>
-                  <input
-                    id="cust-ma"
-                    name="maKhachHang"
-                    type="text"
-                    autoComplete="off"
-                    spellCheck={false}
-                    value={form.maKhachHang}
-                    onChange={(e) => setForm((p) => ({ ...p, maKhachHang: e.target.value }))}
-                    placeholder="Để trống để hệ thống tự sinh (VD: KH…)"
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-sky-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/25"
-                  />
-                </div>
-              )}
-
-              <div>
-                <label htmlFor="cust-hoten" className="block text-xs font-semibold text-slate-700 mb-1">
-                  Họ và tên <span className="text-rose-500">*</span>
-                </label>
-                <input
-                  id="cust-hoten"
-                  name="hoTen"
-                  type="text"
-                  autoComplete="off"
-                  required
-                  value={form.hoTen}
-                  onChange={(e) => setForm((p) => ({ ...p, hoTen: e.target.value }))}
-                  placeholder="VD: Nguyễn Thị Thanh Tâm"
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-sky-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/25"
-                />
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label htmlFor="cust-sdt" className="block text-xs font-semibold text-slate-700">
-                    Số điện thoại {!form.isWalkIn && <span className="text-rose-500">*</span>}
-                  </label>
-                  <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={form.isWalkIn}
-                      onChange={(e) =>
-                        setForm((p) => ({
-                          ...p,
-                          isWalkIn: e.target.checked,
-                          soDienThoai: e.target.checked ? '' : p.soDienThoai,
-                        }))
-                      }
-                      className="rounded border-slate-300 text-sky-600"
-                    />
-                    Khách vãng lai (không SĐT)
-                  </label>
-                </div>
-                <input
-                  id="cust-sdt"
-                  name="soDienThoai"
-                  type="tel"
-                  inputMode="tel"
-                  autoComplete="off"
-                  disabled={form.isWalkIn}
-                  value={form.soDienThoai}
-                  onChange={(e) => setForm((p) => ({ ...p, soDienThoai: e.target.value }))}
-                  placeholder={form.isWalkIn ? 'Không cung cấp SĐT' : 'VD: 0914123456'}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm disabled:bg-slate-100 disabled:text-slate-400 focus:border-sky-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/25"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="cust-diachi" className="block text-xs font-semibold text-slate-700 mb-1">
-                  Địa chỉ (TP. Huế)
-                </label>
-                <input
-                  id="cust-diachi"
-                  name="diaChi"
-                  type="text"
-                  autoComplete="off"
-                  value={form.diaChi}
-                  onChange={(e) => setForm((p) => ({ ...p, diaChi: e.target.value }))}
-                  placeholder="VD: 12 Lê Lợi, Vĩnh Ninh, TP. Huế"
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-sky-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/25"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="cust-ghichu" className="block text-xs font-semibold text-slate-700 mb-1">
-                  Ghi chú
-                </label>
-                <textarea
-                  id="cust-ghichu"
-                  name="ghiChu"
-                  rows={2}
-                  value={form.ghiChu}
-                  onChange={(e) => setForm((p) => ({ ...p, ghiChu: e.target.value }))}
-                  placeholder="VD: Khách quen, hay giặt riêng đồ trắng…"
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-sky-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/25"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setModalOpen(false)}
-                  className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-700 disabled:opacity-60 cursor-pointer"
-                >
-                  <Plus aria-hidden="true" className="h-4 w-4" />
-                  {saving ? 'Đang lưu…' : editingCustomer ? 'Lưu thay đổi' : 'Tạo khách hàng'}
-                </button>
-              </div>
-            </form>
+          <div>
+            <label htmlFor="cust-hoten" className="block text-xs font-semibold text-slate-700 mb-1">
+              Họ và tên <span className="text-[#BE123C]">*</span>
+            </label>
+            <input
+              id="cust-hoten"
+              name="hoTen"
+              type="text"
+              autoComplete="off"
+              required
+              value={form.hoTen}
+              onChange={(e) => setForm((p) => ({ ...p, hoTen: e.target.value }))}
+              placeholder="VD: Nguyễn Thị Thanh Tâm"
+              className="evo-input"
+            />
           </div>
-        </div>
-      )}
+
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <label htmlFor="cust-sdt" className="block text-xs font-semibold text-slate-700">
+                Số điện thoại {!form.isWalkIn && <span className="text-[#BE123C]">*</span>}
+              </label>
+              <label htmlFor="cust-walkin" className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 cursor-pointer">
+                <input
+                  id="cust-walkin"
+                  name="isWalkIn"
+                  type="checkbox"
+                  checked={form.isWalkIn}
+                  onChange={(e) =>
+                    setForm((p) => ({
+                      ...p,
+                      isWalkIn: e.target.checked,
+                      soDienThoai: e.target.checked ? '' : p.soDienThoai,
+                    }))
+                  }
+                  className="rounded border-slate-300 text-[#0369A1] focus-visible:ring-2 focus-visible:ring-[#0369A1]"
+                />
+                Khách vãng lai (không SĐT)
+              </label>
+            </div>
+            <input
+              id="cust-sdt"
+              name="soDienThoai"
+              type="tel"
+              inputMode="tel"
+              autoComplete="off"
+              disabled={form.isWalkIn}
+              value={form.soDienThoai}
+              onChange={(e) => setForm((p) => ({ ...p, soDienThoai: e.target.value }))}
+              placeholder={form.isWalkIn ? 'Không cung cấp SĐT' : 'VD: 0914123456'}
+              className="evo-input disabled:bg-slate-100 disabled:text-slate-500"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="cust-diachi" className="block text-xs font-semibold text-slate-700 mb-1">
+              Địa chỉ (TP. Huế)
+            </label>
+            <input
+              id="cust-diachi"
+              name="diaChi"
+              type="text"
+              autoComplete="off"
+              value={form.diaChi}
+              onChange={(e) => setForm((p) => ({ ...p, diaChi: e.target.value }))}
+              placeholder="VD: 12 Lê Lợi, Vĩnh Ninh, TP. Huế"
+              className="evo-input"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="cust-ghichu" className="block text-xs font-semibold text-slate-700 mb-1">
+              Ghi chú
+            </label>
+            <textarea
+              id="cust-ghichu"
+              name="ghiChu"
+              rows={2}
+              value={form.ghiChu}
+              onChange={(e) => setForm((p) => ({ ...p, ghiChu: e.target.value }))}
+              placeholder="VD: Khách quen, hay giặt riêng đồ trắng…"
+              className="evo-input"
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-3 border-t border-[#E6EFF8]">
+            <button
+              type="button"
+              onClick={() => setModalOpen(false)}
+              className="evo-btn-secondary px-4 py-2 text-sm"
+            >
+              Hủy
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="evo-btn-primary px-4 py-2 text-sm"
+            >
+              <Plus aria-hidden="true" className="h-4 w-4" />
+              {saving ? 'Đang lưu…' : editingCustomer ? 'Lưu thay đổi' : 'Tạo khách hàng'}
+            </button>
+          </div>
+        </form>
+      </Modal>
 
       {/* Modal Lịch sử đơn hàng của khách */}
-      {historyOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="history-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 overscroll-contain"
-        >
-          <div className="w-full max-w-3xl max-h-[85vh] flex flex-col rounded-2xl bg-white shadow-xl overflow-hidden">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
-              <div>
-                <h3 id="history-modal-title" className="text-lg font-bold text-slate-900">
-                  Lịch sử Đơn giặt — {historyData.customer?.HoTen}
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Mã: {historyData.customer?.MaKhachHang} | SĐT:{' '}
-                  {historyData.customer?.SoDienThoai || 'Khách vãng lai'} | Địa chỉ:{' '}
-                  {historyData.customer?.DiaChi || '—'}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setHistoryOpen(false)}
-                aria-label="Đóng"
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/40 cursor-pointer"
+      <Modal
+        open={historyOpen}
+        onClose={() => setHistoryOpen(false)}
+        title={`Lịch sử Đơn giặt — ${historyData.customer?.HoTen || ''}`}
+        subtitle={
+          historyData.customer
+            ? `Mã: ${historyData.customer.MaKhachHang} | SĐT: ${
+                historyData.customer.SoDienThoai || 'Khách vãng lai (chưa có SĐT)'
+              } | Địa chỉ: ${historyData.customer.DiaChi || '—'}`
+            : ''
+        }
+        maxWidth="max-w-3xl"
+      >
+        {historyLoading ? (
+          <p className="py-10 text-center text-sm text-slate-600">Đang tải lịch sử đơn…</p>
+        ) : historyData.orders.length === 0 ? (
+          <p className="py-10 text-center text-sm text-slate-600">
+            Khách hàng này chưa có đơn giặt nào.
+          </p>
+        ) : (
+          <div className="space-y-2.5">
+            {historyData.orders.map((ord) => (
+              <div
+                key={ord.MaDonGiat}
+                className="rounded-xl border border-[#D8E4F0] p-3.5 flex flex-wrap items-center justify-between gap-3 hover:bg-[#F7FAFE]"
               >
-                <X aria-hidden="true" className="h-5 w-5" />
-              </button>
-            </div>
-
-            <div className="flex-1 overflow-y-auto overscroll-contain p-5">
-              {historyLoading ? (
-                <p className="py-10 text-center text-sm text-slate-500">Đang tải lịch sử đơn…</p>
-              ) : historyData.orders.length === 0 ? (
-                <p className="py-10 text-center text-sm text-slate-500">
-                  Khách hàng này chưa có đơn giặt nào.
-                </p>
-              ) : (
-                <div className="space-y-2.5">
-                  {historyData.orders.map((ord) => (
-                    <div
-                      key={ord.MaDonGiat}
-                      className="rounded-xl border border-slate-200 p-3.5 flex flex-wrap items-center justify-between gap-3 hover:bg-slate-50"
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-sm font-bold text-slate-900">
+                      {ord.MaDonGiat}
+                    </span>
+                    <span
+                      className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${getOrderStatusBadge(
+                        ord.TrangThaiDon
+                      )}`}
                     >
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-sm font-bold text-slate-900">
-                            {ord.MaDonGiat}
-                          </span>
-                          <span
-                            className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${getOrderStatusBadge(
-                              ord.TrangThaiDon
-                            )}`}
-                          >
-                            {ord.TrangThaiDon}
-                          </span>
-                          <span
-                            className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${getPaymentStatusBadge(
-                              ord.TrangThaiThanhToan
-                            )}`}
-                          >
-                            {ord.TrangThaiThanhToan}
-                          </span>
-                        </div>
-                        <p className="mt-1 text-xs text-slate-500">
-                          Tạo lúc: {formatDateTime(ord.ThoiDiemTao)} | NV lập: {ord.TenNhanVienLap}
-                        </p>
-                      </div>
-                      <div className="text-right">
-                        <p className="text-base font-extrabold text-blue-700">
-                          {formatCurrency(ord.TongTienThanhToan)}
-                        </p>
-                        {Number(ord.TongPhiGiaoNhan) > 0 && (
-                          <p className="text-[11px] text-slate-500">
-                            (Gồm ship {formatCurrency(ord.TongPhiGiaoNhan)})
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  ))}
+                      {ord.TrangThaiDon}
+                    </span>
+                    <span
+                      className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${getPaymentStatusBadge(
+                        ord.TrangThaiThanhToan
+                      )}`}
+                    >
+                      {ord.TrangThaiThanhToan}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-slate-600 tabular-nums">
+                    Tạo lúc: {formatDateTime(ord.ThoiDiemTao)} | NV lập: {ord.TenNhanVienLap}
+                  </p>
                 </div>
-              )}
-            </div>
+                <div className="text-right">
+                  <p className="text-base font-extrabold text-[#0369A1] tabular-nums">
+                    {formatCurrency(ord.TongTienThanhToan)}
+                  </p>
+                  {Number(ord.TongPhiGiaoNhan) > 0 && (
+                    <p className="text-[11px] text-slate-600 tabular-nums">
+                      (Gồm ship {formatCurrency(ord.TongPhiGiaoNhan)})
+                    </p>
+                  )}
+                </div>
+              </div>
+            ))}
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
     </div>
   );
 }

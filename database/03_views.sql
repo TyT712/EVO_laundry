@@ -35,6 +35,29 @@ GO
 -- 2. View Tổng hợp Đơn giặt sấy (phục vụ màn hình POS, tra cứu SĐT & in hóa đơn)
 CREATE OR ALTER VIEW dbo.vw_DonGiatSay_TongHop
 AS
+WITH TienDichVuDon AS (
+    SELECT
+        ct.MaDonGiat,
+        CAST(ISNULL(SUM(
+            CASE
+                WHEN ct.SoLuong IS NULL OR ct.SoLuong <= 0 THEN 0
+                WHEN dv.DonViTinh = N'Kg' AND ROUND(ct.SoLuong * ct.DonGiaApDung, 0) < dv.MucGiaToiThieu
+                    THEN dv.MucGiaToiThieu
+                ELSE ROUND(ct.SoLuong * ct.DonGiaApDung, 0)
+            END
+        ), 0) AS DECIMAL(14, 0)) AS TongTienDichVu,
+        CAST(MAX(CASE WHEN dv.DonViTinh = N'Kg' AND ct.SoLuong = 0 THEN 1 ELSE 0 END) AS BIT) AS ConChoCanKg
+    FROM dbo.CHITIETDONGIAT ct
+    INNER JOIN dbo.DICHVU dv ON ct.MaDichVu = dv.MaDichVu
+    GROUP BY ct.MaDonGiat
+),
+PhiGiaoNhanDon AS (
+    SELECT
+        yc.MaDonGiat,
+        CAST(ISNULL(SUM(yc.PhiGiaoNhan), 0) AS DECIMAL(14, 0)) AS TongPhiGiaoNhan
+    FROM dbo.YEUCAUGIAONHAN yc
+    GROUP BY yc.MaDonGiat
+)
 SELECT
     dg.MaDonGiat,
     dg.ThoiDiemTao,
@@ -52,21 +75,15 @@ SELECT
     kh.DiaChi AS DiaChiKhach,
     nv.MaNhanVien AS MaNhanVienLap,
     nv.HoTen AS TenNhanVienLap,
-    dbo.fn_TinhTongTienDichVu(dg.MaDonGiat) AS TongTienDichVu,
-    dbo.fn_TinhTongPhiGiaoNhan(dg.MaDonGiat) AS TongPhiGiaoNhan,
-    dbo.fn_TinhTongThanhToan(dg.MaDonGiat) AS TongTienThanhToan,
-    CASE
-        WHEN EXISTS (
-            SELECT 1
-            FROM dbo.CHITIETDONGIAT ct
-            INNER JOIN dbo.DICHVU dv ON ct.MaDichVu = dv.MaDichVu
-            WHERE ct.MaDonGiat = dg.MaDonGiat AND dv.DonViTinh = N'Kg' AND ct.SoLuong = 0
-        ) THEN CAST(1 AS BIT)
-        ELSE CAST(0 AS BIT)
-    END AS ConChoCanKg
+    ISNULL(dv.TongTienDichVu, CAST(0 AS DECIMAL(14, 0))) AS TongTienDichVu,
+    ISNULL(gn.TongPhiGiaoNhan, CAST(0 AS DECIMAL(14, 0))) AS TongPhiGiaoNhan,
+    CAST(ISNULL(dv.TongTienDichVu, 0) + ISNULL(gn.TongPhiGiaoNhan, 0) AS DECIMAL(14, 0)) AS TongTienThanhToan,
+    ISNULL(dv.ConChoCanKg, CAST(0 AS BIT)) AS ConChoCanKg
 FROM dbo.DONGIATSAY dg
 INNER JOIN dbo.KHACHHANG kh ON dg.MaKhachHang = kh.MaKhachHang
-INNER JOIN dbo.NHANVIEN nv ON dg.MaNhanVien = nv.MaNhanVien;
+INNER JOIN dbo.NHANVIEN nv ON dg.MaNhanVien = nv.MaNhanVien
+LEFT JOIN TienDichVuDon dv ON dg.MaDonGiat = dv.MaDonGiat
+LEFT JOIN PhiGiaoNhanDon gn ON dg.MaDonGiat = gn.MaDonGiat;
 GO
 
 -- 3. View Cảnh báo tồn kho vật tư tiêu hao (Câu 13, 16 Khảo sát)
@@ -112,15 +129,39 @@ GO
 -- 5. View Đối soát Ca làm việc & Chênh lệch tiền mặt bàn giao (Câu 18, 25, 30 Khảo sát)
 CREATE OR ALTER VIEW dbo.vw_DoiSoatCaLamViec
 AS
-WITH ThongKeDonTheoCa AS (
+WITH TienDichVuDon AS (
+    SELECT
+        ct.MaDonGiat,
+        CAST(ISNULL(SUM(
+            CASE
+                WHEN ct.SoLuong IS NULL OR ct.SoLuong <= 0 THEN 0
+                WHEN dv.DonViTinh = N'Kg' AND ROUND(ct.SoLuong * ct.DonGiaApDung, 0) < dv.MucGiaToiThieu
+                    THEN dv.MucGiaToiThieu
+                ELSE ROUND(ct.SoLuong * ct.DonGiaApDung, 0)
+            END
+        ), 0) AS DECIMAL(14, 0)) AS TongTienDichVu
+    FROM dbo.CHITIETDONGIAT ct
+    INNER JOIN dbo.DICHVU dv ON ct.MaDichVu = dv.MaDichVu
+    GROUP BY ct.MaDonGiat
+),
+PhiGiaoNhanDon AS (
+    SELECT
+        yc.MaDonGiat,
+        CAST(ISNULL(SUM(yc.PhiGiaoNhan), 0) AS DECIMAL(14, 0)) AS TongPhiGiaoNhan
+    FROM dbo.YEUCAUGIAONHAN yc
+    GROUP BY yc.MaDonGiat
+),
+ThongKeDonTheoCa AS (
     SELECT
         dg.MaCaLamViec,
         COUNT(*) AS TongSoDonThuTien,
         SUM(CASE WHEN dg.PhuongThucThanhToan = N'Tiền mặt'
-                 THEN dbo.fn_TinhTongThanhToan(dg.MaDonGiat) ELSE 0 END) AS DoanhThuTienMatThucTinh,
+                 THEN ISNULL(dv.TongTienDichVu, 0) + ISNULL(gn.TongPhiGiaoNhan, 0) ELSE 0 END) AS DoanhThuTienMatThucTinh,
         SUM(CASE WHEN dg.PhuongThucThanhToan = N'Chuyển khoản'
-                 THEN dbo.fn_TinhTongThanhToan(dg.MaDonGiat) ELSE 0 END) AS DoanhThuChuyenKhoan
+                 THEN ISNULL(dv.TongTienDichVu, 0) + ISNULL(gn.TongPhiGiaoNhan, 0) ELSE 0 END) AS DoanhThuChuyenKhoan
     FROM dbo.DONGIATSAY dg
+    LEFT JOIN TienDichVuDon dv ON dg.MaDonGiat = dv.MaDonGiat
+    LEFT JOIN PhiGiaoNhanDon gn ON dg.MaDonGiat = gn.MaDonGiat
     WHERE dg.TrangThaiThanhToan = N'Đã thanh toán'
       AND dg.MaCaLamViec IS NOT NULL
     GROUP BY dg.MaCaLamViec
@@ -182,14 +223,38 @@ GO
 -- 7. View Báo cáo Tài chính Doanh thu - Chi phí vật tư - Chi phí bồi thường theo Ngày (Câu 25 Khảo sát)
 CREATE OR ALTER VIEW dbo.vw_BaoCaoTaiChinhTheoNgay
 AS
-WITH DoanhThuNgay AS (
+WITH TienDichVuDon AS (
+    SELECT
+        ct.MaDonGiat,
+        CAST(ISNULL(SUM(
+            CASE
+                WHEN ct.SoLuong IS NULL OR ct.SoLuong <= 0 THEN 0
+                WHEN dv.DonViTinh = N'Kg' AND ROUND(ct.SoLuong * ct.DonGiaApDung, 0) < dv.MucGiaToiThieu
+                    THEN dv.MucGiaToiThieu
+                ELSE ROUND(ct.SoLuong * ct.DonGiaApDung, 0)
+            END
+        ), 0) AS DECIMAL(14, 0)) AS TongTienDichVu
+    FROM dbo.CHITIETDONGIAT ct
+    INNER JOIN dbo.DICHVU dv ON ct.MaDichVu = dv.MaDichVu
+    GROUP BY ct.MaDonGiat
+),
+PhiGiaoNhanDon AS (
+    SELECT
+        yc.MaDonGiat,
+        CAST(ISNULL(SUM(yc.PhiGiaoNhan), 0) AS DECIMAL(14, 0)) AS TongPhiGiaoNhan
+    FROM dbo.YEUCAUGIAONHAN yc
+    GROUP BY yc.MaDonGiat
+),
+DoanhThuNgay AS (
     SELECT
         CAST(dg.ThoiDiemThanhToan AS DATE) AS NgayBaoCao,
         COUNT(*) AS SoDonDaThanhToan,
-        SUM(dbo.fn_TinhTongTienDichVu(dg.MaDonGiat)) AS DoanhThuDichVu,
-        SUM(dbo.fn_TinhTongPhiGiaoNhan(dg.MaDonGiat)) AS DoanhThuGiaoNhan,
-        SUM(dbo.fn_TinhTongThanhToan(dg.MaDonGiat)) AS TongDoanhThu
+        SUM(ISNULL(dv.TongTienDichVu, 0)) AS DoanhThuDichVu,
+        SUM(ISNULL(gn.TongPhiGiaoNhan, 0)) AS DoanhThuGiaoNhan,
+        SUM(ISNULL(dv.TongTienDichVu, 0) + ISNULL(gn.TongPhiGiaoNhan, 0)) AS TongDoanhThu
     FROM dbo.DONGIATSAY dg
+    LEFT JOIN TienDichVuDon dv ON dg.MaDonGiat = dv.MaDonGiat
+    LEFT JOIN PhiGiaoNhanDon gn ON dg.MaDonGiat = gn.MaDonGiat
     WHERE dg.TrangThaiThanhToan = N'Đã thanh toán'
       AND dg.ThoiDiemThanhToan IS NOT NULL
     GROUP BY CAST(dg.ThoiDiemThanhToan AS DATE)

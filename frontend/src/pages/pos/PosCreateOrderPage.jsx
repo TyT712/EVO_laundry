@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   CheckCircle2,
   Minus,
@@ -12,6 +12,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { api } from '../../api/client';
+import ConfirmDialog from '../../components/ConfirmDialog';
 import ReceiptPrintModal from '../../components/ReceiptPrintModal';
 import {
   calcLineAmount,
@@ -59,6 +60,7 @@ export default function PosCreateOrderPage() {
   // Kết quả tạo đơn để mở modal in phiếu K80
   const [createdOrderDetail, setCreatedOrderDetail] = useState(null);
   const [printOpen, setPrintOpen] = useState(false);
+  const [clearCartConfirmOpen, setClearCartConfirmOpen] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -287,21 +289,20 @@ export default function PosCreateOrderPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-widest text-[#0284C7]">
+          <p className="text-xs font-bold uppercase tracking-widest text-[#0369A1]">
             EVO Laundry • Tiếp nhận đơn
           </p>
           <h1 className="text-2xl font-bold tracking-tight text-[#0F172A]">Tiếp nhận Đơn Giặt Sấy Mới</h1>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-slate-600">
             Mỗi khách giặt riêng 1 giỏ. Dịch vụ tính theo Kg có thể để trống để cân sau khi giặt xong.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => navigate('/pos')}
-          className="rounded-xl border border-[#D8E4F0] bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-sky-50 hover:text-[#0284C7] transition-colors cursor-pointer"
+        <Link
+          to="/pos"
+          className="evo-btn-secondary"
         >
           Danh sách đơn giặt
-        </button>
+        </Link>
       </div>
 
       {createdOrderDetail?.order && (
@@ -362,8 +363,8 @@ export default function PosCreateOrderPage() {
                     onClick={() => setActiveTab(tab)}
                     className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                       activeTab === tab
-                        ? 'bg-[#0284C7] text-white shadow-xs'
-                        : 'text-slate-600 hover:text-[#0284C7]'
+                        ? 'bg-[#0369A1] text-white shadow-xs'
+                        : 'text-slate-700 hover:text-[#0369A1]'
                     }`}
                   >
                     {tab} {tab === 'Là hơi' ? '(Chiếc)' : '(Kg)'}
@@ -373,7 +374,7 @@ export default function PosCreateOrderPage() {
             </div>
 
             {loading ? (
-              <div className="py-10 text-center text-sm text-slate-500">
+              <div className="py-10 text-center text-sm text-slate-600">
                 Đang tải bảng giá dịch vụ…
               </div>
             ) : (
@@ -390,8 +391,8 @@ export default function PosCreateOrderPage() {
                       onClick={() => addService(svc)}
                       className={`flex flex-col justify-between rounded-xl border p-3.5 text-left transition-colors cursor-pointer ${
                         selected
-                          ? 'border-[#0284C7] bg-sky-50/80 ring-1 ring-[#0284C7]/30'
-                          : 'border-[#D8E4F0] bg-white hover:border-[#06B6D4] hover:bg-[#F5F9FD]'
+                          ? 'border-[#0369A1] bg-sky-50/80 ring-1 ring-[#0369A1]/30'
+                          : 'border-[#D8E4F0] bg-white hover:border-[#0369A1]/60 hover:bg-[#F5F9FD]'
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2">
@@ -399,21 +400,21 @@ export default function PosCreateOrderPage() {
                           {svc.TenDichVu}
                         </span>
                         {isFast && (
-                          <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-[#D97706]">
+                          <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-[#B45309]">
                             &lt; 4H
                           </span>
                         )}
                       </div>
                       <div className="mt-2.5 flex items-center justify-between gap-2">
-                        <span className="text-sm font-bold text-[#0284C7] font-data">
+                        <span className="text-sm font-bold text-[#0369A1] font-data">
                           {formatCurrency(svc.DonGiaNiemYet)} / {svc.DonViTinh}
                         </span>
                         {Number(svc.MucGiaToiThieu) > 0 ? (
-                          <span className="rounded-md bg-[#F5F9FD] border border-[#D8E4F0] px-2 py-0.5 text-[11px] font-medium text-slate-600 font-data">
+                          <span className="rounded-md bg-[#F5F9FD] border border-[#D8E4F0] px-2 py-0.5 text-xs font-medium text-slate-600 font-data">
                             Tối thiểu {formatCurrency(svc.MucGiaToiThieu)}
                           </span>
                         ) : (
-                          <span className="rounded-md bg-[#F5F9FD] border border-[#D8E4F0] px-2 py-0.5 text-[11px] font-medium text-slate-500">
+                          <span className="rounded-md bg-[#F5F9FD] border border-[#D8E4F0] px-2 py-0.5 text-xs font-medium text-slate-600">
                             Tính theo chiếc
                           </span>
                         )}
@@ -429,7 +430,7 @@ export default function PosCreateOrderPage() {
           <div className="rounded-2xl border border-[#D8E4F0] bg-white p-5 shadow-sm shadow-sky-900/5">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
-                <ShoppingBasket aria-hidden="true" className="h-5 w-5 text-[#0284C7]" />
+                <ShoppingBasket aria-hidden="true" className="h-5 w-5 text-[#0369A1]" />
                 <h2 className="text-base font-bold text-[#0F172A]">
                   Chi tiết giỏ đồ ({cart.length} dịch vụ)
                 </h2>
@@ -437,8 +438,11 @@ export default function PosCreateOrderPage() {
               {cart.length > 0 && (
                 <button
                   type="button"
-                  onClick={() => setCart([])}
-                  className="text-xs font-semibold text-rose-600 hover:underline cursor-pointer"
+                  onClick={() => {
+                    if (cart.length >= 2) setClearCartConfirmOpen(true);
+                    else setCart([]);
+                  }}
+                  className="text-xs font-semibold text-[#BE123C] hover:underline cursor-pointer"
                 >
                   Xóa hết
                 </button>
@@ -535,74 +539,84 @@ export default function PosCreateOrderPage() {
                             </label>
 
                             {!item.weighLater && (
-                              <div className="flex items-center gap-2">
-                                <span className="text-xs text-slate-600">Số Kg:</span>
-                                <input
-                                  type="number"
-                                  min="0.1"
-                                  step="0.1"
-                                  value={item.soLuong}
-                                  onChange={(e) =>
-                                    updateCartItem(item.MaDichVu, {
-                                      soLuong: e.target.value,
-                                    })
-                                  }
-                                  className="w-24 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-right text-sm font-semibold text-slate-900 focus:border-sky-500 focus:outline-none"
-                                />
-                              </div>
-                            )}
-                          </>
-                        ) : (
-                          <div className="flex items-center justify-between w-full">
-                            <span className="text-xs font-medium text-slate-600">
-                              Số lượng chiếc (nhập ngay khi nhận):
-                            </span>
-                            <div className="inline-flex items-center rounded-lg border border-slate-300 bg-white">
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  updateCartItem(item.MaDichVu, {
-                                    soLuong: Math.max(1, Number(item.soLuong) - 1),
-                                  })
-                                }
-                                className="p-1.5 text-slate-600 hover:bg-slate-100 cursor-pointer"
-                              >
-                                <Minus className="h-3.5 w-3.5" />
-                              </button>
+                            <div className="flex items-center gap-2">
+                              <label htmlFor={`cart-qty-${item.MaDichVu}`} className="text-xs text-slate-700">
+                                Số Kg:
+                              </label>
                               <input
+                                id={`cart-qty-${item.MaDichVu}`}
+                                name={`cartQty_${item.MaDichVu}`}
                                 type="number"
-                                min="1"
-                                step="1"
+                                min="0.1"
+                                step="0.1"
+                                autoComplete="off"
                                 value={item.soLuong}
                                 onChange={(e) =>
                                   updateCartItem(item.MaDichVu, {
-                                    soLuong: Math.max(1, parseInt(e.target.value || '1', 10)),
+                                    soLuong: e.target.value,
                                   })
                                 }
-                                className="w-14 text-center text-sm font-bold text-slate-900 focus:outline-none"
+                                className="w-24 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-right text-sm font-semibold text-[#0F172A] focus:border-[#0369A1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1]/30"
                               />
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  updateCartItem(item.MaDichVu, {
-                                    soLuong: Number(item.soLuong) + 1,
-                                  })
-                                }
-                                className="p-1.5 text-slate-600 hover:bg-slate-100 cursor-pointer"
-                              >
-                                <Plus className="h-3.5 w-3.5" />
-                              </button>
                             </div>
+                          )}
+                        </>
+                      ) : (
+                        <div className="flex items-center justify-between w-full">
+                          <label htmlFor={`cart-piece-${item.MaDichVu}`} className="text-xs font-medium text-slate-700">
+                            Số lượng chiếc (nhập ngay khi nhận):
+                          </label>
+                          <div className="inline-flex items-center rounded-lg border border-slate-300 bg-white">
+                            <button
+                              type="button"
+                              aria-label={`Giảm số lượng ${item.TenDichVu}`}
+                              onClick={() =>
+                                updateCartItem(item.MaDichVu, {
+                                  soLuong: Math.max(1, Number(item.soLuong) - 1),
+                                })
+                              }
+                              className="p-1.5 text-slate-700 hover:bg-slate-100 cursor-pointer"
+                            >
+                              <Minus aria-hidden="true" className="h-3.5 w-3.5" />
+                            </button>
+                            <input
+                              id={`cart-piece-${item.MaDichVu}`}
+                              name={`cartPiece_${item.MaDichVu}`}
+                              type="number"
+                              min="1"
+                              step="1"
+                              autoComplete="off"
+                              value={item.soLuong}
+                              onChange={(e) =>
+                                updateCartItem(item.MaDichVu, {
+                                  soLuong: Math.max(1, parseInt(e.target.value || '1', 10)),
+                                })
+                              }
+                              className="w-14 text-center text-sm font-bold text-[#0F172A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1]/40"
+                            />
+                            <button
+                              type="button"
+                              aria-label={`Tăng số lượng ${item.TenDichVu}`}
+                              onClick={() =>
+                                updateCartItem(item.MaDichVu, {
+                                  soLuong: Number(item.soLuong) + 1,
+                                })
+                              }
+                              className="p-1.5 text-slate-700 hover:bg-slate-100 cursor-pointer"
+                            >
+                              <Plus aria-hidden="true" className="h-3.5 w-3.5" />
+                            </button>
                           </div>
-                        )}
-                      </div>
+                        </div>
+                      )}
                     </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
+      </div>
 
         {/* CỘT PHẢI: Thông Tin Khách Hàng, Giờ Hẹn Trả & Giao Nhận */}
         <form
@@ -610,14 +624,19 @@ export default function PosCreateOrderPage() {
           className="lg:col-span-5 rounded-2xl border border-[#D8E4F0] bg-white p-5 shadow-sm shadow-sky-900/5 space-y-4"
         >
           <div className="flex items-center gap-2 border-b border-[#E6EFF8] pb-3">
-            <UserCheck aria-hidden="true" className="h-5 w-5 text-[#0284C7]" />
+            <UserCheck aria-hidden="true" className="h-5 w-5 text-[#0369A1]" />
             <h2 className="text-base font-bold text-[#0F172A]">
               2. Thông tin khách &amp; Hẹn trả
             </h2>
           </div>
 
-          <label className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-700 cursor-pointer">
+          <label
+            htmlFor="pos-new-walkin"
+            className="flex items-center gap-2.5 rounded-xl border border-[#D8E4F0] bg-[#F5F9FD] px-3.5 py-2.5 text-sm font-medium text-slate-700 cursor-pointer"
+          >
             <input
+              id="pos-new-walkin"
+              name="isWalkIn"
               type="checkbox"
               checked={isWalkIn}
               onChange={(e) => {
@@ -630,56 +649,65 @@ export default function PosCreateOrderPage() {
                   setHoTenKhach('');
                 }
               }}
-              className="h-4 w-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500"
+              className="h-4 w-4 rounded border-slate-300 text-[#0369A1] focus:ring-[#0369A1]"
             />
             Khách vãng lai không cung cấp SĐT
           </label>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Số điện thoại {!isWalkIn && <span className="text-rose-500">*</span>}
+              <label htmlFor="pos-new-phone" className="block text-xs font-semibold text-slate-700 mb-1">
+                Số điện thoại {!isWalkIn && <span className="text-[#BE123C]">*</span>}
               </label>
               <input
+                id="pos-new-phone"
+                name="soDienThoaiKhach"
                 type="tel"
+                autoComplete="off"
                 disabled={isWalkIn}
                 value={soDienThoaiKhach}
                 onChange={(e) => setSoDienThoaiKhach(e.target.value)}
-                placeholder={isWalkIn ? 'Không cung cấp SĐT' : '09xx xxx xxx'}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 disabled:bg-slate-100 disabled:text-slate-400 focus:border-sky-500 focus:bg-white focus:outline-none"
+                placeholder={isWalkIn ? 'Không cung cấp SĐT' : '0905 xxx xxx…'}
+                className="evo-input disabled:bg-slate-100 disabled:text-slate-500"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Họ tên khách <span className="text-rose-500">*</span>
+              <label htmlFor="pos-new-name" className="block text-xs font-semibold text-slate-700 mb-1">
+                Họ tên khách <span className="text-[#BE123C]">*</span>
               </label>
               <input
+                id="pos-new-name"
+                name="hoTenKhach"
                 type="text"
+                autoComplete="off"
                 value={hoTenKhach}
                 onChange={(e) => setHoTenKhach(e.target.value)}
-                placeholder="VD: Phạm Minh Tuấn"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-sky-500 focus:bg-white focus:outline-none"
+                placeholder="VD: Phạm Minh Tuấn…"
+                className="evo-input"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
+            <label htmlFor="pos-new-addr" className="block text-xs font-semibold text-slate-700 mb-1">
               Địa chỉ khách (không bắt buộc nếu nhận tại quầy)
             </label>
             <input
+              id="pos-new-addr"
+              name="diaChiKhach"
               type="text"
+              autoComplete="off"
               value={diaChiKhach}
               onChange={(e) => setDiaChiKhach(e.target.value)}
-              placeholder="Số nhà, ngõ, tòa nhà..."
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-sky-500 focus:bg-white focus:outline-none"
+              placeholder="Số nhà, kiệt, đường tại TP. Huế…"
+              className="evo-input"
             />
           </div>
 
           <div>
             <div className="flex items-center justify-between mb-1">
-              <label className="text-xs font-semibold text-slate-700">
-                Giờ hẹn trả đồ <span className="text-rose-500">*</span>
+              <label htmlFor="pos-new-due" className="text-xs font-semibold text-slate-700">
+                Giờ hẹn trả đồ <span className="text-[#BE123C]">*</span>
               </label>
               <div className="flex items-center gap-1">
                 {[4, 24, 48].map((h) => (
@@ -687,7 +715,7 @@ export default function PosCreateOrderPage() {
                     key={h}
                     type="button"
                     onClick={() => setPresetHours(h)}
-                    className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 hover:bg-sky-100 hover:text-sky-700 cursor-pointer"
+                    className="rounded-md bg-[#EEF4FA] px-2 py-0.5 text-xs font-semibold text-slate-700 hover:bg-sky-100 hover:text-[#0369A1] cursor-pointer"
                   >
                     +{h}h
                   </button>
@@ -695,61 +723,67 @@ export default function PosCreateOrderPage() {
               </div>
             </div>
             <input
+              id="pos-new-due"
+              name="thoiGianHenTra"
               type="datetime-local"
               value={thoiGianHenTra}
               onChange={(e) => {
                 setManualTimeEdited(true);
                 setThoiGianHenTra(e.target.value);
               }}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-sky-500 focus:bg-white focus:outline-none"
+              className="evo-input"
             />
             {hasFastService && (
-              <p className="mt-1 text-[11px] font-medium text-amber-700">
+              <p className="mt-1 text-xs font-medium text-[#B45309]">
                 Đã phát hiện gói NHANH &lt; 4H — tự động gợi ý hẹn trả sau 4 tiếng.
               </p>
             )}
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
+            <label htmlFor="pos-new-note" className="block text-xs font-semibold text-slate-700 mb-1">
               Ghi chú tình trạng đồ / dặn dò riêng
             </label>
             <textarea
+              id="pos-new-note"
+              name="ghiChuDon"
               rows={2}
               value={ghiChuDon}
               onChange={(e) => setGhiChuDon(e.target.value)}
-              placeholder="VD: Áo trắng giặt riêng, áo len không sấy nhiệt cao..."
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-sky-500 focus:bg-white focus:outline-none"
+              placeholder="VD: Áo trắng giặt riêng, áo len không sấy nhiệt cao…"
+              className="evo-input"
             />
           </div>
 
           {/* Tùy chọn Giao nhận tận nơi */}
-          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-3">
-            <label className="flex items-center justify-between gap-2 cursor-pointer">
+          <div className="rounded-xl border border-[#D8E4F0] bg-[#F5F9FD] p-3.5 space-y-3">
+            <label htmlFor="pos-new-enable-deliv" className="flex items-center justify-between gap-2 cursor-pointer">
               <span className="inline-flex items-center gap-2 text-sm font-semibold text-slate-800">
-                <Truck className="h-4 w-4 text-sky-600" />
+                <Truck aria-hidden="true" className="h-4 w-4 text-[#0369A1]" />
                 Yêu cầu lấy/giao tận nơi (+20.000đ/lượt)
               </span>
               <input
+                id="pos-new-enable-deliv"
+                name="enableDelivery"
                 type="checkbox"
                 checked={enableDelivery}
                 onChange={(e) => setEnableDelivery(e.target.checked)}
-                className="h-4 w-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500"
+                className="h-4 w-4 rounded border-slate-300 text-[#0369A1] focus:ring-[#0369A1]"
               />
             </label>
 
             {enableDelivery && (
-              <div className="space-y-3 pt-2 border-t border-slate-200">
+              <div className="space-y-3 pt-2 border-t border-[#D8E4F0]">
                 <div className="grid grid-cols-3 gap-1.5">
                   {['Lấy đồ tận nơi', 'Giao trả tận nơi', 'Cả 2 lượt'].map((mode) => (
                     <button
                       key={mode}
                       type="button"
                       onClick={() => setDeliveryMode(mode)}
-                      className={`rounded-lg px-2 py-1.5 text-[11px] font-semibold border cursor-pointer ${
+                      className={`rounded-lg px-2 py-1.5 text-xs font-semibold border cursor-pointer ${
                         deliveryMode === mode
-                          ? 'bg-sky-600 text-white border-sky-600'
-                          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                          ? 'bg-[#0369A1] text-white border-[#0369A1]'
+                          : 'bg-white text-slate-700 border-[#D8E4F0] hover:bg-sky-50'
                       }`}
                     >
                       {mode}
@@ -758,39 +792,47 @@ export default function PosCreateOrderPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Địa chỉ lấy / giao <span className="text-rose-500">*</span>
+                  <label htmlFor="pos-new-deliv-addr" className="block text-xs font-semibold text-slate-700 mb-1">
+                    Địa chỉ lấy / giao <span className="text-[#BE123C]">*</span>
                   </label>
                   <input
+                    id="pos-new-deliv-addr"
+                    name="diaChiLayGiao"
                     type="text"
+                    autoComplete="off"
                     value={diaChiLayGiao}
                     onChange={(e) => setDiaChiLayGiao(e.target.value)}
-                    placeholder={diaChiKhach || 'Nhập địa chỉ nhận/giao đồ...'}
-                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm"
+                    placeholder={diaChiKhach || 'Nhập địa chỉ nhận/giao đồ tại TP. Huế…'}
+                    className="evo-input bg-white py-1.5"
                   />
                 </div>
 
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    <label htmlFor="pos-new-deliv-phone" className="block text-xs font-semibold text-slate-700 mb-1">
                       SĐT liên hệ ship
                     </label>
                     <input
+                      id="pos-new-deliv-phone"
+                      name="soDienThoaiNhan"
                       type="tel"
+                      autoComplete="off"
                       value={soDienThoaiNhan}
                       onChange={(e) => setSoDienThoaiNhan(e.target.value)}
-                      placeholder={soDienThoaiKhach || 'SĐT nhận đồ'}
-                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm"
+                      placeholder={soDienThoaiKhach || 'SĐT nhận đồ…'}
+                      className="evo-input bg-white py-1.5"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    <label htmlFor="pos-new-deliv-shipper" className="block text-xs font-semibold text-slate-700 mb-1">
                       Phân công Shipper
                     </label>
                     <select
+                      id="pos-new-deliv-shipper"
+                      name="maNhanVienShipper"
                       value={maNhanVienShipper}
                       onChange={(e) => setMaNhanVienShipper(e.target.value)}
-                      className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm"
+                      className="evo-input bg-white py-1.5"
                     >
                       <option value="">-- Chưa phân công --</option>
                       {shippers.map((s) => (
@@ -804,28 +846,33 @@ export default function PosCreateOrderPage() {
 
                 {deliveryMode !== 'Giao trả tận nơi' && (
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    <label htmlFor="pos-new-deliv-time" className="block text-xs font-semibold text-slate-700 mb-1">
                       Giờ hẹn qua lấy đồ
                     </label>
                     <input
+                      id="pos-new-deliv-time"
+                      name="thoiGianHenShip"
                       type="datetime-local"
                       value={thoiGianHenShip}
                       onChange={(e) => setThoiGianHenShip(e.target.value)}
-                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm"
+                      className="evo-input bg-white py-1.5"
                     />
                   </div>
                 )}
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label htmlFor="pos-new-deliv-note" className="block text-xs font-semibold text-slate-700 mb-1">
                     Ghi chú cho Shipper
                   </label>
                   <input
+                    id="pos-new-deliv-note"
+                    name="ghiChuShip"
                     type="text"
+                    autoComplete="off"
                     value={ghiChuShip}
                     onChange={(e) => setGhiChuShip(e.target.value)}
-                    placeholder="Gọi trước 10 phút, gửi bảo vệ..."
-                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm"
+                    placeholder="Gọi trước 10 phút, gửi bảo vệ…"
+                    className="evo-input bg-white py-1.5"
                   />
                 </div>
               </div>
@@ -844,10 +891,10 @@ export default function PosCreateOrderPage() {
             </div>
             <div className="flex justify-between border-t border-slate-700 pt-2 text-base font-bold">
               <span>Tổng tạm tính</span>
-              <span className="text-[#06B6D4] font-data">{formatCurrency(estimatedTotal)}</span>
+              <span className="text-[#22D3EE] font-data">{formatCurrency(estimatedTotal)}</span>
             </div>
             {cart.some((i) => i.DonViTinh === 'Kg' && i.weighLater) && (
-              <p className="text-[11px] text-amber-300">
+              <p className="text-xs text-amber-300">
                 * Có dịch vụ chờ cân sau giặt — tổng tiền chính thức sẽ tính sau khi nhập số Kg.
               </p>
             )}
@@ -856,12 +903,25 @@ export default function PosCreateOrderPage() {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded-xl bg-gradient-to-r from-[#0284C7] to-[#06B6D4] py-3 text-sm font-bold text-white shadow-sm shadow-sky-600/25 hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0284C7]/50 disabled:opacity-60 transition-all cursor-pointer"
+            className="w-full rounded-xl bg-gradient-to-r from-[#0369A1] to-[#0E7490] py-3 text-sm font-bold text-white shadow-sm shadow-sky-900/20 hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1]/50 disabled:opacity-60 transition-[filter] cursor-pointer"
           >
             {submitting ? 'Đang tạo đơn…' : 'Xác nhận Lập Đơn Giặt'}
           </button>
         </form>
       </div>
+
+      <ConfirmDialog
+        open={clearCartConfirmOpen}
+        onClose={() => setClearCartConfirmOpen(false)}
+        onConfirm={() => {
+          setCart([]);
+          setClearCartConfirmOpen(false);
+        }}
+        title="Xóa toàn bộ dịch vụ trong giỏ?"
+        description={`Bạn đang chọn ${cart.length} dịch vụ. Thao tác này sẽ làm trống giỏ đồ hiện tại.`}
+        confirmLabel="Xóa hết giỏ đồ"
+        variant="danger"
+      />
 
       <ReceiptPrintModal
         open={printOpen}

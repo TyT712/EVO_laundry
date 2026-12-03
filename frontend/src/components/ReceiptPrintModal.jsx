@@ -25,13 +25,13 @@ export default function ReceiptPrintModal({ open, onClose, order, items = [], de
       aria-labelledby="k80-modal-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs overscroll-contain"
     >
-      <div className="flex max-h-[92vh] w-full max-w-md flex-col rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5 bg-slate-50">
+      <div className="flex max-h-[92vh] w-full max-w-md flex-col rounded-2xl bg-white shadow-2xl border border-[#D8E4F0] overflow-hidden">
+        <div className="flex items-center justify-between border-b border-[#D8E4F0] px-5 py-3.5 bg-[#F5F9FD]">
           <div>
-            <h3 id="k80-modal-title" className="text-base font-bold text-slate-900">
-              Phiếu Biên Nhận & Dán Giỏ (K80)
+            <h3 id="k80-modal-title" className="text-base font-bold text-[#0F172A]">
+              Phiếu Biên Nhận &amp; Dán Giỏ (K80)
             </h3>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-600">
               Khổ giấy nhiệt 80mm — dán trực tiếp lên giỏ nhựa của khách
             </p>
           </div>
@@ -39,7 +39,7 @@ export default function ReceiptPrintModal({ open, onClose, order, items = [], de
             type="button"
             onClick={onClose}
             aria-label="Đóng"
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/40 cursor-pointer"
+            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0369A1] cursor-pointer"
           >
             <X aria-hidden="true" className="h-5 w-5" />
           </button>
@@ -174,20 +174,20 @@ export default function ReceiptPrintModal({ open, onClose, order, items = [], de
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2.5 border-t border-slate-200 px-5 py-3.5 bg-white">
+        <div className="flex items-center justify-end gap-2.5 border-t border-[#D8E4F0] px-5 py-3.5 bg-white">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+            className="evo-btn-secondary"
           >
             Đóng
           </button>
           <button
             type="button"
             onClick={handlePrint}
-            className="inline-flex items-center gap-2 rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-700 shadow-xs cursor-pointer"
+            className="evo-btn-primary"
           >
-            <Printer className="h-4 w-4" />
+            <Printer aria-hidden="true" className="h-4 w-4" />
             In phiếu K80
           </button>
         </div>
