@@ -31,25 +31,25 @@ Ngoài ra còn các vấn đề mức cao/trung bình: ô chọn ngày trên UI 
 
 ## 2. Phạm vi và tệp đã rà soát
 
-| Lớp | Tệp | Nội dung liên quan |
-|---|---|---|
-| CSDL — bảng | `database/01_create_database_and_tables.sql` | `CA`, `CALAMVIEC`, `DONGIATSAY`, ràng buộc CHECK/FK/UNIQUE |
-| CSDL — hàm | `database/02_functions.sql` | `fn_TinhTongTienDichVu`, `fn_TinhTongPhiGiaoNhan`, `fn_TinhTongThanhToan` |
-| CSDL — view | `database/03_views.sql` | `vw_DoiSoatCaLamViec` |
-| CSDL — trigger | `database/04_triggers.sql` | `trg_DonGiatSay_NhatKyThaoTac` |
-| CSDL — procedure | `database/05_stored_procedures.sql` | `sp_MoCaLamViec`, `sp_ThanhToanDonGiat`, `sp_ChotVaBanGiaoCa`, `sp_DoiSoatCaChuTiem` |
-| CSDL — phân quyền | `database/06_security_roles.sql` | Grant/Deny theo 3 role |
-| Dữ liệu mẫu | `database/07_seed_data.sql` | Ca hôm nay, đơn hôm nay, tính lại `SoTienTheoSo` |
-| Kiểm thử CSDL | `database/test_verification.sql` | Kịch bản kiểm thử mở ca / đối soát |
-| Backend — route | `backend/src/routes/shift.routes.js` | RBAC route |
-| Backend — controller | `backend/src/controllers/shift.controller.js` | Mở/chốt/đối soát, danh sách, ca hiện tại |
-| Backend — đơn | `backend/src/controllers/order.controller.js` | `payOrder` |
-| Backend — test | `backend/tests/e2e_flow.test.js` | Kịch bản E2E |
-| Frontend — POS | `frontend/src/pages/pos/PosShiftsPage.jsx` | Mở ca, chốt ca, xem chênh lệch |
-| Frontend — POS đơn | `frontend/src/pages/pos/PosOrdersPage.jsx` | Chọn ca khi thu tiền |
-| Frontend — Owner | `frontend/src/pages/owner/OwnerShiftsPage.jsx` | Đối soát ca |
-| Frontend — layout | `frontend/src/components/AppLayout.jsx` | Cảnh báo ca hiện tại |
-| Tiện ích | `frontend/src/utils/format.js` | `getRealtimeShift` |
+| Lớp                  | Tệp                                             | Nội dung liên quan                                                                         |
+| --------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| CSDL — bảng         | `database/01_create_database_and_tables.sql`   | `CA`, `CALAMVIEC`, `DONGIATSAY`, ràng buộc CHECK/FK/UNIQUE                           |
+| CSDL — hàm          | `database/02_functions.sql`                    | `fn_TinhTongTienDichVu`, `fn_TinhTongPhiGiaoNhan`, `fn_TinhTongThanhToan`              |
+| CSDL — view          | `database/03_views.sql`                        | `vw_DoiSoatCaLamViec`                                                                      |
+| CSDL — trigger       | `database/04_triggers.sql`                     | `trg_DonGiatSay_NhatKyThaoTac`                                                             |
+| CSDL — procedure     | `database/05_stored_procedures.sql`            | `sp_MoCaLamViec`, `sp_ThanhToanDonGiat`, `sp_ChotVaBanGiaoCa`, `sp_DoiSoatCaChuTiem` |
+| CSDL — phân quyền  | `database/06_security_roles.sql`               | Grant/Deny theo 3 role                                                                       |
+| Dữ liệu mẫu        | `database/07_seed_data.sql`                    | Ca hôm nay, đơn hôm nay, tính lại `SoTienTheoSo`                                     |
+| Kiểm thử CSDL       | `database/test_verification.sql`               | Kịch bản kiểm thử mở ca / đối soát                                                   |
+| Backend — route      | `backend/src/routes/shift.routes.js`           | RBAC route                                                                                   |
+| Backend — controller | `backend/src/controllers/shift.controller.js`  | Mở/chốt/đối soát, danh sách, ca hiện tại                                             |
+| Backend — đơn      | `backend/src/controllers/order.controller.js`  | `payOrder`                                                                                 |
+| Backend — test       | `backend/tests/e2e_flow.test.js`               | Kịch bản E2E                                                                               |
+| Frontend — POS       | `frontend/src/pages/pos/PosShiftsPage.jsx`     | Mở ca, chốt ca, xem chênh lệch                                                           |
+| Frontend — POS đơn | `frontend/src/pages/pos/PosOrdersPage.jsx`     | Chọn ca khi thu tiền                                                                       |
+| Frontend — Owner     | `frontend/src/pages/owner/OwnerShiftsPage.jsx` | Đối soát ca                                                                               |
+| Frontend — layout    | `frontend/src/components/AppLayout.jsx`        | Cảnh báo ca hiện tại                                                                     |
+| Tiện ích            | `frontend/src/utils/format.js`                 | `getRealtimeShift`                                                                         |
 
 ---
 
@@ -100,6 +100,7 @@ Ngoài ra còn các vấn đề mức cao/trung bình: ô chọn ngày trên UI 
 - Procedure: `sp_MoCaLamViec` (`05_stored_procedures.sql:508-577`)
 
 Xử lý:
+
 1. Kiểm tra `CA` tồn tại (`MaCa` hợp lệ).
 2. Kiểm tra nhân viên tồn tại và `TrangThaiLamViec = N'Đang làm việc'`.
 3. Tìm ca cùng `NgayLamViec = hôm nay` và `MaCa`:
@@ -116,6 +117,7 @@ Xử lý:
 - Procedure: `sp_ThanhToanDonGiat` (`05_stored_procedures.sql:210-268`)
 
 Xử lý:
+
 1. Chặn thu lần hai nếu đơn đã `Đã thanh toán`.
 2. Chặn thanh toán nếu còn dòng `CHITIETDONGIAT.SoLuong <= 0` (chưa cân sau giặt).
 3. Kiểm tra ca tồn tại và `TrangThaiChotCa = N'Đang mở ca'`.
@@ -128,6 +130,7 @@ Xử lý:
 - View: `vw_DoiSoatCaLamViec` (`03_views.sql:126-182`)
 
 Trả về:
+
 - `TongSoDonThuTien`
 - `DoanhThuTienMatTinhToan` (chỉ đơn `Tiền mặt`)
 - `DoanhThuChuyenKhoan`
@@ -145,6 +148,7 @@ Với ca đang mở, UI dùng `DoanhThuTienMatTinhToan` làm "tiền mặt theo 
 - Procedure: `sp_ChotVaBanGiaoCa` (`05_stored_procedures.sql:354-405`)
 
 Xử lý:
+
 1. Kiểm tra ca tồn tại.
 2. Tính lại tổng tiền mặt của ca bằng `fn_TinhTongThanhToan` trên các đơn `Đã thanh toán` + `Tiền mặt`.
 3. Ghi `SoTienTheoSo`, `SoTienThucNhan`, `ThoiGianBanGiao`, chuyển `Đã chốt ca`.
@@ -157,6 +161,7 @@ Xử lý:
 - Procedure: `sp_DoiSoatCaChuTiem` (`05_stored_procedures.sql:582-627`)
 
 Xử lý:
+
 1. Kiểm tra người gọi là `Chủ tiệm` và đang làm việc (kiểm tra lại ở tầng CSDL).
 2. Chỉ cập nhật khi `TrangThaiChotCa = N'Đã chốt ca'`.
 3. Chuyển `Đã đối soát`, ghi nhật ký.
@@ -174,31 +179,22 @@ Xử lý:
 
 1. **Mô hình trạng thái rõ ràng, có ràng buộc CSDL.**
    `CK_CALAMVIEC_TrangThai` chỉ cho phép 3 giá trị (`01_create_database_and_tables.sql:97`).
-
 2. **Chống trùng ca trong ngày.**
    `UQ_CALAMVIEC_Ngay_Ca` trên `(NgayLamViec, MaCa)` (`01:93`).
-
 3. **Ràng buộc đồng bộ thanh toán.**
    `CK_DONGIATSAY_DongBoThanhToan` buộc đơn `Đã thanh toán` phải có đủ phương thức, thời điểm và ca; đơn `Chưa thanh toán` phải để trống cả ba (`01:152-156`).
-
 4. **Transaction + `XACT_ABORT ON`.**
    Các SP thay đổi dữ liệu đều bọc `BEGIN TRANSACTION` / `COMMIT` / `ROLLBACK` nhất quán.
-
 5. **Chốt ca lưu snapshot.**
    `SoTienTheoSo` được ghi cố định tại thời điểm chốt, không tính lại về sau → lịch sử ổn định.
-
 6. **Tách tiền mặt và chuyển khoản.**
    Chỉ cộng đơn `Tiền mặt` vào két; chuyển khoản hiển thị tham khảo → đúng nghiệp vụ.
-
 7. **Phân quyền hai lớp.**
    Route chặn role (`shift.routes.js:15,22`) và SP kiểm tra lại vai trò Chủ tiệm khi đối soát.
-
 8. **Audit.**
    Mở ca / chốt ca / đối soát ghi trực tiếp `NHATKYTHAOTAC`; thanh toán ghi qua trigger.
-
 9. **SQL an toàn.**
    Tham số hóa đầy đủ, phân trang bằng `OFFSET/FETCH`, không nối chuỗi SQL.
-
 10. **Chống thu tiền hai lần khi giao hàng.**
     `sp_ThanhToanDonGiat` đưa `SoTienThuHo = 0` cho các lượt giao chưa xong.
 
@@ -208,24 +204,24 @@ Xử lý:
 
 ### Bảng tổng hợp
 
-| Mã | Mức độ | Nội dung | Tệp / dòng |
-|---|---|---|---|
-| C1 | 🔴 Nghiêm trọng | Chốt ca không kiểm tra trạng thái, có thể chốt đè ca đã đối soát | `05_stored_procedures.sql:367` |
-| C2 | 🔴 Nghiêm trọng | Thanh toán không kiểm tra ca thuộc ngày nào / của ai | `05_stored_procedures.sql:237-241` |
-| C3 | 🔴 Nghiêm trọng | Nhiều ca mở đồng thời; "ca hiện tại" bị chọn sai | `01:93`, `07_seed_data.sql:899-901`, `shift.controller.js:107-110` |
-| H1 | 🟠 Cao | UI gửi `ngayLamViec` nhưng backend bỏ qua | `PosShiftsPage.jsx:97-100`, `shift.controller.js:121-137` |
-| H2 | 🟠 Cao | Chốt ca không ràng buộc người chốt | `shift.routes.js:15`, `05:354-405` |
-| H3 | 🟠 Cao | Hai nguồn tính tiền mặt song song | `PosShiftsPage.jsx:147-149`, `05:370-375` |
-| H4 | 🟠 Cao | Race condition giữa thanh toán và chốt ca | `05:237-241`, `05:367-382` |
-| M1 | 🟡 Trung bình | Không có cơ chế sửa khi nhập sai số tiền chốt / thiếu lý do chênh lệch | `05:377-394` |
-| M2 | 🟡 Trung bình | Role quầy được DML trực tiếp `CALAMVIEC`, `DONGIATSAY` → bỏ qua SP và audit | `06_security_roles.sql:27,37` |
-| M3 | 🟡 Trung bình | Không kiểm tra khung giờ khi mở ca | `05:521-528` |
-| M4 | 🟡 Trung bình | Mở ca trả về ca đang mở mà không nêu người trực | `05:539-544` |
-| M5 | 🟡 Trung bình | Test E2E mâu thuẫn nghiệp vụ và thiếu test chốt ca | `e2e_flow.test.js:327-334` |
-| L1 | 🟢 Thấp | `Number(null) = 0` có thể chốt ca với 0đ | `shift.controller.js:151-158` |
-| L2 | 🟢 Thấp | `FORMAT(..., 'N0')` phụ thuộc culture SQL Server | `05:389-391` |
-| L3 | 🟢 Thấp | `stats.totalDiff` cộng dồn toàn bộ lịch sử | `shift.controller.js:62-69` |
-| L4 | 🟢 Thấp | Tham số `@MaCaLamViec` đầu vào của `sp_MoCaLamViec` bị bỏ qua khi đã có ca mở | `05:539-551` |
+| Mã | Mức độ         | Nội dung                                                                                    | Tệp / dòng                                                             |
+| --- | ----------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| C1  | 🔴 Nghiêm trọng | Chốt ca không kiểm tra trạng thái, có thể chốt đè ca đã đối soát              | `05_stored_procedures.sql:367`                                         |
+| C2  | 🔴 Nghiêm trọng | Thanh toán không kiểm tra ca thuộc ngày nào / của ai                                  | `05_stored_procedures.sql:237-241`                                     |
+| C3  | 🔴 Nghiêm trọng | Nhiều ca mở đồng thời; "ca hiện tại" bị chọn sai                                    | `01:93`, `07_seed_data.sql:899-901`, `shift.controller.js:107-110` |
+| H1  | 🟠 Cao            | UI gửi `ngayLamViec` nhưng backend bỏ qua                                               | `PosShiftsPage.jsx:97-100`, `shift.controller.js:121-137`            |
+| H2  | 🟠 Cao            | Chốt ca không ràng buộc người chốt                                                    | `shift.routes.js:15`, `05:354-405`                                   |
+| H3  | 🟠 Cao            | Hai nguồn tính tiền mặt song song                                                        | `PosShiftsPage.jsx:147-149`, `05:370-375`                            |
+| H4  | 🟠 Cao            | Race condition giữa thanh toán và chốt ca                                                | `05:237-241`, `05:367-382`                                           |
+| M1  | 🟡 Trung bình    | Không có cơ chế sửa khi nhập sai số tiền chốt / thiếu lý do chênh lệch          | `05:377-394`                                                           |
+| M2  | 🟡 Trung bình    | Role quầy được DML trực tiếp `CALAMVIEC`, `DONGIATSAY` → bỏ qua SP và audit     | `06_security_roles.sql:27,37`                                          |
+| M3  | 🟡 Trung bình    | Không kiểm tra khung giờ khi mở ca                                                       | `05:521-528`                                                           |
+| M4  | 🟡 Trung bình    | Mở ca trả về ca đang mở mà không nêu người trực                                   | `05:539-544`                                                           |
+| M5  | 🟡 Trung bình    | Test E2E mâu thuẫn nghiệp vụ và thiếu test chốt ca                                    | `e2e_flow.test.js:327-334`                                             |
+| L1  | 🟢 Thấp          | `Number(null) = 0` có thể chốt ca với 0đ                                              | `shift.controller.js:151-158`                                          |
+| L2  | 🟢 Thấp          | `FORMAT(..., 'N0')` phụ thuộc culture SQL Server                                         | `05:389-391`                                                           |
+| L3  | 🟢 Thấp          | `stats.totalDiff` cộng dồn toàn bộ lịch sử                                           | `shift.controller.js:62-69`                                            |
+| L4  | 🟢 Thấp          | Tham số `@MaCaLamViec` đầu vào của `sp_MoCaLamViec` bị bỏ qua khi đã có ca mở | `05:539-551`                                                           |
 
 ---
 
@@ -244,13 +240,14 @@ SP chỉ kiểm tra **tồn tại**, không kiểm tra `TrangThaiChotCa = N'Đan
 
 **Kịch bản lỗi:**
 
-| Lần gọi | Trạng thái trước | Kết quả |
-|---|---|---|
-| 1 | `Đang mở ca` | `Đã chốt ca` (đúng) |
-| 2 | `Đã chốt ca` | Ghi đè `SoTienThucNhan`, `ThoiGianBanGiao` (sai) |
-| 3 | `Đã đối soát` | **Hạ về `Đã chốt ca`**, mất xác nhận của Chủ tiệm (sai nghiêm trọng) |
+| Lần gọi | Trạng thái trước | Kết quả                                                                                 |
+| --------- | -------------------- | ----------------------------------------------------------------------------------------- |
+| 1         | `Đang mở ca`     | `Đã chốt ca` (đúng)                                                                |
+| 2         | `Đã chốt ca`    | Ghi đè `SoTienThucNhan`, `ThoiGianBanGiao` (sai)                                    |
+| 3         | `Đã đối soát` | **Hạ về `Đã chốt ca`**, mất xác nhận của Chủ tiệm (sai nghiêm trọng) |
 
 **Hệ quả:**
+
 - Phá vỡ tính bất biến của nghiệp vụ đối soát.
 - Lịch sử tài chính bị sửa mà không có cơ chế phát hiện.
 - Bất kỳ ai gọi được API đều có thể làm, không chỉ người giữ ca.
@@ -288,11 +285,13 @@ IF NOT EXISTS (
 ```
 
 **Thiếu kiểm tra:**
+
 - `NgayLamViec = CAST(SYSDATETIME() AS DATE)` → ca cũ quên chốt vẫn nhận tiền hôm nay.
 - `MaNhanVien = @MaNhanVienThucHien` → nhân viên A ghi doanh thu vào ca của B.
 - `@MaCa` có khớp khung giờ hiện tại không.
 
 **Hệ quả:**
+
 - Tiền mặt bị treo vào ca cũ, không ai đối soát.
 - Ca hôm nay thiếu tiền, chênh lệch âm giả tạo.
 - Không truy được trách nhiệm thu tiền.
@@ -317,6 +316,7 @@ Nếu muốn chặt hơn, thêm `AND MaNhanVien = @MaNhanVienThucHien` (trừ tr
 ### 🔴 C3 — Nhiều ca mở đồng thời và "ca hiện tại" mơ hồ
 
 **Hiện trạng:**
+
 - Unique chỉ trên `(NgayLamViec, MaCa)` (`01:93`) → cả 3 ca trong ngày có thể cùng `Đang mở ca`.
 - Seed data đang mở 2 ca cùng ngày: `CLV_HOMNAY_S` và `CLV_HOMNAY_C` (`07_seed_data.sql:899-901`).
 - `/api/shifts/current` trả về **mảng**, sắp xếp `NgayLamViec DESC, GioBatDau DESC` (`shift.controller.js:107-110`).
@@ -328,6 +328,7 @@ Nếu muốn chặt hơn, thêm `AND MaNhanVien = @MaNhanVienThucHien` (trừ tr
 - `isShiftMismatch` chỉ cảnh báo, không chặn thanh toán (`AppLayout.jsx:207-210`).
 
 **Hệ quả:**
+
 - Thu tiền vào sai ca.
 - Trang POS chỉ hiển thị/chốt được ca đầu tiên; ca còn lại không có nút chốt.
 - Không có khái niệm "ca đang trực" duy nhất.
@@ -341,6 +342,7 @@ WHERE TrangThaiChotCa = N'Đang mở ca';
 ```
 
 Kèm theo:
+
 - Sửa seed data để chỉ mở một ca/ngày.
 - Trước khi mở ca mới, chặn nếu còn ca cũ chưa chốt (hoặc yêu cầu chốt ca cũ trước).
 - `/shifts/current` trả về một ca theo khung giờ hiện tại, hoặc trả kèm cờ `LaCaHienTai`.
@@ -350,6 +352,7 @@ Kèm theo:
 ### 🟠 H1 — Ô chọn ngày trên UI không có tác dụng
 
 **Mã nguồn:**
+
 - UI gửi `ngayLamViec` (`PosShiftsPage.jsx:97-100`).
 - Controller chỉ đọc `maCa` (`shift.controller.js:121-137`).
 - SP luôn dùng `@HomNay` (`05:530`, `05:557`).
@@ -402,6 +405,7 @@ Route cho cả `Chủ tiệm` và `Nhân viên tại quầy` (`shift.routes.js:1
 Chốt ca là bất biến, chỉ đi tiếp sang đối soát. Nếu nhân viên đếm sai, không có reopen/điều chỉnh có audit.
 
 **Đề xuất:**
+
 - Cho phép Chủ tiệm mở lại ca `Đã chốt ca` (chưa đối soát) kèm log lý do, hoặc
 - Bắt buộc nhập lý do khi chênh lệch ≠ 0 (ghi vào `NHATKYTHAOTAC`, không thêm cột mới).
 
@@ -410,6 +414,7 @@ Chốt ca là bất biến, chỉ đi tiếp sang đối soát. Nếu nhân viê
 ### 🟡 M2 — Phân quyền CSDL cho phép bỏ qua SP
 
 `Role_NhanVienQuay` được:
+
 - `INSERT, UPDATE` trực tiếp `CALAMVIEC` (`06_security_roles.sql:37`)
 - `INSERT, UPDATE` trực tiếp `DONGIATSAY` (`06:27`)
 
@@ -453,6 +458,7 @@ Nếu ca hôm nay đã mở bởi người khác, SP trả về im lặng (`05:5
 **Hệ quả:** Lỗi C1 hoàn toàn có thể lọt qua kiểm thử.
 
 **Đề xuất bổ sung test:**
+
 1. Chốt ca đang mở → thành công.
 2. Chốt lại ca đã chốt → phải throw.
 3. Chốt ca đã đối soát → phải throw.
@@ -465,12 +471,12 @@ Nếu ca hôm nay đã mở bởi người khác, SP trả về im lặng (`05:5
 
 ### 🟢 Các lỗi mức thấp
 
-| Mã | Mô tả | Đề xuất |
-|---|---|---|
-| L1 | `Number(null) = 0` khi chốt ca | Kiểm tra `req.body.soTienThucNhan == null` trước khi `Number()` |
-| L2 | `FORMAT(..., 'N0')` phụ thuộc culture | Dùng `CONVERT`/`FORMAT` với culture cố định hoặc format ở tầng ứng dụng |
-| L3 | `stats.totalDiff` cộng dồn toàn bộ lịch sử | Thêm bộ lọc ngày/tháng cho thống kê |
-| L4 | `@MaCaLamViec` đầu vào của `sp_MoCaLamViec` bị bỏ qua khi đã có ca mở | Kiểm tra khớp mã hoặc bỏ tham số nếu không dùng |
+| Mã | Mô tả                                                                             | Đề xuất                                                                            |
+| --- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| L1  | `Number(null) = 0` khi chốt ca                                                   | Kiểm tra `req.body.soTienThucNhan == null` trước khi `Number()`                |
+| L2  | `FORMAT(..., 'N0')` phụ thuộc culture                                           | Dùng `CONVERT`/`FORMAT` với culture cố định hoặc format ở tầng ứng dụng |
+| L3  | `stats.totalDiff` cộng dồn toàn bộ lịch sử                                  | Thêm bộ lọc ngày/tháng cho thống kê                                            |
+| L4  | `@MaCaLamViec` đầu vào của `sp_MoCaLamViec` bị bỏ qua khi đã có ca mở | Kiểm tra khớp mã hoặc bỏ tham số nếu không dùng                              |
 
 ---
 
@@ -534,17 +540,17 @@ REVOKE INSERT, UPDATE, DELETE ON dbo.DONGIATSAY FROM [Role_NhanVienQuay];
 
 ## 8. Đánh giá tổng hợp theo tiêu chí
 
-| Tiêu chí | Điểm | Nhận xét |
-|---|---|---|
-| Mô hình trạng thái | 8/10 | Đúng 3 bước, có CHECK; thiếu bảo vệ khi chốt lại |
-| Toàn vẹn dữ liệu | 8/10 | Unique/FK/CHECK tốt; thiếu ràng buộc một ca mở/ngày |
-| Công thức tiền mặt | 7/10 | Đúng nghiệp vụ nhưng cài đặt lặp 2 nơi |
-| Đồng thời / khóa | 4/10 | Không có UPDLOCK/HOLDLOCK, có race condition |
-| Phân quyền | 6/10 | 2 lớp tốt nhưng role quầy được DML trực tiếp |
-| Audit | 7/10 | Có log SP; thiếu trigger trên `CALAMVIEC`, có đường bypass |
-| UX luồng ca | 5/10 | Ô ngày vô tác dụng, chọn ca hiện tại mơ hồ |
-| Kiểm thử | 4/10 | Thiếu test chốt ca, E2E mâu thuẫn nghiệp vụ |
-| **Tổng quan** | **6.1/10** | Nền tảng tốt, cần siết 3 lỗi nghiêm trọng |
+| Tiêu chí             | Điểm           | Nhận xét                                                          |
+| ---------------------- | ---------------- | ------------------------------------------------------------------- |
+| Mô hình trạng thái | 8/10             | Đúng 3 bước, có CHECK; thiếu bảo vệ khi chốt lại          |
+| Toàn vẹn dữ liệu   | 8/10             | Unique/FK/CHECK tốt; thiếu ràng buộc một ca mở/ngày          |
+| Công thức tiền mặt | 7/10             | Đúng nghiệp vụ nhưng cài đặt lặp 2 nơi                    |
+| Đồng thời / khóa   | 4/10             | Không có UPDLOCK/HOLDLOCK, có race condition                     |
+| Phân quyền           | 6/10             | 2 lớp tốt nhưng role quầy được DML trực tiếp               |
+| Audit                  | 7/10             | Có log SP; thiếu trigger trên `CALAMVIEC`, có đường bypass |
+| UX luồng ca           | 5/10             | Ô ngày vô tác dụng, chọn ca hiện tại mơ hồ                |
+| Kiểm thử             | 4/10             | Thiếu test chốt ca, E2E mâu thuẫn nghiệp vụ                   |
+| **Tổng quan**   | **6.1/10** | Nền tảng tốt, cần siết 3 lỗi nghiêm trọng                   |
 
 ---
 
