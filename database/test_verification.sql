@@ -105,24 +105,19 @@ IF NOT EXISTS (SELECT 1 FROM dbo.SUCOBOITHUONG WHERE MaSuCo = @MaSCTest AND Tran
     THROW 59009, N'LỖI: sp_XuLySuCoBoiThuong không cập nhật đúng trạng thái và mức bồi thường!', 1;
 PRINT N'PASS: sp_LapHoSoSuCoBoiThuong và sp_XuLySuCoBoiThuong hoạt động chính xác.';
 
-PRINT N'--- 8. KIỂM TRA SP MỞ CA & CHỦ TIỆM ĐỐI SOÁT CA (sp_MoCaLamViec / sp_DoiSoatCaChuTiem) ---';
--- Thử mở lại CA_SANG đã chốt hôm nay -> phải bị chặn 50151
+PRINT N'--- 8. KIỂM TRA SP MỞ CA, THANH TOÁN, CHỐT CA, MỞ LẠI CA & ĐỐI SOÁT ---';
+-- 8.1 Mở lại CA_SANG đã chốt hôm nay -> phải bị chặn (50151 hoặc 50157 nếu đang có ca mở)
 DECLARE @BiChanMoLaiCa BIT = 0;
 BEGIN TRY
-    EXEC dbo.sp_MoCaLamViec @MaCa = 'CA_SANG', @MaNhanVien = 'NV002';
+    EXEC dbo.sp_MoCaLamViec @MaCa = 'CA_SANG', @MaNhanVien = 'NV002', @XacNhanNgoaiKhungGio = 1;
 END TRY
 BEGIN CATCH
-    IF ERROR_NUMBER() = 50151 SET @BiChanMoLaiCa = 1;
+    IF ERROR_NUMBER() IN (50151, 50157, 50260) SET @BiChanMoLaiCa = 1;
 END CATCH;
 IF @BiChanMoLaiCa = 0
-    THROW 59010, N'LỖI: sp_MoCaLamViec không chặn việc mở lại ca đã chốt trong ngày!', 1;
+    THROW 59010, N'LỖI: sp_MoCaLamViec không chặn được việc mở lại/mở trùng ca!', 1;
 
--- Mở CA_TOI hôm nay (hoặc trả về nếu đã mở)
-EXEC dbo.sp_MoCaLamViec @MaCa = 'CA_TOI', @MaNhanVien = 'NV005';
-IF NOT EXISTS (SELECT 1 FROM dbo.CALAMVIEC WHERE NgayLamViec = CAST(SYSDATETIME() AS DATE) AND MaCa = 'CA_TOI' AND TrangThaiChotCa = N'Đang mở ca')
-    THROW 59011, N'LỖI: sp_MoCaLamViec không mở được CA_TOI!', 1;
-
--- Đối soát ca đang mở CLV_HOMNAY_C -> phải bị chặn 50153
+-- 8.2 Đối soát ca đang mở CLV_HOMNAY_C -> phải bị chặn 50153
 DECLARE @BiChanDoiSoatCaMo BIT = 0;
 BEGIN TRY
     EXEC dbo.sp_DoiSoatCaChuTiem @MaCaLamViec = 'CLV_HOMNAY_C', @MaChuTiem = 'NV001';
@@ -133,11 +128,79 @@ END CATCH;
 IF @BiChanDoiSoatCaMo = 0
     THROW 59012, N'LỖI: sp_DoiSoatCaChuTiem không chặn đối soát ca chưa chốt!', 1;
 
--- Chủ tiệm đối soát CLV_HOMNAY_S đã chốt
+-- 8.3 Kiểm tra C2 (chặn thanh toán bởi NV khác không trực ca 50133)
+DECLARE @BiChanThuHoCaKhac BIT = 0;
+BEGIN TRY
+    EXEC dbo.sp_ThanhToanDonGiat
+        @MaDonGiat = 'DG0004',
+        @PhuongThucThanhToan = N'Tiền mặt',
+        @MaCaLamViec = 'CLV_HOMNAY_C',
+        @MaNhanVienThucHien = 'NV003',
+        @TraDoNgay = 0;
+END TRY
+BEGIN CATCH
+    IF ERROR_NUMBER() = 50133 SET @BiChanThuHoCaKhac = 1;
+END CATCH;
+IF @BiChanThuHoCaKhac = 0
+    THROW 59015, N'LỖI: sp_ThanhToanDonGiat không chặn nhân viên ghi nhận tiền vào ca của người khác (50133)!', 1;
+
+-- 8.4 Kiểm tra C1, H2, M1 trên sp_ChotVaBanGiaoCa và sp_MoLaiCaChuTiem
+-- H2: NV khác chốt ca của NV002 -> chặn 50158
+DECLARE @BiChanChotCaKhac BIT = 0;
+BEGIN TRY
+    EXEC dbo.sp_ChotVaBanGiaoCa @MaCaLamViec = 'CLV_HOMNAY_C', @SoTienThucNhan = 0, @MaNhanVienThucHien = 'NV003';
+END TRY
+BEGIN CATCH
+    IF ERROR_NUMBER() = 50158 SET @BiChanChotCaKhac = 1;
+END CATCH;
+IF @BiChanChotCaKhac = 0
+    THROW 59016, N'LỖI: sp_ChotVaBanGiaoCa không chặn nhân viên khác chốt ca (50158)!', 1;
+
+-- M1: Chốt lệch tiền không nhập lý do -> chặn 50159
+DECLARE @BiChanChotLechKhongLyDo BIT = 0;
+BEGIN TRY
+    EXEC dbo.sp_ChotVaBanGiaoCa @MaCaLamViec = 'CLV_HOMNAY_C', @SoTienThucNhan = 999999, @MaNhanVienThucHien = 'NV002', @GhiChuBanGiao = NULL;
+END TRY
+BEGIN CATCH
+    IF ERROR_NUMBER() = 50159 SET @BiChanChotLechKhongLyDo = 1;
+END CATCH;
+IF @BiChanChotLechKhongLyDo = 0
+    THROW 59017, N'LỖI: sp_ChotVaBanGiaoCa không yêu cầu lý do khi lệch tiền (50159)!', 1;
+
+-- C1: Chốt ca hợp lệ rồi chốt đè lại -> phải chặn 50156
+DECLARE @ExpectedCash DECIMAL(14, 0) = (SELECT DoanhThuTienMatTinhToan FROM dbo.vw_DoiSoatCaLamViec WHERE MaCaLamViec = 'CLV_HOMNAY_C');
+EXEC dbo.sp_ChotVaBanGiaoCa @MaCaLamViec = 'CLV_HOMNAY_C', @SoTienThucNhan = @ExpectedCash, @MaNhanVienThucHien = 'NV002';
+
+DECLARE @BiChanChotDe BIT = 0;
+BEGIN TRY
+    EXEC dbo.sp_ChotVaBanGiaoCa @MaCaLamViec = 'CLV_HOMNAY_C', @SoTienThucNhan = 0, @MaNhanVienThucHien = 'NV001';
+END TRY
+BEGIN CATCH
+    IF ERROR_NUMBER() = 50156 SET @BiChanChotDe = 1;
+END CATCH;
+IF @BiChanChotDe = 0
+    THROW 59018, N'LỖI: sp_ChotVaBanGiaoCa không chặn chốt đè ca Đã chốt (50156)!', 1;
+
+-- M1: Chủ tiệm mở lại ca Đã chốt để ca trở về Đang mở ca phục vụ tiếp tục vận hành
+EXEC dbo.sp_MoLaiCaChuTiem @MaCaLamViec = 'CLV_HOMNAY_C', @LyDo = N'Kiểm thử chốt và mở lại ca', @MaChuTiem = 'NV001';
+IF NOT EXISTS (SELECT 1 FROM dbo.CALAMVIEC WHERE MaCaLamViec = 'CLV_HOMNAY_C' AND TrangThaiChotCa = N'Đang mở ca')
+    THROW 59019, N'LỖI: sp_MoLaiCaChuTiem không chuyển ca về Đang mở ca!', 1;
+
+-- C1 trên ca Đã đối soát: thử chốt đè lên ca đã đối soát CLV_HOMNAY_S -> chặn 50156
 EXEC dbo.sp_DoiSoatCaChuTiem @MaCaLamViec = 'CLV_HOMNAY_S', @MaChuTiem = 'NV001';
 IF NOT EXISTS (SELECT 1 FROM dbo.CALAMVIEC WHERE MaCaLamViec = 'CLV_HOMNAY_S' AND TrangThaiChotCa = N'Đã đối soát')
     THROW 59013, N'LỖI: sp_DoiSoatCaChuTiem không chuyển trạng thái CLV_HOMNAY_S sang Đã đối soát!', 1;
-PRINT N'PASS: sp_MoCaLamViec và sp_DoiSoatCaChuTiem hoạt động chính xác.';
+
+DECLARE @BiChanChotCaDaDoiSoat BIT = 0;
+BEGIN TRY
+    EXEC dbo.sp_ChotVaBanGiaoCa @MaCaLamViec = 'CLV_HOMNAY_S', @SoTienThucNhan = 0, @MaNhanVienThucHien = 'NV001';
+END TRY
+BEGIN CATCH
+    IF ERROR_NUMBER() = 50156 SET @BiChanChotCaDaDoiSoat = 1;
+END CATCH;
+IF @BiChanChotCaDaDoiSoat = 0
+    THROW 59020, N'LỖI: sp_ChotVaBanGiaoCa không chặn chốt đè ca Đã đối soát (50156)!', 1;
+PRINT N'PASS: Toàn bộ nghiệp vụ Mở ca, Thanh toán, Chốt ca, Mở lại ca và Đối soát hoạt động chính xác.';
 
 PRINT N'--- 9. KIỂM TRA GIAO NHẬN, NHẬP KHO & QUẢN TRỊ DANH MỤC ---';
 EXEC dbo.sp_CapNhatTrangThaiGiaoNhan

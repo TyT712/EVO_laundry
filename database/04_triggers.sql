@@ -176,5 +176,60 @@ BEGIN
 END;
 GO
 
-PRINT N'==> [04] Đã tạo thành công 4 Trigger tự động quản lý kho, kiểm soát đền bù <=10x và lưu vết nhật ký.';
+-- 5. Trigger bảo vệ trạng thái và số tiền của Ca làm việc (chống sửa ngược hoặc bypass SP)
+CREATE OR ALTER TRIGGER dbo.trg_CaLamViec_BaoVeTrangThai
+ON dbo.CALAMVIEC
+AFTER UPDATE
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    -- Chặn thay đổi trạng thái của ca đã đối soát
+    IF EXISTS (
+        SELECT 1
+        FROM deleted d
+        INNER JOIN inserted i ON d.MaCaLamViec = i.MaCaLamViec
+        WHERE d.TrangThaiChotCa = N'Đã đối soát'
+          AND i.TrangThaiChotCa <> N'Đã đối soát'
+    )
+    BEGIN
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW 50040, N'Không thể thay đổi trạng thái ca làm việc đã đối soát.', 1;
+    END;
+
+    -- Chặn mở lại ca đã chốt trực tiếp nếu không đi qua sp_MoLaiCaChuTiem
+    DECLARE @AllowReopen INT = TRY_CAST(SESSION_CONTEXT(N'AllowReopenShift') AS INT);
+    IF EXISTS (
+        SELECT 1
+        FROM deleted d
+        INNER JOIN inserted i ON d.MaCaLamViec = i.MaCaLamViec
+        WHERE d.TrangThaiChotCa = N'Đã chốt ca'
+          AND i.TrangThaiChotCa = N'Đang mở ca'
+    ) AND ISNULL(@AllowReopen, 0) <> 1
+    BEGIN
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW 50041, N'Không thể mở lại ca đã chốt trực tiếp. Vui lòng sử dụng chức năng Mở lại ca của Chủ tiệm.', 1;
+    END;
+
+    -- Chặn chỉnh sửa số tiền của ca đã đối soát (ngoại trừ backfill dữ liệu seed ban đầu khi SoTienTheoSo = 0 và không có MaNhanVien context)
+    DECLARE @MaNVContext VARCHAR(20) = TRY_CAST(SESSION_CONTEXT(N'MaNhanVien') AS VARCHAR(20));
+    IF EXISTS (
+        SELECT 1
+        FROM deleted d
+        INNER JOIN inserted i ON d.MaCaLamViec = i.MaCaLamViec
+        WHERE d.TrangThaiChotCa = N'Đã đối soát'
+          AND (
+              ISNULL(d.SoTienTheoSo, 0) <> ISNULL(i.SoTienTheoSo, 0)
+              OR ISNULL(d.SoTienThucNhan, -1) <> ISNULL(i.SoTienThucNhan, -1)
+          )
+          AND (ISNULL(d.SoTienTheoSo, 0) > 0 OR @MaNVContext IS NOT NULL)
+    )
+    BEGIN
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW 50042, N'Không thể chỉnh sửa số tiền của ca làm việc đã đối soát.', 1;
+    END;
+END;
+GO
+
+PRINT N'==> [04] Đã tạo thành công 5 Trigger tự động quản lý kho, bảo vệ ca làm việc, kiểm soát đền bù <=10x và lưu vết nhật ký.';
 GO

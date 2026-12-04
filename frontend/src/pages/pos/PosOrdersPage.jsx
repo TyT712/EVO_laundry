@@ -29,10 +29,9 @@ import {
 
 const STATUS_TABS = [
   { key: 'Cần xử lý', label: 'Cần xử lý' },
-  { key: 'Chờ cân Kg', label: 'Chờ cân' },
-  { key: 'Chờ trả hàng', label: 'Chờ trả hàng' },
   { key: 'Nhận đồ', label: 'Nhận đồ' },
   { key: 'Thực hiện dịch vụ', label: 'Thực hiện dịch vụ' },
+  { key: 'Chờ trả hàng', label: 'Chờ trả hàng' },
   { key: 'Đã trả hàng', label: 'Đã trả hàng' },
   { key: 'Tất cả', label: 'Tất cả' },
 ];
@@ -63,8 +62,9 @@ export default function PosOrdersPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const validTabKeys = useMemo(() => new Set(STATUS_TABS.map((t) => t.key)), []);
   const urlTab = searchParams.get('tab');
+  const initialWaitingWeight = searchParams.get('choCan') === '1' || urlTab === 'Chờ cân Kg';
   const initialTab = validTabKeys.has(urlTab) ? urlTab : 'Cần xử lý';
-  const initialQuery = searchParams.get('q') || '';
+  const initialQuery = searchParams.get('search') || searchParams.get('q') || '';
 
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -72,6 +72,7 @@ export default function PosOrdersPage() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
   const [statusFilter, setStatusFilter] = useState(initialTab);
+  const [onlyWaitingWeight, setOnlyWaitingWeight] = useState(initialWaitingWeight);
   const [keyword, setKeyword] = useState(initialQuery);
   const [debouncedKeyword, setDebouncedKeyword] = useState(initialQuery.trim());
   const [page, setPage] = useState(1);
@@ -147,10 +148,12 @@ export default function PosOrdersPage() {
 
   const handleSelectTab = useCallback(
     (tabKey) => {
+      setOnlyWaitingWeight(false);
       setStatusFilter(tabKey);
       setSearchParams(
         (prev) => {
           const next = new URLSearchParams(prev);
+          next.delete('choCan');
           if (tabKey === 'Cần xử lý') next.delete('tab');
           else next.set('tab', tabKey);
           return next;
@@ -160,6 +163,23 @@ export default function PosOrdersPage() {
     },
     [setSearchParams]
   );
+
+  const handleToggleWaitingWeight = useCallback(() => {
+    setOnlyWaitingWeight((prevVal) => {
+      const nextVal = !prevVal;
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (next.get('tab') === 'Chờ cân Kg') next.delete('tab');
+          if (nextVal) next.set('choCan', '1');
+          else next.delete('choCan');
+          return next;
+        },
+        { replace: true }
+      );
+      return nextVal;
+    });
+  }, [setSearchParams]);
 
   const loadOrders = useCallback(
     async ({ targetPage = 1, append = false, signal } = {}) => {
@@ -175,7 +195,7 @@ export default function PosOrdersPage() {
       try {
         const params = new URLSearchParams({
           paged: '1',
-          tab: statusFilter,
+          tab: onlyWaitingWeight ? 'Chờ cân Kg' : statusFilter,
           page: String(targetPage),
           limit: '24',
         });
@@ -202,28 +222,24 @@ export default function PosOrdersPage() {
         setLoadingMore(false);
       }
     },
-    [statusFilter, debouncedKeyword, orders.length]
+    [statusFilter, onlyWaitingWeight, debouncedKeyword, orders.length]
   );
 
   const loadSupportData = useCallback(async () => {
     try {
-      const [shiftsData, currentShift, shipperData] = await Promise.all([
-        api.get('/api/shifts?paged=1&limit=10').catch(() => null),
-        api.get('/api/shifts/current').catch(() => null),
+      const [currentShifts, shipperData] = await Promise.all([
+        api.get('/api/shifts/current').catch(() => []),
         api.get('/api/deliveries/shippers').catch(() => []),
       ]);
-      const shiftItems = Array.isArray(shiftsData?.items)
-        ? shiftsData.items
-        : Array.isArray(shiftsData)
-        ? shiftsData
-        : [];
-      const opening = shiftItems.filter((s) => s.TrangThaiChotCa === 'Đang mở ca');
+      const opening = Array.isArray(currentShifts)
+        ? currentShifts
+        : currentShifts
+          ? [currentShifts]
+          : [];
       setOpenShifts(opening);
-      const currentShiftObj = Array.isArray(currentShift)
-        ? currentShift[0] ?? null
-        : currentShift ?? null;
-      if (currentShiftObj?.MaCaLamViec) {
-        setSelectedShiftId(currentShiftObj.MaCaLamViec);
+      const todayShift = opening.find((s) => !s.LaCaQuaNgay);
+      if (todayShift?.MaCaLamViec) {
+        setSelectedShiftId(todayShift.MaCaLamViec);
       } else if (opening[0]?.MaCaLamViec) {
         setSelectedShiftId(opening[0].MaCaLamViec);
       }
@@ -237,7 +253,7 @@ export default function PosOrdersPage() {
     const controller = new AbortController();
     loadOrders({ targetPage: 1, append: false, signal: controller.signal });
     return () => controller.abort();
-  }, [statusFilter, debouncedKeyword]);
+  }, [statusFilter, onlyWaitingWeight, debouncedKeyword]);
 
   useEffect(() => {
     loadSupportData();
@@ -482,27 +498,25 @@ export default function PosOrdersPage() {
     return (
       <div
         key={order.MaDonGiat}
-        className={`relative overflow-hidden flex flex-col justify-between rounded-2xl border bg-white p-4 shadow-sm shadow-sky-900/5 transition-[box-shadow,border-color] hover:shadow-md ${
-          order.ConChoCanKg
+        className={`relative overflow-hidden flex flex-col justify-between rounded-2xl border bg-white p-4 shadow-sm shadow-sky-900/5 transition-[box-shadow,border-color] hover:shadow-md ${order.ConChoCanKg
             ? 'border-amber-300'
             : overdueDays >= 10
-            ? 'border-rose-300'
-            : 'border-border-subtle'
-        }`}
+              ? 'border-rose-300'
+              : 'border-border-subtle'
+          }`}
       >
         <span
           aria-hidden="true"
-          className={`absolute left-0 top-0 bottom-0 w-1 ${
-            order.ConChoCanKg
+          className={`absolute left-0 top-0 bottom-0 w-1 ${order.ConChoCanKg
               ? 'bg-amber-ink'
               : overdueDays >= 10
-              ? 'bg-danger-ink'
-              : order.TrangThaiDon === 'Thực hiện dịch vụ'
-              ? 'bg-cyan-accent'
-              : isPaid
-              ? 'bg-emerald-ink'
-              : 'bg-primary'
-          }`}
+                ? 'bg-danger-ink'
+                : order.TrangThaiDon === 'Thực hiện dịch vụ'
+                  ? 'bg-cyan-accent'
+                  : isPaid
+                    ? 'bg-emerald-ink'
+                    : 'bg-primary'
+            }`}
         />
         <div className="pl-1.5 flex-1">
           <div className="flex items-start justify-between gap-2">
@@ -644,10 +658,17 @@ export default function PosOrdersPage() {
             <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
               <button
                 type="button"
-                onClick={() => handleSelectTab('Chờ cân Kg')}
-                className="inline-flex items-center gap-1.5 min-h-[28px] rounded-full bg-amber-50 border border-amber-300 px-3 py-1 text-amber-ink hover:bg-amber-100 transition-colors cursor-pointer"
+                aria-pressed={onlyWaitingWeight}
+                onClick={handleToggleWaitingWeight}
+                className={`inline-flex items-center gap-1.5 min-h-[28px] rounded-full border px-3 py-1 transition-colors cursor-pointer ${onlyWaitingWeight
+                    ? 'bg-amber-ink border-amber-ink text-white shadow-xs'
+                    : 'bg-amber-50 border-amber-300 text-amber-ink hover:bg-amber-100'
+                  }`}
               >
-                <Scale aria-hidden="true" className="h-3.5 w-3.5 text-amber-ink" />
+                <Scale
+                  aria-hidden="true"
+                  className={`h-3.5 w-3.5 ${onlyWaitingWeight ? 'text-white' : 'text-amber-ink'}`}
+                />
                 <span className="font-data">{waitingWeightCount}</span>
                 <span>đơn chờ cân</span>
               </button>
@@ -708,25 +729,24 @@ export default function PosOrdersPage() {
             {STATUS_TABS.map((tab) => {
               const count =
                 tabCounts[tab.key] ?? orders.filter((o) => matchesStatusTab(o, tab.key)).length;
+              const isTabActive = !onlyWaitingWeight && statusFilter === tab.key;
               return (
                 <button
                   key={tab.key}
                   type="button"
-                  aria-pressed={statusFilter === tab.key}
+                  aria-pressed={isTabActive}
                   onClick={() => handleSelectTab(tab.key)}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                    statusFilter === tab.key
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${isTabActive
                       ? 'bg-primary text-white shadow-xs'
                       : 'bg-surface-subtle text-slate-700 border border-border-subtle hover:bg-sky-50 hover:text-primary hover:border-sky-300'
-                  }`}
+                    }`}
                 >
                   <span>{tab.label}</span>
                   <span
-                    className={`rounded-full px-1.5 py-0.2 text-xs font-data ${
-                      statusFilter === tab.key
+                    className={`rounded-full px-1.5 py-0.2 text-xs font-data ${isTabActive
                         ? 'bg-white/20 text-white'
                         : 'bg-white text-slate-800'
-                    }`}
+                      }`}
                   >
                     {count}
                   </span>
@@ -735,20 +755,56 @@ export default function PosOrdersPage() {
             })}
           </div>
 
-          <div className="relative w-full sm:w-72">
-            <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
-            <input
-              type="search"
-              name="posOrderFilter"
-              autoComplete="off"
-              aria-label="Lọc đơn giặt theo SĐT, tên khách hoặc mã đơn"
-              value={keyword}
-              onChange={(e) => setKeyword(e.target.value)}
-              placeholder="Lọc theo SĐT, tên khách, mã đơn…"
-              className="w-full rounded-xl border border-slate-300 bg-surface-subtle pl-9 pr-3 py-2 text-sm text-ink placeholder:text-slate-500 focus:border-primary focus:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-            />
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <button
+              type="button"
+              aria-pressed={onlyWaitingWeight}
+              onClick={handleToggleWaitingWeight}
+              className={`inline-flex items-center gap-1.5 min-h-[36px] rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-ink/40 ${onlyWaitingWeight
+                  ? 'bg-amber-ink border-amber-ink text-white shadow-xs'
+                  : 'bg-amber-50/70 border-amber-300 text-amber-ink hover:bg-amber-100'
+                }`}
+            >
+              <Scale aria-hidden="true" className="h-3.5 w-3.5" />
+              <span>Chỉ chờ cân</span>
+              <span
+                className={`rounded-full px-1.5 py-0.2 text-xs font-data ${onlyWaitingWeight ? 'bg-white/20 text-white' : 'bg-white text-amber-ink'
+                  }`}
+              >
+                {waitingWeightCount}
+              </span>
+            </button>
+
+            <div className="relative flex-1 sm:flex-initial sm:w-64">
+              <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
+              <input
+                type="search"
+                name="posOrderFilter"
+                autoComplete="off"
+                aria-label="Lọc đơn giặt theo SĐT, tên khách hoặc mã đơn"
+                value={keyword}
+                onChange={(e) => setKeyword(e.target.value)}
+                placeholder="Lọc theo SĐT, tên khách, mã đơn…"
+                className="w-full rounded-xl border border-slate-300 bg-surface-subtle pl-9 pr-3 py-2 text-sm text-ink placeholder:text-slate-500 focus:border-primary focus:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+              />
+            </div>
           </div>
         </div>
+        {onlyWaitingWeight && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50/70 px-3.5 py-2 text-xs font-semibold text-amber-ink">
+            <span className="inline-flex items-center gap-1.5">
+              <Scale aria-hidden="true" className="h-3.5 w-3.5" />
+              Đang lọc: Chỉ đơn chờ nhập cân nặng
+            </span>
+            <button
+              type="button"
+              onClick={handleToggleWaitingWeight}
+              className="min-h-[28px] rounded-lg px-2.5 py-0.5 font-bold text-primary hover:bg-white/80 hover:underline cursor-pointer"
+            >
+              Bỏ lọc
+            </button>
+          </div>
+        )}
       </div>
 
       {error && (
@@ -780,7 +836,7 @@ export default function PosOrdersPage() {
             </div>
           ))}
         </div>
-      ) : statusFilter === 'Cần xử lý' ? (
+      ) : !onlyWaitingWeight && statusFilter === 'Cần xử lý' ? (
         useStackedKanban ? (
           <div className="space-y-5">
             {/* Dải ngang gọn: Chờ nhập cân nặng (khi <= 1 đơn và cột lấy hàng >= 2 đơn) */}
@@ -957,11 +1013,10 @@ export default function PosOrdersPage() {
         title={detail?.order ? `Đơn giặt ${detail.order.MaDonGiat}` : 'Đang tải đơn…'}
         subtitle={
           detail?.order
-            ? `Khách: ${detail.order.TenKhachHang} • ${
-                detail.order.SoDienThoaiKhach
-                  ? `SĐT: ${detail.order.SoDienThoaiKhach}`
-                  : 'Khách vãng lai'
-              } • Tạo lúc: ${formatDateTime(detail.order.ThoiDiemTao)}`
+            ? `Khách: ${detail.order.TenKhachHang} • ${detail.order.SoDienThoaiKhach
+              ? `SĐT: ${detail.order.SoDienThoaiKhach}`
+              : 'Khách vãng lai'
+            } • Tạo lúc: ${formatDateTime(detail.order.ThoiDiemTao)}`
             : undefined
         }
         headerRight={
@@ -1036,8 +1091,8 @@ export default function PosOrdersPage() {
                     reason: detail.order.ConChoCanKg
                       ? 'Cần nhập đủ số Kg trước khi trả hàng'
                       : notPaid
-                      ? 'Cần thu tiền thanh toán trước khi xác nhận Đã trả hàng'
-                      : '',
+                        ? 'Cần thu tiền thanh toán trước khi xác nhận Đã trả hàng'
+                        : '',
                   };
                 }
 
@@ -1133,11 +1188,10 @@ export default function PosOrdersPage() {
                                           handleChangeStatus(detail.order.MaDonGiat, st);
                                         }
                                       }}
-                                      className={`w-full text-left min-h-[32px] rounded-lg px-2.5 py-1.5 text-xs font-semibold cursor-pointer ${
-                                        st === 'Đã hủy'
+                                      className={`w-full text-left min-h-[32px] rounded-lg px-2.5 py-1.5 text-xs font-semibold cursor-pointer ${st === 'Đã hủy'
                                           ? 'text-danger-ink hover:bg-rose-50'
                                           : 'text-slate-700 hover:bg-sky-50 hover:text-primary'
-                                      }`}
+                                        }`}
                                     >
                                       Chuyển: {st}
                                     </button>
@@ -1159,22 +1213,20 @@ export default function PosOrdersPage() {
                           return (
                             <li
                               key={stepLabel}
-                              className={`flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold ${
-                                current
+                              className={`flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold ${current
                                   ? 'bg-sky-50 text-primary border border-sky-200'
                                   : done
-                                  ? 'text-emerald-ink'
-                                  : 'text-slate-600'
-                              }`}
+                                    ? 'text-emerald-ink'
+                                    : 'text-slate-600'
+                                }`}
                             >
                               <span
-                                className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
-                                  current
+                                className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${current
                                     ? 'bg-primary text-white'
                                     : done
-                                    ? 'bg-emerald-ink text-white'
-                                    : 'bg-slate-200 text-slate-700'
-                                }`}
+                                      ? 'bg-emerald-ink text-white'
+                                      : 'bg-slate-200 text-slate-700'
+                                  }`}
                               >
                                 {idx + 1}
                               </span>
@@ -1222,9 +1274,8 @@ export default function PosOrdersPage() {
                     return (
                       <div
                         key={item.MaDichVu}
-                        className={`p-4 flex flex-wrap items-center justify-between gap-3 ${
-                          isWaiting ? 'bg-amber-50/40' : 'bg-white'
-                        }`}
+                        className={`p-4 flex flex-wrap items-center justify-between gap-3 ${isWaiting ? 'bg-amber-50/40' : 'bg-white'
+                          }`}
                       >
                         <div>
                           <div className="flex items-center gap-2">
@@ -1295,8 +1346,8 @@ export default function PosOrdersPage() {
                               {canEditWeight && inputVal > 0
                                 ? formatCurrency(previewTotal)
                                 : isWaiting
-                                ? '0đ'
-                                : formatCurrency(item.ThanhTien)}
+                                  ? '0đ'
+                                  : formatCurrency(item.ThanhTien)}
                             </p>
                             {canEditWeight &&
                               inputVal > 0 &&
@@ -1384,10 +1435,18 @@ export default function PosOrdersPage() {
                             openShifts.map((s) => (
                               <option key={s.MaCaLamViec} value={s.MaCaLamViec}>
                                 {s.TenCa} ({s.TenNhanVienTrucCa})
+                                {s.LaCaQuaNgay ? ' [Ca ngày cũ chưa chốt]' : ''}
                               </option>
                             ))
                           )}
                         </select>
+                        {openShifts.some(
+                          (s) => s.MaCaLamViec === selectedShiftId && s.LaCaQuaNgay
+                        ) && (
+                          <p className="mt-1 text-xs font-semibold text-amber-ink">
+                            Ca này thuộc ngày cũ chưa chốt — cần chốt và mở ca hôm nay tại Mở &amp; Chốt ca.
+                          </p>
+                        )}
                       </div>
 
                       <div className="flex items-end">
@@ -1418,8 +1477,8 @@ export default function PosOrdersPage() {
                         {paying
                           ? 'Đang xử lý…'
                           : detail.order.ConChoCanKg
-                          ? 'Cần nhập đủ số Kg trước khi thu tiền'
-                          : `Xác nhận Thu ${formatCurrency(
+                            ? 'Cần nhập đủ số Kg trước khi thu tiền'
+                            : `Xác nhận Thu ${formatCurrency(
                               detail.order.TongTienThanhToan
                             )}`}
                       </button>

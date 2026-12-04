@@ -374,5 +374,10 @@ ON dbo.SUCOBOITHUONG (TrangThaiXuLy, ThoiDiemGhiNhan)
 INCLUDE (MucTienBoiThuong);
 GO
 
+CREATE UNIQUE NONCLUSTERED INDEX UX_CALAMVIEC_MotCaMoMoiNgay
+ON dbo.CALAMVIEC (NgayLamViec)
+WHERE TrangThaiChotCa = N'Đang mở ca';
+GO
+
 PRINT N'==> [01] Đã khởi tạo thành công CSDL EVO_Laundry và 15 bảng chuẩn hóa.';
 GO

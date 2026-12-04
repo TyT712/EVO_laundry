@@ -895,10 +895,12 @@ INSERT INTO dbo.KHACHHANG (MaKhachHang, HoTen, SoDienThoai, DiaChi, GhiChu) VALU
 ('KH0119', N'Nguyễn Minh Vân', '0935994433', N'236 Nguyễn Sinh Cung, Vỹ Dạ, TP. Huế', N'Khách ưu tiên chuyển khoản QR'),
 ('KH0120', N'Đinh Hữu Nghĩa', '0983850996', N'Số 25 Khu đô thị An Cựu City, An Đông, TP. Huế', N'Khách ưu tiên chuyển khoản QR');
 
--- 7. Ca làm việc hôm nay & Lịch sử các ca trực
+-- 7. Ca làm việc hôm nay (chỉ mở duy nhất 1 ca đang trực) & Lịch sử các ca trực
+INSERT INTO dbo.CALAMVIEC (MaCaLamViec, NgayLamViec, SoTienTheoSo, SoTienThucNhan, ThoiGianBanGiao, TrangThaiChotCa, MaNhanVien, MaCa) VALUES
+('CLV_HOMNAY_S', CAST(SYSDATETIME() AS DATE), 0, 0, DATEADD(MINUTE, 725, CAST(CAST(SYSDATETIME() AS DATE) AS DATETIME2(0))), N'Đã chốt ca', 'NV003', 'CA_SANG');
+
 INSERT INTO dbo.CALAMVIEC (MaCaLamViec, NgayLamViec, SoTienTheoSo, TrangThaiChotCa, MaNhanVien, MaCa) VALUES
-('CLV_HOMNAY_S', CAST(SYSDATETIME() AS DATE), 0, N'Đang mở ca', 'NV002', 'CA_SANG'),
-('CLV_HOMNAY_C', CAST(SYSDATETIME() AS DATE), 0, N'Đang mở ca', 'NV003', 'CA_CHIEU');
+('CLV_HOMNAY_C', CAST(SYSDATETIME() AS DATE), 0, N'Đang mở ca', 'NV002', 'CA_CHIEU');
 
 INSERT INTO dbo.CALAMVIEC (MaCaLamViec, NgayLamViec, SoTienTheoSo, SoTienThucNhan, ThoiGianBanGiao, TrangThaiChotCa, MaNhanVien, MaCa) VALUES
 ('CLV0101_S', '2026-01-01', 0, 0, '2026-01-01 12:11:30', N'Đã đối soát', 'NV003', 'CA_SANG'),
@@ -11919,6 +11921,11 @@ SET clv.SoTienTheoSo = ISNULL(tm.TongTienMat, 0),
     clv.SoTienThucNhan = CASE
         WHEN clv.TrangThaiChotCa IN (N'Đã chốt ca', N'Đã đối soát') THEN ISNULL(tm.TongTienMat, 0)
         ELSE clv.SoTienThucNhan
+    END,
+    clv.ThoiGianBanGiao = CASE
+        WHEN clv.TrangThaiChotCa IN (N'Đã chốt ca', N'Đã đối soát') AND clv.ThoiGianBanGiao IS NULL
+            THEN DATEADD(MINUTE, 725, CAST(clv.NgayLamViec AS DATETIME2(0)))
+        ELSE clv.ThoiGianBanGiao
     END
 FROM dbo.CALAMVIEC clv
 LEFT JOIN TienMatHomNay tm ON clv.MaCaLamViec = tm.MaCaLamViec

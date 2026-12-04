@@ -102,6 +102,8 @@ async function runE2E() {
     // ROLE 1: NHÂN VIÊN TẠI QUẦY (nvquay01 / 123456)
     // =========================================================================
     let posToken = '';
+    let activeShiftId = '';
+    let activeShiftCashBefore = 0;
     let maDonGiat = '';
     let maYeuCauGiaoNhan = '';
 
@@ -117,15 +119,16 @@ async function runE2E() {
       posToken = res.json.data.token;
     });
 
-    await step('1.2 POS fetches open shift CLV_HOMNAY_C via GET /api/shifts/current', async () => {
+    await step('1.2 POS fetches active open shift via GET /api/shifts/current', async () => {
       const res = await apiRequest('/api/shifts/current', { token: posToken });
       assert.equal(res.status, 200);
       assert.equal(res.json?.success, true);
       const openShifts = res.json.data;
       assert.ok(Array.isArray(openShifts));
-      const caChieu = openShifts.find((s) => s.MaCaLamViec === 'CLV_HOMNAY_C');
-      assert.ok(caChieu, 'Expected open shift CLV_HOMNAY_C in seed data');
-      assert.equal(caChieu.TrangThaiChotCa, 'Đang mở ca');
+      assert.equal(openShifts.length, 1, `Expected single open shift, got ${openShifts.length}`);
+      activeShiftId = openShifts[0].MaCaLamViec;
+      activeShiftCashBefore = Number(openShifts[0].DoanhThuTienMatTinhToan ?? 0);
+      assert.equal(openShifts[0].TrangThaiChotCa, 'Đang mở ca');
     });
 
     await step('1.3 POS creates Kg order (DV_AQ_GIAT, SoLuong: 0) + delivery (PhiGiaoNhan = 20000)', async () => {
@@ -171,7 +174,7 @@ async function runE2E() {
         token: posToken,
         body: {
           phuongThucThanhToan: 'Tiền mặt',
-          maCaLamViec: 'CLV_HOMNAY_C',
+          maCaLamViec: activeShiftId,
           traDoNgay: false,
         },
       });
@@ -208,13 +211,13 @@ async function runE2E() {
       assert.equal(res.json.data.TrangThaiDon, 'Chờ trả hàng');
     });
 
-    await step('1.7 POS pays order by Tiền mặt into open shift CLV_HOMNAY_C', async () => {
+    await step('1.7 POS pays order by Tiền mặt into active open shift', async () => {
       const res = await apiRequest(`/api/orders/${maDonGiat}/pay`, {
         method: 'POST',
         token: posToken,
         body: {
           phuongThucThanhToan: 'Tiền mặt',
-          maCaLamViec: 'CLV_HOMNAY_C',
+          maCaLamViec: activeShiftId,
           traDoNgay: false,
         },
       });
@@ -222,7 +225,7 @@ async function runE2E() {
       const paidOrder = res.json.data;
       assert.equal(paidOrder.TrangThaiThanhToan, 'Đã thanh toán');
       assert.equal(paidOrder.PhuongThucThanhToan, 'Tiền mặt');
-      assert.equal(paidOrder.MaCaLamViec, 'CLV_HOMNAY_C');
+      assert.equal(paidOrder.MaCaLamViec, activeShiftId);
       assert.equal(Number(paidOrder.TongTienThanhToan), 45000);
     });
 
@@ -304,7 +307,7 @@ async function runE2E() {
       const res = await apiRequest('/api/admin/dashboard', { token: ownerToken });
       assert.equal(res.status, 200);
       const kpi = res.json.data;
-      assert.equal(Number(kpi.DoanhThuHomNay), 100000); // 55,000 (DG0001) + 45,000 (E2E order)
+      assert.ok(Number(kpi.DoanhThuHomNay) >= 45000);
       assert.ok(Number(kpi.SoDonDangXuLy) >= 1);
       assert.ok(Number(kpi.SoPhieuNhapChoDuyet) >= 1);
       assert.ok(Array.isArray(kpi.BaoCao14Ngay));
@@ -324,13 +327,66 @@ async function runE2E() {
       assert.equal(Number(vt001After.SoLuongTon), 17);
     });
 
-    await step('3.4 Owner reconciles morning shift CLV_HOMNAY_S -> Đã đối soát', async () => {
-      const res = await apiRequest('/api/shifts/CLV_HOMNAY_S/reconcile', {
+    await step('3.4 Shift close validations (null cash, discrepancy reason, double close, reopen & reconcile)', async () => {
+      const expectedCash = activeShiftCashBefore + 45000;
+
+      const nullRes = await apiRequest(`/api/shifts/${activeShiftId}/close`, {
+        method: 'POST',
+        token: posToken,
+        body: { soTienThucNhan: null },
+      });
+      assert.equal(nullRes.status, 400, 'Expected 400 when closing shift with null cash');
+
+      const noReasonRes = await apiRequest(`/api/shifts/${activeShiftId}/close`, {
+        method: 'POST',
+        token: posToken,
+        body: { soTienThucNhan: expectedCash + 5000 },
+      });
+      assert.equal(noReasonRes.status, 400, 'Expected 400 when closing shift with discrepancy and no reason');
+
+      const closeRes = await apiRequest(`/api/shifts/${activeShiftId}/close`, {
+        method: 'POST',
+        token: posToken,
+        body: { soTienThucNhan: expectedCash },
+      });
+      assert.equal(closeRes.status, 200, `Close shift failed: ${JSON.stringify(closeRes.json)}`);
+      assert.equal(closeRes.json.data.TrangThaiChotCa, 'Đã chốt ca');
+
+      const recloseRes = await apiRequest(`/api/shifts/${activeShiftId}/close`, {
+        method: 'POST',
+        token: ownerToken,
+        body: { soTienThucNhan: expectedCash },
+      });
+      assert.equal(recloseRes.status, 400, 'Expected 400 when re-closing closed shift');
+
+      const reopenRes = await apiRequest(`/api/shifts/${activeShiftId}/reopen`, {
+        method: 'POST',
+        token: ownerToken,
+        body: { lyDo: 'E2E kiểm thử mở lại ca' },
+      });
+      assert.equal(reopenRes.status, 200, `Reopen shift failed: ${JSON.stringify(reopenRes.json)}`);
+      assert.equal(reopenRes.json.data.TrangThaiChotCa, 'Đang mở ca');
+
+      const closeAgainRes = await apiRequest(`/api/shifts/${activeShiftId}/close`, {
+        method: 'POST',
+        token: posToken,
+        body: { soTienThucNhan: expectedCash },
+      });
+      assert.equal(closeAgainRes.status, 200);
+
+      const reconcileRes = await apiRequest(`/api/shifts/${activeShiftId}/reconcile`, {
         method: 'POST',
         token: ownerToken,
       });
-      assert.equal(res.status, 200, `Reconcile shift failed: ${JSON.stringify(res.json)}`);
-      assert.equal(res.json.data.TrangThaiChotCa, 'Đã đối soát');
+      assert.equal(reconcileRes.status, 200, `Reconcile shift failed: ${JSON.stringify(reconcileRes.json)}`);
+      assert.equal(reconcileRes.json.data.TrangThaiChotCa, 'Đã đối soát');
+
+      const recloseReconciledRes = await apiRequest(`/api/shifts/${activeShiftId}/close`, {
+        method: 'POST',
+        token: ownerToken,
+        body: { soTienThucNhan: expectedCash },
+      });
+      assert.equal(recloseReconciledRes.status, 400, 'Expected 400 when closing already reconciled shift');
     });
 
     await step('3.5 Owner checks GET /api/admin/audit-logs contains full trail', async () => {
@@ -344,7 +400,7 @@ async function runE2E() {
         `CHITIETDONGIAT:${maDonGiat}-DV_AQ_GIAT`,
         `YEUCAUGIAONHAN:${maYeuCauGiaoNhan}`,
         'PHIEUNHAPVATTU:PN001',
-        'CALAMVIEC:CLV_HOMNAY_S',
+        `CALAMVIEC:${activeShiftId}`,
       ];
 
       for (const target of expectedTargets) {

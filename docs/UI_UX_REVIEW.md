@@ -1,358 +1,316 @@
 # Báo cáo Đánh giá UI/UX — EVO Laundry
 
-| Thông tin                  | Giá trị                                                                                                                                                                                                                                                                       |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Dự án**           | EVO Laundry — Hệ thống Quản lý Vận hành & POS                                                                                                                                                                                                                            |
-| **Phạm vi**          | Toàn bộ `frontend/src` (24 file, ~10.900 dòng) + `design-system/evo-laundry/MASTER.md`                                                                                                                                                                                   |
-| **Ngày đánh giá** | 03/12/2026                                                                                                                                                                                                                                                                      |
-| **Phương pháp**    | Chạy thật Backend (Express + SQL Server 2025) và Vite; điều khiển Edge headless; chụp 13 màn hình tại 390 / 768 / 1024 / 1440px; quét axe-core WCAG 2.2 AA; đo DOM, overflow, tap target; kiểm thử bàn phím (Tab, Esc, ↑/↓), focus trap và các luồng modal |
-| **Điểm tổng**      | **8.0 / 10** (bản review tĩnh trước: 7.5 — 15 mục đã được khắc phục, xem §7)                                                                                                                                                                                |
+| Thông tin                  | Giá trị                                                                                                                                                                                    |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Dự án**                  | EVO Laundry — Hệ thống Quản lý Vận hành & POS                                                                                                                                              |
+| **Phạm vi**                | Toàn bộ `frontend/src` (27 file, 11.761 dòng) + `design-system/evo-laundry/MASTER.md`                                                                                                      |
+| **Ngày đánh giá**          | 04/12/2026 — bản cập nhật (bản gốc: 03/12/2026)                                                                                                                                            |
+| **Phương pháp**            | Rà soát toàn bộ mã nguồn + chạy `npm run build` (Vite 8.3.8); kế thừa các phép đo live, ảnh chụp 390/768/1024/1440px và lượt quét axe-core WCAG 2.2 AA của bản 03/12                             |
+| **Trạng thái build**       | ✅ Pass — 2.184 module, JS 563,21 kB (146,52 kB gzip), CSS 64,31 kB (11,05 kB gzip), 3,56 s                                                                                                 |
+| **Điểm tổng**              | **8,6 / 10** (bản 03/12: 8,0 — 14 mục đã khắc phục hoàn toàn, 5 mục còn một phần, xem §7)                                                                                                 |
 
 ---
 
 ## 1. Tóm tắt điều hành
 
-Giao diện đã đạt mức "sản phẩm thật", không còn là đồ án CRUD: nhận diện thị giác nhất quán, luồng POS có state machine, in phiếu K80 chuyên nghiệp, và nền tảng accessibility được kiểm chứng hoạt động đúng (focus trap, Esc đóng đúng 1 modal, tra cứu SĐT điều hướng được bằng bàn phím).
+Chỉ trong một ngày kể từ bản đánh giá trước, phần lớn vấn đề P0/P1 đã được xử lý thật trong mã nguồn, không chỉ ghi nhận: phân trang phía server đã có ở khách hàng / kho / ca / đơn; biểu đồ mobile đã tự cuộn về mốc mới nhất; tra cứu SĐT đã giới hạn 8 kết quả; drawer đã khoá scroll nền; token màu đã được tiêu thụ thực sự.
 
-Điểm trừ hiện tại tập trung ở **ba nhóm**, khác hẳn bản review trước:
+Sau khi đối chiếu lại từng dòng mã, các điểm còn mở tập trung vào **bốn nhóm**:
 
-1. **Hiệu năng & khả năng tìm kiếm dữ liệu lớn** — danh sách khách hàng và kho render toàn bộ bản ghi (120 dòng / 47 phiếu), tạo trang dài 7.500–17.000px.
-2. **Mobile chưa được "thiết kế lại" cho dữ liệu** — biểu đồ 580px trong khung 316px làm mất chính dữ liệu mới nhất; KPI bị cắt chữ; bảng 8 cột phải vuốt ngang.
-3. **Design system chưa được tiêu thụ** — token đã có trong `@theme` nhưng code vẫn hardcode 725 giá trị hex, `bg-primary` xuất hiện 0 lần.
+1. **Thông điệp trạng thái chưa được đọc lên** — xác nhận tạo đơn thành công là thông báo quan trọng nhất của toàn ứng dụng nhưng vẫn là `<div>` trần, không có `role="status"`.
+2. **Khả năng đọc ở khoảng cách quầy** — 331 lần `text-xs`, 13 lần `text-[11px]`, 6 lần `text-[10px]`; nhãn form và metadata bảng vẫn 10–12px.
+3. **Design system chưa được "đóng gói"** — token đã dùng nhiều, nhưng vẫn còn 4 kiểu nút "primary" khác nhau và 5 cỡ nút icon khác nhau.
+4. **Chi tiết dễ vỡ khi mở rộng** — logic tab `'Chờ cân Kg'` có nhánh chết, prop `zIndexClass` không tồn tại, badge `py-0.2` gần như không có padding dọc.
+
+Không có lỗi nào khiến giao diện không dùng được. Đây là bản review của một sản phẩm đã ổn định, tập trung vào độ bền và chất lượng cảm nhận.
 
 ### Scorecard theo khu vực
 
-| Khu vực                                      | Điểm | Nhận xét ngắn                                                           |
-| --------------------------------------------- | -----: | -------------------------------------------------------------------------- |
-| Kiến trúc thị giác & nhận diện          |    9.0 | Palette băng–cobalt–cyan, pill nav và floating header rất nhất quán |
-| Luồng nghiệp vụ POS                        |    8.5 | Stepper trạng thái, sticky tổng tiền, MoneyInput đã hoạt động     |
-| Responsive                                    |    7.0 | Không tràn ngang ở 390/768/1024/1280, nhưng chart và bảng còn yếu  |
-| Accessibility                                 |    8.0 | Nền tảng tốt, còn 3 lỗi axe serious                                   |
-| Trạng thái hệ thống (loading/empty/error) |    8.5 | ErrorBoundary, skeleton, empty state đã có                              |
-| Design system & maintainability               |    6.5 | Token có nhưng gần như không được dùng                            |
-| Microcopy tiếng Việt                        |    9.0 | Tự nhiên, đúng thuật ngữ nghiệp vụ, hướng dẫn rõ               |
+| Khu vực                                      | Điểm | Nhận xét ngắn                                                                 |
+| -------------------------------------------- | ---: | ----------------------------------------------------------------------------- |
+| Kiến trúc thị giác & nhận diện               |  9,0 | Palette băng–cobalt–cyan, pill nav và floating header rất nhất quán           |
+| Luồng nghiệp vụ POS                          |  9,0 | Stepper trạng thái, sticky tổng tiền, MoneyInput, chặn trả đồ khi chưa thu tiền |
+| Responsive                                   |  8,0 | Phân trang và chart mobile đã sửa; bảng dữ liệu lớn trên mobile vẫn cần cải thiện |
+| Accessibility                                |  8,5 | Nền tảng tốt, đã xử lý nguyên nhân các lỗi axe của bản trước; còn status message và tap target |
+| Trạng thái hệ thống (loading/empty/error)    |  9,0 | ErrorBoundary, skeleton, empty state, "Tải thêm" đồng nhất                    |
+| Design system & maintainability              |  8,5 | Hex hardcode giảm từ 725 → 59; `bg-primary` từ 0 → 28 lần                     |
+| Microcopy tiếng Việt                         |  9,0 | Tự nhiên, đúng thuật ngữ nghiệp vụ, hướng dẫn rõ                             |
 
 ---
 
 ## 2. Điểm mạnh nên giữ
 
-- **Header là phần tốt nhất của sản phẩm:** pill kính mờ trên nền băng, switcher 3 phân hệ (Quản trị / Quầy POS / Giao nhận), tra cứu SĐT toàn cục, pill ca realtime có cảnh báo lệch ca và trạng thái "Chưa mở".
-- **Modal chi tiết đơn là state machine thật:** stepper 4 bước, một CTA "Bước tiếp theo", các chuyển trạng thái phụ đưa vào "Thao tác khác", chặn trả đồ khi chưa thu tiền kèm tooltip giải thích.
-- **Phiếu K80:** preview đúng khổ 80mm, `@media print` chỉ in `#k80-receipt-print`, thông tin dán giỏ đầy đủ (mã đơn, khách, SĐT, dịch vụ, giờ hẹn trả).
-- **Accessibility nền tảng đã kiểm chứng:** skip-link, `:focus-visible` toàn cục, `prefers-reduced-motion`, focus trap trong modal, Esc đóng đúng modal trên cùng, click-outside và ↑/↓/Enter cho dropdown SĐT.
-- **Không còn lỗi contrast:** axe-core không báo `color-contrast` ở bất kỳ trang nào trong 26 lượt quét.
-- **Không tràn ngang:** `scrollWidth === clientWidth` tại 390 / 768 / 1024 / 1280 / 1440px.
+- **Phân trang phía server đã phủ rộng:** `CustomersPage.jsx:82` (`limit=25`), `OwnerInventoryPage.jsx:106` (phiếu nhập), `PosShiftsPage.jsx:55`, `OwnerShiftsPage.jsx:66`, `PosOrdersPage.jsx:200` (`limit=24`) — tất cả đều có nút "Tải thêm" và `hasMore`. Đây là thay đổi có tác động lớn nhất so với bản trước.
+- **Biểu đồ mobile đã đúng:** `OwnerDashboardPage.jsx:28-32` tự đặt `scrollLeft` về cuối sau mỗi lần đổi dữ liệu/chế độ, và cả hai `<svg>` đã có `role="group"` (`:157`, `:466`) — hết lỗi `nested-interactive`.
+- **Tra cứu SĐT có biên:** `AppLayout.jsx:141-146` gọi `limit=8` và `.slice(0, 8)` phòng thủ — không còn 307 `role="option"`.
+- **Drawer mobile khoá scroll nền:** `AppLayout.jsx:59-65` lưu/khôi phục `document.body.style.overflow` đúng cách.
+- **Modal là native `<dialog>`:** `Modal.jsx:83-102` — top-layer thật, `::backdrop`, `onCancel`, lưu và trả focus (`:27`, `:55-61`).
+- **Mọi vùng bảng cuộn ngang đều truy cập được bằng bàn phím:** 11 bảng + 2 vùng cuộn danh sách + 1 biểu đồ đều có `role="region"` + `tabIndex={0}` + `aria-label` (ví dụ `CustomersPage.jsx:446-451`, `PosShiftsPage.jsx:393-398`, `PosInventoryPage.jsx:417,461`).
+- **MoneyInput đúng chuẩn POS:** `MoneyInput.jsx:19-28` — hiển thị có dấu phân cách khi blur, trả về chuỗi số khi focus.
+- **Phiếu K80:** `@media print` chỉ in `#k80-receipt-print`, khổ 80mm, đầy đủ mã đơn / khách / SĐT / dịch vụ / giờ hẹn (`index.css:167-208`, `ReceiptPrintModal.jsx`).
 - **Microcopy nghiệp vụ chính xác:** "Chờ cân Kg", "KHÔNG THU TIỀN HỘ (0đ)", "Sổ quỹ hiện tại… vui lòng tự đếm két", cảnh báo trần bồi thường 10×.
+- **Đã bỏ tick mặc định "Trả đồ ngay":** `PosOrdersPage.jsx:105` dùng `useState(false)` — không còn nguy cơ đổi trạng thái ngoài ý muốn.
 
 ---
 
-## 3. P0 — Lỗi cần sửa ngay
+## 3. Ưu tiên cao (P1)
 
-### P0-1. Danh sách khách hàng và kho render toàn bộ dữ liệu
+### P1-1. Xác nhận tạo đơn thành công không được đọc lên
 
-- **Vị trí:** `pages/CustomersPage.jsx:61` (gọi `/api/customers` không phân trang), `:340` (`filteredCustomers.map`); `pages/owner/OwnerInventoryPage.jsx:395,555,641` (map toàn bộ phiếu nhập / vật tư / NCC).
-- **Bằng chứng đo được:**
-
-| Trang                                     |                  Dòng / khối | DOM node | Button | Chiều cao desktop | Chiều cao mobile |
-| ----------------------------------------- | -----------------------------: | -------: | -----: | -----------------: | ----------------: |
-| `/owner/customers` & `/pos/customers` |                      120 dòng |    3.451 |    248 |            7.498px |          16.987px |
-| `/owner/inventory`                      | 47 phiếu + 7 vật tư + 3 NCC |    1.908 |      7 |           12.936px |          16.215px |
-
-- **Ảnh hưởng:** cuộn rất lâu mới tới cuối, 248 button cùng tồn tại gây nhiễu screen reader và tốn bộ nhớ; trên mobile gần như không thể định vị khách hàng ở giữa danh sách.
-- **Cách sửa:** tái dùng pattern đã có ở trang Đối soát ca / Đơn giặt — phân trang 20–30 dòng phía server (hoặc nút "Tải thêm"), với kho thì gom phiếu đã duyệt vào accordion thu gọn.
-
-### P0-2. Link logo mất tên với screen reader ở mọi màn hình < 1280px
-
-- **Vị trí:** `components/AppLayout.jsx:236-251` — text thương hiệu nằm trong `hidden xl:block` (`:243`), nên dưới 1280px link chỉ còn icon `Sparkles` có `aria-hidden`.
-- **Bằng chứng:** axe-core báo `link-name` **serious** trên cả 13 trang ở viewport 390px; đo tại 768/1024 cũng không có accessible name.
+- **Vị trí:** `pages/pos/PosCreateOrderPage.jsx:355`.
+- **Hiện trạng:** khối "Đã tạo thành công đơn {MaDonGiat}…" là `<div>` thường, không có `role="status"` / `aria-live`. Đây là thông báo quan trọng nhất trong toàn bộ luồng nghiệp vụ.
+- **Ảnh hưởng:** người dùng screen reader bấm "Xác nhận Lập Đơn Giặt" và không nhận được bất kỳ phản hồi nào; phải tự dò lại trang.
 - **Cách sửa:**
 
 ```jsx
-<NavLink to={logoTarget} aria-label="EVO Laundry — Trang chủ" ...>
+<div
+  role="status"
+  aria-live="polite"
+  tabIndex={-1}
+  ref={createdBannerRef}
+  className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 ..."
+>
 ```
 
-### P0-3. Biểu đồ mobile cắt mất dữ liệu mới nhất và lỗi nested-interactive
+Sau khi submit thành công, gọi `createdBannerRef.current?.focus()` để vừa đọc vừa đưa tiêu điểm về đúng chỗ.
 
-- **Vị trí:** `pages/owner/OwnerDashboardPage.jsx:131-150` (chart ngày), `:420-448` (chart tháng), `:218-229` / `:490-503` (`<g role="button">`).
-- **Bằng chứng:**
-  - SVG `min-w-[580px]` nằm trong khung cuộn rộng **316px** → phải vuốt ngang nhưng không có scrollbar/hint.
-  - Mặc định `scrollLeft = 0`: chart ngày mở ở **04/11**, các ngày **01–03/12** nằm ngoài màn hình; chart tháng cắt mất **T12 — đúng tháng hiện tại**.
-  - axe-core: `nested-interactive` **serious** (2 chart) do `<g role="button">` nằm trong `<svg aria-label>` (SVG mang ngữ nghĩa graphic).
-- **Cách sửa:** thêm `role="group"` cho `<svg>`; trên mobile giảm số mốc / xoay nhãn / cuộn mặc định về cuối; thêm fade + chữ "vuốt để xem thêm".
+### P1-2. Typography nghiêng về mật độ hơn khả năng đọc
 
-### P0-4. KPI mobile bị cắt chữ — 4/4 thẻ
+- **Thống kê toàn `frontend/src` (04/12):** `text-xs` **331**, `text-[11px]` **13**, `text-[10px]` **6**, `text-sm` **191**, `text-base` **47**.
+- **Ảnh hưởng:** nhãn form, tên khách, ghi chú và metadata bảng đều 12px. Trên tablet quầy cách 50–70 cm, đây là ngưỡng rất khó đọc liên tục trong ca 5 tiếng.
+- **Đề xuất thang chữ tối thiểu:**
+  - Nội dung chính (tên khách, tên dịch vụ, ghi chú): **14px**.
+  - Nhãn form và nhãn cột: **13px**, `font-semibold`.
+  - Metadata phụ (mã đơn, timestamp): **12px** là sàn.
+  - Số tiền quan trọng: **≥16px** + `font-data`.
+  - Loại bỏ `text-[10px]` khỏi UI tương tác (chỉ giữ trong phiếu in K80 nếu cần).
 
-- **Vị trí:** `pages/owner/OwnerDashboardPage.jsx:1009` (`text-xs … truncate`).
-- **Bằng chứng đo tại 390px:** dòng phụ cần 259px nhưng chỉ có 137px; cả 4 thẻ đều bị cắt:
-  - "↓ 97% so với TB 30 ngày (2.170.903đ)" → mất đúng con số quan trọng.
-  - "Tại quầy & đang giặt", "Mốc >= 10 ngày lưu tiệm", "Dưới hoặc bằng tồn tối thiểu" đều bị ellipsis.
-- **Cách sửa:** cho phép 2 dòng (`line-clamp-2`) hoặc rút gọn copy ("↓97% vs TB 30 ngày").
+### P1-3. Thanh submit dính không giải thích được vì sao bị chặn
 
-### P0-5. Header dính để lộ nội dung phía sau
+- **Vị trí:** `pages/pos/PosCreateOrderPage.jsx:1036-1081` (nút submit + sticky bar mobile).
+- **Hiện trạng:** chỉ dựa vào `required` và `min="0.1"` của trình duyệt. Khi thiếu trường, trình duyệt tự nhảy tới ô lỗi (có thể nằm ngoài màn hình), thanh dính không hiển thị lý do.
+- **Đề xuất:** thêm một khối tóm tắt lỗi nhỏ ngay trên thanh dính, có `aria-live="polite"`, liệt kê các trường còn thiếu và focus vào trường lỗi đầu tiên khi submit thất bại. Giữ nguyên validate native làm lớp dự phòng.
 
-- **Vị trí:** `components/AppLayout.jsx:219-220` — wrapper `sticky top-0 pt-3` trong suốt, chỉ `<header>` bên trong có nền.
-- **Bằng chứng:** khi cuộn trang Khách hàng, dòng bảng hiện rõ qua khe 12px phía trên header.
-- **Cách sửa:** đặt `bg-[#EEF4FA]` cho wrapper, hoặc chuyển padding vào trong header.
+### P1-4. Kích thước vùng chạm và nút icon chưa đồng nhất
 
----
-
-## 4. P1 — Ma sát trong luồng nghiệp vụ
-
-### P1-6. Tra cứu SĐT trả về quá nhiều kết quả
-
-- **Vị trí:** `components/AppLayout.jsx:385-431` (render toàn bộ `searchResults`), backend `controllers/order.controller.js:205` (SP trả tất cả).
-- **Bằng chứng:** gõ `091` → **307 đơn**, 307 `role="option"` trong dropdown cao tối đa 384px.
-- **Ảnh hưởng:** panel che nội dung, người dùng bàn phím phải Tab/↓ qua hàng trăm mục.
-- **Cách sửa:** cap ~8 kết quả, ưu tiên `Chờ trả hàng`, hiển thị "+299 đơn khác — xem trong Đơn giặt".
-
-### P1-7. Ô ngày/giờ hiển thị theo locale trình duyệt
-
-- **Vị trí:** `pages/pos/PosCreateOrderPage.jsx:800,953`, `pages/pos/PosShiftsPage.jsx` (`type="datetime-local"`).
-- **Bằng chứng:** với Chromium EN, ô hẹn trả hiện `12/04/2026 02:41 PM` (MM/DD, 12h) dù `<html lang="vi">`; giá trị thật là `2026-12-04T14:41` (mặc định +24h).
-- **Ảnh hưởng:** trên máy lab tiếng Anh, `12/04` dễ bị đọc thành 12 tháng 4 thay vì 4 tháng 12.
-- **Cách sửa:** thêm hint `(dd/mm/yyyy)` cạnh label, hoặc dùng control ngày/giờ riêng thay vì phụ thuộc locale máy.
-
-### P1-8. "Trả đồ ngay (Đã trả hàng)" mặc định được tick
-
-- **Vị trí:** `pages/pos/PosOrdersPage.jsx:94` (`useState(true)`), `:1266-1274`.
-- **Ảnh hưởng:** chỉ cần bấm "Xác nhận Thu" là đơn chuyển sang Đã trả hàng — thay đổi trạng thái không thể hoàn tác ngoài ý muốn.
-- **Cách sửa:** mặc định `false`, hoặc yêu cầu xác nhận riêng khi tick.
-
-### P1-9. Bảng dài thiếu header dính và chưa tối ưu mobile
-
-- **Vị trí:** `pages/CustomersPage.jsx:319-331`.
-- **Hiện trạng:** `min-w-[920px]` + `overflow-x-auto` (tốt, không bóp cột), nhưng:
-  - `<thead>` không `sticky` → cuộn 7.500px là mất tên cột;
-  - bảng ~990px trong khung 356px; cột "Họ tên" không `whitespace-nowrap` nên tên wrap 3 dòng, mỗi dòng cao ~145px.
-- **Cách sửa:** `sticky top-0 z-10` cho `thead`; mobile chuyển sang card layout (như trang Đơn giặt) hoặc ẩn bớt cột phụ.
-
-### P1-10. Tap target dưới 24px (WCAG 2.5.8)
-
-- **Bằng chứng đo được:** link SĐT cao **20px**, nút "Thêm dòng" cao **16px**, điểm dữ liệu chart rộng **17px** trên mobile.
-- **Cách sửa:** tăng `py` cho link/nút text; chart point dùng vùng chạm ẩn lớn hơn.
-
-### P1-11. Typography nghiêng về mật độ hơn khả năng đọc
-
-- **Thống kê toàn `frontend/src`:** `text-xs` **306**, `text-[11px]` **19**, `text-sm` **170**, `text-base` **34**, `text-lg` **2**.
-- **Ảnh hưởng:** tên khách, số tiền, ghi chú đều 12px; trên tablet quầy cách 50–70cm rất khó đọc.
-- **Đề xuất:** nội dung chính 14px, metadata 12px, số tiền quan trọng ≥16px + `font-data`.
-
-### P1-12. POS Orders lệch cột kanban
-
-- **Vị trí:** `pages/pos/PosOrdersPage.jsx:746` (`items-start` đã đúng).
-- **Hiện trạng:** cột "Chờ nhập cân nặng" chỉ 1 thẻ, cột "Chờ khách lấy hàng" 8 thẻ → khoảng trắng lớn bên trái.
-- **Đề xuất:** khi số thẻ ≤1, gom "Chờ cân" thành dải ngang phía trên kanban.
-
-### P1-13. Empty state shipper quá sơ sài
-
-- **Vị trí:** `pages/shipper/ShipperDashboardPage.jsx:96-99,150`.
-- **Hiện trạng:** chỉ một câu text; nút "Tải lại" bị wrap 2 dòng trong nút 64px.
-- **Đề xuất:** icon + giải thích + nút full-width; phân biệt "không có chuyến" với "đã hoàn thành hôm nay".
-
-### P1-14. POS Inventory: quá nhiều CTA primary và vùng cuộn không focus được
-
-- **Vị trí:** `pages/pos/PosInventoryPage.jsx:273` (mỗi dòng một nút primary "Ghi nhận dùng hết vật tư"), `:416,455` (`max-h-72 overflow-y-auto`).
-- **Bằng chứng:** 7 nút primary cùng cấp; axe-core báo `scrollable-region-focusable` **serious** cho 2 vùng cuộn.
-- **Đề xuất:** hạ nút xuống outline/icon, giữ 1 primary cho "Gửi phiếu nhập"; thêm `tabIndex={0}` + `role="region"` + `aria-label` cho vùng cuộn.
-
-### P1-15. Drawer mobile không khoá scroll nền
-
-- **Vị trí:** `components/AppLayout.jsx:56-73`.
-- **Bằng chứng:** mở drawer → `getComputedStyle(document.body).overflow === 'visible'`; focus vào "Đóng menu" và Esc trả focus về hamburger đã đúng.
-- **Đề xuất:** set `body { overflow: hidden }` khi mở, khôi phục khi đóng.
-
-### P1-16. Sticky bar hiện "0đ" khi giỏ chỉ có dịch vụ Kg
-
-- **Vị trí:** `pages/pos/PosCreateOrderPage.jsx:1015-1019`.
-- **Bằng chứng:** thêm "Giặt áo quần" → bar hiện "Tổng tạm tính (1 dịch vụ) **0đ**" vì chờ cân.
-- **Ảnh hưởng:** nhân viên tưởng thao tác thất bại.
-- **Đề xuất:** hiển thị "Chờ cân Kg" hoặc "0đ (chờ cân)" thay vì 0đ trần.
-
-### P1-17. Dữ liệu seed làm dashboard mất độ tin cậy
-
-- **Bằng chứng:** "Khách thân thiết **119/120**" khiến bộ lọc phân khúc vô nghĩa; "Doanh thu hôm nay 55.000đ, ↓97%" lệch mạnh so với trung bình 30 ngày.
-- **Đề xuất:** rà lại phân bố seed để các KPI/filter có ý nghĩa trình diễn (một nhóm khách vãng lai, nhóm quay lại, nhóm thân thiết rõ ràng).
+- **Bằng chứng:** nút icon và vùng chạm tồn tại với 5 công thức khác nhau — 28px (`PosCreateOrderPage.jsx:623,644`), 32px (`PosInventoryPage.jsx:355`, link SĐT `CustomersPage.jsx:485`), 36px (`Modal.jsx:126`), `p-2` (`AppLayout.jsx:244,630`), `p-2.5` (`PosCreateOrderPage.jsx:557`).
+- **Đánh giá WCAG:** ngưỡng AA 2.5.8 là **24×24px** — các nút 28–36px **đều đạt AA**. Tuy nhiên tại quầy giặt (tay ướt, có thể đeo găng) khuyến nghị **44px**.
+- **Đề xuất:** tạo `.evo-icon-btn` = `min-h-[40px] min-w-[40px]` desktop, `44px` cho vùng cảm ứng; thay toàn bộ nút icon rời rạc.
 
 ---
 
-## 5. P2 — Design system & Accessibility polish
+## 4. Ma sát trung bình (P2)
 
-### P2-18. Token có nhưng gần như không được dùng
+### P2-5. Bốn kiểu "nút primary" cùng tồn tại
 
-- **Bằng chứng:** **725** giá trị hex hardcode trong JSX; `bg-primary` = **0** lần, `text-primary` = 1, `bg-canvas` = 2.
-- `MASTER.md` đã khớp palette với `index.css` (tốt), nhưng code chưa consume token nên drift sẽ quay lại.
-- **Đề xuất:** thay dần `bg-[#0369A1]` → `bg-primary`, `border-[#D8E4F0]` → `border-border-subtle`, `bg-[#EEF4FA]` → `bg-canvas` theo từng module.
+- `.evo-btn-primary` (`index.css:76`) · gradient `from-primary to-cyan-ink` (`PosOrdersPage.jsx:714`, `PosCreateOrderPage.jsx:1039`) · emerald (`PosCreateOrderPage.jsx:372`) · sky outline (`CustomersPage.jsx:434`).
+- **Ảnh hưởng:** mỗi lần thêm màn hình mới sẽ sinh thêm một biến thể; người dùng khó phân biệt đâu là hành động chính.
+- **Đề xuất:** thêm `.evo-btn-gradient` và `.evo-btn-sky` vào `index.css`, sau đó thay các chỗ hardcode.
 
-### P2-19. Menu "Thao tác khác" thiếu ngữ nghĩa popup
+### P2-6. Thông báo thành công hiển thị ngoài tầm mắt
 
-- **Vị trí:** `pages/pos/PosOrdersPage.jsx:971`.
-- **Hiện trạng:** có `aria-expanded` nhưng thiếu `aria-haspopup="menu"` và `aria-controls`.
-- **Đề xuất:** bổ sung, và đóng menu bằng Esc/click-outside.
+- **Vị trí:** `PosInventoryPage.jsx:190`, `PosShiftsPage.jsx:185`, `OwnerServicesPage.jsx:229`, `OwnerInventoryPage.jsx:356`.
+- **Hiện trạng:** khối `role="status"` nằm đầu trang, trong khi thao tác xảy ra ở cuối trang dài — thông điệp được đọc nhưng người dùng không nhìn thấy.
+- **Đề xuất:** toast gần vị trí thao tác, hoặc `scrollIntoView()` + focus banner sau khi thành công.
 
-### P2-20. Console error 404 trên trang đăng nhập
+### P2-7. Header bảng chỉ dính ở một trang
 
-- **Hiện trạng:** `/favicon.ico` không tồn tại → một lỗi 404 trong console.
-- **Đề xuất:** thêm favicon hoặc `<link rel="icon" href="data:,">`.
+- **Hiện trạng:** `CustomersPage.jsx:453` đã có `sticky top-0 z-10`; 10 bảng còn lại (`PosShiftsPage.jsx:400`, `OwnerShiftsPage.jsx`, `OwnerServicesPage.jsx`, `OwnerInventoryPage.jsx` ×4, `OwnerStaffAuditPage.jsx` ×2, `OwnerIncidentsOverduePage.jsx`) chưa có.
+- **Ảnh hưởng:** khi cuộn danh sách dài, người dùng mất tên cột.
+- **Đề xuất:** áp dụng cùng pattern `sticky top-0 z-10 bg-surface-subtle` cho toàn bộ `<thead>`.
+
+### P2-8. Header chật ở màn 360px
+
+- **Vị trí:** `AppLayout.jsx:235-292`.
+- **Hiện trạng:** hamburger + logo + ô tìm kiếm `w-40` + pill ca cùng tranh chỗ. Ở 360px gần như không còn khoảng thở.
+- **Đề xuất:** dưới `sm`, thu gọn ô tìm kiếm thành nút icon mở popover; ẩn phần giờ của pill ca (đã ẩn ở `<xl`, cần ẩn thêm phần chữ ở `<sm`).
+
+### P2-9. `text-slate-500` trên nền canvas thiếu dư địa tương phản
+
+- **Số liệu:** `#64748B` trên trắng ≈ **4,75:1** (đạt AA, không dư địa); trên `#EEF4FA` ≈ **4,3:1** — **trượt** ngưỡng 4,5:1 cho chữ thường.
+- **Đề xuất:** với chữ đặt trực tiếp trên `bg-canvas`, dùng `text-slate-600` trở lên; giữ `slate-500` chỉ cho icon hoặc chữ trên nền trắng.
+
+### P2-10. Hai nguồn trạng thái chồng chéo cho bộ lọc "chờ cân"
+
+- **Vị trí:** `PosOrdersPage.jsx:30-37` (không có `'Chờ cân Kg'` trong `STATUS_TABS`) nhưng `:56` (`matchesStatusTab`), `:65` (`initialWaitingWeight`), `:173` (xóa `tab`), `:198` (gửi lên API) đều dùng chuỗi này; đồng thời URL còn dùng `choCan=1`.
+- **Hiện trạng:** chưa gây lỗi hiển thị, nhưng tồn tại **nhánh chết**: `next.get('tab') === 'Chờ cân Kg'` không bao giờ đúng vì `handleSelectTab` không set giá trị này. Hai cơ chế (`tab` và `choCan`) cùng mô tả một bộ lọc.
+- **Đề xuất:** chọn một nguồn sự thật — giữ `choCan=1` cho toggle và bỏ nhánh `'Chờ cân Kg'`, hoặc biến nó thành tab thật trong `STATUS_TABS`.
+
+---
+
+## 5. Polish (P3)
+
+| # | Vấn đề | Vị trí | Cách sửa |
+| - | ------ | ------ | -------- |
+| P3-11 | Prop `zIndexClass="z-40"` không tồn tại trong `Modal` nên bị bỏ qua | `PosOrdersPage.jsx:1023` | Xoá prop (dialog đã ở top-layer) |
+| P3-12 | Badge đếm dùng `py-0.2` ≈ 0,8px, trông bị cắt theo chiều dọc | `PosOrdersPage.jsx:754,781`, `AppLayout.jsx:512` | Đổi sang `py-0.5` |
+| P3-13 | Thanh submit dính mobile thiếu safe-area inset | `PosCreateOrderPage.jsx:1049` | Thêm `padding-bottom: env(safe-area-inset-bottom)` |
+| P3-14 | Bundle 1 chunk 563 kB, không code-splitting | `dist/assets/index-*.js` | `React.lazy` cho nhánh `/owner` (phần chart nặng nhất) |
+| P3-15 | Nhãn biểu đồ `text-[10px]` dưới ngưỡng đọc | `OwnerDashboardPage.jsx:298`, `ReceiptPrintModal.jsx` (chỉ UI) | Nâng lên 11–12px |
 
 ---
 
 ## 6. Đối chiếu WCAG 2.2 Level AA
 
-| Tiêu chí                       | Trạng thái | Ghi chú                                                                               |
-| -------------------------------- | ------------ | -------------------------------------------------------------------------------------- |
-| 1.1.1 Non-text Content           | ⚠️         | Link logo mất tên dưới 1280px                                                      |
-| 1.3.1 Info and Relationships     | ✅           | `<th scope="col">`, `aria-pressed` cho tab, `aria-labelledby` cho modal          |
-| 1.4.3 Contrast (Minimum)         | ✅           | axe-core không phát hiện vi phạm                                                   |
-| 1.4.4 Resize Text                | ✅           | Dùng rem/utility                                                                      |
-| 1.4.10 Reflow                    | ✅           | Không tràn ngang tại 390/768/1024/1280/1440                                         |
-| 1.4.11 Non-text Contrast         | ✅           | Không còn cặp màu dưới 3:1                                                       |
-| 2.1.1 Keyboard                   | ⚠️         | Chart có ↑/↓/Enter; vùng cuộn kho chưa focus được                             |
-| 2.1.2 No Keyboard Trap           | ✅           | Modal trap đúng, Esc thoát được                                                  |
-| 2.4.3 Focus Order                | ✅           | Drawer nhận focus và trả focus về hamburger                                        |
-| 2.4.7 Focus Visible              | ✅           | `:focus-visible` + ring từng component                                              |
-| 2.5.8 Target Size (Minimum 24px) | ❌           | Link SĐT 20px, "Thêm dòng" 16px, chart point 17px                                   |
-| 3.3.1 Error Identification       | ⚠️         | Có `aria-invalid` ở form chốt ca/bồi thường; form lập đơn còn dùng banner |
-| 3.3.2 Labels or Instructions     | ✅           | Label đầy đủ, `sr-only` đúng chỗ                                              |
-| 4.1.2 Name, Role, Value          | ⚠️         | Logo thiếu tên; "Thao tác khác" thiếu `aria-haspopup`                           |
-| 4.1.3 Status Messages            | ✅           | `role="alert"` / `aria-live` cho lỗi và số kết quả                            |
+| Tiêu chí                         | Trạng thái | Ghi chú                                                                                     |
+| -------------------------------- | ---------- | ------------------------------------------------------------------------------------------- |
+| 1.1.1 Non-text Content           | ✅         | Link logo đã có `aria-label` ở mọi breakpoint (`AppLayout.jsx:251`)                          |
+| 1.3.1 Info and Relationships     | ✅         | `<th scope="col">`, `aria-pressed` cho tab, `aria-labelledby` cho modal                      |
+| 1.4.3 Contrast (Minimum)         | ⚠️         | Chưa quét lại axe; rà `text-slate-500` trên `bg-canvas` (~4,3:1)                            |
+| 1.4.4 Resize Text                | ✅         | Dùng rem/utility                                                                             |
+| 1.4.10 Reflow                    | ✅         | Không tràn ngang tại 390/768/1024/1280/1440                                                  |
+| 1.4.11 Non-text Contrast         | ✅         | Không còn cặp màu dưới 3:1                                                                   |
+| 2.1.1 Keyboard                   | ✅         | Chart có ↑/↓/Enter; mọi vùng cuộn ngang đã focus được                                        |
+| 2.1.2 No Keyboard Trap           | ✅         | Modal trap đúng, Esc thoát được                                                              |
+| 2.4.3 Focus Order                | ✅         | Drawer nhận focus và trả focus về hamburger                                                  |
+| 2.4.7 Focus Visible              | ✅         | `:focus-visible` + ring từng component                                                       |
+| 2.5.8 Target Size (Minimum 24px) | ✅         | Nhỏ nhất hiện tại 28px — đạt AA; khuyến nghị 44px cho ngữ cảnh quầy                          |
+| 3.3.1 Error Identification       | ⚠️         | Có `aria-invalid` ở form chốt ca/bồi thường; form lập đơn chưa có tóm tắt lỗi (P1-3)         |
+| 3.3.2 Labels or Instructions     | ✅         | Label đầy đủ, `sr-only` đúng chỗ                                                             |
+| 4.1.2 Name, Role, Value          | ✅         | Logo có tên; menu "Thao tác khác" đã có `aria-haspopup="menu"` (`PosOrdersPage.jsx:1150`)     |
+| 4.1.3 Status Messages            | ⚠️         | Xác nhận tạo đơn chưa có `role="status"` (P1-1)                                              |
 
 ---
 
-## 7. Đã khắc phục so với bản review tĩnh trước
+## 7. Nhật ký khắc phục (03/12 → 04/12)
 
-| #     | Mục trước                               | Trạng thái | Bằng chứng                                                                              |
-| ----- | ------------------------------------------ | ------------ | ----------------------------------------------------------------------------------------- |
-| P0-1  | Tiêu đề tab mojibake                    | ✅           | `index.html` là UTF-8 hợp lệ: "EVO Laundry — Hệ thống Quản lý Giặt Sấy & POS" |
-| P0-2  | Esc đóng 2 modal                         | ✅           | Mở chi tiết → In K80 → Esc: còn đúng 1 dialog                                      |
-| P0-3  | Dropdown SĐT không đóng được        | ✅           | Esc, click-outside, ↑/↓, `aria-activedescendant` đều hoạt động                   |
-| P0-4  | Drawer thiếu focus management             | ⚠️         | Focus + Esc đã đúng; **vẫn thiếu khoá scroll nền**                          |
-| P0-5  | Nút xoá giỏ thiếu nhãn/contrast       | ✅           | `aria-label="Xóa dịch vụ … khỏi giỏ"`, 36×36px                                   |
-| P0-6  | Prefill tiền chốt ca                     | ✅           | Ô trống + "Sổ quỹ hiện tại: 0đ – vui lòng tự đếm két"                        |
-| P1-7  | 4 nút trạng thái ngang hàng            | ✅           | Stepper + "Bước tiếp theo" + "Thao tác khác"                                         |
-| P1-8  | Nút giao thất bại quá nặng            | ✅           | Đã hạ xuống `evo-btn-secondary`                                                     |
-| P1-9  | Không có tổng tiền dính đáy         | ✅           | Sticky bar 65px ở mobile khi giỏ có dịch vụ                                          |
-| P1-10 | Ô tiền không format                     | ✅           | `MoneyInput` dùng ở chốt ca, nhập kho, bồi thường                                |
-| P1-11 | Input 14px gây zoom iOS                   | ✅           | Đo được `font-size: 16px` trên mobile                                              |
-| P1-12 | Bảng co cột                              | ✅           | `min-w-[920px]` + `overflow-x-auto`                                                   |
-| P1-15 | Thiếu ErrorBoundary/PageLoader            | ✅           | `ErrorBoundary`, `PageLoader`, `EmptyState` đã có                                |
-| P2-22 | Hai implementation modal                   | ✅           | `ReceiptPrintModal` dùng lại `Modal`                                                |
-| P2-23 | `document.title` không đổi theo route | ✅           | `RouteTitleManager` trong `App.jsx`                                                   |
+| # (bản trước) | Mục trước                                            | Trạng thái | Bằng chứng hiện tại                                                                 |
+| ------------- | ---------------------------------------------------- | ---------- | ----------------------------------------------------------------------------------- |
+| P0-1          | Danh sách khách hàng & kho render toàn bộ            | ✅         | `CustomersPage.jsx:82` phân trang 25; `OwnerInventoryPage.jsx:106`; `PosOrdersPage.jsx:200` |
+| P0-2          | Link logo mất tên dưới 1280px                         | ✅         | `AppLayout.jsx:251` — `aria-label="EVO Laundry — Trang chủ"`                          |
+| P0-3          | Chart mobile cắt mất dữ liệu mới nhất                 | ✅         | `OwnerDashboardPage.jsx:28-32` cuộn về cuối; `role="group"` ở `:157`, `:466`          |
+| P0-4          | KPI mobile bị cắt chữ (4/4 thẻ)                       | ✅         | `OwnerDashboardPage.jsx:1031` — `line-clamp-2`                                        |
+| P0-5          | Header dính để lộ nội dung phía sau                    | ✅         | `AppLayout.jsx:232` — wrapper đã có `bg-canvas`                                       |
+| P1-6          | Tra cứu SĐT trả về quá nhiều kết quả                   | ✅         | `AppLayout.jsx:141-146` — `limit=8` + `.slice(0, 8)`                                  |
+| P1-7          | Ô ngày/giờ theo locale trình duyệt                     | ✅         | `PosCreateOrderPage.jsx:971-977` — hint `dd/mm/yyyy hh:mm`                            |
+| P1-8          | "Trả đồ ngay" mặc định được tick                       | ✅         | `PosOrdersPage.jsx:105` — `useState(false)`                                           |
+| P1-9          | Bảng dài thiếu header dính                             | ◐         | Đã sửa ở `CustomersPage.jsx:453`; 10 bảng còn lại chưa (xem P2-7)                     |
+| P1-10         | Tap target dưới 24px                                  | ◐         | Link SĐT đã lên `min-h-[32px]` (`CustomersPage.jsx:485`); nút icon vẫn 28–32px (P1-4) |
+| P1-11         | Typography quá nhỏ                                     | ◐         | Vẫn còn 331 `text-xs` (P1-2)                                                          |
+| P1-12         | Kanban lệch cột                                        | ◐         | `PosOrdersPage.jsx:831` có nhánh xếp tầng khi cột "chờ cân" ít thẻ; chưa kiểm chứng trực quan |
+| P1-13         | Empty state shipper quá sơ sài                         | ✅         | `ShipperDashboardPage.jsx:150-173` — icon + tiêu đề + giải thích + nút tải lại        |
+| P1-14         | Kho: quá nhiều CTA primary, vùng cuộn không focus được | ✅         | `PosInventoryPage.jsx:402` còn 1 primary; `:417,461` đã có `tabIndex={0}` + `role`    |
+| P1-15         | Drawer không khoá scroll nền                           | ✅         | `AppLayout.jsx:59-65`                                                                 |
+| P1-16         | Sticky bar hiện "0đ" với dịch vụ Kg                    | ✅         | `PosCreateOrderPage.jsx:1064-1068` — hiển thị "Chờ cân Kg"                            |
+| P2-18         | Token có nhưng không được dùng                         | ◐         | Hex hardcode giảm **725 → 59**; `bg-primary` **0 → 28** lần                           |
+| P2-19         | Menu "Thao tác khác" thiếu `aria-haspopup`             | ✅         | `PosOrdersPage.jsx:1150`                                                              |
+| P2-20         | Lỗi 404 favicon                                        | ✅         | `index.html:7-11` — favicon SVG dạng `data:` URI                                      |
+
+Chú thích: ✅ đã xử lý · ◐ xử lý một phần / còn mục con mở.
 
 ---
 
-## 8. Ma trận responsive (đo trên app thật)
+## 8. Ma trận responsive
 
-| Breakpoint | Khu vực           | Kết quả                                                             | Mức        |
-| ---------- | ------------------ | --------------------------------------------------------------------- | ----------- |
-| 390px      | Header             | Không tràn; brand text ẩn → **link logo mất tên**         | Cao         |
-| 390px      | Dashboard          | KPI cắt 4/4 dòng phụ; chart cuộn ngang, mất dữ liệu mới nhất | Cao         |
-| 390px      | Bảng khách hàng | 990px trong khung 356px, tên wrap 3 dòng, dòng cao ~145px          | Cao         |
-| 390px      | Lập đơn         | Sticky tổng tiền hoạt động; hiện "0đ" với dịch vụ Kg        | Trung bình |
-| 390px      | POS Orders         | Card 1 cột, dễ đọc                                                | Thấp       |
-| 768px      | Header             | Vừa khít (720px), không tràn; nav ẩn → hamburger                | Thấp       |
-| 1024px     | Header + nav       | Vừa khít (960px), nav hiển thị đủ 7 mục                        | Thấp       |
-| 1280px     | Toàn hệ thống   | Brand text hiện, bố cục ổn                                        | Thấp       |
-| 1440px     | Toàn hệ thống   | `max-w-[1440px]` căn giữa, ổn                                    | Thấp       |
+| Breakpoint | Khu vực           | Kết quả                                                                    | Mức        |
+| ---------- | ----------------- | -------------------------------------------------------------------------- | ---------- |
+| 360–390px  | Header            | Không tràn, nhưng hamburger + search + pill ca chen chật (P2-8)            | Trung bình |
+| 390px      | Dashboard         | KPI hiển thị đủ 2 dòng; chart tự cuộn tới mốc mới nhất (đã sửa)            | Thấp       |
+| 390px      | Bảng khách hàng   | Đã phân trang 25 dòng; bảng `min-w-[920px]`, có vùng cuộn focus được       | Trung bình |
+| 390px      | Lập đơn           | Sticky tổng tiền hoạt động; hiển thị đúng "Chờ cân Kg"                     | Thấp       |
+| 390px      | POS Orders        | Card 1 cột, dễ đọc                                                         | Thấp       |
+| 390px      | Kho               | Phiếu nhập "Tải thêm"; 2 vùng cuộn nhận focus bằng Tab                     | Thấp       |
+| 768px      | Header            | Vừa khít, nav ẩn → hamburger                                                | Thấp       |
+| 1024px     | Header + nav      | Nav hiển thị đủ mục                                                         | Thấp       |
+| 1280px     | Toàn hệ thống     | Brand text hiện, bố cục ổn                                                 | Thấp       |
+| 1440px     | Toàn hệ thống     | `max-w-[1440px]` căn giữa, ổn                                              | Thấp       |
 
 ---
 
 ## 9. Lộ trình đề xuất
 
-### Đợt 1 — Quick wins (≈ 2–3 giờ)
+### Đợt 1 — Quick wins (≈ 1–2 giờ)
 
-- [ ] P0-2 `aria-label` cho link logo
-- [ ] P0-4 cho KPI 2 dòng hoặc rút copy
-- [ ] P0-5 nền cho sticky header
-- [ ] P1-8 bỏ tick mặc định "Trả đồ ngay"
-- [ ] P1-15 khoá scroll khi mở drawer
-- [ ] P1-16 copy "Chờ cân Kg" cho sticky bar
-- [ ] P2-20 favicon
+- [ ] P1-1 `role="status"` + focus cho banner tạo đơn thành công
+- [ ] P3-11 xoá prop `zIndexClass` không tồn tại
+- [ ] P3-12 `py-0.2` → `py-0.5`
+- [ ] P3-13 safe-area inset cho thanh dính mobile
+- [ ] P2-9 rà `text-slate-500` trên nền canvas
 
-### Đợt 2 — Dữ liệu & mobile (≈ 1 ngày)
+### Đợt 2 — Nhất quán design system (≈ 4–6 giờ)
 
-- [ ] P0-1 phân trang khách hàng + kho
-- [ ] P0-3 chart mobile + `role="group"`
-- [ ] P1-6 cap kết quả tra cứu SĐT
-- [ ] P1-9 `thead` sticky + card layout mobile
-- [ ] P1-10 tăng tap target
-- [ ] P1-13 empty state shipper
-- [ ] P1-14 phân cấp CTA kho + vùng cuộn focus được
+- [ ] P2-5 thêm `.evo-btn-gradient`, `.evo-btn-sky`, thay 4 biến thể
+- [ ] P1-4 thêm `.evo-icon-btn` (40/44px), thay 5 cỡ nút icon
+- [ ] P2-7 `thead` sticky cho 10 bảng còn lại
+- [ ] P2-6 chuyển success banner thành toast / scroll-into-view
 
-### Đợt 3 — Nền tảng (≈ 2–3 ngày)
+### Đợt 3 — Đọc & nhập liệu tại quầy (≈ 1 ngày)
 
-- [ ] P1-7 control ngày/giờ có hint dd/mm/yyyy
-- [ ] P1-11 nâng cỡ chữ nội dung chính
-- [ ] P2-18 thay hex bằng token theo từng module
-- [ ] P2-19 `aria-haspopup` cho menu
-- [ ] P1-17 rà lại phân bố dữ liệu seed
+- [ ] P1-2 nâng thang chữ nội dung chính lên 13–14px
+- [ ] P1-3 tóm tắt lỗi validate + focus trường lỗi đầu tiên
+- [ ] P2-8 thu gọn ô tìm kiếm dưới `sm`
+- [ ] P2-10 thống nhất một nguồn trạng thái cho bộ lọc "chờ cân"
+
+### Đợt 4 — Hiệu năng (≈ 2–3 giờ)
+
+- [ ] P3-14 `React.lazy` cho nhánh `/owner`, tách chunk chart
+- [ ] P3-15 nâng cỡ nhãn biểu đồ
 
 ---
 
 ## 10. Kịch bản kiểm thử sau khi sửa
 
-**Visual (390 / 768 / 1024 / 1440):**
+**Visual (360 / 390 / 768 / 1024 / 1440):**
 
-1. Header không tràn, không lộ nội dung qua khe phía trên khi cuộn.
-2. Dashboard mobile: KPI đọc được đầy đủ; chart hiển thị mốc mới nhất.
-3. Danh sách khách hàng/kho: phân trang hoạt động, cuộn tới cuối nhanh.
-4. Bảng khách hàng mobile: không có dòng cao bất thường, tên không wrap 3 dòng.
+1. Header không tràn ở 360px, không lộ nội dung qua khe phía trên khi cuộn.
+2. Dashboard mobile: KPI đọc đủ 2 dòng; chart mở ở mốc mới nhất.
+3. Khách hàng/kho: "Tải thêm" hoạt động, không render toàn bộ.
+4. Nhãn form và metadata bảng đọc được ở khoảng cách 60–70 cm.
 
 **Keyboard-only:**
 
 5. Tab từ đầu trang → skip-link xuất hiện.
 6. Mở drawer → focus vào mục đầu; Esc đóng, trả focus về hamburger; nền không cuộn.
-7. Dropdown SĐT: ↑/↓ chọn, Enter mở đơn, Esc đóng, click-outside đóng.
+7. Dropdown SĐT: ↑/↓ chọn, Enter mở đơn, Esc đóng, click-outside đóng, tối đa 8 kết quả.
 8. Modal chi tiết → In K80 → Esc chỉ đóng phiếu in.
-9. Hai vùng cuộn ở trang Vật tư nhận focus bằng Tab.
+9. Mọi vùng cuộn ngang nhận focus bằng Tab và cuộn được bằng phím mũi tên.
 
 **Screen reader (NVDA / VoiceOver):**
 
 10. Logo đọc "EVO Laundry — Trang chủ" ở mọi breakpoint.
-11. Nút xoá giỏ đọc "Xóa dịch vụ … khỏi giỏ".
-12. Tab filter đọc trạng thái đã chọn.
+11. Tạo đơn thành công → thông báo "Đã tạo thành công đơn …" được đọc tự động.
+12. Tab filter đọc trạng thái đã chọn (`aria-pressed`).
+13. Nút xoá giỏ đọc "Xóa dịch vụ … khỏi giỏ".
 
 **Nghiệp vụ:**
 
-13. Thêm dịch vụ Kg → sticky bar không hiện "0đ" gây hiểu nhầm.
-14. Thu tiền không tick "Trả đồ ngay" → đơn giữ trạng thái Chờ trả hàng.
+14. Thêm dịch vụ Kg → sticky bar hiện "Chờ cân Kg", không hiện "0đ" trần.
+15. Thu tiền không tick "Trả đồ ngay" → đơn giữ trạng thái Chờ trả hàng.
+16. Submit thiếu trường → thấy tóm tắt lỗi ngay trên thanh dính và focus đúng ô.
 
 ---
 
 ## 11. Phụ lục
 
-### A. Số liệu đo được
+### A. Số liệu hiện tại (đo 04/12 trên mã nguồn)
 
-| Chỉ số                                                    |                                                                        Giá trị |
-| ----------------------------------------------------------- | -------------------------------------------------------------------------------: |
-| File JSX/JS/CSS                                             |                                                                               24 |
-| Tổng dòng                                                 |                                                                          ~10.900 |
-| Màn hình × breakpoint đã chụp                         |                                                26 (13 × 2) + 3 kiểm tra header |
-| Giá trị hex hardcode                                      |                                                                              725 |
-| `text-xs` / `text-[11px]` / `text-sm` / `text-base` |                                                              306 / 19 / 170 / 34 |
-| `<table>`                                                 |                                                                               10 |
-| `<button>`                                                |                                                                              112 |
-| Vi phạm axe serious                                        | 3 loại (`link-name`, `nested-interactive`, `scrollable-region-focusable`) |
-| Vi phạm contrast                                           |                                                                                0 |
-| Tràn ngang tại 390/768/1024/1280/1440                     |                                                                                0 |
-| DOM node trang Khách hàng                                 |                                                                            3.451 |
-| DOM node trang Kho                                          |                                                                            1.908 |
-| Chiều cao trang Khách hàng (desktop / mobile)            |                                                               7.498px / 16.987px |
-| Chiều cao trang Kho (desktop / mobile)                     |                                                              12.936px / 16.215px |
+| Chỉ số                                                    |     Giá trị |
+| --------------------------------------------------------- | ----------: |
+| File `.jsx/.js/.css` trong `frontend/src`                  |          27 |
+| Tổng dòng                                                  |      11.761 |
+| Giá trị hex hardcode                                       |          59 |
+| `bg-primary`                                               |          28 |
+| `text-xs` / `text-[11px]` / `text-[10px]`                  | 331 / 13 / 6 |
+| `text-sm` / `text-base`                                    |     191 / 47 |
+| `<table>` / `<button>`                                     |      11 / 126 |
+| Bundle JS (gzip)                                           | 563,21 kB (146,52 kB) |
+| Thời gian build                                            |      3,56 s |
 
 ### B. File đã rà soát
 
-`App.jsx`, `main.jsx`, `index.css`, `index.html`, `api/client.js`, `context/AuthContext.jsx`, `utils/format.js`, `components/AppLayout.jsx`, `components/Modal.jsx`, `components/ConfirmDialog.jsx`, `components/ReceiptPrintModal.jsx`, `components/PageState.jsx`, `components/ErrorBoundary.jsx`, `components/MoneyInput.jsx`, `pages/LoginPage.jsx`, `pages/CustomersPage.jsx`, `pages/pos/PosOrdersPage.jsx`, `pages/pos/PosCreateOrderPage.jsx`, `pages/pos/PosShiftsPage.jsx`, `pages/pos/PosInventoryPage.jsx`, `pages/owner/OwnerDashboardPage.jsx`, `pages/owner/OwnerInventoryPage.jsx`, `pages/owner/OwnerServicesPage.jsx`, `pages/owner/OwnerShiftsPage.jsx`, `pages/owner/OwnerStaffAuditPage.jsx`, `pages/owner/OwnerIncidentsOverduePage.jsx`, `pages/owner/OwnerRoutes.jsx`, `pages/shipper/ShipperDashboardPage.jsx`, `design-system/evo-laundry/MASTER.md`, `backend/src/controllers/order.controller.js`.
+`App.jsx`, `main.jsx`, `index.css`, `index.html`, `api/client.js`, `context/AuthContext.jsx`, `utils/format.js`, `components/AppLayout.jsx`, `components/Modal.jsx`, `components/ConfirmDialog.jsx`, `components/ReceiptPrintModal.jsx`, `components/PageState.jsx`, `components/ErrorBoundary.jsx`, `components/MoneyInput.jsx`, `pages/LoginPage.jsx`, `pages/CustomersPage.jsx`, `pages/pos/PosOrdersPage.jsx`, `pages/pos/PosCreateOrderPage.jsx`, `pages/pos/PosShiftsPage.jsx`, `pages/pos/PosInventoryPage.jsx`, `pages/owner/OwnerDashboardPage.jsx`, `pages/owner/OwnerInventoryPage.jsx`, `pages/owner/OwnerServicesPage.jsx`, `pages/owner/OwnerShiftsPage.jsx`, `pages/owner/OwnerStaffAuditPage.jsx`, `pages/owner/OwnerIncidentsOverduePage.jsx`, `pages/owner/OwnerRoutes.jsx`, `pages/shipper/ShipperDashboardPage.jsx`, `design-system/evo-laundry/MASTER.md`.
 
 ### C. Quy ước mức độ
 
-| Mức         | Định nghĩa                                                                          |
-| ------------ | -------------------------------------------------------------------------------------- |
-| **P0** | Lỗi rõ ràng, tái hiện được, ảnh hưởng trực tiếp thao tác hoặc dữ liệu |
-| **P1** | Ma sát làm chậm / dễ sai trong luồng chính                                       |
-| **P2** | Nhất quán, maintainability, a11y polish                                              |
+| Mức     | Định nghĩa                                                                        |
+| ------- | --------------------------------------------------------------------------------- |
+| **P1**  | Lỗi accessibility hoặc ma sát đọc/ nhập liệu ảnh hưởng trực tiếp luồng chính       |
+| **P2**  | Nhất quán, phản hồi trạng thái, khả năng bảo trì                                   |
+| **P3**  | Polish thị giác, hiệu năng, chi tiết dễ vỡ khi mở rộng                             |
 
-### D. Giới hạn
+### D. Giới hạn của bản cập nhật
 
-- Đánh giá trên dữ liệu seed hiện tại (120 khách hàng, 47 phiếu nhập).
+- Bản 04/12 là **rà soát mã nguồn + build**, không chạy lại axe-core; các kết luận a11y dựa trên đọc mã và các phép đo live ngày 03/12.
+- Số liệu DOM node / chiều cao trang của bản 03/12 **không còn hiệu lực** sau khi phân trang, nên đã được lược bỏ.
 - Chưa kiểm thử trên Safari/iOS thật; kết luận về zoom input dựa trên `font-size` đo được (16px).
-- Chưa đo hiệu năng runtime (Lighthouse); nhận định hiệu năng dựa trên số DOM node và chiều cao trang.
+- Chưa đo hiệu năng runtime (Lighthouse); nhận định bundle dựa trên kết quả `vite build`.

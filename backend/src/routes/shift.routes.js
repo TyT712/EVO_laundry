@@ -6,6 +6,7 @@ import {
   listShifts,
   openShift,
   reconcileShift,
+  reopenShift,
 } from '../controllers/shift.controller.js';
 import { authenticate } from '../middlewares/auth.middleware.js';
 import { authorize } from '../middlewares/rbac.middleware.js';
@@ -20,5 +21,6 @@ router.get('/current', getCurrentShifts);
 router.post('/open', openShift);
 router.post('/:maCaLamViec/close', closeShift);
 router.post('/:maCaLamViec/reconcile', authorize('Chủ tiệm'), reconcileShift);
+router.post('/:maCaLamViec/reopen', authorize('Chủ tiệm'), reopenShift);
 
 export default router;

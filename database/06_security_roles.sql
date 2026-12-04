@@ -20,11 +20,11 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON SCHEMA::dbo TO [Role_ChuTiem];
 GRANT EXECUTE ON SCHEMA::dbo TO [Role_ChuTiem];
 GO
 
--- 2. Role_NhanVienQuay: Thao tác đơn giặt, khách hàng, ca làm việc, ghi nhận tiêu hao vật tư; KHÔNG được sửa bảng giá hoặc xem báo cáo lợi nhuận tổng
+-- 2. Role_NhanVienQuay: Thao tác đơn giặt, khách hàng, ca làm việc, ghi nhận tiêu hao vật tư qua SP; KHÔNG được DML trực tiếp DONGIATSAY/CALAMVIEC hoặc sửa bảng giá/báo cáo
 GRANT SELECT ON dbo.KHACHHANG TO [Role_NhanVienQuay];
 GRANT INSERT, UPDATE ON dbo.KHACHHANG TO [Role_NhanVienQuay];
 GRANT SELECT ON dbo.DICHVU TO [Role_NhanVienQuay];
-GRANT SELECT, INSERT, UPDATE ON dbo.DONGIATSAY TO [Role_NhanVienQuay];
+GRANT SELECT ON dbo.DONGIATSAY TO [Role_NhanVienQuay];
 GRANT SELECT, INSERT, UPDATE ON dbo.CHITIETDONGIAT TO [Role_NhanVienQuay];
 GRANT SELECT, INSERT, UPDATE ON dbo.YEUCAUGIAONHAN TO [Role_NhanVienQuay];
 GRANT SELECT, INSERT ON dbo.SUCOBOITHUONG TO [Role_NhanVienQuay];
@@ -34,7 +34,9 @@ GRANT SELECT, INSERT ON dbo.NHACUNGCAP TO [Role_NhanVienQuay];
 GRANT SELECT, INSERT ON dbo.PHIEUNHAPVATTU TO [Role_NhanVienQuay];
 GRANT SELECT, INSERT ON dbo.CHITIETPHIEUNHAP TO [Role_NhanVienQuay];
 GRANT SELECT ON dbo.CA TO [Role_NhanVienQuay];
-GRANT SELECT, INSERT, UPDATE ON dbo.CALAMVIEC TO [Role_NhanVienQuay];
+GRANT SELECT ON dbo.CALAMVIEC TO [Role_NhanVienQuay];
+REVOKE INSERT, UPDATE, DELETE ON dbo.DONGIATSAY FROM [Role_NhanVienQuay];
+REVOKE INSERT, UPDATE, DELETE ON dbo.CALAMVIEC FROM [Role_NhanVienQuay];
 
 GRANT SELECT ON dbo.vw_DonGiatSay_TongHop TO [Role_NhanVienQuay];
 GRANT SELECT ON dbo.vw_ChiTietDonGiat_ThanhTien TO [Role_NhanVienQuay];
@@ -63,6 +65,7 @@ DENY EXECUTE ON dbo.sp_CapNhatBangGiaDichVu TO [Role_NhanVienQuay];
 DENY EXECUTE ON dbo.sp_DuyetPhieuNhapVatTu TO [Role_NhanVienQuay];
 DENY EXECUTE ON dbo.sp_HuyPhieuNhapVatTu TO [Role_NhanVienQuay];
 DENY EXECUTE ON dbo.sp_DoiSoatCaChuTiem TO [Role_NhanVienQuay];
+DENY EXECUTE ON dbo.sp_MoLaiCaChuTiem TO [Role_NhanVienQuay];
 DENY EXECUTE ON dbo.sp_XuLySuCoBoiThuong TO [Role_NhanVienQuay];
 DENY EXECUTE ON dbo.sp_ThemDichVuMoi TO [Role_NhanVienQuay];
 DENY EXECUTE ON dbo.sp_DoiTrangThaiDichVu TO [Role_NhanVienQuay];
@@ -84,6 +87,7 @@ DENY EXECUTE ON dbo.sp_CapNhatBangGiaDichVu TO [Role_NhanVienGiaoHang];
 DENY EXECUTE ON dbo.sp_DuyetPhieuNhapVatTu TO [Role_NhanVienGiaoHang];
 DENY EXECUTE ON dbo.sp_HuyPhieuNhapVatTu TO [Role_NhanVienGiaoHang];
 DENY EXECUTE ON dbo.sp_DoiSoatCaChuTiem TO [Role_NhanVienGiaoHang];
+DENY EXECUTE ON dbo.sp_MoLaiCaChuTiem TO [Role_NhanVienGiaoHang];
 DENY EXECUTE ON dbo.sp_XuLySuCoBoiThuong TO [Role_NhanVienGiaoHang];
 DENY EXECUTE ON dbo.sp_ThemDichVuMoi TO [Role_NhanVienGiaoHang];
 DENY EXECUTE ON dbo.sp_DoiTrangThaiDichVu TO [Role_NhanVienGiaoHang];

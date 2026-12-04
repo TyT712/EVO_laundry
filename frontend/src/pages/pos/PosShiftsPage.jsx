@@ -25,9 +25,9 @@ export default function PosShiftsPage() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
-  // Form mở ca — tự động chọn đúng ca và ngày theo thời gian thực
+  // Form mở ca — tự động chọn đúng ca theo thời gian thực (ngày luôn lấy SYSDATETIME ở máy chủ)
   const [selectedMaCa, setSelectedMaCa] = useState(() => getRealtimeShift().maCa);
-  const [ngayLamViec, setNgayLamViec] = useState(() => getRealtimeShift().dateStr);
+  const [xacNhanNgoaiKhungGio, setXacNhanNgoaiKhungGio] = useState(false);
   const [opening, setOpening] = useState(false);
 
   useEffect(() => {
@@ -39,6 +39,7 @@ export default function PosShiftsPage() {
 
   // Form chốt ca
   const [soTienThucNhan, setSoTienThucNhan] = useState('');
+  const [ghiChuBanGiao, setGhiChuBanGiao] = useState('');
   const [closing, setClosing] = useState(false);
   const [closeConfirmOpen, setCloseConfirmOpen] = useState(false);
 
@@ -88,16 +89,28 @@ export default function PosShiftsPage() {
     loadData();
   }, [loadData]);
 
+  const isSelectedOffHours =
+    !realtimeShift.isOperatingHours || selectedMaCa !== realtimeShift.maCa;
+
   const handleOpenShift = async (e) => {
     e.preventDefault();
+    if (currentShift) {
+      setError(`Đang có ca [${currentShift.MaCaLamViec}] chưa chốt. Vui lòng chốt ca hiện tại trước khi mở ca mới.`);
+      return;
+    }
+    if (isSelectedOffHours && !xacNhanNgoaiKhungGio) {
+      setError('Vui lòng đánh dấu xác nhận mở ca ngoài khung giờ hiện tại.');
+      return;
+    }
     setError('');
     setSuccess('');
     setOpening(true);
     try {
       await api.post('/api/shifts/open', {
         maCa: selectedMaCa,
-        ngayLamViec,
+        xacNhanNgoaiKhungGio,
       });
+      setXacNhanNgoaiKhungGio(false);
       setSuccess('Đã mở ca làm việc mới thành công!');
       window.dispatchEvent(new CustomEvent('evo:shift-updated'));
       await loadData();
@@ -108,6 +121,16 @@ export default function PosShiftsPage() {
     }
   };
 
+  const expectedCash = currentShift
+    ? Number(currentShift.DoanhThuTienMatTinhToan ?? currentShift.SoTienTheoSo ?? 0)
+    : 0;
+  const actualInputNum =
+    soTienThucNhan === '' ? null : Number(soTienThucNhan);
+  const diffCash =
+    actualInputNum !== null && !Number.isNaN(actualInputNum)
+      ? actualInputNum - expectedCash
+      : null;
+
   const executeCloseShift = async () => {
     if (!currentShift) return;
     const actualCash = Number(soTienThucNhan);
@@ -117,10 +140,14 @@ export default function PosShiftsPage() {
     try {
       await api.post(
         `/api/shifts/${encodeURIComponent(currentShift.MaCaLamViec)}/close`,
-        { soTienThucNhan: actualCash }
+        {
+          soTienThucNhan: actualCash,
+          ghiChuBanGiao: ghiChuBanGiao.trim() || null,
+        }
       );
       setCloseConfirmOpen(false);
       setSoTienThucNhan('');
+      setGhiChuBanGiao('');
       setSuccess('Đã chốt & bàn giao ca làm việc thành công!');
       window.dispatchEvent(new CustomEvent('evo:shift-updated'));
       await loadData();
@@ -140,19 +167,13 @@ export default function PosShiftsPage() {
       setError('Vui lòng nhập số tiền mặt thực nhận hợp lệ (>= 0).');
       return;
     }
+    if (actualCash !== expectedCash && !ghiChuBanGiao.trim()) {
+      setError('Số tiền thực nhận có chênh lệch so với sổ quỹ. Vui lòng nhập lý do chênh lệch trước khi chốt ca.');
+      return;
+    }
     setError('');
     setCloseConfirmOpen(true);
   };
-
-  const expectedCash = currentShift
-    ? Number(currentShift.DoanhThuTienMatTinhToan ?? currentShift.SoTienTheoSo ?? 0)
-    : 0;
-  const actualInputNum =
-    soTienThucNhan === '' ? null : Number(soTienThucNhan);
-  const diffCash =
-    actualInputNum !== null && !Number.isNaN(actualInputNum)
-      ? actualInputNum - expectedCash
-      : null;
 
   return (
     <div className="space-y-6">
@@ -212,6 +233,11 @@ export default function PosShiftsPage() {
             </div>
           ) : (
             <form onSubmit={handleCloseShift} className="space-y-4">
+              {Boolean(currentShift.LaCaQuaNgay) && (
+                <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-semibold text-amber-ink">
+                  Ca làm việc này thuộc ngày {formatDate(currentShift.NgayLamViec)} chưa chốt bàn giao. Vui lòng chốt ca này trước khi mở ca hôm nay hoặc ghi nhận thanh toán mới.
+                </div>
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="rounded-xl bg-surface-subtle p-3.5 border border-border-subtle">
                   <p className="text-xs text-slate-600">Số đơn đã thu trong ca</p>
@@ -288,6 +314,25 @@ export default function PosShiftsPage() {
                   </div>
                 )}
 
+                {diffCash !== null && diffCash !== 0 && (
+                  <div>
+                    <label htmlFor="pos-shift-diff-reason" className="block text-xs font-semibold text-slate-800 mb-1">
+                      Lý do chênh lệch tiền mặt <span className="text-danger-ink">*</span>
+                    </label>
+                    <input
+                      id="pos-shift-diff-reason"
+                      name="ghiChuBanGiao"
+                      type="text"
+                      required
+                      maxLength={300}
+                      value={ghiChuBanGiao}
+                      onChange={(e) => setGhiChuBanGiao(e.target.value)}
+                      placeholder="VD: Nhầm tiền lẻ thối khách / chi tạm mua túi…"
+                      className="evo-input bg-white"
+                    />
+                  </div>
+                )}
+
                 <button
                   type="submit"
                   disabled={closing}
@@ -338,7 +383,10 @@ export default function PosShiftsPage() {
                           name="maCa"
                           value={ca.MaCa}
                           checked={selectedMaCa === ca.MaCa}
-                          onChange={(e) => setSelectedMaCa(e.target.value)}
+                          onChange={(e) => {
+                            setSelectedMaCa(e.target.value);
+                            setXacNhanNgoaiKhungGio(false);
+                          }}
                           className="text-primary"
                         />
                         <span className="text-sm font-bold text-ink">{ca.TenCa}</span>
@@ -358,23 +406,38 @@ export default function PosShiftsPage() {
               </div>
             </div>
 
-            <div>
-              <label htmlFor="pos-shift-date" className="block text-xs font-semibold text-slate-700 mb-1">
-                Ngày làm việc
-              </label>
-              <input
-                id="pos-shift-date"
-                name="ngayLamViec"
-                type="date"
-                value={ngayLamViec}
-                onChange={(e) => setNgayLamViec(e.target.value)}
-                className="evo-input"
-              />
+            <div className="rounded-xl border border-border-subtle bg-surface-subtle px-3.5 py-2.5 text-xs text-slate-700 flex items-center justify-between">
+              <span className="font-semibold">Ngày làm việc áp dụng</span>
+              <span className="font-bold text-ink font-data">
+                Hôm nay ({formatDate(new Date())})
+              </span>
             </div>
+
+            {currentShift ? (
+              <div className="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-ink">
+                Đang có ca <strong>{currentShift.TenCa}</strong> ({currentShift.MaCaLamViec}) mở ở bên trái. Mỗi thời điểm chỉ được mở 1 ca — vui lòng chốt ca hiện tại trước khi mở ca mới.
+              </div>
+            ) : isSelectedOffHours ? (
+              <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 space-y-2 text-xs text-amber-ink">
+                <p className="font-semibold">
+                  Khung ca đang chọn ({selectedMaCa.replace('CA_', 'Ca ')}) nằm ngoài giờ hiện tại ({realtimeShift.timeText}).
+                </p>
+                <label htmlFor="pos-shift-confirm-offhours" className="flex items-center gap-2 font-semibold cursor-pointer">
+                  <input
+                    id="pos-shift-confirm-offhours"
+                    type="checkbox"
+                    checked={xacNhanNgoaiKhungGio}
+                    onChange={(e) => setXacNhanNgoaiKhungGio(e.target.checked)}
+                    className="h-4 w-4 rounded border-amber-400 text-primary"
+                  />
+                  Tôi xác nhận mở ca ngoài khung giờ hiện tại
+                </label>
+              </div>
+            ) : null}
 
             <button
               type="submit"
-              disabled={opening}
+              disabled={opening || Boolean(currentShift) || (isSelectedOffHours && !xacNhanNgoaiKhungGio)}
               className="evo-btn-primary w-full py-2.5 font-bold"
             >
               {opening ? 'Đang mở ca…' : 'Xác nhận Mở ca làm việc'}
@@ -516,6 +579,9 @@ export default function PosShiftsPage() {
                 { label: 'Ca làm việc', value: `${currentShift.TenCa} (${currentShift.MaCaLamViec})` },
                 { label: 'Tiền mặt theo sổ', value: formatCurrency(expectedCash) },
                 { label: 'Tiền mặt thực đếm', value: formatCurrency(actualInputNum || 0) },
+                ...(ghiChuBanGiao.trim()
+                  ? [{ label: 'Lý do chênh lệch', value: ghiChuBanGiao.trim() }]
+                  : []),
                 {
                   label: 'Chênh lệch',
                   value: `${diffCash > 0 ? '+' : ''}${formatCurrency(diffCash || 0)}`,

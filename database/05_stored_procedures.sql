@@ -229,16 +229,39 @@ BEGIN
             THROW 50130, N'Đơn giặt này đã được thanh toán trước đó. Không thu tiền lần hai!', 1;
 
         IF EXISTS (
+            SELECT 1 FROM dbo.DONGIATSAY
+            WHERE MaDonGiat = @MaDonGiat AND TrangThaiDon = N'Đã hủy'
+        )
+            THROW 50134, N'Không thể thanh toán đơn giặt đã bị hủy.', 1;
+
+        IF EXISTS (
             SELECT 1 FROM dbo.CHITIETDONGIAT
             WHERE MaDonGiat = @MaDonGiat AND SoLuong <= 0
         )
             THROW 50131, N'Chưa thể thanh toán vì còn dịch vụ tính theo Kg chưa cập nhật cân nặng sau giặt.', 1;
 
-        IF NOT EXISTS (
-            SELECT 1 FROM dbo.CALAMVIEC
-            WHERE MaCaLamViec = @MaCaLamViec AND TrangThaiChotCa = N'Đang mở ca'
-        )
-            THROW 50132, N'Ca làm việc không tồn tại hoặc đã chốt ca, không thể ghi nhận phiếu thu vào ca này.', 1;
+        DECLARE @CaNgay DATE, @CaTrangThai NVARCHAR(30), @CaMaNhanVien VARCHAR(20);
+        SELECT
+            @CaNgay = NgayLamViec,
+            @CaTrangThai = TrangThaiChotCa,
+            @CaMaNhanVien = MaNhanVien
+        FROM dbo.CALAMVIEC WITH (UPDLOCK, HOLDLOCK)
+        WHERE MaCaLamViec = @MaCaLamViec;
+
+        IF @CaTrangThai IS NULL
+           OR @CaTrangThai <> N'Đang mở ca'
+           OR @CaNgay <> CAST(SYSDATETIME() AS DATE)
+            THROW 50132, N'Ca làm việc không mở trong hôm nay hoặc đã chốt ca, không thể ghi nhận phiếu thu vào ca này.', 1;
+
+        IF @CaMaNhanVien <> @MaNhanVienThucHien
+           AND NOT EXISTS (
+               SELECT 1
+               FROM dbo.NHANVIEN
+               WHERE MaNhanVien = @MaNhanVienThucHien
+                 AND VaiTro = N'Chủ tiệm'
+                 AND TrangThaiLamViec = N'Đang làm việc'
+           )
+            THROW 50133, N'Chỉ nhân viên trực ca hoặc Chủ tiệm mới được ghi nhận thanh toán vào ca làm việc này.', 1;
 
         UPDATE dbo.DONGIATSAY
         SET TrangThaiThanhToan = N'Đã thanh toán',
@@ -310,10 +333,19 @@ BEGIN
         EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = @MaNhanVienThucHien;
         BEGIN TRANSACTION;
 
-        DECLARE @TrangThaiTT NVARCHAR(30);
-        SELECT @TrangThaiTT = TrangThaiThanhToan FROM dbo.DONGIATSAY WHERE MaDonGiat = @MaDonGiat;
+        DECLARE @TrangThaiTT NVARCHAR(30), @MaCaOrder VARCHAR(20);
+        SELECT @TrangThaiTT = TrangThaiThanhToan, @MaCaOrder = MaCaLamViec
+        FROM dbo.DONGIATSAY WHERE MaDonGiat = @MaDonGiat;
         IF @TrangThaiTT IS NULL
             THROW 50140, N'Không tìm thấy mã đơn giặt sấy để liên kết giao nhận.', 1;
+
+        IF @TrangThaiTT = N'Đã thanh toán'
+           AND @MaCaOrder IS NOT NULL
+           AND EXISTS (
+               SELECT 1 FROM dbo.CALAMVIEC
+               WHERE MaCaLamViec = @MaCaOrder AND TrangThaiChotCa <> N'Đang mở ca'
+           )
+            THROW 50143, N'Đơn giặt đã thanh toán vào ca đã chốt, không thể phát sinh thêm phí giao nhận vào đơn này.', 1;
 
         DECLARE @PhiMacDinh DECIMAL(12, 0) = 20000;
         DECLARE @TrangThaiKhoiTao NVARCHAR(40) = IIF(@LoaiLuot = N'Lấy đồ tận nơi', N'Chờ lấy đồ', N'Chờ giao trả');
@@ -354,7 +386,8 @@ GO
 CREATE OR ALTER PROCEDURE dbo.sp_ChotVaBanGiaoCa
     @MaCaLamViec        VARCHAR(20),
     @SoTienThucNhan     DECIMAL(14, 0),
-    @MaNhanVienThucHien VARCHAR(20)
+    @MaNhanVienThucHien VARCHAR(20),
+    @GhiChuBanGiao      NVARCHAR(300) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -364,15 +397,37 @@ BEGIN
         EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = @MaNhanVienThucHien;
         BEGIN TRANSACTION;
 
-        IF NOT EXISTS (SELECT 1 FROM dbo.CALAMVIEC WHERE MaCaLamViec = @MaCaLamViec)
+        DECLARE @TrangThaiCa NVARCHAR(30), @CaMaNhanVien VARCHAR(20);
+        SELECT
+            @TrangThaiCa = TrangThaiChotCa,
+            @CaMaNhanVien = MaNhanVien
+        FROM dbo.CALAMVIEC WITH (UPDLOCK, HOLDLOCK)
+        WHERE MaCaLamViec = @MaCaLamViec;
+
+        IF @TrangThaiCa IS NULL
             THROW 50150, N'Không tìm thấy mã ca làm việc cần chốt.', 1;
 
+        IF @TrangThaiCa <> N'Đang mở ca'
+            THROW 50156, N'Ca làm việc đã được chốt hoặc đã đối soát, không thể chốt lại.', 1;
+
+        IF @CaMaNhanVien <> @MaNhanVienThucHien
+           AND NOT EXISTS (
+               SELECT 1
+               FROM dbo.NHANVIEN
+               WHERE MaNhanVien = @MaNhanVienThucHien
+                 AND VaiTro = N'Chủ tiệm'
+                 AND TrangThaiLamViec = N'Đang làm việc'
+           )
+            THROW 50158, N'Chỉ nhân viên trực ca hoặc Chủ tiệm mới được chốt ca làm việc này.', 1;
+
         DECLARE @TongTienMatTheoSo DECIMAL(14, 0);
-        SELECT @TongTienMatTheoSo = ISNULL(SUM(dbo.fn_TinhTongThanhToan(MaDonGiat)), 0)
-        FROM dbo.DONGIATSAY
-        WHERE MaCaLamViec = @MaCaLamViec
-          AND TrangThaiThanhToan = N'Đã thanh toán'
-          AND PhuongThucThanhToan = N'Tiền mặt';
+        SELECT @TongTienMatTheoSo = ISNULL(DoanhThuTienMatTinhToan, 0)
+        FROM dbo.vw_DoiSoatCaLamViec
+        WHERE MaCaLamViec = @MaCaLamViec;
+
+        DECLARE @LyDoSach NVARCHAR(300) = NULLIF(LTRIM(RTRIM(@GhiChuBanGiao)), N'');
+        IF @SoTienThucNhan <> @TongTienMatTheoSo AND @LyDoSach IS NULL
+            THROW 50159, N'Số tiền thực nhận có chênh lệch so với sổ quỹ. Vui lòng nhập lý do chênh lệch trước khi chốt ca.', 1;
 
         UPDATE dbo.CALAMVIEC
         SET SoTienTheoSo = @TongTienMatTheoSo,
@@ -381,15 +436,23 @@ BEGIN
             TrangThaiChotCa = N'Đã chốt ca'
         WHERE MaCaLamViec = @MaCaLamViec;
 
+        DECLARE @ChiTietNhatKy NVARCHAR(1000) = CONCAT(
+            N'Tiền mặt theo sổ: ', FORMAT(@TongTienMatTheoSo, 'N0', 'vi-VN'),
+            N'đ | Thực nhận: ', FORMAT(@SoTienThucNhan, 'N0', 'vi-VN'),
+            N'đ | Chênh lệch: ', FORMAT(@SoTienThucNhan - @TongTienMatTheoSo, 'N0', 'vi-VN'), N'đ'
+        );
+
+        IF @MaNhanVienThucHien <> @CaMaNhanVien
+            SET @ChiTietNhatKy = CONCAT(@ChiTietNhatKy, N' [Chốt hộ ca của ', @CaMaNhanVien, N']');
+
+        IF @LyDoSach IS NOT NULL
+            SET @ChiTietNhatKy = CONCAT(@ChiTietNhatKy, N' | Lý do: ', @LyDoSach);
+
         INSERT INTO dbo.NHATKYTHAOTAC (HanhDong, DoiTuongTacDong, ChiTietThayDoi, MaNhanVien)
         VALUES (
             N'Chốt và bàn giao ca',
             CONCAT(N'CALAMVIEC:', @MaCaLamViec),
-            CONCAT(
-                N'Tiền mặt theo sổ: ', FORMAT(@TongTienMatTheoSo, 'N0'),
-                N'đ | Thực nhận: ', FORMAT(@SoTienThucNhan, 'N0'),
-                N'đ | Chênh lệch: ', FORMAT(@SoTienThucNhan - @TongTienMatTheoSo, 'N0'), N'đ'
-            ),
+            @ChiTietNhatKy,
             @MaNhanVienThucHien
         );
 
@@ -503,12 +566,13 @@ END;
 GO
 
 -- ----------------------------------------------------------------------------
--- 10. Mở Ca làm việc theo ngày và ca tiêu chuẩn (Chặn mở lại ca đã chốt)
+-- 10. Mở Ca làm việc theo ngày và ca tiêu chuẩn (Chỉ 1 ca mở tại 1 thời điểm)
 -- ----------------------------------------------------------------------------
 CREATE OR ALTER PROCEDURE dbo.sp_MoCaLamViec
-    @MaCaLamViec VARCHAR(20) = NULL,
-    @MaCa        VARCHAR(10),
-    @MaNhanVien  VARCHAR(20)
+    @MaCaLamViec            VARCHAR(20) = NULL,
+    @MaCa                   VARCHAR(10),
+    @MaNhanVien             VARCHAR(20),
+    @XacNhanNgoaiKhungGio   BIT = 0
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -518,7 +582,11 @@ BEGIN
         EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = @MaNhanVien;
         BEGIN TRANSACTION;
 
-        IF NOT EXISTS (SELECT 1 FROM dbo.CA WHERE MaCa = @MaCa)
+        DECLARE @GioBatDau TIME(0), @GioKetThuc TIME(0);
+        SELECT @GioBatDau = GioBatDau, @GioKetThuc = GioKetThuc
+        FROM dbo.CA WHERE MaCa = @MaCa;
+
+        IF @GioBatDau IS NULL
             THROW 50154, N'Mã ca làm việc tiêu chuẩn không tồn tại.', 1;
 
         IF NOT EXISTS (
@@ -527,23 +595,55 @@ BEGIN
         )
             THROW 50155, N'Nhân viên không tồn tại hoặc đã nghỉ/khóa.', 1;
 
+        DECLARE @GioHienTai TIME(0) = CAST(SYSDATETIME() AS TIME(0));
+        IF (@GioHienTai < @GioBatDau OR @GioHienTai >= @GioKetThuc)
+           AND ISNULL(@XacNhanNgoaiKhungGio, 0) = 0
+            THROW 50262, N'Thời điểm hiện tại nằm ngoài khung giờ của ca đã chọn. Vui lòng xác nhận nếu bạn chắc chắn muốn mở ca này.', 1;
+
         DECLARE @HomNay DATE = CAST(SYSDATETIME() AS DATE);
-        DECLARE @ExistingMaCLV VARCHAR(20), @ExistingTrangThai NVARCHAR(30);
+        DECLARE @OpenMaCLV VARCHAR(20), @OpenNgay DATE, @OpenMaCa VARCHAR(10), @OpenMaNV VARCHAR(20);
 
-        SELECT
-            @ExistingMaCLV = MaCaLamViec,
-            @ExistingTrangThai = TrangThaiChotCa
-        FROM dbo.CALAMVIEC
-        WHERE NgayLamViec = @HomNay AND MaCa = @MaCa;
+        SELECT TOP (1)
+            @OpenMaCLV = MaCaLamViec,
+            @OpenNgay = NgayLamViec,
+            @OpenMaCa = MaCa,
+            @OpenMaNV = MaNhanVien
+        FROM dbo.CALAMVIEC WITH (UPDLOCK, HOLDLOCK)
+        WHERE TrangThaiChotCa = N'Đang mở ca'
+        ORDER BY NgayLamViec DESC, MaCaLamViec DESC;
 
-        IF @ExistingTrangThai = N'Đang mở ca'
+        IF @OpenMaCLV IS NOT NULL
         BEGIN
+            IF @OpenNgay <> @HomNay OR @OpenMaCa <> @MaCa
+            BEGIN
+                DECLARE @MsgCaMo NVARCHAR(300) = CONCAT(
+                    N'Hiện đang có ca chưa chốt [', @OpenMaCLV,
+                    N' - ngày ', CONVERT(VARCHAR(10), @OpenNgay, 23),
+                    N']. Vui lòng chốt ca đang mở trước khi mở ca mới.'
+                );
+                THROW 50157, @MsgCaMo, 1;
+            END;
+
+            DECLARE @InputMaCLV VARCHAR(20) = NULLIF(LTRIM(RTRIM(@MaCaLamViec)), '');
+            IF @InputMaCLV IS NOT NULL AND @InputMaCLV <> @OpenMaCLV
+                THROW 50261, N'Mã ca làm việc truyền vào không khớp với ca đang mở hiện tại.', 1;
+
+            IF @OpenMaNV <> @MaNhanVien
+            BEGIN
+                DECLARE @TenNguoiTruc NVARCHAR(100) = (SELECT HoTen FROM dbo.NHANVIEN WHERE MaNhanVien = @OpenMaNV);
+                DECLARE @MsgKhacNV NVARCHAR(300) = CONCAT(
+                    N'Ca này trong hôm nay đang được mở bởi nhân viên khác (',
+                    ISNULL(@TenNguoiTruc, @OpenMaNV), N').'
+                );
+                THROW 50260, @MsgKhacNV, 1;
+            END;
+
             COMMIT TRANSACTION;
-            SELECT * FROM dbo.vw_DoiSoatCaLamViec WHERE MaCaLamViec = @ExistingMaCLV;
+            SELECT * FROM dbo.vw_DoiSoatCaLamViec WHERE MaCaLamViec = @OpenMaCLV;
             RETURN;
         END;
 
-        IF @ExistingMaCLV IS NOT NULL
+        IF EXISTS (SELECT 1 FROM dbo.CALAMVIEC WHERE NgayLamViec = @HomNay AND MaCa = @MaCa)
             THROW 50151, N'Ca làm việc này trong ngày hôm nay đã được chốt trước đó.', 1;
 
         SET @MaCaLamViec = NULLIF(LTRIM(RTRIM(@MaCaLamViec)), '');
@@ -620,6 +720,83 @@ BEGIN
         SELECT * FROM dbo.vw_DoiSoatCaLamViec WHERE MaCaLamViec = @MaCaLamViec;
     END TRY
     BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END;
+GO
+
+-- ----------------------------------------------------------------------------
+-- 11b. Chủ tiệm mở lại ca Đã chốt (chưa đối soát) khi nhân viên nhập nhầm số tiền
+-- ----------------------------------------------------------------------------
+CREATE OR ALTER PROCEDURE dbo.sp_MoLaiCaChuTiem
+    @MaCaLamViec VARCHAR(20),
+    @LyDo        NVARCHAR(300),
+    @MaChuTiem   VARCHAR(20)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    BEGIN TRY
+        EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = @MaChuTiem;
+        BEGIN TRANSACTION;
+
+        IF NOT EXISTS (
+            SELECT 1 FROM dbo.NHANVIEN
+            WHERE MaNhanVien = @MaChuTiem
+              AND VaiTro = N'Chủ tiệm'
+              AND TrangThaiLamViec = N'Đang làm việc'
+        )
+            THROW 50152, N'Chỉ Chủ tiệm mới có quyền mở lại ca đã chốt.', 1;
+
+        DECLARE @LyDoSach NVARCHAR(300) = NULLIF(LTRIM(RTRIM(@LyDo)), N'');
+        IF @LyDoSach IS NULL
+            THROW 50263, N'Vui lòng nhập lý do mở lại ca đã chốt.', 1;
+
+        DECLARE @TrangThai NVARCHAR(30), @SoTienThucNhanCu DECIMAL(14, 0);
+        SELECT
+            @TrangThai = TrangThaiChotCa,
+            @SoTienThucNhanCu = SoTienThucNhan
+        FROM dbo.CALAMVIEC WITH (UPDLOCK, HOLDLOCK)
+        WHERE MaCaLamViec = @MaCaLamViec;
+
+        IF @TrangThai IS NULL
+            THROW 50150, N'Không tìm thấy mã ca làm việc.', 1;
+
+        IF @TrangThai <> N'Đã chốt ca'
+            THROW 50153, N'Chỉ có thể mở lại ca đang ở trạng thái Đã chốt ca (chưa đối soát).', 1;
+
+        IF EXISTS (SELECT 1 FROM dbo.CALAMVIEC WHERE TrangThaiChotCa = N'Đang mở ca')
+            THROW 50157, N'Đang có một ca khác ở trạng thái Đang mở ca. Vui lòng chốt ca đó trước khi mở lại ca này.', 1;
+
+        EXEC sys.sp_set_session_context @key = N'AllowReopenShift', @value = 1;
+
+        UPDATE dbo.CALAMVIEC
+        SET TrangThaiChotCa = N'Đang mở ca',
+            SoTienThucNhan = NULL,
+            ThoiGianBanGiao = NULL
+        WHERE MaCaLamViec = @MaCaLamViec;
+
+        EXEC sys.sp_set_session_context @key = N'AllowReopenShift', @value = 0;
+
+        INSERT INTO dbo.NHATKYTHAOTAC (HanhDong, DoiTuongTacDong, ChiTietThayDoi, MaNhanVien)
+        VALUES (
+            N'Mở lại ca đã chốt',
+            CONCAT(N'CALAMVIEC:', @MaCaLamViec),
+            CONCAT(
+                N'Thực nhận trước đó: ', FORMAT(ISNULL(@SoTienThucNhanCu, 0), 'N0', 'vi-VN'),
+                N'đ | Lý do: ', @LyDoSach
+            ),
+            @MaChuTiem
+        );
+
+        COMMIT TRANSACTION;
+
+        SELECT * FROM dbo.vw_DoiSoatCaLamViec WHERE MaCaLamViec = @MaCaLamViec;
+    END TRY
+    BEGIN CATCH
+        EXEC sys.sp_set_session_context @key = N'AllowReopenShift', @value = 0;
         IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
         THROW;
     END CATCH

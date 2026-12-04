@@ -204,8 +204,11 @@ export default function AppLayout() {
     navigate('/login');
   };
 
+  const isOverdueShift = Boolean(currentShift?.LaCaQuaNgay);
+
   const isShiftMismatch =
     Boolean(currentShift) &&
+    !isOverdueShift &&
     realtimeShift.isOperatingHours &&
     currentShift.MaCa !== realtimeShift.maCa;
 
@@ -469,14 +472,16 @@ export default function AppLayout() {
                 <Link
                   to="/pos/shifts"
                   title={
-                    isShiftMismatch
+                    isOverdueShift
+                      ? `Ca cũ ngày trước chưa chốt (${currentShift.TenCa} - ${currentShift.MaCaLamViec}). Bấm để chốt ca trước khi thu tiền.`
+                      : isShiftMismatch
                       ? `Đang mở ca khác khung giờ (${currentShift.TenCa} - ${currentShift.MaCaLamViec}). Bấm để chốt/mở ca đúng giờ.`
                       : currentShift
                       ? `Ca đang mở: ${currentShift.TenCa} (${currentShift.MaCaLamViec})`
                       : 'Chưa mở ca thu ngân — bấm để mở ca'
                   }
                   className={`hidden md:inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
-                    isShiftMismatch
+                    isOverdueShift || isShiftMismatch
                       ? 'border-amber-300 bg-amber-50 text-amber-ink hover:bg-amber-100'
                       : !realtimeShift.isOperatingHours
                       ? 'border-slate-300 bg-slate-100 text-slate-700 hover:bg-slate-200'
@@ -487,7 +492,7 @@ export default function AppLayout() {
                 >
                   <span
                     className={`h-2 w-2 rounded-full ${
-                      isShiftMismatch
+                      isOverdueShift || isShiftMismatch
                         ? 'bg-amber-600'
                         : !realtimeShift.isOperatingHours
                         ? 'bg-slate-500'
@@ -496,7 +501,12 @@ export default function AppLayout() {
                         : 'bg-amber-600'
                     }`}
                   />
-                  {isShiftMismatch ? (
+                  {isOverdueShift ? (
+                    <span className="font-data">
+                      Ca cũ chưa chốt
+                      <span className="hidden xl:inline"> ({currentShift.TenCa})</span>
+                    </span>
+                  ) : isShiftMismatch ? (
                     <span className="font-data">
                       Đang mở: {currentShift.TenCa}
                       <span className="hidden xl:inline"> ({realtimeShift.timeText})</span>

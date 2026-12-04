@@ -3,10 +3,12 @@ import {
   CheckCircle2,
   ClipboardCheck,
   RefreshCw,
+  RotateCcw,
   Wallet,
 } from 'lucide-react';
 import { api } from '../../api/client';
 import ConfirmDialog from '../../components/ConfirmDialog';
+import Modal from '../../components/Modal';
 import {
   formatCurrency,
   formatDate,
@@ -27,6 +29,8 @@ export default function OwnerShiftsPage() {
     totalDiff: 0,
   });
   const [statusFilter, setStatusFilter] = useState('Tất cả');
+  const [monthFilter, setMonthFilter] = useState('');
+  const [availableMonths, setAvailableMonths] = useState([]);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [hasMore, setHasMore] = useState(false);
@@ -34,11 +38,14 @@ export default function OwnerShiftsPage() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [reconcilingId, setReconcilingId] = useState('');
   const [confirmShift, setConfirmShift] = useState(null);
+  const [reopenShiftTarget, setReopenShiftTarget] = useState(null);
+  const [reopenReason, setReopenReason] = useState('');
+  const [reopening, setReopening] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
   const loadShifts = useCallback(
-    async (targetPage = 1, append = false, status = statusFilter) => {
+    async (targetPage = 1, append = false, status = statusFilter, month = monthFilter) => {
       if (append) {
         setLoadingMore(true);
       } else {
@@ -54,6 +61,9 @@ export default function OwnerShiftsPage() {
         if (status && status !== 'Tất cả') {
           params.set('status', status);
         }
+        if (month) {
+          params.set('month', month);
+        }
         const data = await api.get(`/api/shifts?${params.toString()}`);
         const items = Array.isArray(data?.items)
           ? data.items
@@ -64,6 +74,9 @@ export default function OwnerShiftsPage() {
         setPage(data?.page ?? targetPage);
         setTotal(Number(data?.total ?? items.length));
         setHasMore(Boolean(data?.hasMore));
+        if (Array.isArray(data?.availableMonths)) {
+          setAvailableMonths(data.availableMonths);
+        }
         if (data?.stats) {
           setStats({
             totalAll: Number(data.stats.totalAll ?? 0),
@@ -80,12 +93,12 @@ export default function OwnerShiftsPage() {
         setLoadingMore(false);
       }
     },
-    [statusFilter]
+    [statusFilter, monthFilter]
   );
 
   useEffect(() => {
-    loadShifts(1, false, statusFilter);
-  }, [loadShifts, statusFilter]);
+    loadShifts(1, false, statusFilter, monthFilter);
+  }, [loadShifts, statusFilter, monthFilter]);
 
   const handleReconcile = async (shift) => {
     if (!shift) return;
@@ -102,11 +115,40 @@ export default function OwnerShiftsPage() {
         )} - ${shift.MaCaLamViec}).`
       );
       setConfirmShift(null);
-      await loadShifts(1, false, statusFilter);
+      await loadShifts(1, false, statusFilter, monthFilter);
     } catch (err) {
       setError(err.message);
     } finally {
       setReconcilingId('');
+    }
+  };
+
+  const handleReopenShift = async (e) => {
+    e.preventDefault();
+    if (!reopenShiftTarget) return;
+    if (!reopenReason.trim()) {
+      setError('Vui lòng nhập lý do mở lại ca đã chốt.');
+      return;
+    }
+    setReopening(true);
+    setError('');
+    setSuccess('');
+    try {
+      await api.post(
+        `/api/shifts/${encodeURIComponent(reopenShiftTarget.MaCaLamViec)}/reopen`,
+        { lyDo: reopenReason.trim() }
+      );
+      setSuccess(
+        `Đã mở lại ca ${reopenShiftTarget.MaCaLamViec} để nhân viên kiểm đếm và chốt lại.`
+      );
+      setReopenShiftTarget(null);
+      setReopenReason('');
+      window.dispatchEvent(new CustomEvent('evo:shift-updated'));
+      await loadShifts(1, false, statusFilter, monthFilter);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setReopening(false);
     }
   };
 
@@ -203,23 +245,48 @@ export default function OwnerShiftsPage() {
         </div>
       </div>
 
-      {/* Bộ lọc trạng thái */}
-      <div className="flex flex-wrap items-center gap-2">
-        {['Tất cả', 'Đã chốt ca', 'Đang mở ca', 'Đã đối soát'].map((st) => (
-          <button
-            key={st}
-            type="button"
-            aria-pressed={statusFilter === st}
-            onClick={() => setStatusFilter(st)}
-            className={`rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-              statusFilter === st
-                ? 'bg-primary text-white shadow-xs'
-                : 'border border-border-subtle bg-white text-slate-700 hover:bg-surface-subtle'
-            }`}
+      {/* Bộ lọc trạng thái & tháng */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {['Tất cả', 'Đã chốt ca', 'Đang mở ca', 'Đã đối soát'].map((st) => (
+            <button
+              key={st}
+              type="button"
+              aria-pressed={statusFilter === st}
+              onClick={() => setStatusFilter(st)}
+              className={`rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                statusFilter === st
+                  ? 'bg-primary text-white shadow-xs'
+                  : 'border border-border-subtle bg-white text-slate-700 hover:bg-surface-subtle'
+              }`}
+            >
+              {st}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <label htmlFor="owner-shift-month" className="text-xs font-semibold text-slate-600">
+            Lọc tháng:
+          </label>
+          <select
+            id="owner-shift-month"
+            name="shiftMonth"
+            value={monthFilter}
+            onChange={(e) => setMonthFilter(e.target.value)}
+            className="rounded-xl border border-border-subtle bg-white px-3 py-2 text-sm font-semibold text-ink focus:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 cursor-pointer"
           >
-            {st}
-          </button>
-        ))}
+            <option value="">Tất cả các tháng</option>
+            {availableMonths.map((ym) => {
+              const [y, m] = ym.split('-');
+              return (
+                <option key={ym} value={ym}>
+                  Tháng {m}/{y}
+                </option>
+              );
+            })}
+          </select>
+        </div>
       </div>
 
       {/* Bảng đối soát ca */}
@@ -345,17 +412,32 @@ export default function OwnerShiftsPage() {
                       </td>
                       <td className="px-4 py-3 text-right whitespace-nowrap">
                         {canReconcile ? (
-                          <button
-                            type="button"
-                            disabled={reconcilingId === s.MaCaLamViec}
-                            onClick={() => setConfirmShift(s)}
-                            className="evo-btn-primary min-h-[32px] px-3 py-1.5 text-xs"
-                          >
-                            <ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                            {reconcilingId === s.MaCaLamViec
-                              ? 'Đang duyệt…'
-                              : 'Xác nhận Đối soát'}
-                          </button>
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              disabled={reopening}
+                              onClick={() => {
+                                setReopenShiftTarget(s);
+                                setReopenReason('');
+                                setError('');
+                              }}
+                              className="evo-btn-secondary min-h-[32px] px-2.5 py-1.5 text-xs"
+                            >
+                              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                              Mở lại ca
+                            </button>
+                            <button
+                              type="button"
+                              disabled={reconcilingId === s.MaCaLamViec}
+                              onClick={() => setConfirmShift(s)}
+                              className="evo-btn-primary min-h-[32px] px-3 py-1.5 text-xs"
+                            >
+                              <ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                              {reconcilingId === s.MaCaLamViec
+                                ? 'Đang duyệt…'
+                                : 'Xác nhận Đối soát'}
+                            </button>
+                          </div>
                         ) : (
                           <span className="text-xs text-slate-600">—</span>
                         )}
@@ -376,7 +458,7 @@ export default function OwnerShiftsPage() {
             <button
               type="button"
               disabled={loadingMore}
-              onClick={() => loadShifts(page + 1, true, statusFilter)}
+              onClick={() => loadShifts(page + 1, true, statusFilter, monthFilter)}
               className="evo-btn-secondary min-h-[34px] px-4 py-1.5 text-xs"
             >
               {loadingMore ? 'Đang tải thêm…' : `Xem thêm ca (còn ${total - shifts.length})`}
@@ -436,6 +518,69 @@ export default function OwnerShiftsPage() {
             : []
         }
       />
+      <Modal
+        open={Boolean(reopenShiftTarget)}
+        onClose={() => {
+          if (!reopening) {
+            setReopenShiftTarget(null);
+            setReopenReason('');
+          }
+        }}
+        title={
+          reopenShiftTarget
+            ? `Mở lại ca ${reopenShiftTarget.MaCaLamViec}`
+            : 'Mở lại ca đã chốt'
+        }
+        subtitle="Cho phép nhân viên kiểm đếm và chốt lại khi nhập nhầm tiền mặt thực nhận (sẽ ghi nhật ký Chủ tiệm)."
+      >
+        <form onSubmit={handleReopenShift} className="p-5 space-y-4">
+          {reopenShiftTarget && (
+            <div className="rounded-xl border border-border-subtle bg-surface-subtle p-3 text-xs space-y-1">
+              <p className="font-bold text-ink">
+                {reopenShiftTarget.TenCa} • {formatDate(reopenShiftTarget.NgayLamViec)} • NV: {reopenShiftTarget.TenNhanVienTrucCa}
+              </p>
+              <p className="text-slate-600 font-data">
+                Sổ quỹ: {formatCurrency(reopenShiftTarget.SoTienTheoSo ?? 0)} • Thực nhận đã nhập: {formatCurrency(reopenShiftTarget.SoTienThucNhan ?? 0)}
+              </p>
+            </div>
+          )}
+          <div>
+            <label htmlFor="owner-reopen-reason" className="block text-xs font-semibold text-slate-700 mb-1">
+              Lý do mở lại ca <span className="text-danger-ink">*</span>
+            </label>
+            <textarea
+              id="owner-reopen-reason"
+              rows={3}
+              required
+              maxLength={300}
+              value={reopenReason}
+              onChange={(e) => setReopenReason(e.target.value)}
+              placeholder="VD: Nhân viên gõ nhầm 605.000 thành 506.000 khi bàn giao…"
+              className="evo-input"
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              disabled={reopening}
+              onClick={() => {
+                setReopenShiftTarget(null);
+                setReopenReason('');
+              }}
+              className="evo-btn-secondary"
+            >
+              Hủy
+            </button>
+            <button
+              type="submit"
+              disabled={reopening || !reopenReason.trim()}
+              className="evo-btn-primary"
+            >
+              {reopening ? 'Đang mở lại…' : 'Xác nhận Mở lại ca'}
+            </button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }
