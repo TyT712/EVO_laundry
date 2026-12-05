@@ -3,6 +3,7 @@ import { CheckCircle2, Clock, Lock, PlayCircle, RefreshCw, Truck, Wallet } from 
 import { api } from '../../api/client';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import MoneyInput from '../../components/MoneyInput';
+import StatusBanner from '../../components/StatusBanner';
 import {
   formatCurrency,
   formatDate,
@@ -226,17 +227,8 @@ export default function PosShiftsPage() {
         </button>
       </div>
 
-      {error && (
-        <div role="alert" aria-live="polite" className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm font-medium text-danger-ink">
-          {error}
-        </div>
-      )}
-      {success && (
-        <div role="status" aria-live="polite" className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-ink flex items-center gap-2">
-          <CheckCircle2 aria-hidden="true" className="h-4 w-4 shrink-0" />
-          {success}
-        </div>
-      )}
+      <StatusBanner type="error" message={error} autoFocus />
+      <StatusBanner type="success" message={success} />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Card Ca hiện tại & Chốt ca */}
@@ -522,7 +514,7 @@ export default function PosShiftsPage() {
                       Boolean(currentShift.LaCaQuaNgay)
                     }
                     onClick={() => handleSettleCod(item, 'Tiền mặt')}
-                    className="evo-btn-primary min-h-[34px] px-3 py-1.5 text-xs"
+                    className="evo-btn-primary min-h-[36px] px-3 py-1.5 text-xs"
                   >
                     {settlingCodId === item.MaYeuCauGiaoNhan
                       ? 'Đang quy…'
@@ -536,7 +528,7 @@ export default function PosShiftsPage() {
                       Boolean(currentShift.LaCaQuaNgay)
                     }
                     onClick={() => handleSettleCod(item, 'Chuyển khoản')}
-                    className="evo-btn-secondary min-h-[34px] px-3 py-1.5 text-xs"
+                    className="evo-btn-secondary min-h-[36px] px-3 py-1.5 text-xs"
                   >
                     Xác nhận CK
                   </button>
@@ -558,10 +550,11 @@ export default function PosShiftsPage() {
           tabIndex={0}
           role="region"
           aria-label="Bảng lịch sử và đối soát ca làm việc"
-          className="overflow-x-auto"
+          className="evo-table-scroll"
         >
           <table className="w-full min-w-[880px] text-left text-sm">
-            <thead className="bg-surface-subtle text-xs uppercase text-slate-600 border-b border-border-subtle">
+            <caption className="sr-only">Lịch sử và đối soát ca làm việc</caption>
+            <thead className="sticky top-0 z-10 bg-surface-subtle text-xs uppercase text-slate-600 border-b border-border-subtle">
               <tr>
                 <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Ngày / Ca</th>
                 <th scope="col" className="px-4 py-3 font-semibold">Nhân viên trực</th>

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  CheckCircle2,
   ClipboardCheck,
   RefreshCw,
   RotateCcw,
@@ -9,6 +8,7 @@ import {
 import { api } from '../../api/client';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import Modal from '../../components/Modal';
+import StatusBanner from '../../components/StatusBanner';
 import {
   formatCurrency,
   formatDate,
@@ -182,23 +182,8 @@ export default function OwnerShiftsPage() {
         </button>
       </div>
 
-      {error && (
-        <div
-          role="alert"
-          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-danger-ink"
-        >
-          {error}
-        </div>
-      )}
-      {success && (
-        <div
-          role="status"
-          className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-ink flex items-center gap-2"
-        >
-          <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-          {success}
-        </div>
-      )}
+      <StatusBanner type="error" message={error} autoFocus />
+      <StatusBanner type="success" message={success} />
 
       {/* Thẻ tổng hợp nhanh */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -309,10 +294,11 @@ export default function OwnerShiftsPage() {
           tabIndex={0}
           role="region"
           aria-label="Bảng chi tiết đối soát ca làm việc"
-          className="overflow-x-auto"
+          className="evo-table-scroll"
         >
           <table className="w-full min-w-[980px] text-left text-sm">
-            <thead className="bg-surface-subtle text-xs uppercase text-slate-600 border-b border-border-subtle">
+            <caption className="sr-only">Chi tiết đối soát ca làm việc</caption>
+            <thead className="sticky top-0 z-10 bg-surface-subtle text-xs uppercase text-slate-600 border-b border-border-subtle">
               <tr>
                 <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Mã ca / Ngày</th>
                 <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Khung ca</th>
@@ -421,7 +407,7 @@ export default function OwnerShiftsPage() {
                                 setReopenReason('');
                                 setError('');
                               }}
-                              className="evo-btn-secondary min-h-[32px] px-2.5 py-1.5 text-xs"
+                              className="evo-btn-secondary min-h-[36px] px-2.5 py-1.5 text-xs"
                             >
                               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                               Mở lại ca
@@ -430,7 +416,7 @@ export default function OwnerShiftsPage() {
                               type="button"
                               disabled={reconcilingId === s.MaCaLamViec}
                               onClick={() => setConfirmShift(s)}
-                              className="evo-btn-primary min-h-[32px] px-3 py-1.5 text-xs"
+                              className="evo-btn-primary min-h-[36px] px-3 py-1.5 text-xs"
                             >
                               <ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" />
                               {reconcilingId === s.MaCaLamViec
@@ -459,7 +445,7 @@ export default function OwnerShiftsPage() {
               type="button"
               disabled={loadingMore}
               onClick={() => loadShifts(page + 1, true, statusFilter, monthFilter)}
-              className="evo-btn-secondary min-h-[34px] px-4 py-1.5 text-xs"
+              className="evo-btn-secondary min-h-[36px] px-4 py-1.5 text-xs"
             >
               {loadingMore ? 'Đang tải thêm…' : `Xem thêm ca (còn ${total - shifts.length})`}
             </button>

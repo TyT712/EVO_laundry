@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  CheckCircle2,
   History,
   Lock,
   RefreshCw,
@@ -12,6 +11,7 @@ import {
 import { api } from '../../api/client';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import Modal from '../../components/Modal';
+import StatusBanner from '../../components/StatusBanner';
 import { formatDateTime } from '../../utils/format';
 
 export default function OwnerStaffAuditPage() {
@@ -178,23 +178,8 @@ export default function OwnerStaffAuditPage() {
         </button>
       </div>
 
-      {error && (
-        <div
-          role="alert"
-          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-danger-ink"
-        >
-          {error}
-        </div>
-      )}
-      {success && (
-        <div
-          role="status"
-          className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-ink flex items-center gap-2"
-        >
-          <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-          {success}
-        </div>
-      )}
+      <StatusBanner type="error" message={error} autoFocus />
+      <StatusBanner type="success" message={success} />
 
       {/* 2 Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-3">
@@ -249,10 +234,11 @@ export default function OwnerStaffAuditPage() {
             tabIndex={0}
             role="region"
             aria-label="Bảng danh sách nhân sự"
-            className="overflow-x-auto"
+            className="evo-table-scroll"
           >
             <table className="w-full min-w-[880px] text-left text-sm">
-              <thead className="bg-surface-subtle text-xs uppercase text-slate-600 border-b border-border-subtle">
+              <caption className="sr-only">Danh sách nhân sự 3 vai trò</caption>
+              <thead className="sticky top-0 z-10 bg-surface-subtle text-xs uppercase text-slate-600 border-b border-border-subtle">
                 <tr>
                   <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Mã NV</th>
                   <th scope="col" className="px-4 py-3 font-semibold">Họ và tên</th>
@@ -376,10 +362,11 @@ export default function OwnerStaffAuditPage() {
               tabIndex={0}
               role="region"
               aria-label="Bảng nhật ký thao tác hệ thống"
-              className="overflow-x-auto"
+              className="evo-table-scroll"
             >
               <table className="w-full min-w-[880px] text-left text-sm">
-                <thead className="bg-surface-subtle text-xs uppercase text-slate-600 border-b border-border-subtle">
+                <caption className="sr-only">Nhật ký thao tác hệ thống</caption>
+                <thead className="sticky top-0 z-10 bg-surface-subtle text-xs uppercase text-slate-600 border-b border-border-subtle">
                   <tr>
                     <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">ID</th>
                     <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Thời điểm</th>

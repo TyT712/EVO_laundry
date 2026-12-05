@@ -11,6 +11,8 @@ import {
 } from 'lucide-react';
 import { api } from '../../api/client';
 import ConfirmDialog from '../../components/ConfirmDialog';
+import { PageLoader } from '../../components/PageState';
+import StatusBanner from '../../components/StatusBanner';
 import {
   formatCurrency,
   formatDateTime,
@@ -123,27 +125,12 @@ export default function ShipperDashboardPage() {
         ))}
       </div>
 
-      {error && (
-        <div
-          role="alert"
-          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-danger-ink"
-        >
-          {error}
-        </div>
-      )}
-      {success && (
-        <div
-          role="status"
-          className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-ink flex items-center gap-2"
-        >
-          <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-          {success}
-        </div>
-      )}
+      <StatusBanner type="error" message={error} autoFocus />
+      <StatusBanner type="success" message={success} />
 
       {loading ? (
-        <div className="evo-card p-8 text-center text-sm text-slate-600">
-          Đang tải chuyến giao nhận…
+        <div aria-busy="true">
+          <PageLoader label="Đang tải chuyến giao nhận…" />
         </div>
       ) : filtered.length === 0 ? (
         <div className="evo-card p-8 text-center space-y-4">
@@ -311,7 +298,7 @@ export default function ShipperDashboardPage() {
                         type="button"
                         disabled={isBusy || item.TrangThaiGiaoNhan === 'Giao thành công'}
                         onClick={() => updateStatus(item.MaYeuCauGiaoNhan, 'Giao thành công')}
-                        className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-ink py-3 text-sm font-bold text-white hover:bg-emerald-800 disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-ink"
+                        className="evo-btn-success py-3"
                       >
                         <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                         Giao thành công

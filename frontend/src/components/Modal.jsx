@@ -123,7 +123,7 @@ export default function Modal({
               disabled={closeDisabled || !onClose}
               onClick={() => !closeDisabled && onClose?.()}
               aria-label="Đóng hộp thoại"
-              className="inline-flex items-center justify-center min-h-[36px] min-w-[36px] rounded-lg p-2 text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"
+              className="evo-icon-btn"
             >
               <X aria-hidden="true" className="h-5 w-5" />
             </button>

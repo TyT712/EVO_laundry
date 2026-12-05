@@ -1,6 +1,9 @@
+import zlib from 'node:zlib';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import express from 'express';
+import { warmUpPool } from './config/db.js';
+import { invalidateAdminCache } from './controllers/admin.controller.js';
 import { healthCheck } from './controllers/auth.controller.js';
 import { errorHandler } from './middlewares/error.middleware.js';
 import adminRoutes from './routes/admin.routes.js';
@@ -19,6 +22,42 @@ const app = express();
 
 app.use(cors());
 app.use(express.json({ limit: '2mb' }));
+
+// Nén gzip cho phản hồi JSON >= 1KB nhằm giảm băng thông payload báo cáo
+app.use((req, res, next) => {
+  const acceptEncoding = String(req.headers['accept-encoding'] || '');
+  if (!acceptEncoding.includes('gzip')) {
+    return next();
+  }
+
+  const origJson = res.json.bind(res);
+  res.json = (body) => {
+    const jsonStr = JSON.stringify(body);
+    if (!jsonStr || Buffer.byteLength(jsonStr, 'utf8') < 1024) {
+      return origJson(body);
+    }
+
+    const compressed = zlib.gzipSync(jsonStr, { level: 6 });
+    res.setHeader('Vary', 'Accept-Encoding');
+    res.type('application/json; charset=utf-8');
+    res.setHeader('Content-Encoding', 'gzip');
+    res.setHeader('Content-Length', compressed.length);
+    return res.end(compressed);
+  };
+  return next();
+});
+
+// Tự động xóa cache thống kê quản trị ngay khi có thao tác ghi thành công
+app.use((req, res, next) => {
+  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
+    res.on('finish', () => {
+      if (res.statusCode < 400) {
+        invalidateAdminCache();
+      }
+    });
+  }
+  next();
+});
 
 app.get('/api/health', healthCheck);
 app.use('/api/auth', authRoutes);
@@ -44,6 +83,7 @@ const PORT = Number(process.env.PORT || 5000);
 
 app.listen(PORT, () => {
   console.log(`EVO Laundry Backend API listening on http://localhost:${PORT}`);
+  warmUpPool();
 });
 
 export default app;

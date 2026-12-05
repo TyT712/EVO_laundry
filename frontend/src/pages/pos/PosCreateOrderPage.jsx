@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   CheckCircle2,
   Minus,
@@ -31,8 +31,12 @@ function formatVnDateTimeHint(val) {
 }
 
 export default function PosCreateOrderPage() {
+  const [searchParams] = useSearchParams();
+  const initialPhoneParam = searchParams.get('phone') || '';
   const formRef = useRef(null);
   const submitSummaryRef = useRef(null);
+  const createdBannerRef = useRef(null);
+  const errorBannerRef = useRef(null);
   const phoneRef = useRef(null);
   const nameRef = useRef(null);
   const dueRef = useRef(null);
@@ -52,7 +56,7 @@ export default function PosCreateOrderPage() {
 
   // Thông tin khách hàng & hẹn trả
   const [isWalkIn, setIsWalkIn] = useState(false);
-  const [soDienThoaiKhach, setSoDienThoaiKhach] = useState('');
+  const [soDienThoaiKhach, setSoDienThoaiKhach] = useState(() => initialPhoneParam);
   const [hoTenKhach, setHoTenKhach] = useState('');
   const [diaChiKhach, setDiaChiKhach] = useState('');
   const [ghiChuDon, setGhiChuDon] = useState('');
@@ -209,6 +213,21 @@ export default function PosCreateOrderPage() {
     return () => observer.disconnect();
   }, []);
 
+  useEffect(() => {
+    if (!createdOrderDetail?.order) return undefined;
+    const raf = requestAnimationFrame(() => {
+      const reduced =
+        typeof window !== 'undefined' &&
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      createdBannerRef.current?.scrollIntoView({
+        behavior: reduced ? 'auto' : 'smooth',
+        block: 'center',
+      });
+      createdBannerRef.current?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [createdOrderDetail]);
+
   const handleSubmitOrder = async (e) => {
     e.preventDefault();
     setError('');
@@ -216,6 +235,10 @@ export default function PosCreateOrderPage() {
 
     if (cart.length === 0) {
       setError('Vui lòng chọn ít nhất 1 dịch vụ giặt sấy hoặc là hơi.');
+      requestAnimationFrame(() => {
+        errorBannerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        errorBannerRef.current?.focus({ preventScroll: true });
+      });
       return;
     }
 
@@ -324,6 +347,10 @@ export default function PosCreateOrderPage() {
       setManualTimeEdited(false);
     } catch (err) {
       setError(err.message || 'Không thể tạo đơn giặt mới.');
+      requestAnimationFrame(() => {
+        errorBannerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        errorBannerRef.current?.focus({ preventScroll: true });
+      });
     } finally {
       setSubmitting(false);
     }
@@ -352,9 +379,15 @@ export default function PosCreateOrderPage() {
       </div>
 
       {createdOrderDetail?.order && (
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 flex flex-wrap items-center justify-between gap-3">
+        <div
+          ref={createdBannerRef}
+          role="status"
+          aria-live="polite"
+          tabIndex={-1}
+          className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 flex flex-wrap items-center justify-between gap-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-ink"
+        >
           <div className="flex items-center gap-3">
-            <CheckCircle2 className="h-6 w-6 text-emerald-600 shrink-0" />
+            <CheckCircle2 aria-hidden="true" className="h-6 w-6 text-emerald-600 shrink-0" />
             <div>
               <p className="text-sm font-bold text-emerald-900">
                 Đã tạo thành công đơn {createdOrderDetail.order.MaDonGiat} — Khách:{' '}
@@ -369,14 +402,14 @@ export default function PosCreateOrderPage() {
             <button
               type="button"
               onClick={() => setPrintOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700 cursor-pointer"
+              className="evo-btn-success min-h-[36px] px-3.5 py-2 text-xs"
             >
-              <Printer className="h-4 w-4" />
+              <Printer aria-hidden="true" className="h-4 w-4" />
               In phiếu dán giỏ K80
             </button>
             <Link
               to={`/pos?order=${encodeURIComponent(createdOrderDetail.order.MaDonGiat)}`}
-              className="inline-flex items-center rounded-xl border border-emerald-300 bg-white px-3.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+              className="inline-flex items-center min-h-[36px] rounded-xl border border-emerald-300 bg-white px-3.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
             >
               Xem đơn vừa tạo
             </Link>
@@ -385,7 +418,13 @@ export default function PosCreateOrderPage() {
       )}
 
       {error && (
-        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-danger-ink">
+        <div
+          ref={errorBannerRef}
+          role="alert"
+          aria-live="assertive"
+          tabIndex={-1}
+          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-danger-ink focus:outline-none"
+        >
           {error}
         </div>
       )}
@@ -486,7 +525,7 @@ export default function PosCreateOrderPage() {
                     if (cart.length >= 2) setClearCartConfirmOpen(true);
                     else setCart([]);
                   }}
-                  className="min-h-[28px] rounded-lg px-2 py-1 text-xs font-semibold text-danger-ink hover:bg-rose-50 hover:underline cursor-pointer"
+                  className="min-h-[36px] rounded-lg px-2.5 py-1 text-xs font-semibold text-danger-ink hover:bg-rose-50 hover:underline cursor-pointer"
                 >
                   Xóa hết
                 </button>
@@ -554,7 +593,7 @@ export default function PosCreateOrderPage() {
                             type="button"
                             aria-label={`Xóa dịch vụ ${item.TenDichVu} khỏi giỏ`}
                             onClick={() => removeCartItem(item.MaDichVu)}
-                            className="rounded-lg p-2.5 text-slate-500 hover:bg-rose-100 hover:text-danger-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger-ink/40 cursor-pointer"
+                            className="evo-icon-btn text-slate-500 hover:bg-rose-100 hover:text-danger-ink"
                           >
                             <Trash2 aria-hidden="true" className="h-4 w-4" />
                           </button>
@@ -620,7 +659,7 @@ export default function PosCreateOrderPage() {
                                   soLuong: Math.max(1, Number(item.soLuong) - 1),
                                 })
                               }
-                              className="min-h-[28px] min-w-[28px] inline-flex items-center justify-center p-1.5 text-slate-700 hover:bg-slate-100 cursor-pointer"
+                              className="evo-icon-btn rounded-none rounded-l-lg text-slate-700 hover:bg-slate-100"
                             >
                               <Minus aria-hidden="true" className="h-3.5 w-3.5" />
                             </button>
@@ -647,7 +686,7 @@ export default function PosCreateOrderPage() {
                                   soLuong: Number(item.soLuong) + 1,
                                 })
                               }
-                              className="min-h-[28px] min-w-[28px] inline-flex items-center justify-center p-1.5 text-slate-700 hover:bg-slate-100 cursor-pointer"
+                              className="evo-icon-btn rounded-none rounded-r-lg text-slate-700 hover:bg-slate-100"
                             >
                               <Plus aria-hidden="true" className="h-3.5 w-3.5" />
                             </button>
@@ -707,7 +746,7 @@ export default function PosCreateOrderPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label htmlFor="pos-new-phone" className="block text-xs font-semibold text-slate-700 mb-1">
+              <label htmlFor="pos-new-phone" className="block text-[13px] font-semibold text-slate-700 mb-1">
                 Số điện thoại {!isWalkIn && <span className="text-danger-ink">*</span>}
               </label>
               <input
@@ -736,7 +775,7 @@ export default function PosCreateOrderPage() {
               )}
             </div>
             <div>
-              <label htmlFor="pos-new-name" className="block text-xs font-semibold text-slate-700 mb-1">
+              <label htmlFor="pos-new-name" className="block text-[13px] font-semibold text-slate-700 mb-1">
                 Họ tên khách <span className="text-danger-ink">*</span>
               </label>
               <input
@@ -766,7 +805,7 @@ export default function PosCreateOrderPage() {
           </div>
 
           <div>
-            <label htmlFor="pos-new-addr" className="block text-xs font-semibold text-slate-700 mb-1">
+            <label htmlFor="pos-new-addr" className="block text-[13px] font-semibold text-slate-700 mb-1">
               Địa chỉ khách (không bắt buộc nếu nhận tại quầy)
             </label>
             <input
@@ -783,7 +822,7 @@ export default function PosCreateOrderPage() {
 
           <div>
             <div className="flex items-center justify-between mb-1">
-              <label htmlFor="pos-new-due" className="text-xs font-semibold text-slate-700">
+              <label htmlFor="pos-new-due" className="text-[13px] font-semibold text-slate-700">
                 Giờ hẹn trả đồ <span className="text-danger-ink">*</span>
               </label>
               <div className="flex items-center gap-1">
@@ -792,7 +831,7 @@ export default function PosCreateOrderPage() {
                     key={h}
                     type="button"
                     onClick={() => setPresetHours(h)}
-                    className="min-h-[28px] rounded-md bg-canvas px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-sky-100 hover:text-primary cursor-pointer"
+                    className="min-h-[36px] rounded-md bg-canvas px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-sky-100 hover:text-primary cursor-pointer"
                   >
                     +{h}h
                   </button>
@@ -836,7 +875,7 @@ export default function PosCreateOrderPage() {
           </div>
 
           <div>
-            <label htmlFor="pos-new-note" className="block text-xs font-semibold text-slate-700 mb-1">
+            <label htmlFor="pos-new-note" className="block text-[13px] font-semibold text-slate-700 mb-1">
               Ghi chú tình trạng đồ / dặn dò riêng
             </label>
             <textarea
@@ -888,7 +927,7 @@ export default function PosCreateOrderPage() {
                 </div>
 
                 <div>
-                  <label htmlFor="pos-new-deliv-addr" className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label htmlFor="pos-new-deliv-addr" className="block text-[13px] font-semibold text-slate-700 mb-1">
                     Địa chỉ lấy / giao <span className="text-danger-ink">*</span>
                   </label>
                   <input
@@ -920,7 +959,7 @@ export default function PosCreateOrderPage() {
 
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
-                    <label htmlFor="pos-new-deliv-phone" className="block text-xs font-semibold text-slate-700 mb-1">
+                    <label htmlFor="pos-new-deliv-phone" className="block text-[13px] font-semibold text-slate-700 mb-1">
                       SĐT liên hệ ship
                     </label>
                     <input
@@ -935,7 +974,7 @@ export default function PosCreateOrderPage() {
                     />
                   </div>
                   <div>
-                    <label htmlFor="pos-new-deliv-shipper" className="block text-xs font-semibold text-slate-700 mb-1">
+                    <label htmlFor="pos-new-deliv-shipper" className="block text-[13px] font-semibold text-slate-700 mb-1">
                       Phân công Shipper
                     </label>
                     <select
@@ -1036,7 +1075,7 @@ export default function PosCreateOrderPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full rounded-xl bg-gradient-to-r from-primary to-cyan-ink py-3 text-sm font-bold text-white shadow-sm shadow-sky-900/20 hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:opacity-60 transition-[filter] cursor-pointer"
+              className="evo-btn-gradient w-full py-3"
             >
               {submitting ? 'Đang tạo đơn…' : 'Xác nhận Lập Đơn Giặt'}
             </button>
@@ -1046,7 +1085,7 @@ export default function PosCreateOrderPage() {
 
       {/* Thanh dính đáy trên mobile/tablet khi tổng tiền bị cuộn khuất */}
       {cart.length > 0 && !isSubmitVisible && (
-        <div className="lg:hidden fixed bottom-0 inset-x-0 z-20 border-t border-border-subtle bg-white/95 backdrop-blur-md px-4 py-3 shadow-lg">
+        <div className="lg:hidden fixed bottom-0 inset-x-0 z-20 border-t border-border-subtle bg-white/95 backdrop-blur-md px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-lg">
           <div className="mx-auto max-w-xl flex items-center justify-between gap-3">
             <div>
               <p className="text-xs text-slate-600">

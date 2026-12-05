@@ -58,7 +58,7 @@ export function ErrorState({
         <button
           type="button"
           onClick={onRetry}
-          className="evo-btn-secondary min-h-[32px] px-3 py-1.5 text-xs border-rose-200 text-danger-ink hover:bg-rose-100 hover:text-danger-ink"
+          className="evo-btn-secondary min-h-[36px] px-3 py-1.5 text-xs border-rose-200 text-danger-ink hover:bg-rose-100 hover:text-danger-ink"
         >
           <RefreshCw aria-hidden="true" className="h-3.5 w-3.5" />
           Thử lại

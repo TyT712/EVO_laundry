@@ -12,6 +12,7 @@ import {
 import { api } from '../../api/client';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import MoneyInput from '../../components/MoneyInput';
+import StatusBanner from '../../components/StatusBanner';
 import {
   formatCurrency,
   formatDateTime,
@@ -176,23 +177,8 @@ export default function OwnerIncidentsOverduePage() {
         </button>
       </div>
 
-      {error && (
-        <div
-          role="alert"
-          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-danger-ink"
-        >
-          {error}
-        </div>
-      )}
-      {success && (
-        <div
-          role="status"
-          className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-ink flex items-center gap-2"
-        >
-          <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-          {success}
-        </div>
-      )}
+      <StatusBanner type="error" message={error} autoFocus />
+      <StatusBanner type="success" message={success} />
 
       {/* 2 Tabs */}
       <div className="flex flex-wrap gap-2 border-b border-border-subtle pb-3">
@@ -418,10 +404,11 @@ export default function OwnerIncidentsOverduePage() {
               tabIndex={0}
               role="region"
               aria-label="Bảng cảnh báo đồ tồn quá hạn"
-              className="overflow-x-auto"
+              className="evo-table-scroll"
             >
               <table className="w-full min-w-[900px] text-left text-sm">
-                <thead className="bg-surface-subtle text-xs uppercase text-slate-600 border-b border-border-subtle">
+                <caption className="sr-only">Cảnh báo đồ tồn quá hạn</caption>
+                <thead className="sticky top-0 z-10 bg-surface-subtle text-xs uppercase text-slate-600 border-b border-border-subtle">
                   <tr>
                     <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Mã đơn</th>
                     <th scope="col" className="px-4 py-3 font-semibold">Khách hàng</th>

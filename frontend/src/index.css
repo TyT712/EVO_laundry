@@ -15,30 +15,25 @@
   --color-border-subtle: #D8E4F0;
   --color-border-soft: #E6EFF8;
   --color-ink: #0F172A;
+  --color-chart-line: #06B6D4;
+  --color-chart-grid: #CBD5E1;
+  --color-chart-axis: #64748B;
+  --color-chart-positive: #10B981;
+  --color-chart-positive-soft: #34D399;
+  --color-chart-negative: #E11D48;
+  --color-chart-track: #F5F5F4;
 }
 
 :root {
-  --color-primary: #0369A1;
-  --color-primary-hover: #075985;
-  --color-primary-soft: #E0F2FE;
-  --color-cyan: #06B6D4;
-  --color-cyan-text: #0E7490;
-  --color-secondary: #047857;
-  --color-accent: #B45309;
-  --color-background: #EEF4FA;
-  --color-foreground: #0F172A;
-  --color-card: #FFFFFF;
-  --color-muted: #E6EFF8;
-  --color-muted-foreground: #475569;
-  --color-border: #D8E4F0;
-  --color-input-border: #94A3B8;
-  --color-destructive: #E11D48;
-  --color-ring: #0369A1;
+  --color-background: var(--color-canvas);
+  --color-foreground: var(--color-ink);
+  --color-ring: var(--color-primary);
 }
 
 @layer base {
   html {
     scroll-padding-top: 8rem;
+    scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
   }
 
   html,
@@ -87,6 +82,33 @@
 
   .evo-btn-danger {
     @apply inline-flex items-center justify-center gap-1.5 rounded-xl bg-danger-ink px-4 py-2 text-sm font-bold text-white hover:bg-[#9F1239] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger-ink/50 disabled:opacity-60 transition-colors cursor-pointer;
+  }
+
+  .evo-btn-gradient {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-primary to-cyan-ink px-4 py-2.5 text-sm font-bold text-white shadow-sm shadow-sky-900/20 hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:opacity-60 transition-[filter] cursor-pointer;
+  }
+
+  .evo-btn-success {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-ink px-4 py-2 text-sm font-bold text-white hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-ink/50 disabled:opacity-60 transition-colors cursor-pointer;
+  }
+
+  .evo-btn-sky {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-xl border border-sky-300 bg-sky-50 px-3.5 py-2 text-sm font-semibold text-primary hover:bg-sky-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-60 transition-colors cursor-pointer;
+  }
+
+  .evo-icon-btn {
+    @apply inline-flex items-center justify-center min-h-[40px] min-w-[40px] rounded-xl p-2 text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer;
+  }
+
+  .evo-table-scroll {
+    @apply overflow-auto max-h-[70vh] overscroll-contain focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary;
+  }
+}
+
+@media (pointer: coarse) {
+  .evo-icon-btn {
+    min-height: 44px;
+    min-width: 44px;
   }
 }
 

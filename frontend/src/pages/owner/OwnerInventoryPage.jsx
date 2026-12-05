@@ -15,6 +15,7 @@ import { api } from '../../api/client';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import Modal from '../../components/Modal';
 import MoneyInput from '../../components/MoneyInput';
+import StatusBanner from '../../components/StatusBanner';
 import { formatCurrency, formatDateTime } from '../../utils/format';
 
 const IMPORT_PAGE_LIMIT = 10;
@@ -345,23 +346,8 @@ export default function OwnerInventoryPage() {
         </button>
       </div>
 
-      {error && (
-        <div
-          role="alert"
-          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-danger-ink"
-        >
-          {error}
-        </div>
-      )}
-      {success && (
-        <div
-          role="status"
-          className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-ink flex items-center gap-2"
-        >
-          <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-          {success}
-        </div>
-      )}
+      <StatusBanner type="error" message={error} autoFocus />
+      <StatusBanner type="success" message={success} />
 
       {/* 3 Tab rõ ràng */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-3">
@@ -559,10 +545,11 @@ export default function OwnerInventoryPage() {
                           tabIndex={0}
                           role="region"
                           aria-label={`Chi tiết mặt hàng phiếu ${imp.MaPhieuNhap}`}
-                          className="overflow-x-auto rounded-xl border border-border-subtle"
+                          className="evo-table-scroll rounded-xl border border-border-subtle"
                         >
                           <table className="w-full min-w-[600px] text-left text-sm">
-                            <thead className="bg-surface-subtle text-xs uppercase text-slate-600 border-b border-border-subtle">
+                            <caption className="sr-only">Chi tiết mặt hàng phiếu nhập {imp.MaPhieuNhap}</caption>
+                            <thead className="sticky top-0 z-10 bg-surface-subtle text-xs uppercase text-slate-600 border-b border-border-subtle">
                               <tr>
                                 <th scope="col" className="px-3 py-2 font-semibold whitespace-nowrap">Mã VT</th>
                                 <th scope="col" className="px-3 py-2 font-semibold">Tên vật tư</th>
@@ -613,7 +600,7 @@ export default function OwnerInventoryPage() {
                             onClick={() =>
                               setConfirmImportAction({ imp, type: 'approve' })
                             }
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-ink px-4 py-2 text-sm font-bold text-white hover:bg-emerald-800 disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-ink"
+                            className="evo-btn-success px-4 py-2"
                           >
                             <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                             {processingId === imp.MaPhieuNhap
@@ -675,10 +662,11 @@ export default function OwnerInventoryPage() {
                               tabIndex={0}
                               role="region"
                               aria-label={`Chi tiết mặt hàng phiếu ${imp.MaPhieuNhap}`}
-                              className="overflow-x-auto rounded-xl border border-border-subtle"
+                              className="evo-table-scroll rounded-xl border border-border-subtle"
                             >
                               <table className="w-full min-w-[600px] text-left text-sm">
-                                <thead className="bg-surface-subtle text-xs uppercase text-slate-600 border-b border-border-subtle">
+                                <caption className="sr-only">Chi tiết mặt hàng phiếu nhập {imp.MaPhieuNhap}</caption>
+                                <thead className="sticky top-0 z-10 bg-surface-subtle text-xs uppercase text-slate-600 border-b border-border-subtle">
                                   <tr>
                                     <th scope="col" className="px-3 py-2 font-semibold whitespace-nowrap">Mã VT</th>
                                     <th scope="col" className="px-3 py-2 font-semibold">Tên vật tư</th>
@@ -760,10 +748,11 @@ export default function OwnerInventoryPage() {
               tabIndex={0}
               role="region"
               aria-label="Bảng danh mục vật tư và cảnh báo tồn kho"
-              className="overflow-x-auto"
+              className="evo-table-scroll"
             >
               <table className="w-full min-w-[780px] text-left text-sm">
-                <thead className="bg-surface-subtle text-xs uppercase text-slate-600 border-b border-border-subtle">
+                <caption className="sr-only">Danh mục vật tư và cảnh báo tồn kho</caption>
+                <thead className="sticky top-0 z-10 bg-surface-subtle text-xs uppercase text-slate-600 border-b border-border-subtle">
                   <tr>
                     <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Mã vật tư</th>
                     <th scope="col" className="px-4 py-3 font-semibold">Tên vật tư</th>
@@ -848,10 +837,11 @@ export default function OwnerInventoryPage() {
             tabIndex={0}
             role="region"
             aria-label="Bảng danh sách nhà cung cấp"
-            className="overflow-x-auto"
+            className="evo-table-scroll"
           >
             <table className="w-full min-w-[720px] text-left text-sm">
-              <thead className="bg-surface-subtle text-xs uppercase text-slate-600 border-b border-border-subtle">
+              <caption className="sr-only">Danh sách nhà cung cấp</caption>
+              <thead className="sticky top-0 z-10 bg-surface-subtle text-xs uppercase text-slate-600 border-b border-border-subtle">
                 <tr>
                   <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Mã NCC</th>
                   <th scope="col" className="px-4 py-3 font-semibold">Tên nhà cung cấp</th>
@@ -937,7 +927,7 @@ export default function OwnerInventoryPage() {
                     },
                   ])
                 }
-                className="inline-flex items-center gap-1 min-h-[32px] px-2.5 py-1 rounded-lg hover:bg-sky-50 text-xs font-semibold text-primary cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="inline-flex items-center gap-1 min-h-[36px] px-2.5 py-1 rounded-lg hover:bg-sky-50 text-xs font-semibold text-primary cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 Thêm dòng
@@ -981,7 +971,7 @@ export default function OwnerInventoryPage() {
                           prev.filter((_, i) => i !== idx)
                         )
                       }
-                      className="inline-flex items-center justify-center min-h-[32px] min-w-[32px] p-1.5 text-slate-500 hover:text-danger-ink hover:bg-rose-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg"
+                      className="evo-icon-btn text-slate-500 hover:text-danger-ink hover:bg-rose-50"
                     >
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </button>

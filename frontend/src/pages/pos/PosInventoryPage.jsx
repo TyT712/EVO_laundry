@@ -10,6 +10,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { api } from '../../api/client';
+import StatusBanner from '../../components/StatusBanner';
 import MoneyInput from '../../components/MoneyInput';
 import { formatCurrency, formatDateTime } from '../../utils/format';
 
@@ -181,17 +182,8 @@ export default function PosInventoryPage() {
         </div>
       )}
 
-      {error && (
-        <div role="alert" aria-live="polite" className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm font-medium text-danger-ink">
-          {error}
-        </div>
-      )}
-      {success && (
-        <div role="status" aria-live="polite" className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-ink flex items-center gap-2">
-          <CheckCircle2 aria-hidden="true" className="h-4 w-4 shrink-0" />
-          {success}
-        </div>
-      )}
+      <StatusBanner type="error" message={error} autoFocus />
+      <StatusBanner type="success" message={success} />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Danh mục tồn kho & xuất dùng nhanh */}
@@ -316,7 +308,7 @@ export default function PosInventoryPage() {
                 <button
                   type="button"
                   onClick={handleAddImportRow}
-                  className="inline-flex items-center gap-1 min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-semibold text-primary hover:bg-sky-50 hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-semibold text-primary hover:bg-sky-50 hover:underline cursor-pointer"
                 >
                   <Plus aria-hidden="true" className="h-3.5 w-3.5" />
                   Thêm dòng
@@ -352,7 +344,7 @@ export default function PosInventoryPage() {
                         type="button"
                         aria-label={`Xóa dòng vật tư ${idx + 1}`}
                         onClick={() => handleRemoveImportRow(idx)}
-                        className="min-h-[28px] min-w-[28px] inline-flex items-center justify-center rounded-lg p-1.5 text-slate-500 hover:bg-rose-50 hover:text-danger-ink cursor-pointer"
+                        className="evo-icon-btn text-slate-500 hover:bg-rose-50 hover:text-danger-ink"
                       >
                         <Trash2 aria-hidden="true" className="h-4 w-4" />
                       </button>
@@ -360,7 +352,7 @@ export default function PosInventoryPage() {
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label htmlFor={`pos-imp-qty-${idx}`} className="block text-xs text-slate-600 mb-0.5">
+                      <label htmlFor={`pos-imp-qty-${idx}`} className="block text-[13px] font-semibold text-slate-700 mb-0.5">
                         Số lượng nhập
                       </label>
                       <input
@@ -374,11 +366,11 @@ export default function PosInventoryPage() {
                         onChange={(e) =>
                           handleUpdateImportRow(idx, { soLuongNhap: e.target.value })
                         }
-                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold text-ink"
+                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-base sm:text-sm font-bold text-ink"
                       />
                     </div>
                     <div>
-                      <label htmlFor={`pos-imp-price-${idx}`} className="block text-xs text-slate-600 mb-0.5">
+                      <label htmlFor={`pos-imp-price-${idx}`} className="block text-[13px] font-semibold text-slate-700 mb-0.5">
                         Đơn giá dự kiến (đ)
                       </label>
                       <MoneyInput
@@ -388,7 +380,7 @@ export default function PosInventoryPage() {
                         onChange={(val) =>
                           handleUpdateImportRow(idx, { donGiaNhap: val })
                         }
-                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-base sm:text-xs font-bold font-data text-ink"
+                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-base sm:text-sm font-bold font-data text-ink"
                       />
                     </div>
                   </div>

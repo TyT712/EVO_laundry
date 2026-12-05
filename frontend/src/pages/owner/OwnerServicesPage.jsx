@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  CheckCircle2,
   Edit3,
   Info,
   Plus,
@@ -12,6 +11,7 @@ import { api } from '../../api/client';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import Modal from '../../components/Modal';
 import MoneyInput from '../../components/MoneyInput';
+import StatusBanner from '../../components/StatusBanner';
 import { formatCurrency, formatDate } from '../../utils/format';
 
 const GROUPS = ['Tất cả', 'Áo quần', 'Chăn ga', 'Là hơi'];
@@ -216,23 +216,8 @@ export default function OwnerServicesPage() {
         </p>
       </div>
 
-      {error && (
-        <div
-          role="alert"
-          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-danger-ink"
-        >
-          {error}
-        </div>
-      )}
-      {success && (
-        <div
-          role="status"
-          className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-ink flex items-center gap-2"
-        >
-          <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-          {success}
-        </div>
-      )}
+      <StatusBanner type="error" message={error} autoFocus />
+      <StatusBanner type="success" message={success} />
 
       {/* Bộ lọc theo nhóm dịch vụ */}
       <div className="flex flex-wrap items-center gap-2">
@@ -266,10 +251,11 @@ export default function OwnerServicesPage() {
           tabIndex={0}
           role="region"
           aria-label="Bảng danh sách giá dịch vụ"
-          className="overflow-x-auto"
+          className="evo-table-scroll"
         >
           <table className="w-full min-w-[900px] text-left text-sm">
-            <thead className="bg-surface-subtle text-xs uppercase text-slate-600 border-b border-border-subtle">
+            <caption className="sr-only">Danh sách giá dịch vụ EVO Laundry</caption>
+            <thead className="sticky top-0 z-10 bg-surface-subtle text-xs uppercase text-slate-600 border-b border-border-subtle">
               <tr>
                 <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Mã DV</th>
                 <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Nhóm</th>
@@ -334,7 +320,7 @@ export default function OwnerServicesPage() {
                           <button
                             type="button"
                             onClick={() => openEditPriceModal(s)}
-                            className="inline-flex items-center gap-1 min-h-[32px] rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-sky-100 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                            className="evo-btn-sky min-h-[36px] rounded-lg px-2.5 py-1.5 text-xs"
                           >
                             <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
                             Sửa giá
@@ -343,7 +329,7 @@ export default function OwnerServicesPage() {
                             type="button"
                             disabled={togglingId === s.MaDichVu}
                             onClick={() => setConfirmToggle(s)}
-                            className={`inline-flex items-center gap-1 min-h-[32px] rounded-lg border px-2.5 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                            className={`inline-flex items-center gap-1 min-h-[36px] rounded-lg border px-2.5 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                               isActive
                                 ? 'border-amber-200 bg-amber-50 text-amber-ink hover:bg-amber-100'
                                 : 'border-emerald-200 bg-emerald-50 text-emerald-ink hover:bg-emerald-100'

@@ -35,10 +35,10 @@ export default function ReceiptPrintModal({ open, onClose, order, items = [], de
       }
     >
       {order && (
-        <div className="bg-slate-100 p-4 flex justify-center">
+        <div className="bg-slate-100 p-3 sm:p-4 overflow-x-auto flex justify-start sm:justify-center">
           <div
             id="k80-receipt-print"
-            className="w-[80mm] bg-white p-4 text-slate-900 shadow-sm border border-slate-200 font-mono text-[12px] leading-snug"
+            className="w-[80mm] max-w-full sm:w-[80mm] shrink-0 bg-white p-4 text-slate-900 shadow-sm border border-slate-200 font-mono text-[12px] leading-snug"
           >
             <div className="text-center border-b border-dashed border-slate-400 pb-2.5">
               <p className="text-base font-extrabold tracking-wide uppercase">

@@ -3,6 +3,51 @@ import { getPool, sql } from '../config/db.js';
 import { handleControllerError } from '../middlewares/error.middleware.js';
 import { generateCode, toNullableString } from '../utils/helpers.js';
 
+const ADMIN_CACHE_TTL_MS = 20_000;
+const adminCache = new Map();
+const inflightAdminQueries = new Map();
+
+export function invalidateAdminCache() {
+  adminCache.clear();
+}
+
+function shouldBypassCache(req) {
+  return (
+    req.query?.refresh === '1' ||
+    String(req.headers['cache-control'] || '').toLowerCase().includes('no-cache')
+  );
+}
+
+async function getCachedAdminData(key, req, loader) {
+  const bypass = shouldBypassCache(req);
+  if (!bypass) {
+    const cached = adminCache.get(key);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.data;
+    }
+  }
+
+  const inflightKey = bypass ? `${key}:refresh` : key;
+  if (inflightAdminQueries.has(inflightKey)) {
+    return inflightAdminQueries.get(inflightKey);
+  }
+
+  const promise = loader()
+    .then((data) => {
+      adminCache.set(key, {
+        data,
+        expiresAt: Date.now() + ADMIN_CACHE_TTL_MS,
+      });
+      return data;
+    })
+    .finally(() => {
+      inflightAdminQueries.delete(inflightKey);
+    });
+
+  inflightAdminQueries.set(inflightKey, promise);
+  return promise;
+}
+
 export async function listCustomers(req, res, next) {
   try {
     const pool = await getPool();
@@ -31,13 +76,14 @@ export async function listCustomers(req, res, next) {
 
 export async function getDashboard(req, res, next) {
   try {
-    const pool = await getPool();
-    const [kpiRes, shiftsByMonthRes] = await Promise.all([
-      pool.request().query(
+    const data = await getCachedAdminData('dashboard', req, async () => {
+      const pool = await getPool();
+      const result = await pool.request().query(
         `SELECT
             ISNULL((
-              SELECT SUM(dbo.fn_TinhTongThanhToan(dg.MaDonGiat))
+              SELECT SUM(ISNULL(tt.TongTienThanhToan, 0))
               FROM dbo.DONGIATSAY dg
+              OUTER APPLY dbo.fn_TinhTienDonGiat_ITVF(dg.MaDonGiat) tt
               WHERE dg.TrangThaiThanhToan = N'Đã thanh toán'
                 AND dg.ThoiDiemThanhToan >= CAST(SYSDATETIME() AS DATE)
                 AND dg.ThoiDiemThanhToan < DATEADD(DAY, 1, CAST(SYSDATETIME() AS DATE))
@@ -54,7 +100,10 @@ export async function getDashboard(req, res, next) {
             ) AS SoVatTuCanhBao,
             (
               SELECT COUNT(*)
-              FROM dbo.vw_CanhBaoDoTonQuaHan
+              FROM dbo.DONGIATSAY
+              WHERE ThoiDiemTraDo IS NULL
+                AND TrangThaiDon NOT IN (N'Đã trả hàng', N'Đã hủy')
+                AND DATEDIFF(DAY, ThoiDiemTao, SYSDATETIME()) >= 10
             ) AS SoDonQuaHan,
             (
               SELECT COUNT(*)
@@ -65,32 +114,33 @@ export async function getDashboard(req, res, next) {
               SELECT COUNT(*)
               FROM dbo.SUCOBOITHUONG
               WHERE TrangThaiXuLy = N'Chờ duyệt'
-            ) AS SoSuCoChoDuyet`
-      ),
-      pool.request().query(
-        `SELECT FORMAT(NgayLamViec, 'yyyy-MM') AS Thang, COUNT(*) AS SoCa
-         FROM dbo.CALAMVIEC
-         GROUP BY FORMAT(NgayLamViec, 'yyyy-MM')
-         ORDER BY Thang ASC`
-      ),
-    ]);
+            ) AS SoSuCoChoDuyet;
 
-    const kpi = kpiRes.recordset?.[0] ?? {
-      DoanhThuHomNay: 0,
-      SoDonDangXuLy: 0,
-      SoVatTuCanhBao: 0,
-      SoDonQuaHan: 0,
-      SoPhieuNhapChoDuyet: 0,
-      SoSuCoChoDuyet: 0,
-    };
+         SELECT CONVERT(CHAR(7), NgayLamViec, 120) AS Thang, COUNT(*) AS SoCa
+         FROM dbo.CALAMVIEC
+         GROUP BY CONVERT(CHAR(7), NgayLamViec, 120)
+         ORDER BY Thang ASC;`
+      );
+
+      const kpi = result.recordsets?.[0]?.[0] ?? {
+        DoanhThuHomNay: 0,
+        SoDonDangXuLy: 0,
+        SoVatTuCanhBao: 0,
+        SoDonQuaHan: 0,
+        SoPhieuNhapChoDuyet: 0,
+        SoSuCoChoDuyet: 0,
+      };
+
+      return {
+        ...kpi,
+        BaoCao14Ngay: [],
+        CaTheoThang: result.recordsets?.[1] ?? [],
+      };
+    });
 
     return res.json({
       success: true,
-      data: {
-        ...kpi,
-        BaoCao14Ngay: [],
-        CaTheoThang: shiftsByMonthRes.recordset ?? [],
-      },
+      data,
     });
   } catch (err) {
     return handleControllerError(err, res, next);
@@ -99,14 +149,17 @@ export async function getDashboard(req, res, next) {
 
 export async function getDailyReports(req, res, next) {
   try {
-    const pool = await getPool();
-    const result = await pool
-      .request()
-      .query('SELECT * FROM dbo.vw_BaoCaoTaiChinhTheoNgay ORDER BY NgayBaoCao DESC');
+    const data = await getCachedAdminData('dailyReports', req, async () => {
+      const pool = await getPool();
+      const result = await pool
+        .request()
+        .query('SELECT * FROM dbo.vw_BaoCaoTaiChinhTheoNgay ORDER BY NgayBaoCao DESC');
+      return result.recordset ?? [];
+    });
 
     return res.json({
       success: true,
-      data: result.recordset ?? [],
+      data,
     });
   } catch (err) {
     return handleControllerError(err, res, next);

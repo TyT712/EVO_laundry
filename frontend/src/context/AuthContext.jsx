@@ -24,7 +24,7 @@ export function getDefaultRouteByRole(vaiTro) {
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => getStoredUser());
-  const [loading, setLoading] = useState(() => Boolean(getStoredToken()));
+  const [loading, setLoading] = useState(() => Boolean(getStoredToken()) && !getStoredUser());
 
   useEffect(() => {
     const token = getStoredToken();
@@ -35,7 +35,7 @@ export function AuthProvider({ children }) {
 
     let cancelled = false;
     api
-      .get('/api/auth/me')
+      .get('/api/auth/me', { skipCache: true })
       .then((data) => {
         const profile = data?.user || data;
         if (!cancelled && profile) {

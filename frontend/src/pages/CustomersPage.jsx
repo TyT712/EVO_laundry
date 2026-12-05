@@ -431,7 +431,7 @@ export default function CustomersPage() {
                   <button
                     type="button"
                     onClick={() => openEditModal(c)}
-                    className="inline-flex min-h-[36px] flex-1 items-center justify-center gap-1 rounded-xl border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-primary hover:bg-sky-100 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    className="evo-btn-sky min-h-[36px] flex-1 px-3 py-1.5 text-xs"
                   >
                     <Edit3 aria-hidden="true" className="h-3.5 w-3.5" />
                     Sửa
@@ -447,9 +447,10 @@ export default function CustomersPage() {
           tabIndex={0}
           role="region"
           aria-label="Bảng danh sách khách hàng"
-          className="hidden md:block max-h-[70vh] overflow-auto"
+          className="hidden md:block evo-table-scroll"
         >
           <table className="w-full min-w-[920px] text-left text-sm">
+            <caption className="sr-only">Danh sách khách hàng</caption>
             <thead className="sticky top-0 z-10 bg-surface-subtle text-xs uppercase text-slate-600 border-b border-border-subtle">
               <tr>
                 <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Mã KH</th>
@@ -790,7 +791,7 @@ export default function CustomersPage() {
                     {formatCurrency(ord.TongTienThanhToan)}
                   </p>
                   {Number(ord.TongPhiGiaoNhan) > 0 && (
-                    <p className="text-[11px] text-slate-600 tabular-nums">
+                    <p className="text-xs text-slate-600 tabular-nums">
                       (Gồm ship {formatCurrency(ord.TongPhiGiaoNhan)})
                     </p>
                   )}

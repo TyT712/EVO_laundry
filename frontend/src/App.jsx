@@ -1,17 +1,31 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import AppLayout from './components/AppLayout';
 import ErrorBoundary from './components/ErrorBoundary';
 import { PageLoader } from './components/PageState';
 import { AuthProvider, getDefaultRouteByRole, useAuth } from './context/AuthContext';
 import LoginPage from './pages/LoginPage';
-import CustomersPage from './pages/CustomersPage';
-import OwnerRoutes from './pages/owner/OwnerRoutes';
-import PosCreateOrderPage from './pages/pos/PosCreateOrderPage';
-import PosInventoryPage from './pages/pos/PosInventoryPage';
-import PosOrdersPage from './pages/pos/PosOrdersPage';
-import PosShiftsPage from './pages/pos/PosShiftsPage';
-import ShipperDashboardPage from './pages/shipper/ShipperDashboardPage';
+
+const OwnerDashboardPage = lazy(() => import('./pages/owner/OwnerDashboardPage'));
+const OwnerServicesPage = lazy(() => import('./pages/owner/OwnerServicesPage'));
+const OwnerInventoryPage = lazy(() => import('./pages/owner/OwnerInventoryPage'));
+const OwnerIncidentsOverduePage = lazy(() => import('./pages/owner/OwnerIncidentsOverduePage'));
+const OwnerShiftsPage = lazy(() => import('./pages/owner/OwnerShiftsPage'));
+const OwnerStaffAuditPage = lazy(() => import('./pages/owner/OwnerStaffAuditPage'));
+const CustomersPage = lazy(() => import('./pages/CustomersPage'));
+const PosOrdersPage = lazy(() => import('./pages/pos/PosOrdersPage'));
+const PosCreateOrderPage = lazy(() => import('./pages/pos/PosCreateOrderPage'));
+const PosShiftsPage = lazy(() => import('./pages/pos/PosShiftsPage'));
+const PosInventoryPage = lazy(() => import('./pages/pos/PosInventoryPage'));
+const ShipperDashboardPage = lazy(() => import('./pages/shipper/ShipperDashboardPage'));
+
+function withSuspense(Component, label) {
+  return (
+    <Suspense fallback={<PageLoader label={label} />}>
+      <Component />
+    </Suspense>
+  );
+}
 
 const ROUTE_TITLES = [
   { prefix: '/login', title: 'Đăng nhập' },
@@ -32,13 +46,35 @@ const ROUTE_TITLES = [
 
 function RouteTitleManager() {
   const { pathname } = useLocation();
+  const isFirstRender = useRef(true);
+  const [routeAnnouncement, setRouteAnnouncement] = useState('');
+
   useEffect(() => {
     const matched = ROUTE_TITLES.find((r) => pathname.startsWith(r.prefix));
-    document.title = matched
+    const pageTitle = matched
       ? `${matched.title} | EVO Laundry`
       : 'EVO Laundry — Hệ thống Quản lý Giặt Sấy & POS';
+    document.title = pageTitle;
+
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      return;
+    }
+
+    setRouteAnnouncement(matched ? matched.title : 'EVO Laundry');
+    window.scrollTo({ top: 0, behavior: 'auto' });
+
+    const raf = requestAnimationFrame(() => {
+      document.getElementById('main-content')?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(raf);
   }, [pathname]);
-  return null;
+
+  return (
+    <div role="status" aria-live="polite" className="sr-only">
+      {routeAnnouncement ? `Đã chuyển tới trang ${routeAnnouncement}` : ''}
+    </div>
+  );
 }
 
 function ProtectedRoute({ allowedRoles, children }) {
@@ -80,14 +116,20 @@ export default function App() {
 
             {/* Phân hệ Chủ tiệm */}
             <Route
-              path="/owner/*"
+              path="/owner"
               element={
                 <ProtectedRoute allowedRoles={['Chủ tiệm']}>
                   <AppLayout />
                 </ProtectedRoute>
               }
             >
-              <Route path="*" element={<OwnerRoutes />} />
+              <Route index element={withSuspense(OwnerDashboardPage, 'Đang tải tổng quan quản trị…')} />
+              <Route path="customers" element={withSuspense(CustomersPage, 'Đang tải danh sách khách hàng…')} />
+              <Route path="services" element={withSuspense(OwnerServicesPage, 'Đang tải bảng giá dịch vụ…')} />
+              <Route path="inventory" element={withSuspense(OwnerInventoryPage, 'Đang tải kho vật tư…')} />
+              <Route path="incidents" element={withSuspense(OwnerIncidentsOverduePage, 'Đang tải sự cố & đồ quá hạn…')} />
+              <Route path="shifts" element={withSuspense(OwnerShiftsPage, 'Đang tải đối soát ca…')} />
+              <Route path="staff" element={withSuspense(OwnerStaffAuditPage, 'Đang tải nhân sự & nhật ký…')} />
             </Route>
 
             {/* Phân hệ Quầy POS (Nhân viên tại quầy & Chủ tiệm) */}
@@ -99,11 +141,11 @@ export default function App() {
                 </ProtectedRoute>
               }
             >
-              <Route index element={<PosOrdersPage />} />
-              <Route path="new" element={<PosCreateOrderPage />} />
-              <Route path="customers" element={<CustomersPage />} />
-              <Route path="shifts" element={<PosShiftsPage />} />
-              <Route path="inventory" element={<PosInventoryPage />} />
+              <Route index element={withSuspense(PosOrdersPage, 'Đang tải đơn giặt POS…')} />
+              <Route path="new" element={withSuspense(PosCreateOrderPage, 'Đang tải màn hình lập đơn…')} />
+              <Route path="customers" element={withSuspense(CustomersPage, 'Đang tải danh sách khách hàng…')} />
+              <Route path="shifts" element={withSuspense(PosShiftsPage, 'Đang tải quản lý ca…')} />
+              <Route path="inventory" element={withSuspense(PosInventoryPage, 'Đang tải kho vật tư…')} />
             </Route>
 
             {/* Phân hệ Nhân viên Giao hàng (Shipper & Chủ tiệm) */}
@@ -115,7 +157,7 @@ export default function App() {
                 </ProtectedRoute>
               }
             >
-              <Route index element={<ShipperDashboardPage />} />
+              <Route index element={withSuspense(ShipperDashboardPage, 'Đang tải lịch giao nhận…')} />
             </Route>
 
             <Route path="*" element={<HomeRedirect />} />

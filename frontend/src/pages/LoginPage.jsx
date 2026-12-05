@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Lock, LogIn, Sparkles, User, Zap } from 'lucide-react';
+import { Eye, EyeOff, Lock, LogIn, Sparkles, User, Zap } from 'lucide-react';
 import { getDefaultRouteByRole, useAuth } from '../context/AuthContext';
 
 const QUICK_ACCOUNTS = [
@@ -30,6 +30,7 @@ export default function LoginPage() {
 
   const [tenDangNhap, setTenDangNhap] = useState('');
   const [matKhau, setMatKhau] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
@@ -124,7 +125,7 @@ export default function LoginPage() {
                 <input
                   id="matKhau"
                   name="matKhau"
-                  type="password"
+                  type={showPassword ? 'text' : 'password'}
                   required
                   aria-required="true"
                   aria-invalid={Boolean(error)}
@@ -132,15 +133,28 @@ export default function LoginPage() {
                   value={matKhau}
                   onChange={(e) => setMatKhau(e.target.value)}
                   placeholder="••••••••"
-                  className="evo-input pl-10 pr-4 py-2.5"
+                  className="evo-input pl-10 pr-12 py-2.5"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                  aria-pressed={showPassword}
+                  className="evo-icon-btn absolute right-1 top-1/2 -translate-y-1/2"
+                >
+                  {showPassword ? (
+                    <EyeOff aria-hidden="true" className="h-4 w-4" />
+                  ) : (
+                    <Eye aria-hidden="true" className="h-4 w-4" />
+                  )}
+                </button>
               </div>
             </div>
 
             <button
               type="submit"
               disabled={submitting}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-primary to-cyan-ink px-4 py-3 text-sm font-semibold text-white shadow-sm shadow-sky-900/20 hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:opacity-60 cursor-pointer transition-[filter]"
+              className="evo-btn-gradient w-full py-3"
             >
               <LogIn aria-hidden="true" className="h-4 w-4" />
               {submitting ? 'Đang đăng nhập…' : 'Đăng nhập hệ thống'}

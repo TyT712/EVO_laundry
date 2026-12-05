@@ -11,10 +11,11 @@ import {
   PackagePlus,
   PlusCircle,
   Search,
+  ShieldCheck,
   Sparkles,
   Tags,
   Truck,
-  Users,
+  UserRound,
   Wallet,
   X,
 } from 'lucide-react';
@@ -162,18 +163,18 @@ export default function AppLayout() {
 
   const ownerNav = [
     { to: '/owner', label: 'Tổng quan', icon: LayoutDashboard, end: true },
-    { to: '/owner/customers', label: 'Khách hàng', icon: Users },
+    { to: '/owner/customers', label: 'Khách hàng', icon: UserRound },
     { to: '/owner/services', label: 'Bảng giá', icon: Tags },
     { to: '/owner/inventory', label: 'Kho & NCC', icon: Boxes },
     { to: '/owner/incidents', label: 'Sự cố & Quá hạn', icon: AlertTriangle },
     { to: '/owner/shifts', label: 'Đối soát ca', icon: Wallet },
-    { to: '/owner/staff', label: 'Nhân sự & Nhật ký', icon: Users },
+    { to: '/owner/staff', label: 'Nhân sự & Nhật ký', icon: ShieldCheck },
   ];
 
   const posNav = [
     { to: '/pos', label: 'Đơn giặt', icon: ClipboardList, end: true },
     { to: '/pos/new', label: 'Lập đơn mới', icon: PlusCircle },
-    { to: '/pos/customers', label: 'Khách hàng', icon: Users },
+    { to: '/pos/customers', label: 'Khách hàng', icon: UserRound },
     { to: '/pos/shifts', label: 'Mở & Chốt ca', icon: Clock },
     { to: '/pos/inventory', label: 'Vật tư', icon: PackagePlus },
   ];
@@ -243,8 +244,8 @@ export default function AppLayout() {
                 onClick={() => setMobileMenuOpen(true)}
                 aria-label="Mở menu điều hướng"
                 aria-expanded={mobileMenuOpen}
-                aria-controls="mobile-nav-drawer"
-                className="lg:hidden rounded-xl border border-slate-300 p-2 text-slate-700 hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer"
+                aria-controls={mobileMenuOpen ? 'mobile-nav-drawer' : undefined}
+                className="lg:hidden evo-icon-btn border border-slate-300 text-slate-700 hover:bg-canvas"
               >
                 <Menu aria-hidden="true" className="h-5 w-5" />
               </button>
@@ -307,7 +308,9 @@ export default function AppLayout() {
                     autoComplete="off"
                     role="combobox"
                     aria-expanded={Boolean(searchOpen && phoneQuery.trim().length >= 3)}
-                    aria-controls={listboxId}
+                    aria-controls={
+                      searchOpen && phoneQuery.trim().length >= 3 ? listboxId : undefined
+                    }
                     aria-autocomplete="list"
                     aria-activedescendant={
                       activeIdx >= 0 ? `${listboxId}-opt-${activeIdx}` : undefined
@@ -376,7 +379,7 @@ export default function AppLayout() {
                               : `Tìm thấy ${searchTotal} đơn`}
                           </span>
                           {isOwner && activeSpace !== 'pos' && searchResults.length > 0 && (
-                            <span className="rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-primary">
+                            <span className="rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-xs font-semibold text-primary">
                               Mở ở Quầy POS
                             </span>
                           )}
@@ -384,15 +387,29 @@ export default function AppLayout() {
                         <button
                           type="button"
                           onClick={() => setSearchOpen(false)}
-                          className="min-h-[28px] px-2.5 py-1 rounded-lg text-primary font-semibold hover:bg-sky-50 hover:underline cursor-pointer shrink-0"
+                          className="min-h-[36px] px-2.5 py-1 rounded-lg text-primary font-semibold hover:bg-sky-50 hover:underline cursor-pointer shrink-0"
                         >
                           Đóng
                         </button>
                       </div>
                       {!searching && searchResults.length === 0 && (
-                        <p className="px-3 py-4 text-center text-sm text-slate-600">
-                          Không có đơn nào khớp với SĐT &ldquo;{phoneQuery}&rdquo;.
-                        </p>
+                        <div className="px-3 py-4 text-center space-y-2.5">
+                          <p className="text-sm text-slate-600">
+                            Không có đơn nào khớp với SĐT &ldquo;{phoneQuery}&rdquo;.
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const cleanedPhone = phoneQuery.trim();
+                              setSearchOpen(false);
+                              navigate(`/pos/new?phone=${encodeURIComponent(cleanedPhone)}`);
+                            }}
+                            className="evo-btn-primary min-h-[36px] px-3.5 py-1.5 text-xs"
+                          >
+                            <PlusCircle aria-hidden="true" className="h-3.5 w-3.5" />
+                            Tạo đơn mới cho SĐT này
+                          </button>
+                        </div>
                       )}
                       <div
                         id={listboxId}
@@ -519,7 +536,7 @@ export default function AppLayout() {
                     </span>
                   )}
                   {realtimeShift.isOperatingHours && !currentShift && (
-                    <span className="rounded-full bg-amber-200/80 px-1.5 py-0.2 text-xs font-bold text-amber-950">
+                    <span className="rounded-full bg-amber-200/80 px-1.5 py-0.5 text-xs font-bold text-amber-950">
                       Chưa mở
                     </span>
                   )}
@@ -730,7 +747,11 @@ export default function AppLayout() {
       )}
 
       {/* Nội dung chính trên nền xanh băng */}
-      <main id="main-content" className="flex-1 mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-8 py-5">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="flex-1 mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-8 py-5 focus:outline-none"
+      >
         <Outlet />
       </main>
     </div>

@@ -53,7 +53,6 @@ const isWaitingPickup = (o) => o.TrangThaiDon === 'Chờ trả hàng';
 
 const matchesStatusTab = (order, tab) => {
   if (tab === 'Cần xử lý') return isWaitingWeight(order) || isWaitingPickup(order);
-  if (tab === 'Chờ cân Kg') return isWaitingWeight(order);
   if (tab === 'Tất cả') return true;
   return order.TrangThaiDon === tab;
 };
@@ -62,7 +61,7 @@ export default function PosOrdersPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const validTabKeys = useMemo(() => new Set(STATUS_TABS.map((t) => t.key)), []);
   const urlTab = searchParams.get('tab');
-  const initialWaitingWeight = searchParams.get('choCan') === '1' || urlTab === 'Chờ cân Kg';
+  const initialWaitingWeight = searchParams.get('choCan') === '1';
   const initialTab = validTabKeys.has(urlTab) ? urlTab : 'Cần xử lý';
   const initialQuery = searchParams.get('search') || searchParams.get('q') || '';
 
@@ -171,7 +170,6 @@ export default function PosOrdersPage() {
       setSearchParams(
         (prev) => {
           const next = new URLSearchParams(prev);
-          if (next.get('tab') === 'Chờ cân Kg') next.delete('tab');
           if (nextVal) next.set('choCan', '1');
           else next.delete('choCan');
           return next;
@@ -613,7 +611,7 @@ export default function PosOrdersPage() {
             <button
               type="button"
               onClick={() => openOrderDetail(order.MaDonGiat)}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-ink px-3 py-2 text-sm font-bold text-white hover:bg-amber-800 transition-colors cursor-pointer"
+              className="evo-btn-amber flex-1 px-3 py-2"
             >
               <Scale aria-hidden="true" className="h-4 w-4" />
               Nhập cân nặng
@@ -622,7 +620,7 @@ export default function PosOrdersPage() {
             <button
               type="button"
               onClick={() => openOrderDetail(order.MaDonGiat)}
-              className="flex-1 rounded-xl bg-primary px-3 py-2 text-sm font-semibold text-white hover:bg-primary-hover transition-colors cursor-pointer"
+              className="evo-btn-primary flex-1 px-3 py-2"
             >
               Chi tiết &amp; Thu tiền
             </button>
@@ -630,7 +628,7 @@ export default function PosOrdersPage() {
             <button
               type="button"
               onClick={() => openOrderDetail(order.MaDonGiat)}
-              className="flex-1 rounded-xl bg-emerald-ink px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-800 transition-colors cursor-pointer"
+              className="evo-btn-success flex-1 px-3 py-2"
             >
               Chi tiết &amp; Trả đồ
             </button>
@@ -687,7 +685,7 @@ export default function PosOrdersPage() {
                 type="button"
                 aria-pressed={onlyWaitingWeight}
                 onClick={handleToggleWaitingWeight}
-                className={`inline-flex items-center gap-1.5 min-h-[28px] rounded-full border px-3 py-1 transition-colors cursor-pointer ${onlyWaitingWeight
+                className={`inline-flex items-center gap-1.5 min-h-[36px] rounded-full border px-3 py-1 transition-colors cursor-pointer ${onlyWaitingWeight
                     ? 'bg-amber-ink border-amber-ink text-white shadow-xs'
                     : 'bg-amber-50 border-amber-300 text-amber-ink hover:bg-amber-100'
                   }`}
@@ -702,7 +700,7 @@ export default function PosOrdersPage() {
               <button
                 type="button"
                 onClick={() => handleSelectTab('Chờ trả hàng')}
-                className="inline-flex items-center gap-1.5 min-h-[28px] rounded-full bg-emerald-50 border border-emerald-300 px-3 py-1 text-emerald-ink hover:bg-emerald-100 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 min-h-[36px] rounded-full bg-emerald-50 border border-emerald-300 px-3 py-1 text-emerald-ink hover:bg-emerald-100 transition-colors cursor-pointer"
               >
                 <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5 text-emerald-ink" />
                 <span className="font-data">{waitingPickupCount}</span>
@@ -731,7 +729,7 @@ export default function PosOrdersPage() {
 
             <Link
               to="/pos/new"
-              className="group inline-flex items-center gap-3 rounded-2xl bg-gradient-to-r from-primary to-cyan-ink px-6 py-3.5 text-white shadow-lg shadow-sky-900/20 hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 transition-[filter]"
+              className="evo-btn-gradient group gap-3 rounded-2xl px-6 py-3.5 shadow-lg"
             >
               <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/20">
                 <Plus aria-hidden="true" className="h-5 w-5 stroke-[2.5]" />
@@ -770,7 +768,7 @@ export default function PosOrdersPage() {
                 >
                   <span>{tab.label}</span>
                   <span
-                    className={`rounded-full px-1.5 py-0.2 text-xs font-data ${isTabActive
+                    className={`rounded-full px-1.5 py-0.5 text-xs font-data ${isTabActive
                         ? 'bg-white/20 text-white'
                         : 'bg-white text-slate-800'
                       }`}
@@ -795,7 +793,7 @@ export default function PosOrdersPage() {
               <Scale aria-hidden="true" className="h-3.5 w-3.5" />
               <span>Chỉ chờ cân</span>
               <span
-                className={`rounded-full px-1.5 py-0.2 text-xs font-data ${onlyWaitingWeight ? 'bg-white/20 text-white' : 'bg-white text-amber-ink'
+                className={`rounded-full px-1.5 py-0.5 text-xs font-data ${onlyWaitingWeight ? 'bg-white/20 text-white' : 'bg-white text-amber-ink'
                   }`}
               >
                 {waitingWeightCount}
@@ -826,7 +824,7 @@ export default function PosOrdersPage() {
             <button
               type="button"
               onClick={handleToggleWaitingWeight}
-              className="min-h-[28px] rounded-lg px-2.5 py-0.5 font-bold text-primary hover:bg-white/80 hover:underline cursor-pointer"
+              className="min-h-[36px] rounded-lg px-2.5 py-0.5 font-bold text-primary hover:bg-white/80 hover:underline cursor-pointer"
             >
               Bỏ lọc
             </button>
@@ -1036,7 +1034,6 @@ export default function PosOrdersPage() {
         open={Boolean(detail || detailLoading)}
         onClose={closeDetail}
         maxWidth="max-w-4xl"
-        zIndexClass="z-40"
         title={detail?.order ? `Đơn giặt ${detail.order.MaDonGiat}` : 'Đang tải đơn…'}
         subtitle={
           detail?.order
@@ -1248,7 +1245,7 @@ export default function PosOrdersPage() {
                                 }`}
                             >
                               <span
-                                className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${current
+                                className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs font-bold ${current
                                     ? 'bg-primary text-white'
                                     : done
                                       ? 'bg-emerald-ink text-white'
@@ -1572,7 +1569,7 @@ export default function PosOrdersPage() {
                     </h3>
                     {detail.order.TrangThaiThanhToan === 'Đã thanh toán' ||
                     detail.order.TrangThaiDon === 'Đã hủy' ? (
-                      <span className="text-[11px] font-medium text-slate-500">
+                      <span className="text-xs font-medium text-slate-600">
                         {detail.order.TrangThaiDon === 'Đã hủy'
                           ? 'Đơn đã hủy'
                           : 'Đã thanh toán — khóa phí ship'}
@@ -1581,7 +1578,7 @@ export default function PosOrdersPage() {
                       <button
                         type="button"
                         onClick={() => setShowDeliveryForm((v) => !v)}
-                        className="min-h-[28px] py-1 px-1.5 rounded-lg text-xs font-semibold text-primary hover:bg-sky-50 hover:underline cursor-pointer"
+                        className="min-h-[36px] py-1 px-2 rounded-lg text-xs font-semibold text-primary hover:bg-sky-50 hover:underline cursor-pointer"
                       >
                         {showDeliveryForm ? 'Đóng form' : '+ Tạo lượt giao/lấy (+20k)'}
                       </button>
@@ -1757,7 +1754,7 @@ export default function PosOrdersPage() {
                             Number(d.SoTienCanThuHo) > 0 &&
                             detail.order.TrangThaiThanhToan === 'Chưa thanh toán' && (
                               <div className="mt-2 pt-2 border-t border-amber-200 flex flex-wrap items-center justify-between gap-2">
-                                <span className="text-[11px] font-semibold text-amber-ink">
+                                <span className="text-xs font-semibold text-amber-ink">
                                   Shipper đã giao — chờ quy {formatCurrency(d.SoTienCanThuHo)} COD vào ca
                                 </span>
                                 <div className="inline-flex items-center gap-1.5">
@@ -1765,7 +1762,7 @@ export default function PosOrdersPage() {
                                     type="button"
                                     disabled={settlingCodId === d.MaYeuCauGiaoNhan}
                                     onClick={() => handleSettleDeliveryCod(d, 'Tiền mặt')}
-                                    className="evo-btn-primary min-h-[28px] px-2.5 py-1 text-[11px]"
+                                    className="evo-btn-primary min-h-[36px] px-3 py-1.5 text-xs"
                                   >
                                     {settlingCodId === d.MaYeuCauGiaoNhan
                                       ? 'Đang quy…'
@@ -1775,7 +1772,7 @@ export default function PosOrdersPage() {
                                     type="button"
                                     disabled={settlingCodId === d.MaYeuCauGiaoNhan}
                                     onClick={() => handleSettleDeliveryCod(d, 'Chuyển khoản')}
-                                    className="evo-btn-secondary min-h-[28px] px-2.5 py-1 text-[11px]"
+                                    className="evo-btn-secondary min-h-[36px] px-3 py-1.5 text-xs"
                                   >
                                     Xác nhận CK
                                   </button>
@@ -1798,7 +1795,7 @@ export default function PosOrdersPage() {
                     <button
                       type="button"
                       onClick={() => setShowIncidentForm((v) => !v)}
-                      className="min-h-[28px] py-1 px-1.5 rounded-lg text-xs font-semibold text-amber-ink hover:bg-amber-50 hover:underline cursor-pointer"
+                      className="min-h-[36px] py-1 px-2 rounded-lg text-xs font-semibold text-amber-ink hover:bg-amber-50 hover:underline cursor-pointer"
                     >
                       {showIncidentForm ? 'Đóng form' : '+ Báo cáo sự cố'}
                     </button>
@@ -1855,7 +1852,7 @@ export default function PosOrdersPage() {
                           required
                           value={incAmount}
                           onChange={setIncAmount}
-                          className="w-full rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-base sm:text-xs font-semibold font-data text-ink"
+                          className="w-full rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-base sm:text-sm font-semibold font-data text-ink"
                         />
                       </div>
                       <button

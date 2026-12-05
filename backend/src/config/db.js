@@ -15,6 +15,12 @@ function buildConfig() {
   const server = process.env.DB_SERVER || '.\\SQLEXPRESS';
   const database = process.env.DB_NAME || 'EVO_Laundry';
   const requestTimeout = Number(process.env.DB_REQUEST_TIMEOUT || 30000);
+  const connectionTimeout = Number(process.env.DB_CONNECTION_TIMEOUT || 15000);
+  const poolConfig = {
+    max: 10,
+    min: 2,
+    idleTimeoutMillis: 300000,
+  };
 
   if (useSqlAuth) {
     return {
@@ -23,15 +29,13 @@ function buildConfig() {
       server,
       database,
       requestTimeout,
+      connectionTimeout,
+      validateConnection: false,
       options: {
         encrypt: process.env.DB_ENCRYPT === 'true',
         trustServerCertificate: process.env.DB_TRUST_SERVER_CERTIFICATE !== 'false',
       },
-      pool: {
-        max: 10,
-        min: 0,
-        idleTimeoutMillis: 30000,
-      },
+      pool: poolConfig,
     };
   }
 
@@ -44,11 +48,9 @@ function buildConfig() {
     connectionString,
     driver: 'msnodesqlv8',
     requestTimeout,
-    pool: {
-      max: 10,
-      min: 0,
-      idleTimeoutMillis: 30000,
-    },
+    connectionTimeout,
+    validateConnection: false,
+    pool: poolConfig,
   };
 }
 
@@ -62,6 +64,15 @@ export async function getPool() {
     });
   }
   return poolPromise;
+}
+
+export async function warmUpPool() {
+  try {
+    const pool = await getPool();
+    await pool.request().query('SELECT 1 AS Ok');
+  } catch (err) {
+    console.warn('Database pool warm-up skipped/failed:', err?.message || err);
+  }
 }
 
 export async function closePool() {
