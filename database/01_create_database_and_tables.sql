@@ -379,5 +379,11 @@ ON dbo.CALAMVIEC (NgayLamViec)
 WHERE TrangThaiChotCa = N'Đang mở ca';
 GO
 
+-- N2: Mỗi đơn giặt chỉ được có tối đa 1 lượt giao nhận đang giữ khoản thu hộ COD (> 0)
+CREATE UNIQUE NONCLUSTERED INDEX UX_YEUCAUGIAONHAN_MotLuotCOD
+ON dbo.YEUCAUGIAONHAN (MaDonGiat)
+WHERE SoTienThuHo > 0;
+GO
+
 PRINT N'==> [01] Đã khởi tạo thành công CSDL EVO_Laundry và 15 bảng chuẩn hóa.';
 GO

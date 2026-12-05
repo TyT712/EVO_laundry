@@ -32,55 +32,7 @@ BEGIN
 END;
 GO
 
--- 2. Hàm tính Tổng tiền dịch vụ của một Đơn giặt sấy
-CREATE OR ALTER FUNCTION dbo.fn_TinhTongTienDichVu (
-    @MaDonGiat VARCHAR(20)
-)
-RETURNS DECIMAL(14, 0)
-AS
-BEGIN
-    DECLARE @TongTienDichVu DECIMAL(14, 0);
-
-    SELECT @TongTienDichVu = ISNULL(SUM(
-        dbo.fn_TinhThanhTienDong(ct.SoLuong, ct.DonGiaApDung, dv.MucGiaToiThieu, dv.DonViTinh)
-    ), 0)
-    FROM dbo.CHITIETDONGIAT ct
-    INNER JOIN dbo.DICHVU dv ON ct.MaDichVu = dv.MaDichVu
-    WHERE ct.MaDonGiat = @MaDonGiat;
-
-    RETURN ISNULL(@TongTienDichVu, 0);
-END;
-GO
-
--- 3. Hàm tính Tổng phí giao nhận tận nơi của một Đơn giặt sấy (tách riêng với tiền dịch vụ)
-CREATE OR ALTER FUNCTION dbo.fn_TinhTongPhiGiaoNhan (
-    @MaDonGiat VARCHAR(20)
-)
-RETURNS DECIMAL(14, 0)
-AS
-BEGIN
-    DECLARE @TongPhiShip DECIMAL(14, 0);
-
-    SELECT @TongPhiShip = ISNULL(SUM(yc.PhiGiaoNhan), 0)
-    FROM dbo.YEUCAUGIAONHAN yc
-    WHERE yc.MaDonGiat = @MaDonGiat;
-
-    RETURN ISNULL(@TongPhiShip, 0);
-END;
-GO
-
--- 4. Hàm tính Tổng số tiền khách phải thanh toán trên hóa đơn
-CREATE OR ALTER FUNCTION dbo.fn_TinhTongThanhToan (
-    @MaDonGiat VARCHAR(20)
-)
-RETURNS DECIMAL(14, 0)
-AS
-BEGIN
-    RETURN dbo.fn_TinhTongTienDichVu(@MaDonGiat) + dbo.fn_TinhTongPhiGiaoNhan(@MaDonGiat);
-END;
-GO
-
--- 4b. Inline TVF dùng chung làm nguồn tính duy nhất cho các View (hiệu năng cao, tránh phân kỳ công thức)
+-- 1b. Inline TVF dùng chung làm nguồn tính duy nhất cho các View & Scalar Functions (N5)
 CREATE OR ALTER FUNCTION dbo.fn_TinhTienDonGiat_ITVF (
     @MaDonGiat VARCHAR(20)
 )
@@ -115,6 +67,48 @@ RETURN (
         WHERE yc.MaDonGiat = src.MaDonGiat
     ) gn
 );
+GO
+
+-- 2. Hàm tính Tổng tiền dịch vụ của một Đơn giặt sấy (đọc từ ITVF)
+CREATE OR ALTER FUNCTION dbo.fn_TinhTongTienDichVu (
+    @MaDonGiat VARCHAR(20)
+)
+RETURNS DECIMAL(14, 0)
+AS
+BEGIN
+    DECLARE @TongTienDichVu DECIMAL(14, 0);
+    SELECT @TongTienDichVu = TongTienDichVu
+    FROM dbo.fn_TinhTienDonGiat_ITVF(@MaDonGiat);
+    RETURN ISNULL(@TongTienDichVu, 0);
+END;
+GO
+
+-- 3. Hàm tính Tổng phí giao nhận tận nơi của một Đơn giặt sấy (đọc từ ITVF)
+CREATE OR ALTER FUNCTION dbo.fn_TinhTongPhiGiaoNhan (
+    @MaDonGiat VARCHAR(20)
+)
+RETURNS DECIMAL(14, 0)
+AS
+BEGIN
+    DECLARE @TongPhiShip DECIMAL(14, 0);
+    SELECT @TongPhiShip = TongPhiGiaoNhan
+    FROM dbo.fn_TinhTienDonGiat_ITVF(@MaDonGiat);
+    RETURN ISNULL(@TongPhiShip, 0);
+END;
+GO
+
+-- 4. Hàm tính Tổng số tiền khách phải thanh toán trên hóa đơn (đọc từ ITVF)
+CREATE OR ALTER FUNCTION dbo.fn_TinhTongThanhToan (
+    @MaDonGiat VARCHAR(20)
+)
+RETURNS DECIMAL(14, 0)
+AS
+BEGIN
+    DECLARE @Tong DECIMAL(14, 0);
+    SELECT @Tong = TongTienThanhToan
+    FROM dbo.fn_TinhTienDonGiat_ITVF(@MaDonGiat);
+    RETURN ISNULL(@Tong, 0);
+END;
 GO
 
 -- 5. Hàm phân loại mốc cảnh báo đồ tồn quá hạn theo số ngày lưu tiệm (Câu 24 Khảo sát)

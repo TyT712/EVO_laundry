@@ -121,10 +121,15 @@ BEGIN
         IF @SoLuong <= 0
             THROW 50110, N'Khối lượng/số lượng cập nhật sau giặt phải lớn hơn 0.', 1;
 
-        IF EXISTS (
-            SELECT 1 FROM dbo.DONGIATSAY
-            WHERE MaDonGiat = @MaDonGiat AND TrangThaiThanhToan = N'Đã thanh toán'
-        )
+        DECLARE @TrangThaiTT_KL NVARCHAR(30);
+        SELECT @TrangThaiTT_KL = TrangThaiThanhToan
+        FROM dbo.DONGIATSAY WITH (UPDLOCK, HOLDLOCK)
+        WHERE MaDonGiat = @MaDonGiat;
+
+        IF @TrangThaiTT_KL IS NULL
+            THROW 50120, N'Không tìm thấy đơn giặt sấy.', 1;
+
+        IF @TrangThaiTT_KL = N'Đã thanh toán'
             THROW 50111, N'Không thể sửa khối lượng của đơn giặt đã hoàn tất thanh toán.', 1;
 
         UPDATE dbo.CHITIETDONGIAT
@@ -237,24 +242,7 @@ BEGIN
         EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = @MaNhanVienThucHien;
         BEGIN TRANSACTION;
 
-        IF EXISTS (
-            SELECT 1 FROM dbo.DONGIATSAY
-            WHERE MaDonGiat = @MaDonGiat AND TrangThaiThanhToan = N'Đã thanh toán'
-        )
-            THROW 50130, N'Đơn giặt này đã được thanh toán trước đó. Không thu tiền lần hai!', 1;
-
-        IF EXISTS (
-            SELECT 1 FROM dbo.DONGIATSAY
-            WHERE MaDonGiat = @MaDonGiat AND TrangThaiDon = N'Đã hủy'
-        )
-            THROW 50134, N'Không thể thanh toán đơn giặt đã bị hủy.', 1;
-
-        IF EXISTS (
-            SELECT 1 FROM dbo.CHITIETDONGIAT
-            WHERE MaDonGiat = @MaDonGiat AND SoLuong <= 0
-        )
-            THROW 50131, N'Chưa thể thanh toán vì còn dịch vụ tính theo Kg chưa cập nhật cân nặng sau giặt.', 1;
-
+        -- N7: Chuẩn hóa thứ tự khóa CALAMVIEC -> DONGIATSAY -> YEUCAUGIAONHAN
         DECLARE @CaNgay DATE, @CaTrangThai NVARCHAR(30), @CaMaNhanVien VARCHAR(20);
         SELECT
             @CaNgay = NgayLamViec,
@@ -277,6 +265,36 @@ BEGIN
                  AND TrangThaiLamViec = N'Đang làm việc'
            )
             THROW 50133, N'Chỉ nhân viên trực ca hoặc Chủ tiệm mới được ghi nhận thanh toán vào ca làm việc này.', 1;
+
+        DECLARE @DonTrangThai NVARCHAR(30), @DonTrangThaiTT NVARCHAR(30);
+        SELECT @DonTrangThai = TrangThaiDon, @DonTrangThaiTT = TrangThaiThanhToan
+        FROM dbo.DONGIATSAY WITH (UPDLOCK, HOLDLOCK)
+        WHERE MaDonGiat = @MaDonGiat;
+
+        IF @DonTrangThai IS NULL
+            THROW 50120, N'Không tìm thấy đơn giặt sấy.', 1;
+
+        IF @DonTrangThaiTT = N'Đã thanh toán'
+            THROW 50130, N'Đơn giặt này đã được thanh toán trước đó. Không thu tiền lần hai!', 1;
+
+        IF @DonTrangThai = N'Đã hủy'
+            THROW 50134, N'Không thể thanh toán đơn giặt đã bị hủy.', 1;
+
+        IF EXISTS (
+            SELECT 1 FROM dbo.CHITIETDONGIAT
+            WHERE MaDonGiat = @MaDonGiat AND SoLuong <= 0
+        )
+            THROW 50131, N'Chưa thể thanh toán vì còn dịch vụ tính theo Kg chưa cập nhật cân nặng sau giặt.', 1;
+
+        -- N1: Chặn thu tiền tại quầy nếu shipper đã Giao thành công và đang giữ khoản thu hộ COD
+        IF EXISTS (
+            SELECT 1
+            FROM dbo.YEUCAUGIAONHAN WITH (UPDLOCK, HOLDLOCK)
+            WHERE MaDonGiat = @MaDonGiat
+              AND TrangThaiGiaoNhan = N'Giao thành công'
+              AND SoTienThuHo > 0
+        )
+            THROW 50148, N'Đơn đã được shipper thu hộ COD. Vui lòng dùng chức năng Quy tiền thu hộ vào ca thay vì thu tiền tại quầy.', 1;
 
         UPDATE dbo.DONGIATSAY
         SET TrangThaiThanhToan = N'Đã thanh toán',
@@ -350,7 +368,8 @@ BEGIN
 
         DECLARE @TrangThaiDon NVARCHAR(30), @TrangThaiTT NVARCHAR(30);
         SELECT @TrangThaiDon = TrangThaiDon, @TrangThaiTT = TrangThaiThanhToan
-        FROM dbo.DONGIATSAY WHERE MaDonGiat = @MaDonGiat;
+        FROM dbo.DONGIATSAY WITH (UPDLOCK, HOLDLOCK)
+        WHERE MaDonGiat = @MaDonGiat;
         IF @TrangThaiTT IS NULL
             THROW 50140, N'Không tìm thấy mã đơn giặt sấy để liên kết giao nhận.', 1;
 
@@ -360,6 +379,15 @@ BEGIN
         -- R2: Chặn phát sinh thêm phí giao nhận sau khi đơn đã thanh toán (tránh làm phồng sổ quỹ ca đang mở hoặc đã chốt)
         IF @TrangThaiTT = N'Đã thanh toán'
             THROW 50144, N'Đơn giặt đã thanh toán, không thể phát sinh thêm phí giao nhận vào đơn này.', 1;
+
+        -- N2: Mỗi đơn chỉ được có tối đa 1 lượt giữ khoản thu hộ COD (> 0)
+        IF @ThuHoTienDon = 1
+           AND EXISTS (
+               SELECT 1
+               FROM dbo.YEUCAUGIAONHAN WITH (UPDLOCK, HOLDLOCK)
+               WHERE MaDonGiat = @MaDonGiat AND SoTienThuHo > 0
+           )
+            THROW 50149, N'Đơn giặt này đã có một lượt giao nhận giữ khoản thu hộ COD. Không thể tạo thêm lượt thu hộ thứ hai.', 1;
 
         DECLARE @PhiMacDinh DECIMAL(12, 0) = 20000;
         DECLARE @TrangThaiKhoiTao NVARCHAR(40) = IIF(@LoaiLuot = N'Lấy đồ tận nơi', N'Chờ lấy đồ', N'Chờ giao trả');
@@ -849,15 +877,49 @@ BEGIN
         EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = @MaNhanVienThucHien;
         BEGIN TRANSACTION;
 
-        DECLARE @TrangThaiCu NVARCHAR(40);
-        SELECT @TrangThaiCu = TrangThaiGiaoNhan
-        FROM dbo.YEUCAUGIAONHAN
+        DECLARE @TrangThaiCu NVARCHAR(40), @LoaiLuotYC NVARCHAR(30), @MaShipperHienTai VARCHAR(20);
+        SELECT
+            @TrangThaiCu = TrangThaiGiaoNhan,
+            @LoaiLuotYC = LoaiLuot,
+            @MaShipperHienTai = MaNhanVien
+        FROM dbo.YEUCAUGIAONHAN WITH (UPDLOCK, HOLDLOCK)
         WHERE MaYeuCauGiaoNhan = @MaYeuCauGiaoNhan;
 
         IF @TrangThaiCu IS NULL
             THROW 50141, N'Không tìm thấy yêu cầu giao nhận cần cập nhật.', 1;
 
         SET @MaNhanVienShipper = NULLIF(LTRIM(RTRIM(@MaNhanVienShipper)), '');
+
+        DECLARE @VaiTroThucHien NVARCHAR(30);
+        SELECT @VaiTroThucHien = VaiTro
+        FROM dbo.NHANVIEN
+        WHERE MaNhanVien = @MaNhanVienThucHien AND TrangThaiLamViec = N'Đang làm việc';
+
+        IF @VaiTroThucHien IS NULL
+            THROW 50155, N'Nhân viên không tồn tại hoặc đã nghỉ/khóa.', 1;
+
+        -- N6: Shipper chỉ được cập nhật lượt của mình (hoặc lượt chưa gán) và không được gán cho shipper khác
+        IF @VaiTroThucHien = N'Nhân viên giao hàng'
+        BEGIN
+            IF @MaShipperHienTai IS NOT NULL AND @MaShipperHienTai <> @MaNhanVienThucHien
+                THROW 50138, N'Bạn không được phân công xử lý lượt giao nhận này.', 1;
+            IF @MaNhanVienShipper IS NOT NULL AND @MaNhanVienShipper <> @MaNhanVienThucHien
+                THROW 50138, N'Chỉ Quản lý hoặc Nhân viên tại quầy mới có quyền phân công cho shipper khác.', 1;
+            IF @MaShipperHienTai IS NULL
+                SET @MaNhanVienShipper = @MaNhanVienThucHien;
+        END;
+
+        -- N6: Kiểm tra tính hợp lệ của chuyển trạng thái & loại lượt
+        IF @TrangThaiCu = N'Giao thành công' AND @TrangThaiMoi <> N'Giao thành công'
+            THROW 50139, N'Không thể chuyển ngược trạng thái của lượt giao đã Giao thành công.', 1;
+
+        IF @LoaiLuotYC = N'Lấy đồ tận nơi'
+           AND @TrangThaiMoi IN (N'Chờ giao trả', N'Đang đi giao', N'Giao thành công', N'Giao thất bại/hẹn lại')
+            THROW 50139, N'Trạng thái giao trả không áp dụng cho lượt Lấy đồ tận nơi.', 1;
+
+        IF @LoaiLuotYC = N'Giao trả tận nơi'
+           AND @TrangThaiMoi IN (N'Chờ lấy đồ', N'Đã lấy đồ')
+            THROW 50139, N'Trạng thái lấy đồ không áp dụng cho lượt Giao trả tận nơi.', 1;
 
         UPDATE dbo.YEUCAUGIAONHAN
         SET TrangThaiGiaoNhan = @TrangThaiMoi,
@@ -905,49 +967,7 @@ BEGIN
         IF @PhuongThucThanhToan NOT IN (N'Tiền mặt', N'Chuyển khoản')
             THROW 50135, N'Phương thức thanh toán không hợp lệ (chỉ chấp nhận Tiền mặt hoặc Chuyển khoản).', 1;
 
-        DECLARE @MaDonGiat VARCHAR(20),
-                @TrangThaiGN NVARCHAR(40),
-                @SoTienThuHo DECIMAL(14, 0),
-                @MaShipper VARCHAR(20);
-
-        SELECT
-            @MaDonGiat = MaDonGiat,
-            @TrangThaiGN = TrangThaiGiaoNhan,
-            @SoTienThuHo = SoTienThuHo,
-            @MaShipper = MaNhanVien
-        FROM dbo.YEUCAUGIAONHAN WITH (UPDLOCK, HOLDLOCK)
-        WHERE MaYeuCauGiaoNhan = @MaYeuCauGiaoNhan;
-
-        IF @MaDonGiat IS NULL
-            THROW 50141, N'Không tìm thấy yêu cầu giao nhận cần quy tiền thu hộ.', 1;
-
-        IF @TrangThaiGN <> N'Giao thành công'
-            THROW 50145, N'Chỉ có thể quy tiền thu hộ COD vào ca sau khi shipper đã xác nhận Giao thành công.', 1;
-
-        IF ISNULL(@SoTienThuHo, 0) <= 0
-            THROW 50146, N'Yêu cầu giao nhận này không có khoản tiền thu hộ COD cần quy vào ca.', 1;
-
-        DECLARE @TrangThaiDon NVARCHAR(30), @TrangThaiTT NVARCHAR(30);
-        SELECT @TrangThaiDon = TrangThaiDon, @TrangThaiTT = TrangThaiThanhToan
-        FROM dbo.DONGIATSAY WITH (UPDLOCK, HOLDLOCK)
-        WHERE MaDonGiat = @MaDonGiat;
-
-        IF @TrangThaiTT = N'Đã thanh toán'
-            THROW 50130, N'Đơn giặt này đã được thanh toán trước đó. Không thu tiền lần hai!', 1;
-
-        IF @TrangThaiDon = N'Đã hủy'
-            THROW 50134, N'Không thể quy tiền thu hộ cho đơn giặt đã bị hủy.', 1;
-
-        IF EXISTS (
-            SELECT 1 FROM dbo.CHITIETDONGIAT
-            WHERE MaDonGiat = @MaDonGiat AND SoLuong <= 0
-        )
-            THROW 50131, N'Chưa thể quy tiền thu hộ vì còn dịch vụ tính theo Kg chưa cập nhật cân nặng sau giặt.', 1;
-
-        DECLARE @TongThanhToan DECIMAL(14, 0) = dbo.fn_TinhTongThanhToan(@MaDonGiat);
-        IF @SoTienThuHo <> @TongThanhToan
-            THROW 50147, N'Số tiền thu hộ COD trên phiếu giao không khớp với tổng thanh toán hiện tại của đơn giặt.', 1;
-
+        -- N7: Chuẩn hóa thứ tự khóa CALAMVIEC -> DONGIATSAY -> YEUCAUGIAONHAN chống deadlock
         DECLARE @CaNgay DATE, @CaTrangThai NVARCHAR(30), @CaMaNhanVien VARCHAR(20);
         SELECT
             @CaNgay = NgayLamViec,
@@ -970,6 +990,62 @@ BEGIN
                  AND TrangThaiLamViec = N'Đang làm việc'
            )
             THROW 50133, N'Chỉ nhân viên trực ca hoặc Chủ tiệm mới được quy tiền thu hộ COD vào ca làm việc này.', 1;
+
+        DECLARE @MaDonGiat VARCHAR(20),
+                @LoaiLuot NVARCHAR(30),
+                @TrangThaiGN NVARCHAR(40),
+                @SoTienThuHo DECIMAL(14, 0),
+                @MaShipper VARCHAR(20);
+
+        SELECT @MaDonGiat = MaDonGiat
+        FROM dbo.YEUCAUGIAONHAN
+        WHERE MaYeuCauGiaoNhan = @MaYeuCauGiaoNhan;
+
+        IF @MaDonGiat IS NULL
+            THROW 50141, N'Không tìm thấy yêu cầu giao nhận cần quy tiền thu hộ.', 1;
+
+        DECLARE @TrangThaiDon NVARCHAR(30), @TrangThaiTT NVARCHAR(30);
+        SELECT @TrangThaiDon = TrangThaiDon, @TrangThaiTT = TrangThaiThanhToan
+        FROM dbo.DONGIATSAY WITH (UPDLOCK, HOLDLOCK)
+        WHERE MaDonGiat = @MaDonGiat;
+
+        IF @TrangThaiTT = N'Đã thanh toán'
+            THROW 50130, N'Đơn giặt này đã được thanh toán trước đó. Không thu tiền lần hai!', 1;
+
+        IF @TrangThaiDon = N'Đã hủy'
+            THROW 50134, N'Không thể quy tiền thu hộ cho đơn giặt đã bị hủy.', 1;
+
+        -- N3: Chỉ quy COD khi đơn đã sẵn sàng trả hàng
+        IF @TrangThaiDon NOT IN (N'Chờ trả hàng', N'Đã trả hàng')
+            THROW 50136, N'Chỉ quy COD cho đơn đã ở trạng thái Chờ trả hàng/Đã trả hàng.', 1;
+
+        IF EXISTS (
+            SELECT 1 FROM dbo.CHITIETDONGIAT
+            WHERE MaDonGiat = @MaDonGiat AND SoLuong <= 0
+        )
+            THROW 50131, N'Chưa thể quy tiền thu hộ vì còn dịch vụ tính theo Kg chưa cập nhật cân nặng sau giặt.', 1;
+
+        SELECT
+            @LoaiLuot = LoaiLuot,
+            @TrangThaiGN = TrangThaiGiaoNhan,
+            @SoTienThuHo = SoTienThuHo,
+            @MaShipper = MaNhanVien
+        FROM dbo.YEUCAUGIAONHAN WITH (UPDLOCK, HOLDLOCK)
+        WHERE MaYeuCauGiaoNhan = @MaYeuCauGiaoNhan;
+
+        -- N3: Chỉ quy COD cho lượt Giao trả tận nơi
+        IF @LoaiLuot <> N'Giao trả tận nơi'
+            THROW 50137, N'Chỉ quy COD cho lượt Giao trả tận nơi đã giao thành công.', 1;
+
+        IF @TrangThaiGN <> N'Giao thành công'
+            THROW 50145, N'Chỉ có thể quy tiền thu hộ COD vào ca sau khi shipper đã xác nhận Giao thành công.', 1;
+
+        IF ISNULL(@SoTienThuHo, 0) <= 0
+            THROW 50146, N'Yêu cầu giao nhận này không có khoản tiền thu hộ COD cần quy vào ca.', 1;
+
+        DECLARE @TongThanhToan DECIMAL(14, 0) = dbo.fn_TinhTongThanhToan(@MaDonGiat);
+        IF @SoTienThuHo <> @TongThanhToan
+            THROW 50147, N'Số tiền thu hộ COD trên phiếu giao không khớp với tổng thanh toán hiện tại của đơn giặt.', 1;
 
         -- 1. Đánh dấu đơn đã thanh toán & gắn vào ca làm việc đang mở
         UPDATE dbo.DONGIATSAY

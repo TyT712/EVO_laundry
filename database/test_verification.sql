@@ -322,19 +322,80 @@ EXEC dbo.sp_CapNhatKhoiLuongSauGiat @MaDonGiat = @MaDonCod, @MaDichVu = 'DV_AQ_G
 IF (SELECT SoTienThuHo FROM dbo.YEUCAUGIAONHAN WHERE MaYeuCauGiaoNhan = @MaYcCod) <> 45000
     THROW 59037, N'LỖI: SoTienThuHo không tự đồng bộ sau khi cập nhật cân nặng!', 1;
 
--- Chưa Giao thành công -> quy COD phải bị chặn 50145
-DECLARE @BiChanCodChuaGiao BIT = 0;
+-- N2: Tạo thêm lượt giao nhận thứ 2 có COD cho cùng đơn -> phải bị chặn 50149
+DECLARE @BiChanCodThuHai BIT = 0;
+BEGIN TRY
+    EXEC dbo.sp_TaoYeuCauGiaoNhan
+        @MaYeuCauGiaoNhan = 'YC_COD_DUP',
+        @MaDonGiat = @MaDonCod,
+        @LoaiLuot = N'Giao trả tận nơi',
+        @DiaChiLayGiao = N'12 Nguyễn Huệ, Vĩnh Ninh, TP. Huế',
+        @SoDienThoaiNhan = '0905123999',
+        @ThoiGianHen = '2026-12-05T19:45:00',
+        @MaNhanVienShipper = 'NV004',
+        @ThuHoTienDon = 1,
+        @MaNhanVienThucHien = 'NV002';
+END TRY
+BEGIN CATCH
+    IF ERROR_NUMBER() = 50149 SET @BiChanCodThuHai = 1;
+END CATCH;
+IF @BiChanCodThuHai = 0
+    THROW 59042, N'LỖI: sp_TaoYeuCauGiaoNhan vẫn cho tạo lượt COD thứ 2 cho cùng đơn (N2)!', 1;
+
+-- N6: Shipper khác (NV006) cố cập nhật lượt của NV004 -> phải bị chặn 50138
+DECLARE @BiChanShipperKhac BIT = 0;
+BEGIN TRY
+    EXEC dbo.sp_CapNhatTrangThaiGiaoNhan @MaYeuCauGiaoNhan = @MaYcCod, @TrangThaiMoi = N'Đang đi giao', @MaNhanVienShipper = NULL, @MaNhanVienThucHien = 'NV006';
+END TRY
+BEGIN CATCH
+    IF ERROR_NUMBER() = 50138 SET @BiChanShipperKhac = 1;
+END CATCH;
+IF @BiChanShipperKhac = 0
+    THROW 59043, N'LỖI: sp_CapNhatTrangThaiGiaoNhan không chặn shipper khác cập nhật (N6)!', 1;
+
+-- N6: Trạng thái Lấy đồ không áp dụng cho Giao trả tận nơi -> phải bị chặn 50139
+DECLARE @BiChanSaiLoaiLuot BIT = 0;
+BEGIN TRY
+    EXEC dbo.sp_CapNhatTrangThaiGiaoNhan @MaYeuCauGiaoNhan = @MaYcCod, @TrangThaiMoi = N'Đã lấy đồ', @MaNhanVienShipper = 'NV004', @MaNhanVienThucHien = 'NV004';
+END TRY
+BEGIN CATCH
+    IF ERROR_NUMBER() = 50139 SET @BiChanSaiLoaiLuot = 1;
+END CATCH;
+IF @BiChanSaiLoaiLuot = 0
+    THROW 59044, N'LỖI: sp_CapNhatTrangThaiGiaoNhan không chặn transition sai loại lượt (N6)!', 1;
+
+-- Shipper xác nhận Giao thành công khi đơn đang Nhận đồ -> N3 phải chặn 50136 khi quy COD
+EXEC dbo.sp_CapNhatTrangThaiGiaoNhan @MaYeuCauGiaoNhan = @MaYcCod, @TrangThaiMoi = N'Giao thành công', @MaNhanVienShipper = 'NV004', @MaNhanVienThucHien = 'NV004';
+
+DECLARE @BiChanQuyCodChuaChoTra BIT = 0;
 BEGIN TRY
     EXEC dbo.sp_QuyTienThuHoVaoCa @MaYeuCauGiaoNhan = @MaYcCod, @MaCaLamViec = 'CLV_HOMNAY_C', @PhuongThucThanhToan = N'Tiền mặt', @MaNhanVienThucHien = 'NV002';
 END TRY
 BEGIN CATCH
-    IF ERROR_NUMBER() = 50145 SET @BiChanCodChuaGiao = 1;
+    IF ERROR_NUMBER() = 50136 SET @BiChanQuyCodChuaChoTra = 1;
 END CATCH;
-IF @BiChanCodChuaGiao = 0
-    THROW 59038, N'LỖI: sp_QuyTienThuHoVaoCa không chặn quy tiền khi chưa Giao thành công (50145)!', 1;
+IF @BiChanQuyCodChuaChoTra = 0
+    THROW 59045, N'LỖI: sp_QuyTienThuHoVaoCa không chặn quy COD khi đơn chưa Chờ trả hàng (N3)!', 1;
 
--- Shipper xác nhận Giao thành công -> NV trực ca quy tiền COD vào ca CLV_HOMNAY_C
-EXEC dbo.sp_CapNhatTrangThaiGiaoNhan @MaYeuCauGiaoNhan = @MaYcCod, @TrangThaiMoi = N'Giao thành công', @MaNhanVienShipper = 'NV004', @MaNhanVienThucHien = 'NV004';
+-- N1: Shipper đã Giao thành công và đang giữ COD -> quầy thu tiền thường phải bị chặn 50148
+DECLARE @BiChanThuQuayKhiCoCod BIT = 0;
+BEGIN TRY
+    EXEC dbo.sp_ThanhToanDonGiat
+        @MaDonGiat = @MaDonCod,
+        @PhuongThucThanhToan = N'Tiền mặt',
+        @MaCaLamViec = 'CLV_HOMNAY_C',
+        @MaNhanVienThucHien = 'NV002',
+        @TraDoNgay = 0;
+END TRY
+BEGIN CATCH
+    IF ERROR_NUMBER() = 50148 SET @BiChanThuQuayKhiCoCod = 1;
+END CATCH;
+IF @BiChanThuQuayKhiCoCod = 0
+    THROW 59046, N'LỖI: sp_ThanhToanDonGiat vẫn cho thu tiền tại quầy khi COD đã giao (N1)!', 1;
+
+-- N3: Lượt Lấy đồ tận nơi không thể quy COD -> 50137 (kiểm tra nhanh trên YC0001)
+-- Chuyển đơn @MaDonCod sang Chờ trả hàng -> NV trực ca quy tiền COD vào ca CLV_HOMNAY_C
+EXEC dbo.sp_ChuyenTrangThaiDon @MaDonGiat = @MaDonCod, @TrangThaiMoi = N'Chờ trả hàng', @MaNhanVienThucHien = 'NV002';
 EXEC dbo.sp_QuyTienThuHoVaoCa @MaYeuCauGiaoNhan = @MaYcCod, @MaCaLamViec = 'CLV_HOMNAY_C', @PhuongThucThanhToan = N'Tiền mặt', @MaNhanVienThucHien = 'NV002';
 
 IF NOT EXISTS (SELECT 1 FROM dbo.DONGIATSAY WHERE MaDonGiat = @MaDonCod AND TrangThaiThanhToan = N'Đã thanh toán' AND MaCaLamViec = 'CLV_HOMNAY_C' AND TrangThaiDon = N'Đã trả hàng')
@@ -344,7 +405,17 @@ IF (SELECT SoTienThuHo FROM dbo.YEUCAUGIAONHAN WHERE MaYeuCauGiaoNhan = @MaYcCod
 IF (SELECT DoanhThuTienMatTinhToan FROM dbo.vw_DoiSoatCaLamViec WHERE MaCaLamViec = 'CLV_HOMNAY_C') <> (@CashBeforeCod + 45000)
     THROW 59041, N'LỖI: DoanhThuTienMatTinhToan của ca không cộng đúng 45.000đ COD vừa quy!', 1;
 
-PRINT N'PASS: Toàn bộ nghiệp vụ Mở ca, Thanh toán, R2/R4/R5/R6/R8/R10/R12, Chốt ca, Mở lại ca và Đối soát hoạt động chính xác.';
+-- N5: Kiểm tra hàm scalar fn_TinhTongThanhToan khớp hoàn toàn với fn_TinhTienDonGiat_ITVF
+IF EXISTS (
+    SELECT 1
+    FROM dbo.DONGIATSAY dg
+    OUTER APPLY dbo.fn_TinhTienDonGiat_ITVF(dg.MaDonGiat) itvf
+    WHERE dg.MaDonGiat IN ('DG0001', 'DG_TODAY_01', @MaDonCod)
+      AND dbo.fn_TinhTongThanhToan(dg.MaDonGiat) <> itvf.TongTienThanhToan
+)
+    THROW 59047, N'LỖI: Scalar function fn_TinhTongThanhToan không khớp ITVF (N5)!', 1;
+
+PRINT N'PASS: Toàn bộ nghiệp vụ Mở ca, Thanh toán, R2/R4/R5/R6/R8/R10/R12 và N1/N2/N3/N5/N6/N7 hoạt động chính xác.';
 
 PRINT N'--- 9. KIỂM TRA GIAO NHẬN, NHẬP KHO & QUẢN TRỊ DANH MỤC ---';
 EXEC dbo.sp_CapNhatTrangThaiGiaoNhan

@@ -1408,7 +1408,54 @@ export default function PosOrdersPage() {
 
               {/* Thu tiền & Trả đồ */}
               {detail.order.TrangThaiThanhToan !== 'Đã thanh toán' &&
-                detail.order.TrangThaiDon !== 'Đã hủy' && (
+                detail.order.TrangThaiDon !== 'Đã hủy' && (() => {
+                  const deliveredCodItem = (detail.deliveries || []).find(
+                    (d) =>
+                      d.TrangThaiGiaoNhan === 'Giao thành công' &&
+                      Number(d.SoTienCanThuHo) > 0
+                  );
+                  if (deliveredCodItem) {
+                    return (
+                      <div className="rounded-xl border border-amber-300 bg-amber-50/80 p-4 space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <Truck aria-hidden="true" className="h-5 w-5 text-amber-ink" />
+                            <h3 className="text-sm font-bold text-amber-ink">
+                              Đơn đã được Shipper thu hộ COD — Cần quy vào ca
+                            </h3>
+                          </div>
+                          <span className="text-sm font-extrabold text-primary font-data">
+                            {formatCurrency(deliveredCodItem.SoTienCanThuHo)}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-700">
+                          Shipper <strong>{deliveredCodItem.TenNhanVienGiaoHang || 'Chưa gán'}</strong> đã xác nhận{' '}
+                          <strong>Giao thành công</strong> ({deliveredCodItem.MaYeuCauGiaoNhan}). Không thể thu tiền tại quầy — vui lòng quy khoản COD này vào ca đang mở.
+                        </p>
+                        <div className="flex flex-wrap items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            disabled={settlingCodId === deliveredCodItem.MaYeuCauGiaoNhan}
+                            onClick={() => handleSettleDeliveryCod(deliveredCodItem, 'Tiền mặt')}
+                            className="evo-btn-primary min-h-[34px] px-3.5 py-1.5 text-xs"
+                          >
+                            {settlingCodId === deliveredCodItem.MaYeuCauGiaoNhan
+                              ? 'Đang quy…'
+                              : 'Quy tiền mặt vào ca'}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={settlingCodId === deliveredCodItem.MaYeuCauGiaoNhan}
+                            onClick={() => handleSettleDeliveryCod(deliveredCodItem, 'Chuyển khoản')}
+                            className="evo-btn-secondary min-h-[34px] px-3.5 py-1.5 text-xs"
+                          >
+                            Xác nhận CK
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  }
+                  return (
                   <form
                     onSubmit={handlePayOrder}
                     className="rounded-xl border border-emerald-300 bg-emerald-50/70 p-4 space-y-3"
@@ -1511,7 +1558,8 @@ export default function PosOrdersPage() {
                       </button>
                     </div>
                   </form>
-                )}
+                  );
+                })()}
 
               {/* Giao nhận tận nơi & Sự cố */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1631,23 +1679,30 @@ export default function PosOrdersPage() {
                           </p>
                         </div>
                       </div>
-                      <label htmlFor="pos-deliv-cod" className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
-                        <input
-                          id="pos-deliv-cod"
-                          name="delivCod"
-                          type="checkbox"
-                          disabled={detail.order.TrangThaiThanhToan === 'Đã thanh toán'}
-                          checked={
-                            detail.order.TrangThaiThanhToan === 'Đã thanh toán'
-                              ? false
-                              : delivCod
-                          }
-                          onChange={(e) => setDelivCod(e.target.checked)}
-                        />
-                        {detail.order.TrangThaiThanhToan === 'Đã thanh toán'
-                          ? 'Đơn đã thanh toán → COD tự động = 0đ'
-                          : 'Shipper thu hộ tiền đơn khi giao'}
-                      </label>
+                      {(() => {
+                        const hasExistingCod = (detail.deliveries || []).some(
+                          (d) => Number(d.SoTienCanThuHo) > 0
+                        );
+                        const codDisabled =
+                          detail.order.TrangThaiThanhToan === 'Đã thanh toán' || hasExistingCod;
+                        return (
+                          <label htmlFor="pos-deliv-cod" className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                            <input
+                              id="pos-deliv-cod"
+                              name="delivCod"
+                              type="checkbox"
+                              disabled={codDisabled}
+                              checked={codDisabled ? false : delivCod}
+                              onChange={(e) => setDelivCod(e.target.checked)}
+                            />
+                            {detail.order.TrangThaiThanhToan === 'Đã thanh toán'
+                              ? 'Đơn đã thanh toán → COD tự động = 0đ'
+                              : hasExistingCod
+                                ? 'Đơn đã có lượt giữ COD → lượt này không thu hộ'
+                                : 'Shipper thu hộ tiền đơn khi giao'}
+                          </label>
+                        );
+                      })()}
                       <label htmlFor="pos-deliv-note" className="sr-only">
                         Ghi chú giao nhận
                       </label>

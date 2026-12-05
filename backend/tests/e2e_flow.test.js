@@ -346,12 +346,46 @@ async function runE2E() {
       maYeuCauCod = codDetailRes.json.data.deliveries[0].MaYeuCauGiaoNhan;
       assert.equal(Number(codDetailRes.json.data.deliveries[0].SoTienCanThuHo), 71000);
 
+      // N2: Tạo lượt COD thứ hai cho cùng đơn phải bị chặn 400 (50149)
+      const dupCodRes = await apiRequest('/api/deliveries', {
+        method: 'POST',
+        token: posToken,
+        body: {
+          maDonGiat: maDonCod,
+          loaiLuot: 'Giao trả tận nơi',
+          diaChiLayGiao: '25 Bà Triệu, Xuân Phú, TP. Huế',
+          soDienThoaiNhan: '0905777888',
+          thuHoTienDon: true,
+        },
+      });
+      assert.equal(dupCodRes.status, 400, `Expected 400 when creating 2nd COD delivery, got ${dupCodRes.status}`);
+
+      // Chuyển đơn sang Chờ trả hàng trước khi shipper giao & quy COD (N3)
+      const readyRes = await apiRequest(`/api/orders/${maDonCod}/status`, {
+        method: 'PATCH',
+        token: posToken,
+        body: { trangThaiMoi: 'Chờ trả hàng' },
+      });
+      assert.equal(readyRes.status, 200);
+
       const deliverRes = await apiRequest(`/api/deliveries/${maYeuCauCod}/status`, {
         method: 'PATCH',
         token: shipperToken,
         body: { trangThaiMoi: 'Giao thành công' },
       });
       assert.equal(deliverRes.status, 200);
+
+      // N1: Thu tiền tại quầy khi COD đã giao chưa quy phải bị chặn 400 (50148)
+      const bypassPayRes = await apiRequest(`/api/orders/${maDonCod}/pay`, {
+        method: 'POST',
+        token: posToken,
+        body: {
+          phuongThucThanhToan: 'Tiền mặt',
+          maCaLamViec: activeShiftId,
+          traDoNgay: false,
+        },
+      });
+      assert.equal(bypassPayRes.status, 400, `Expected 400 when paying delivered COD order at counter, got ${bypassPayRes.status}`);
 
       const pendingRes = await apiRequest('/api/deliveries?pendingCod=1', { token: posToken });
       assert.equal(pendingRes.status, 200);
