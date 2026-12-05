@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, Clock, Lock, PlayCircle, RefreshCw, Wallet } from 'lucide-react';
+import { CheckCircle2, Clock, Lock, PlayCircle, RefreshCw, Truck, Wallet } from 'lucide-react';
 import { api } from '../../api/client';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import MoneyInput from '../../components/MoneyInput';
@@ -21,6 +21,8 @@ export default function PosShiftsPage() {
   const [hasMoreShifts, setHasMoreShifts] = useState(false);
   const [loadingMoreShifts, setLoadingMoreShifts] = useState(false);
   const [currentShift, setCurrentShift] = useState(null);
+  const [pendingCodList, setPendingCodList] = useState([]);
+  const [settlingCodId, setSettlingCodId] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -51,10 +53,11 @@ export default function PosShiftsPage() {
     }
     setError('');
     try {
-      const [cat, listRes, cur] = await Promise.all([
+      const [cat, listRes, cur, pendingCod] = await Promise.all([
         append ? Promise.resolve(null) : api.get('/api/shifts/catalog'),
         api.get(`/api/shifts?paged=1&page=${targetPage}&limit=25`),
         append ? Promise.resolve(null) : api.get('/api/shifts/current').catch(() => null),
+        append ? Promise.resolve(null) : api.get('/api/deliveries?pendingCod=1').catch(() => []),
       ]);
       if (!append && cat) {
         const catList = Array.isArray(cat) ? cat : [];
@@ -76,6 +79,7 @@ export default function PosShiftsPage() {
       if (!append) {
         const activeCur = Array.isArray(cur) ? cur[0] ?? null : cur ?? null;
         setCurrentShift(activeCur);
+        setPendingCodList(Array.isArray(pendingCod) ? pendingCod : []);
       }
     } catch (err) {
       setError(err.message || 'Không thể tải dữ liệu ca làm việc.');
@@ -156,6 +160,31 @@ export default function PosShiftsPage() {
       setCloseConfirmOpen(false);
     } finally {
       setClosing(false);
+    }
+  };
+
+  const handleSettleCod = async (item, method = 'Tiền mặt') => {
+    if (!currentShift || currentShift.LaCaQuaNgay) {
+      setError('Cần có ca làm việc đang mở trong hôm nay để quy tiền thu hộ COD vào két ca.');
+      return;
+    }
+    setSettlingCodId(item.MaYeuCauGiaoNhan);
+    setError('');
+    setSuccess('');
+    try {
+      await api.post(`/api/deliveries/${encodeURIComponent(item.MaYeuCauGiaoNhan)}/settle-cod`, {
+        maCaLamViec: currentShift.MaCaLamViec,
+        phuongThucThanhToan: method,
+      });
+      setSuccess(
+        `Đã quy ${formatCurrency(item.SoTienCanThuHo)} COD đơn ${item.MaDonGiat} (${method}) vào ca ${currentShift.MaCaLamViec}.`
+      );
+      window.dispatchEvent(new CustomEvent('evo:shift-updated'));
+      await loadData();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSettlingCodId('');
     }
   };
 
@@ -445,6 +474,78 @@ export default function PosShiftsPage() {
           </form>
         </div>
       </div>
+
+      {/* Danh sách tiền thu hộ COD của Shipper chờ quy vào ca */}
+      {pendingCodList.length > 0 && (
+        <div className="evo-card border-amber-300 bg-amber-50/40 overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-amber-200 bg-amber-50 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Truck aria-hidden="true" className="h-5 w-5 text-amber-ink" />
+              <h2 className="text-base font-bold text-amber-ink">
+                Tiền thu hộ COD Shipper chờ quy vào ca ({pendingCodList.length})
+              </h2>
+            </div>
+            <span className="text-xs font-semibold text-amber-ink font-data">
+              Tổng chờ nộp:{' '}
+              {formatCurrency(
+                pendingCodList.reduce((acc, i) => acc + Number(i.SoTienCanThuHo ?? 0), 0)
+              )}
+            </span>
+          </div>
+          <div className="divide-y divide-amber-200/70">
+            {pendingCodList.map((item) => (
+              <div
+                key={item.MaYeuCauGiaoNhan}
+                className="px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-sm"
+              >
+                <div className="space-y-0.5">
+                  <p className="font-bold text-ink">
+                    Đơn {item.MaDonGiat} • {item.TenKhachHang}{' '}
+                    <span className="font-mono text-xs font-normal text-slate-600">
+                      ({item.MaYeuCauGiaoNhan})
+                    </span>
+                  </p>
+                  <p className="text-xs text-slate-600">
+                    Shipper: <strong>{item.TenNhanVienGiaoHang || 'Chưa gán'}</strong> • Đã giao lúc{' '}
+                    {formatDateTime(item.ThoiDiemCapNhat)}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-base font-extrabold text-primary font-data">
+                    {formatCurrency(item.SoTienCanThuHo)}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={
+                      settlingCodId === item.MaYeuCauGiaoNhan ||
+                      !currentShift ||
+                      Boolean(currentShift.LaCaQuaNgay)
+                    }
+                    onClick={() => handleSettleCod(item, 'Tiền mặt')}
+                    className="evo-btn-primary min-h-[34px] px-3 py-1.5 text-xs"
+                  >
+                    {settlingCodId === item.MaYeuCauGiaoNhan
+                      ? 'Đang quy…'
+                      : 'Quy tiền mặt vào ca'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={
+                      settlingCodId === item.MaYeuCauGiaoNhan ||
+                      !currentShift ||
+                      Boolean(currentShift.LaCaQuaNgay)
+                    }
+                    onClick={() => handleSettleCod(item, 'Chuyển khoản')}
+                    className="evo-btn-secondary min-h-[34px] px-3 py-1.5 text-xs"
+                  >
+                    Xác nhận CK
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Bảng lịch sử các ca */}
       <div className="evo-card overflow-hidden">

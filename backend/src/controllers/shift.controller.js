@@ -131,8 +131,10 @@ export async function listShifts(req, res, next) {
 export async function getCurrentShifts(req, res, next) {
   try {
     const pool = await getPool();
+    // Bất biến toàn hệ thống (trigger trg_CaLamViec_BaoVeTrangThai): tối đa 1 ca Đang mở ca.
+    // Giữ nguyên định dạng mảng (0 hoặc 1 phần tử) để tương thích ngược với toàn bộ client.
     const result = await pool.request().query(
-      `SELECT
+      `SELECT TOP (1)
           v.*,
           CAST(CASE
               WHEN v.NgayLamViec = CAST(SYSDATETIME() AS DATE)

@@ -176,13 +176,25 @@ BEGIN
 END;
 GO
 
--- 5. Trigger bảo vệ trạng thái và số tiền của Ca làm việc (chống sửa ngược hoặc bypass SP)
+-- 5. Trigger bảo vệ trạng thái, số tiền và bất biến 1 ca mở toàn hệ thống của Ca làm việc
 CREATE OR ALTER TRIGGER dbo.trg_CaLamViec_BaoVeTrangThai
 ON dbo.CALAMVIEC
-AFTER UPDATE
+AFTER INSERT, UPDATE
 AS
 BEGIN
     SET NOCOUNT ON;
+
+    -- Bất biến toàn cục: Tại một thời điểm chỉ tồn tại duy nhất 1 ca ở trạng thái Đang mở ca trên toàn hệ thống (R5)
+    IF EXISTS (SELECT 1 FROM inserted WHERE TrangThaiChotCa = N'Đang mở ca')
+       AND (SELECT COUNT(*) FROM dbo.CALAMVIEC WHERE TrangThaiChotCa = N'Đang mở ca') > 1
+    BEGIN
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW 50043, N'Hệ thống chỉ cho phép duy nhất 1 ca làm việc ở trạng thái Đang mở ca tại một thời điểm.', 1;
+    END;
+
+    -- Nếu chỉ là INSERT thì kết thúc kiểm tra các quy tắc chuyển trạng thái UPDATE
+    IF NOT EXISTS (SELECT 1 FROM deleted)
+        RETURN;
 
     -- Chặn thay đổi trạng thái của ca đã đối soát
     IF EXISTS (
@@ -211,8 +223,8 @@ BEGIN
         THROW 50041, N'Không thể mở lại ca đã chốt trực tiếp. Vui lòng sử dụng chức năng Mở lại ca của Chủ tiệm.', 1;
     END;
 
-    -- Chặn chỉnh sửa số tiền của ca đã đối soát (ngoại trừ backfill dữ liệu seed ban đầu khi SoTienTheoSo = 0 và không có MaNhanVien context)
-    DECLARE @MaNVContext VARCHAR(20) = TRY_CAST(SESSION_CONTEXT(N'MaNhanVien') AS VARCHAR(20));
+    -- Chặn chỉnh sửa số tiền của ca đã đối soát (chỉ cho phép khi bật tường minh SESSION_CONTEXT AllowSeedBackfill = 1 lúc nạp seed) (R8)
+    DECLARE @AllowSeedBackfill INT = TRY_CAST(SESSION_CONTEXT(N'AllowSeedBackfill') AS INT);
     IF EXISTS (
         SELECT 1
         FROM deleted d
@@ -222,8 +234,7 @@ BEGIN
               ISNULL(d.SoTienTheoSo, 0) <> ISNULL(i.SoTienTheoSo, 0)
               OR ISNULL(d.SoTienThucNhan, -1) <> ISNULL(i.SoTienThucNhan, -1)
           )
-          AND (ISNULL(d.SoTienTheoSo, 0) > 0 OR @MaNVContext IS NOT NULL)
-    )
+    ) AND ISNULL(@AllowSeedBackfill, 0) <> 1
     BEGIN
         IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
         THROW 50042, N'Không thể chỉnh sửa số tiền của ca làm việc đã đối soát.', 1;

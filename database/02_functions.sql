@@ -80,6 +80,43 @@ BEGIN
 END;
 GO
 
+-- 4b. Inline TVF dùng chung làm nguồn tính duy nhất cho các View (hiệu năng cao, tránh phân kỳ công thức)
+CREATE OR ALTER FUNCTION dbo.fn_TinhTienDonGiat_ITVF (
+    @MaDonGiat VARCHAR(20)
+)
+RETURNS TABLE
+AS
+RETURN (
+    SELECT
+        ISNULL(dv.TongTienDichVu, CAST(0 AS DECIMAL(14, 0))) AS TongTienDichVu,
+        ISNULL(gn.TongPhiGiaoNhan, CAST(0 AS DECIMAL(14, 0))) AS TongPhiGiaoNhan,
+        CAST(ISNULL(dv.TongTienDichVu, 0) + ISNULL(gn.TongPhiGiaoNhan, 0) AS DECIMAL(14, 0)) AS TongTienThanhToan,
+        ISNULL(dv.ConChoCanKg, CAST(0 AS BIT)) AS ConChoCanKg
+    FROM (SELECT @MaDonGiat AS MaDonGiat) src
+    OUTER APPLY (
+        SELECT
+            CAST(ISNULL(SUM(
+                CASE
+                    WHEN ct.SoLuong IS NULL OR ct.SoLuong <= 0 THEN 0
+                    WHEN d.DonViTinh = N'Kg' AND ROUND(ct.SoLuong * ct.DonGiaApDung, 0) < d.MucGiaToiThieu
+                        THEN d.MucGiaToiThieu
+                    ELSE ROUND(ct.SoLuong * ct.DonGiaApDung, 0)
+                END
+            ), 0) AS DECIMAL(14, 0)) AS TongTienDichVu,
+            CAST(ISNULL(MAX(CASE WHEN d.DonViTinh = N'Kg' AND ct.SoLuong = 0 THEN 1 ELSE 0 END), 0) AS BIT) AS ConChoCanKg
+        FROM dbo.CHITIETDONGIAT ct
+        INNER JOIN dbo.DICHVU d ON ct.MaDichVu = d.MaDichVu
+        WHERE ct.MaDonGiat = src.MaDonGiat
+    ) dv
+    OUTER APPLY (
+        SELECT
+            CAST(ISNULL(SUM(yc.PhiGiaoNhan), 0) AS DECIMAL(14, 0)) AS TongPhiGiaoNhan
+        FROM dbo.YEUCAUGIAONHAN yc
+        WHERE yc.MaDonGiat = src.MaDonGiat
+    ) gn
+);
+GO
+
 -- 5. Hàm phân loại mốc cảnh báo đồ tồn quá hạn theo số ngày lưu tiệm (Câu 24 Khảo sát)
 CREATE OR ALTER FUNCTION dbo.fn_PhanLoaiMocQuaHan (
     @SoNgayLuuTiem INT

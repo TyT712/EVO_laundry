@@ -3,6 +3,7 @@ import {
   createDelivery,
   listDeliveries,
   listShippers,
+  settleDeliveryCod,
   updateDeliveryStatus,
 } from '../controllers/delivery.controller.js';
 import { authenticate } from '../middlewares/auth.middleware.js';
@@ -23,6 +24,11 @@ router.patch(
   '/:maYeuCau/status',
   authorize('Chủ tiệm', 'Nhân viên tại quầy', 'Nhân viên giao hàng'),
   updateDeliveryStatus
+);
+router.post(
+  '/:maYeuCau/settle-cod',
+  authorize('Chủ tiệm', 'Nhân viên tại quầy'),
+  settleDeliveryCod
 );
 
 export default router;

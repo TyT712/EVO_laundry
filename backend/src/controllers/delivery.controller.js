@@ -6,13 +6,21 @@ export async function listDeliveries(req, res, next) {
   try {
     const pool = await getPool();
     const request = pool.request();
+    const pendingCod = req.query.pendingCod === '1';
 
-    let queryText = 'SELECT * FROM dbo.vw_LichGiaoNhanShipper ';
+    const whereClauses = [];
     if (req.user.VaiTro === 'Nhân viên giao hàng') {
       request.input('MaNV', sql.VarChar(20), req.user.MaNhanVien);
-      queryText += 'WHERE MaNhanVienGiaoHang = @MaNV OR MaNhanVienGiaoHang IS NULL ';
+      whereClauses.push('(MaNhanVienGiaoHang = @MaNV OR MaNhanVienGiaoHang IS NULL)');
     }
-    queryText += 'ORDER BY ThoiDiemCapNhat DESC';
+    if (pendingCod) {
+      whereClauses.push(
+        "TrangThaiGiaoNhan = N'Giao thành công' AND TrangThaiThanhToan = N'Chưa thanh toán' AND SoTienCanThuHo > 0"
+      );
+    }
+
+    const whereSql = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')} ` : '';
+    const queryText = `SELECT * FROM dbo.vw_LichGiaoNhanShipper ${whereSql}ORDER BY ThoiDiemCapNhat DESC`;
 
     const result = await request.query(queryText);
     return res.json({
@@ -128,6 +136,38 @@ export async function updateDeliveryStatus(req, res, next) {
     return res.json({
       success: true,
       data: delivery,
+    });
+  } catch (err) {
+    return handleControllerError(err, res, next);
+  }
+}
+
+export async function settleDeliveryCod(req, res, next) {
+  try {
+    const { maYeuCau } = req.params;
+    const maCaLamViec = toNullableString(req.body.maCaLamViec ?? req.body.MaCaLamViec);
+    const phuongThucThanhToan =
+      toNullableString(req.body.phuongThucThanhToan ?? req.body.PhuongThucThanhToan) || 'Tiền mặt';
+
+    if (!maCaLamViec) {
+      return res.status(400).json({
+        success: false,
+        message: 'Vui lòng chọn ca làm việc đang mở để quy tiền thu hộ COD.',
+      });
+    }
+
+    const pool = await getPool();
+    const result = await pool
+      .request()
+      .input('MaYeuCauGiaoNhan', sql.VarChar(20), maYeuCau)
+      .input('MaCaLamViec', sql.VarChar(20), maCaLamViec)
+      .input('PhuongThucThanhToan', sql.NVarChar(30), phuongThucThanhToan)
+      .input('MaNhanVienThucHien', sql.VarChar(20), req.user.MaNhanVien)
+      .execute('dbo.sp_QuyTienThuHoVaoCa');
+
+    return res.json({
+      success: true,
+      data: result.recordset?.[0] ?? null,
     });
   } catch (err) {
     return handleControllerError(err, res, next);

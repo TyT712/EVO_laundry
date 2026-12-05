@@ -1958,15 +1958,27 @@ INSERT INTO dbo.CALAMVIEC (MaCaLamViec, NgayLamViec, SoTienTheoSo, SoTienThucNha
 
 -- 8. Các đơn giặt neo kiểm thử hôm nay & đủ các mốc cảnh báo đồ tồn quá hạn
 GO
-EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = 'NV002';
+EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = 'NV003';
 
-INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, TrangThaiDon, TrangThaiThanhToan, MaKhachHang, MaNhanVien)
-VALUES ('DG0001', DATEADD(MINUTE, -347, SYSDATETIME()), DATEADD(MINUTE, -52, SYSDATETIME()), N'Chờ trả hàng', N'Chưa thanh toán', 'KH0001', 'NV002');
+-- R1: Khởi tạo trực tiếp DG0001 đã thanh toán tiền mặt thuộc ca sáng CLV_HOMNAY_S (NV003) để tránh lỗi gọi SP vào ca đã chốt
+DECLARE @HomNay0H_Anchor DATETIME2(0) = CAST(CAST(SYSDATETIME() AS DATE) AS DATETIME2(0));
+INSERT INTO dbo.DONGIATSAY (
+    MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraDo,
+    TrangThaiDon, TrangThaiThanhToan, PhuongThucThanhToan, ThoiDiemThanhToan,
+    MaKhachHang, MaNhanVien, MaCaLamViec
+)
+VALUES (
+    'DG0001',
+    DATEADD(MINUTE, 480, @HomNay0H_Anchor),
+    DATEADD(MINUTE, 660, @HomNay0H_Anchor),
+    DATEADD(MINUTE, 645, @HomNay0H_Anchor),
+    N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', DATEADD(MINUTE, 645, @HomNay0H_Anchor),
+    'KH0001', 'NV003', 'CLV_HOMNAY_S'
+);
 INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALUES
 ('DG0001', 'DV_AQ_GIAT', 2.0, 7000),
 ('DG0001', 'DV_LH_SOMI', 2.0, 15000);
-EXEC dbo.sp_ThanhToanDonGiat @MaDonGiat = 'DG0001', @PhuongThucThanhToan = N'Tiền mặt', @MaCaLamViec = 'CLV_HOMNAY_S', @MaNhanVienThucHien = 'NV002', @TraDoNgay = 1;
-EXEC dbo.sp_ChotVaBanGiaoCa @MaCaLamViec = 'CLV_HOMNAY_S', @SoTienThucNhan = 55000, @MaNhanVienThucHien = 'NV002';
+EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = NULL;
 
 GO
 INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, TrangThaiDon, TrangThaiThanhToan, GhiChu, MaKhachHang, MaNhanVien)
@@ -11796,7 +11808,8 @@ INSERT INTO dbo.YEUCAUGIAONHAN (MaYeuCauGiaoNhan, LoaiLuot, DiaChiLayGiao, SoDie
 ('YC1202713', N'Lấy đồ tận nơi', N'Số 35 Kiệt 174 Trường Chinh, An Đông, TP. Huế', '0368583499', '2026-12-02 18:43:54', 20000, 0, N'Đã lấy đồ', '2026-12-02 18:43:54', N'Đã nhận giỏ đồ tại nhà khách', 'DG12023131', 'NV006'),
 ('YC1202714', N'Giao trả tận nơi', N'Số 35 Kiệt 174 Trường Chinh, An Đông, TP. Huế', '0368583499', '2026-12-02 21:22:23', 20000, 0, N'Giao thành công', '2026-12-02 21:22:23', N'Đã giao tận tay khách', 'DG12023131', 'NV006');
 
--- 10. Tổng hợp tự động SoTienTheoSo & đối soát tiền mặt thực nhận cho các ca lịch sử
+-- 10. Tổng hợp tự động SoTienTheoSo & đối soát tiền mặt thực nhận cho các ca lịch sử (R8: bật AllowSeedBackfill tường minh)
+EXEC sys.sp_set_session_context @key = N'AllowSeedBackfill', @value = 1;
 ;WITH TienMatTheoCa AS (
     SELECT dg.MaCaLamViec, ISNULL(SUM(dbo.fn_TinhTongThanhToan(dg.MaDonGiat)), 0) AS TongTienMat
     FROM dbo.DONGIATSAY dg
@@ -11813,6 +11826,7 @@ SET clv.SoTienTheoSo = ISNULL(tm.TongTienMat, 0),
 FROM dbo.CALAMVIEC clv
 LEFT JOIN TienMatTheoCa tm ON clv.MaCaLamViec = tm.MaCaLamViec
 WHERE clv.MaCaLamViec NOT LIKE 'CLV_HOMNAY%';
+EXEC sys.sp_set_session_context @key = N'AllowSeedBackfill', @value = 0;
 
 -- 11. Hồ sơ sự cố bồi thường thực tế (đều tuân thủ trần <= 10 lần phí dịch vụ)
 INSERT INTO dbo.SUCOBOITHUONG (MaSuCo, HangMucHuHong, MoTaNguyenNhan, MucTienBoiThuong, ThoiDiemGhiNhan, TrangThaiXuLy, MaDonGiat) VALUES
@@ -11906,6 +11920,7 @@ BEGIN
     ('DG_TODAY_08', 'DV_CG_GS_MONG', 4.5, 20000);
 END;
 
+EXEC sys.sp_set_session_context @key = N'AllowSeedBackfill', @value = 1;
 ;WITH TienMatHomNay AS (
     SELECT
         dg.MaCaLamViec,
@@ -11917,7 +11932,10 @@ END;
     GROUP BY dg.MaCaLamViec
 )
 UPDATE clv
-SET clv.SoTienTheoSo = ISNULL(tm.TongTienMat, 0),
+SET clv.SoTienTheoSo = CASE
+        WHEN clv.TrangThaiChotCa IN (N'Đã chốt ca', N'Đã đối soát') THEN ISNULL(tm.TongTienMat, 0)
+        ELSE 0
+    END,
     clv.SoTienThucNhan = CASE
         WHEN clv.TrangThaiChotCa IN (N'Đã chốt ca', N'Đã đối soát') THEN ISNULL(tm.TongTienMat, 0)
         ELSE clv.SoTienThucNhan
@@ -11930,6 +11948,7 @@ SET clv.SoTienTheoSo = ISNULL(tm.TongTienMat, 0),
 FROM dbo.CALAMVIEC clv
 LEFT JOIN TienMatHomNay tm ON clv.MaCaLamViec = tm.MaCaLamViec
 WHERE clv.MaCaLamViec IN ('CLV_HOMNAY_S', 'CLV_HOMNAY_C');
+EXEC sys.sp_set_session_context @key = N'AllowSeedBackfill', @value = 0;
 GO
 
 PRINT N'==> [07] Đã nạp thành công dữ liệu mẫu thực tế EVO Laundry (TP. Huế).';

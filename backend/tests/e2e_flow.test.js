@@ -106,6 +106,8 @@ async function runE2E() {
     let activeShiftCashBefore = 0;
     let maDonGiat = '';
     let maYeuCauGiaoNhan = '';
+    let maDonCod = '';
+    let maYeuCauCod = '';
 
     await step('1.1 POS (nvquay01) login & receive JWT', async () => {
       const res = await apiRequest('/api/auth/login', {
@@ -229,6 +231,28 @@ async function runE2E() {
       assert.equal(Number(paidOrder.TongTienThanhToan), 45000);
     });
 
+    await step('1.7b R2 & R10: Paid order blocks extra delivery fee (50144) and blocks cancellation (50124)', async () => {
+      const addDelivRes = await apiRequest('/api/deliveries', {
+        method: 'POST',
+        token: posToken,
+        body: {
+          maDonGiat,
+          loaiLuot: 'Giao trả tận nơi',
+          diaChiLayGiao: 'Số 99 Hùng Vương, Phú Hội, TP. Huế',
+          soDienThoaiNhan: '0919888777',
+          thuHoTienDon: false,
+        },
+      });
+      assert.equal(addDelivRes.status, 400, `Expected 400 when adding delivery to paid order, got ${addDelivRes.status}`);
+
+      const cancelRes = await apiRequest(`/api/orders/${maDonGiat}/status`, {
+        method: 'PATCH',
+        token: posToken,
+        body: { trangThaiMoi: 'Đã hủy' },
+      });
+      assert.equal(cancelRes.status, 400, `Expected 400 when cancelling paid order, got ${cancelRes.status}`);
+    });
+
     let vt001Before = 0;
     await step('1.8 POS records usage of 1 unit of VT001 -> stock decreases from 8 to 7', async () => {
       const beforeRes = await apiRequest('/api/inventory/materials', { token: posToken });
@@ -288,6 +312,64 @@ async function runE2E() {
       assert.equal(res.json?.success, false);
     });
 
+    await step('2.5 R4 COD flow: unpaid COD order -> weigh syncs COD (71,000đ) -> shipper delivers -> POS settles COD into shift', async () => {
+      const createCodRes = await apiRequest('/api/orders', {
+        method: 'POST',
+        token: posToken,
+        body: {
+          hoTenKhach: 'Lê Thị Thu Hộ COD',
+          soDienThoaiKhach: '0905777888',
+          diaChiKhach: '25 Bà Triệu, Xuân Phú, TP. Huế',
+          ghiChuDon: 'Đơn E2E quy tiền COD vào ca',
+          chiTietDichVu: [{ MaDichVu: 'DV_AQ_GS', SoLuong: 0 }],
+          yeuCauGiaoNhan: {
+            loaiLuot: 'Giao trả tận nơi',
+            diaChiLayGiao: '25 Bà Triệu, Xuân Phú, TP. Huế',
+            soDienThoaiNhan: '0905777888',
+            maNhanVienShipper: 'NV004',
+            thuHoTienDon: true,
+          },
+        },
+      });
+      assert.equal(createCodRes.status, 201, `Create COD order failed: ${JSON.stringify(createCodRes.json)}`);
+      maDonCod = createCodRes.json.data.MaDonGiat;
+
+      const weightCodRes = await apiRequest(`/api/orders/${maDonCod}/weight`, {
+        method: 'PATCH',
+        token: posToken,
+        body: { maDichVu: 'DV_AQ_GS', soLuong: 3.0 }, // 3 * 17,000 = 51,000 + 20,000 ship = 71,000đ
+      });
+      assert.equal(weightCodRes.status, 200);
+
+      const codDetailRes = await apiRequest(`/api/orders/${maDonCod}`, { token: posToken });
+      assert.equal(codDetailRes.status, 200);
+      maYeuCauCod = codDetailRes.json.data.deliveries[0].MaYeuCauGiaoNhan;
+      assert.equal(Number(codDetailRes.json.data.deliveries[0].SoTienCanThuHo), 71000);
+
+      const deliverRes = await apiRequest(`/api/deliveries/${maYeuCauCod}/status`, {
+        method: 'PATCH',
+        token: shipperToken,
+        body: { trangThaiMoi: 'Giao thành công' },
+      });
+      assert.equal(deliverRes.status, 200);
+
+      const pendingRes = await apiRequest('/api/deliveries?pendingCod=1', { token: posToken });
+      assert.equal(pendingRes.status, 200);
+      assert.ok(
+        pendingRes.json.data.some((d) => d.MaYeuCauGiaoNhan === maYeuCauCod && Number(d.SoTienCanThuHo) === 71000),
+        'Pending COD list must include delivered unpaid COD item'
+      );
+
+      const settleRes = await apiRequest(`/api/deliveries/${maYeuCauCod}/settle-cod`, {
+        method: 'POST',
+        token: posToken,
+        body: { maCaLamViec: activeShiftId, phuongThucThanhToan: 'Tiền mặt' },
+      });
+      assert.equal(settleRes.status, 200, `Settle COD failed: ${JSON.stringify(settleRes.json)}`);
+      assert.equal(Number(settleRes.json.data.SoTienCanThuHo), 0);
+      assert.equal(settleRes.json.data.TrangThaiThanhToan, 'Đã thanh toán');
+    });
+
     // =========================================================================
     // ROLE 3: CHỦ TIỆM (chutiem / 123456)
     // =========================================================================
@@ -328,7 +410,7 @@ async function runE2E() {
     });
 
     await step('3.4 Shift close validations (null cash, discrepancy reason, double close, reopen & reconcile)', async () => {
-      const expectedCash = activeShiftCashBefore + 45000;
+      const expectedCash = activeShiftCashBefore + 45000 + 71000;
 
       const nullRes = await apiRequest(`/api/shifts/${activeShiftId}/close`, {
         method: 'POST',

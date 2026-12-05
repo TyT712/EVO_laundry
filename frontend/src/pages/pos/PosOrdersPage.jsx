@@ -117,6 +117,7 @@ export default function PosOrdersPage() {
   const [delivCod, setDelivCod] = useState(true);
   const [delivNote, setDelivNote] = useState('');
   const [savingDeliv, setSavingDeliv] = useState(false);
+  const [settlingCodId, setSettlingCodId] = useState('');
 
   // Báo cáo sự cố
   const [showIncidentForm, setShowIncidentForm] = useState(false);
@@ -462,6 +463,32 @@ export default function PosOrdersPage() {
       setActionError(err.message);
     } finally {
       setSavingDeliv(false);
+    }
+  };
+
+  const handleSettleDeliveryCod = async (delivery, method = 'Tiền mặt') => {
+    if (!detail?.order) return;
+    if (!selectedShiftId) {
+      setActionError('Vui lòng mở ca làm việc hôm nay trước khi quy tiền thu hộ COD vào ca.');
+      return;
+    }
+    setSettlingCodId(delivery.MaYeuCauGiaoNhan);
+    setActionError('');
+    setActionSuccess('');
+    try {
+      await api.post(`/api/deliveries/${encodeURIComponent(delivery.MaYeuCauGiaoNhan)}/settle-cod`, {
+        maCaLamViec: selectedShiftId,
+        phuongThucThanhToan: method,
+      });
+      setActionSuccess(
+        `Đã quy ${formatCurrency(delivery.SoTienCanThuHo)} COD (${method}) vào ca ${selectedShiftId}.`
+      );
+      window.dispatchEvent(new CustomEvent('evo:shift-updated'));
+      await Promise.all([openOrderDetail(detail.order.MaDonGiat), loadOrders()]);
+    } catch (err) {
+      setActionError(err.message);
+    } finally {
+      setSettlingCodId('');
     }
   };
 
@@ -1495,16 +1522,27 @@ export default function PosOrdersPage() {
                       <Truck aria-hidden="true" className="h-4 w-4 text-primary" />
                       Giao nhận tận nơi ({(detail.deliveries || []).length})
                     </h3>
-                    <button
-                      type="button"
-                      onClick={() => setShowDeliveryForm((v) => !v)}
-                      className="min-h-[28px] py-1 px-1.5 rounded-lg text-xs font-semibold text-primary hover:bg-sky-50 hover:underline cursor-pointer"
-                    >
-                      {showDeliveryForm ? 'Đóng form' : '+ Tạo lượt giao/lấy (+20k)'}
-                    </button>
+                    {detail.order.TrangThaiThanhToan === 'Đã thanh toán' ||
+                    detail.order.TrangThaiDon === 'Đã hủy' ? (
+                      <span className="text-[11px] font-medium text-slate-500">
+                        {detail.order.TrangThaiDon === 'Đã hủy'
+                          ? 'Đơn đã hủy'
+                          : 'Đã thanh toán — khóa phí ship'}
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setShowDeliveryForm((v) => !v)}
+                        className="min-h-[28px] py-1 px-1.5 rounded-lg text-xs font-semibold text-primary hover:bg-sky-50 hover:underline cursor-pointer"
+                      >
+                        {showDeliveryForm ? 'Đóng form' : '+ Tạo lượt giao/lấy (+20k)'}
+                      </button>
+                    )}
                   </div>
 
-                  {showDeliveryForm && (
+                  {showDeliveryForm &&
+                    detail.order.TrangThaiThanhToan !== 'Đã thanh toán' &&
+                    detail.order.TrangThaiDon !== 'Đã hủy' && (
                     <form
                       onSubmit={handleCreateDelivery}
                       className="rounded-xl bg-surface-subtle p-3 space-y-2.5 border border-border-subtle"
@@ -1660,6 +1698,35 @@ export default function PosOrdersPage() {
                             <strong>{formatCurrency(d.SoTienCanThuHo)}</strong> • Shipper:{' '}
                             {d.TenNhanVienGiaoHang || 'Chưa gán'}
                           </p>
+                          {d.TrangThaiGiaoNhan === 'Giao thành công' &&
+                            Number(d.SoTienCanThuHo) > 0 &&
+                            detail.order.TrangThaiThanhToan === 'Chưa thanh toán' && (
+                              <div className="mt-2 pt-2 border-t border-amber-200 flex flex-wrap items-center justify-between gap-2">
+                                <span className="text-[11px] font-semibold text-amber-ink">
+                                  Shipper đã giao — chờ quy {formatCurrency(d.SoTienCanThuHo)} COD vào ca
+                                </span>
+                                <div className="inline-flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    disabled={settlingCodId === d.MaYeuCauGiaoNhan}
+                                    onClick={() => handleSettleDeliveryCod(d, 'Tiền mặt')}
+                                    className="evo-btn-primary min-h-[28px] px-2.5 py-1 text-[11px]"
+                                  >
+                                    {settlingCodId === d.MaYeuCauGiaoNhan
+                                      ? 'Đang quy…'
+                                      : 'Quy tiền mặt vào ca'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={settlingCodId === d.MaYeuCauGiaoNhan}
+                                    onClick={() => handleSettleDeliveryCod(d, 'Chuyển khoản')}
+                                    className="evo-btn-secondary min-h-[28px] px-2.5 py-1 text-[11px]"
+                                  >
+                                    Xác nhận CK
+                                  </button>
+                                </div>
+                              </div>
+                            )}
                         </div>
                       ))}
                     </div>

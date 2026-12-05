@@ -52,34 +52,14 @@ SELECT
     kh.DiaChi AS DiaChiKhach,
     nv.MaNhanVien AS MaNhanVienLap,
     nv.HoTen AS TenNhanVienLap,
-    ISNULL(dv.TongTienDichVu, CAST(0 AS DECIMAL(14, 0))) AS TongTienDichVu,
-    ISNULL(gn.TongPhiGiaoNhan, CAST(0 AS DECIMAL(14, 0))) AS TongPhiGiaoNhan,
-    CAST(ISNULL(dv.TongTienDichVu, 0) + ISNULL(gn.TongPhiGiaoNhan, 0) AS DECIMAL(14, 0)) AS TongTienThanhToan,
-    ISNULL(dv.ConChoCanKg, CAST(0 AS BIT)) AS ConChoCanKg
+    ISNULL(tt.TongTienDichVu, CAST(0 AS DECIMAL(14, 0))) AS TongTienDichVu,
+    ISNULL(tt.TongPhiGiaoNhan, CAST(0 AS DECIMAL(14, 0))) AS TongPhiGiaoNhan,
+    ISNULL(tt.TongTienThanhToan, CAST(0 AS DECIMAL(14, 0))) AS TongTienThanhToan,
+    ISNULL(tt.ConChoCanKg, CAST(0 AS BIT)) AS ConChoCanKg
 FROM dbo.DONGIATSAY dg
 INNER JOIN dbo.KHACHHANG kh ON dg.MaKhachHang = kh.MaKhachHang
 INNER JOIN dbo.NHANVIEN nv ON dg.MaNhanVien = nv.MaNhanVien
-OUTER APPLY (
-    SELECT
-        CAST(ISNULL(SUM(
-            CASE
-                WHEN ct.SoLuong IS NULL OR ct.SoLuong <= 0 THEN 0
-                WHEN d.DonViTinh = N'Kg' AND ROUND(ct.SoLuong * ct.DonGiaApDung, 0) < d.MucGiaToiThieu
-                    THEN d.MucGiaToiThieu
-                ELSE ROUND(ct.SoLuong * ct.DonGiaApDung, 0)
-            END
-        ), 0) AS DECIMAL(14, 0)) AS TongTienDichVu,
-        CAST(ISNULL(MAX(CASE WHEN d.DonViTinh = N'Kg' AND ct.SoLuong = 0 THEN 1 ELSE 0 END), 0) AS BIT) AS ConChoCanKg
-    FROM dbo.CHITIETDONGIAT ct
-    INNER JOIN dbo.DICHVU d ON ct.MaDichVu = d.MaDichVu
-    WHERE ct.MaDonGiat = dg.MaDonGiat
-) dv
-OUTER APPLY (
-    SELECT
-        CAST(ISNULL(SUM(yc.PhiGiaoNhan), 0) AS DECIMAL(14, 0)) AS TongPhiGiaoNhan
-    FROM dbo.YEUCAUGIAONHAN yc
-    WHERE yc.MaDonGiat = dg.MaDonGiat
-) gn;
+OUTER APPLY dbo.fn_TinhTienDonGiat_ITVF(dg.MaDonGiat) tt;
 GO
 
 -- 3. View Cảnh báo tồn kho vật tư tiêu hao (Câu 13, 16 Khảo sát)
@@ -152,32 +132,14 @@ OUTER APPLY (
     SELECT
         COUNT(*) AS TongSoDonThuTien,
         CAST(ISNULL(SUM(CASE WHEN dg.PhuongThucThanhToan = N'Tiền mặt'
-                 THEN ISNULL(dv.TongTienDichVu, 0) + ISNULL(gn.TongPhiGiaoNhan, 0) ELSE 0 END), 0) AS DECIMAL(14, 0)) AS DoanhThuTienMatThucTinh,
+                 THEN ISNULL(tt.TongTienThanhToan, 0) ELSE 0 END), 0) AS DECIMAL(14, 0)) AS DoanhThuTienMatThucTinh,
         CAST(ISNULL(SUM(CASE WHEN dg.PhuongThucThanhToan = N'Chuyển khoản'
-                 THEN ISNULL(dv.TongTienDichVu, 0) + ISNULL(gn.TongPhiGiaoNhan, 0) ELSE 0 END), 0) AS DECIMAL(14, 0)) AS DoanhThuChuyenKhoan
+                 THEN ISNULL(tt.TongTienThanhToan, 0) ELSE 0 END), 0) AS DECIMAL(14, 0)) AS DoanhThuChuyenKhoan
     FROM dbo.DONGIATSAY dg
-    OUTER APPLY (
-        SELECT
-            CAST(ISNULL(SUM(
-                CASE
-                    WHEN ct.SoLuong IS NULL OR ct.SoLuong <= 0 THEN 0
-                    WHEN d.DonViTinh = N'Kg' AND ROUND(ct.SoLuong * ct.DonGiaApDung, 0) < d.MucGiaToiThieu
-                        THEN d.MucGiaToiThieu
-                    ELSE ROUND(ct.SoLuong * ct.DonGiaApDung, 0)
-                END
-            ), 0) AS DECIMAL(14, 0)) AS TongTienDichVu
-        FROM dbo.CHITIETDONGIAT ct
-        INNER JOIN dbo.DICHVU d ON ct.MaDichVu = d.MaDichVu
-        WHERE ct.MaDonGiat = dg.MaDonGiat
-    ) dv
-    OUTER APPLY (
-        SELECT
-            CAST(ISNULL(SUM(yc.PhiGiaoNhan), 0) AS DECIMAL(14, 0)) AS TongPhiGiaoNhan
-        FROM dbo.YEUCAUGIAONHAN yc
-        WHERE yc.MaDonGiat = dg.MaDonGiat
-    ) gn
+    OUTER APPLY dbo.fn_TinhTienDonGiat_ITVF(dg.MaDonGiat) tt
     WHERE dg.MaCaLamViec = clv.MaCaLamViec
       AND dg.TrangThaiThanhToan = N'Đã thanh toán'
+      AND dg.TrangThaiDon <> N'Đã hủy'
 ) tk;
 GO
 

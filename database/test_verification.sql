@@ -200,7 +200,151 @@ BEGIN CATCH
 END CATCH;
 IF @BiChanChotCaDaDoiSoat = 0
     THROW 59020, N'LỖI: sp_ChotVaBanGiaoCa không chặn chốt đè ca Đã đối soát (50156)!', 1;
-PRINT N'PASS: Toàn bộ nghiệp vụ Mở ca, Thanh toán, Chốt ca, Mở lại ca và Đối soát hoạt động chính xác.';
+
+-- 8.5 R12: Gọi lại sp_MoCaLamViec cho ca đang mở của chính mình dù ngoài giờ vẫn idempotent (không báo 50262)
+EXEC dbo.sp_MoCaLamViec @MaCa = 'CA_CHIEU', @MaNhanVien = 'NV002', @XacNhanNgoaiKhungGio = 0;
+
+-- 8.6 C2 ngày cũ: Thanh toán vào ca ngày hôm trước -> phải bị chặn 50132
+DECLARE @BiChanCaCu BIT = 0;
+BEGIN TRY
+    EXEC dbo.sp_ThanhToanDonGiat
+        @MaDonGiat = 'DG0003',
+        @PhuongThucThanhToan = N'Tiền mặt',
+        @MaCaLamViec = 'CLV1202_S',
+        @MaNhanVienThucHien = 'NV005',
+        @TraDoNgay = 0;
+END TRY
+BEGIN CATCH
+    IF ERROR_NUMBER() = 50132 SET @BiChanCaCu = 1;
+END CATCH;
+IF @BiChanCaCu = 0
+    THROW 59030, N'LỖI: sp_ThanhToanDonGiat không chặn thanh toán vào ca ngày cũ (50132)!', 1;
+
+-- 8.7 R2: Thêm phí giao nhận sau khi đơn đã thanh toán (dù ca đang mở) -> phải bị chặn 50144
+DECLARE @CashBeforeR2 DECIMAL(14, 0) = (SELECT DoanhThuTienMatTinhToan FROM dbo.vw_DoiSoatCaLamViec WHERE MaCaLamViec = 'CLV_HOMNAY_C');
+DECLARE @BiChanThemShipDaTT BIT = 0;
+BEGIN TRY
+    EXEC dbo.sp_TaoYeuCauGiaoNhan
+        @MaYeuCauGiaoNhan = 'YC_TEST_R2',
+        @MaDonGiat = 'DG_TODAY_05',
+        @LoaiLuot = N'Giao trả tận nơi',
+        @DiaChiLayGiao = N'Số 1 Lê Lợi, Vĩnh Ninh, TP. Huế',
+        @SoDienThoaiNhan = '0905000111',
+        @ThoiGianHen = '2026-12-05T18:00:00',
+        @MaNhanVienThucHien = 'NV002';
+END TRY
+BEGIN CATCH
+    IF ERROR_NUMBER() = 50144 SET @BiChanThemShipDaTT = 1;
+END CATCH;
+IF @BiChanThemShipDaTT = 0
+    THROW 59031, N'LỖI: sp_TaoYeuCauGiaoNhan vẫn cho thêm phí giao nhận sau khi đơn đã thanh toán (R2)!', 1;
+IF (SELECT DoanhThuTienMatTinhToan FROM dbo.vw_DoiSoatCaLamViec WHERE MaCaLamViec = 'CLV_HOMNAY_C') <> @CashBeforeR2
+    THROW 59032, N'LỖI: Tiền mặt theo sổ ca CLV_HOMNAY_C bị thay đổi sau thao tác bị chặn!', 1;
+
+-- 8.8 R10: Hủy đơn đã thanh toán -> phải bị chặn 50124
+DECLARE @BiChanHuyDaTT BIT = 0;
+BEGIN TRY
+    EXEC dbo.sp_ChuyenTrangThaiDon @MaDonGiat = 'DG_TODAY_05', @TrangThaiMoi = N'Đã hủy', @MaNhanVienThucHien = 'NV002';
+END TRY
+BEGIN CATCH
+    IF ERROR_NUMBER() = 50124 SET @BiChanHuyDaTT = 1;
+END CATCH;
+IF @BiChanHuyDaTT = 0
+    THROW 59033, N'LỖI: sp_ChuyenTrangThaiDon không chặn hủy đơn đã thanh toán (R10)!', 1;
+
+-- 8.9 R5: Trigger chặn mở đồng thời 2 ca trên 2 ngày khác nhau -> 50043
+DECLARE @BiChan2CaMo BIT = 0;
+BEGIN TRY
+    INSERT INTO dbo.CALAMVIEC (MaCaLamViec, NgayLamViec, SoTienTheoSo, TrangThaiChotCa, MaNhanVien, MaCa)
+    VALUES ('CLV_TEST_R5', '2099-01-01', 0, N'Đang mở ca', 'NV003', 'CA_SANG');
+END TRY
+BEGIN CATCH
+    IF ERROR_NUMBER() = 50043 SET @BiChan2CaMo = 1;
+END CATCH;
+IF @BiChan2CaMo = 0
+    THROW 59034, N'LỖI: Trigger không chặn 2 ca Đang mở ca ở 2 ngày khác nhau (R5)!', 1;
+
+-- 8.10 R6: Chặn mở lại ca đã chốt quá 7 ngày -> 50264
+DECLARE @MaCaCuTest VARCHAR(20) = 'CLV_R6_' + RIGHT(CAST(ABS(CHECKSUM(NEWID())) AS VARCHAR(10)), 6);
+INSERT INTO dbo.CALAMVIEC (MaCaLamViec, NgayLamViec, SoTienTheoSo, SoTienThucNhan, ThoiGianBanGiao, TrangThaiChotCa, MaNhanVien, MaCa)
+VALUES (@MaCaCuTest, '2025-12-01', 100000, 100000, '2025-12-01 22:05:00', N'Đã chốt ca', 'NV003', 'CA_TOI');
+DECLARE @BiChanMoLaiCaCu BIT = 0;
+BEGIN TRY
+    EXEC dbo.sp_MoLaiCaChuTiem @MaCaLamViec = @MaCaCuTest, @LyDo = N'Test quá 7 ngày', @MaChuTiem = 'NV001';
+END TRY
+BEGIN CATCH
+    IF ERROR_NUMBER() = 50264 SET @BiChanMoLaiCaCu = 1;
+END CATCH;
+DELETE FROM dbo.CALAMVIEC WHERE MaCaLamViec = @MaCaCuTest;
+IF @BiChanMoLaiCaCu = 0
+    THROW 59035, N'LỖI: sp_MoLaiCaChuTiem không chặn mở lại ca đã chốt quá 7 ngày (R6)!', 1;
+
+-- 8.11 R8: Chặn sửa trực tiếp tiền ca Đã đối soát khi không bật AllowSeedBackfill -> 50042
+DECLARE @BiChanSuaCaDoiSoat BIT = 0;
+BEGIN TRY
+    UPDATE dbo.CALAMVIEC SET SoTienTheoSo = 123456 WHERE MaCaLamViec = 'CLV_HOMNAY_S';
+END TRY
+BEGIN CATCH
+    IF ERROR_NUMBER() = 50042 SET @BiChanSuaCaDoiSoat = 1;
+END CATCH;
+IF @BiChanSuaCaDoiSoat = 0
+    THROW 59036, N'LỖI: Trigger không chặn sửa số tiền ca Đã đối soát (R8)!', 1;
+
+-- 8.12 R4: Luồng quy tiền thu hộ COD của Shipper vào ca đang mở (sp_QuyTienThuHoVaoCa)
+DECLARE @CodSuf VARCHAR(6) = RIGHT(CAST(ABS(CHECKSUM(NEWID())) AS VARCHAR(10)), 6);
+DECLARE @MaDonCod VARCHAR(20) = 'DG_COD_' + @CodSuf;
+DECLARE @MaYcCod  VARCHAR(20) = 'YC_COD_' + @CodSuf;
+DECLARE @CashBeforeCod DECIMAL(14, 0) = (SELECT DoanhThuTienMatTinhToan FROM dbo.vw_DoiSoatCaLamViec WHERE MaCaLamViec = 'CLV_HOMNAY_C');
+
+EXEC dbo.sp_TiepNhanDonGiat
+    @MaDonGiat = @MaDonCod,
+    @HoTenKhach = N'Nguyễn Thị Kiểm Thử COD',
+    @SoDienThoaiKhach = '0905123999',
+    @DiaChiKhach = N'12 Nguyễn Huệ, Vĩnh Ninh, TP. Huế',
+    @ThoiGianHenTra = '2026-12-05T19:00:00',
+    @GhiChuDon = N'Đơn kiểm thử COD',
+    @MaNhanVienLap = 'NV002',
+    @ChiTietDichVuJson = N'[{"MaDichVu":"DV_AQ_GIAT","SoLuong":0}]';
+
+EXEC dbo.sp_TaoYeuCauGiaoNhan
+    @MaYeuCauGiaoNhan = @MaYcCod,
+    @MaDonGiat = @MaDonCod,
+    @LoaiLuot = N'Giao trả tận nơi',
+    @DiaChiLayGiao = N'12 Nguyễn Huệ, Vĩnh Ninh, TP. Huế',
+    @SoDienThoaiNhan = '0905123999',
+    @ThoiGianHen = '2026-12-05T19:30:00',
+    @MaNhanVienShipper = 'NV004',
+    @ThuHoTienDon = 1,
+    @MaNhanVienThucHien = 'NV002';
+
+-- Cập nhật cân nặng 2kg (25.000đ) -> SoTienThuHo tự đồng bộ lên 45.000đ
+EXEC dbo.sp_CapNhatKhoiLuongSauGiat @MaDonGiat = @MaDonCod, @MaDichVu = 'DV_AQ_GIAT', @SoLuong = 2.0, @MaNhanVienThucHien = 'NV002';
+IF (SELECT SoTienThuHo FROM dbo.YEUCAUGIAONHAN WHERE MaYeuCauGiaoNhan = @MaYcCod) <> 45000
+    THROW 59037, N'LỖI: SoTienThuHo không tự đồng bộ sau khi cập nhật cân nặng!', 1;
+
+-- Chưa Giao thành công -> quy COD phải bị chặn 50145
+DECLARE @BiChanCodChuaGiao BIT = 0;
+BEGIN TRY
+    EXEC dbo.sp_QuyTienThuHoVaoCa @MaYeuCauGiaoNhan = @MaYcCod, @MaCaLamViec = 'CLV_HOMNAY_C', @PhuongThucThanhToan = N'Tiền mặt', @MaNhanVienThucHien = 'NV002';
+END TRY
+BEGIN CATCH
+    IF ERROR_NUMBER() = 50145 SET @BiChanCodChuaGiao = 1;
+END CATCH;
+IF @BiChanCodChuaGiao = 0
+    THROW 59038, N'LỖI: sp_QuyTienThuHoVaoCa không chặn quy tiền khi chưa Giao thành công (50145)!', 1;
+
+-- Shipper xác nhận Giao thành công -> NV trực ca quy tiền COD vào ca CLV_HOMNAY_C
+EXEC dbo.sp_CapNhatTrangThaiGiaoNhan @MaYeuCauGiaoNhan = @MaYcCod, @TrangThaiMoi = N'Giao thành công', @MaNhanVienShipper = 'NV004', @MaNhanVienThucHien = 'NV004';
+EXEC dbo.sp_QuyTienThuHoVaoCa @MaYeuCauGiaoNhan = @MaYcCod, @MaCaLamViec = 'CLV_HOMNAY_C', @PhuongThucThanhToan = N'Tiền mặt', @MaNhanVienThucHien = 'NV002';
+
+IF NOT EXISTS (SELECT 1 FROM dbo.DONGIATSAY WHERE MaDonGiat = @MaDonCod AND TrangThaiThanhToan = N'Đã thanh toán' AND MaCaLamViec = 'CLV_HOMNAY_C' AND TrangThaiDon = N'Đã trả hàng')
+    THROW 59039, N'LỖI: sp_QuyTienThuHoVaoCa không cập nhật đúng trạng thái thanh toán & ca làm việc!', 1;
+IF (SELECT SoTienThuHo FROM dbo.YEUCAUGIAONHAN WHERE MaYeuCauGiaoNhan = @MaYcCod) <> 0
+    THROW 59040, N'LỖI: sp_QuyTienThuHoVaoCa không đưa SoTienThuHo về 0 sau khi quy ca!', 1;
+IF (SELECT DoanhThuTienMatTinhToan FROM dbo.vw_DoiSoatCaLamViec WHERE MaCaLamViec = 'CLV_HOMNAY_C') <> (@CashBeforeCod + 45000)
+    THROW 59041, N'LỖI: DoanhThuTienMatTinhToan của ca không cộng đúng 45.000đ COD vừa quy!', 1;
+
+PRINT N'PASS: Toàn bộ nghiệp vụ Mở ca, Thanh toán, R2/R4/R5/R6/R8/R10/R12, Chốt ca, Mở lại ca và Đối soát hoạt động chính xác.';
 
 PRINT N'--- 9. KIỂM TRA GIAO NHẬN, NHẬP KHO & QUẢN TRỊ DANH MỤC ---';
 EXEC dbo.sp_CapNhatTrangThaiGiaoNhan
