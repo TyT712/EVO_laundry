@@ -3,23 +3,26 @@ import { useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, Lock, LogIn, Sparkles, User, Zap } from 'lucide-react';
 import { getDefaultRouteByRole, useAuth } from '../context/AuthContext';
 
+const SHOW_DEMO_ACCOUNTS =
+  import.meta.env.DEV && String(import.meta.env.VITE_ENABLE_DEMO_LOGIN || '').toLowerCase() === 'true';
+
 const QUICK_ACCOUNTS = [
   {
     label: 'Chủ tiệm',
     username: 'chutiem',
-    password: '123456',
+    password: import.meta.env.VITE_DEMO_PASSWORD || '123456',
     badge: 'bg-sky-50 text-primary border-sky-300',
   },
   {
     label: 'Nhân viên quầy',
     username: 'nvquay01',
-    password: '123456',
+    password: import.meta.env.VITE_DEMO_PASSWORD || '123456',
     badge: 'bg-cyan-50 text-cyan-ink border-cyan-300',
   },
   {
     label: 'Giao hàng',
     username: 'shipper01',
-    password: '123456',
+    password: import.meta.env.VITE_DEMO_PASSWORD || '123456',
     badge: 'bg-emerald-50 text-emerald-ink border-emerald-300',
   },
 ];
@@ -161,11 +164,11 @@ export default function LoginPage() {
             </button>
           </form>
 
-          {import.meta.env.DEV && (
+          {SHOW_DEMO_ACCOUNTS && (
             <div className="mt-6 pt-5 border-t border-border-soft">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 mb-3">
                 <Zap aria-hidden="true" className="h-3.5 w-3.5 text-cyan-ink" />
-                <span>Điền nhanh tài khoản mẫu (Demo / Kiểm thử)</span>
+                <span>Đăng nhập nhanh (Chỉ bật trong chế độ Demo)</span>
               </div>
               <div className="grid grid-cols-1 gap-2">
                 {QUICK_ACCOUNTS.map((acc) => (
@@ -173,7 +176,7 @@ export default function LoginPage() {
                     key={acc.username}
                     type="button"
                     onClick={() => handleQuickFill(acc)}
-                    className="flex items-center justify-between min-h-[40px] rounded-xl border border-border-subtle bg-surface-subtle px-3.5 py-2 text-left hover:border-primary/60 hover:bg-sky-50/70 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    className="flex items-center justify-between min-h-[44px] rounded-xl border border-border-subtle bg-surface-subtle px-3.5 py-2 text-left hover:border-primary/60 hover:bg-sky-50/70 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   >
                     <div>
                       <span
@@ -183,7 +186,7 @@ export default function LoginPage() {
                       </span>
                     </div>
                     <span className="font-data text-xs text-slate-700">
-                      {acc.username} / {acc.password}
+                      {acc.username} • Điền nhanh
                     </span>
                   </button>
                 ))}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
   MapPin,
@@ -16,12 +16,21 @@ import StatusBanner from '../../components/StatusBanner';
 import {
   formatCurrency,
   formatDateTime,
+  formatTime,
   getDeliveryStatusBadge,
 } from '../../utils/format';
 
+const PAGE_LIMIT = 25;
+
 export default function ShipperDashboardPage() {
   const [deliveries, setDeliveries] = useState([]);
+  const [counts, setCounts] = useState({ pending: 0, done: 0, all: 0 });
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [lastUpdatedAt, setLastUpdatedAt] = useState(null);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [filter, setFilter] = useState('pending'); // 'pending' | 'done' | 'all'
@@ -34,33 +43,50 @@ export default function ShipperDashboardPage() {
   const [confirmFailItem, setConfirmFailItem] = useState(null);
   const [confirmDeliverItem, setConfirmDeliverItem] = useState(null);
 
-  const loadDeliveries = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const data = await api.get('/api/deliveries');
-      setDeliveries(Array.isArray(data) ? data : []);
-    } catch (err) {
-      setError(err.message || 'Không thể tải danh sách giao nhận.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  // P2: Lọc nhóm trạng thái ngay trên server trước khi phân trang, giữ bộ đếm tồn độc lập & hỗ trợ tải tiếp
+  const loadDeliveries = useCallback(
+    async ({ targetPage = 1, append = false, group = filter } = {}) => {
+      if (append) {
+        setLoadingMore(true);
+      } else {
+        setLoading(true);
+      }
+      setError('');
+      try {
+        const res = await api.get(
+          `/api/deliveries?paged=1&group=${encodeURIComponent(group)}&page=${targetPage}&limit=${PAGE_LIMIT}`,
+          { skipCache: true }
+        );
+        const items = Array.isArray(res?.items)
+          ? res.items
+          : Array.isArray(res)
+          ? res
+          : [];
+        setDeliveries((prev) => (append ? [...prev, ...items] : items));
+        setPage(Number(res?.page || targetPage));
+        setTotal(Number(res?.total ?? items.length));
+        setHasMore(Boolean(res?.hasMore));
+        if (res?.counts) {
+          setCounts({
+            pending: Number(res.counts.pending ?? 0),
+            done: Number(res.counts.done ?? 0),
+            all: Number(res.counts.all ?? 0),
+          });
+        }
+        setLastUpdatedAt(new Date());
+      } catch (err) {
+        setError(err.message || 'Không thể tải danh sách giao nhận.');
+      } finally {
+        setLoading(false);
+        setLoadingMore(false);
+      }
+    },
+    [filter]
+  );
 
   useEffect(() => {
-    loadDeliveries();
-  }, [loadDeliveries]);
-
-  const filtered = useMemo(() => {
-    return deliveries.filter((d) => {
-      const isDone =
-        d.TrangThaiGiaoNhan === 'Giao thành công' ||
-        (d.LoaiLuot === 'Lấy đồ tận nơi' && d.TrangThaiGiaoNhan === 'Đã lấy đồ');
-      if (filter === 'pending') return !isDone;
-      if (filter === 'done') return isDone;
-      return true;
-    });
-  }, [deliveries, filter]);
+    loadDeliveries({ targetPage: 1, append: false, group: filter });
+  }, [filter, loadDeliveries]);
 
   const updateStatus = async (maYeuCau, trangThaiGiaoNhan, ghiChu) => {
     if (inFlightRef.current.has(maYeuCau)) return;
@@ -78,7 +104,7 @@ export default function ShipperDashboardPage() {
       setConfirmFailItem(null);
       setConfirmDeliverItem(null);
       setSuccess(`Đã cập nhật lượt ${maYeuCau} sang "${trangThaiGiaoNhan}".`);
-      await loadDeliveries();
+      await loadDeliveries({ targetPage: 1, append: false, group: filter });
     } catch (err) {
       setError(err.message);
       setConfirmDeliverItem(null);
@@ -90,18 +116,23 @@ export default function ShipperDashboardPage() {
 
   return (
     <div className="mx-auto max-w-xl space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <div>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
           <h1 className="text-2xl font-extrabold tracking-tight text-ink">
             Lịch Giao Nhận Shipper
           </h1>
-          <p className="text-xs text-slate-600">
+          <p className="text-xs text-slate-600 mt-0.5">
             Kiểm tra kỹ trạng thái thu hộ (COD) trước khi thu tiền khách.
+            {lastUpdatedAt && (
+              <span className="block font-data text-slate-500 mt-0.5">
+                Cập nhật lúc {formatTime(lastUpdatedAt)}
+              </span>
+            )}
           </p>
         </div>
         <button
           type="button"
-          onClick={loadDeliveries}
+          onClick={() => loadDeliveries({ targetPage: 1, append: false, group: filter })}
           className="evo-btn-secondary shrink-0 whitespace-nowrap min-h-[44px] px-3.5 py-2 text-xs"
         >
           <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin motion-reduce:animate-none' : ''}`} aria-hidden="true" />
@@ -109,25 +140,34 @@ export default function ShipperDashboardPage() {
         </button>
       </div>
 
-      {/* Tabs Mobile-first (>= 44px touch target - R14) */}
+      {/* Tabs Mobile-first (>= 44px touch target + số lượng độc lập từ server - P2) */}
       <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-border-soft border border-border-subtle p-1">
         {[
-          { key: 'pending', label: 'Cần xử lý' },
-          { key: 'done', label: 'Đã xong' },
-          { key: 'all', label: 'Tất cả' },
+          { key: 'pending', label: 'Cần xử lý', count: counts.pending },
+          { key: 'done', label: 'Đã xong', count: counts.done },
+          { key: 'all', label: 'Tất cả', count: counts.all },
         ].map((t) => (
           <button
             key={t.key}
             type="button"
             aria-pressed={filter === t.key}
             onClick={() => setFilter(t.key)}
-            className={`min-h-[44px] rounded-xl py-2 text-xs font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+            className={`min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl py-2 px-1.5 text-xs font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
               filter === t.key
                 ? 'bg-primary text-white shadow-xs'
                 : 'text-slate-700 hover:text-slate-900'
             }`}
           >
-            {t.label}
+            <span>{t.label}</span>
+            <span
+              className={`rounded-full px-1.5 py-0.5 text-[11px] font-data ${
+                filter === t.key
+                  ? 'bg-white/20 text-white'
+                  : 'bg-white text-slate-700'
+              }`}
+            >
+              {t.count}
+            </span>
           </button>
         ))}
       </div>
@@ -139,16 +179,16 @@ export default function ShipperDashboardPage() {
         <div aria-busy="true">
           <PageLoader label="Đang tải chuyến giao nhận…" />
         </div>
-      ) : filtered.length === 0 ? (
-        <div className="evo-card p-8 text-center space-y-4">
+      ) : deliveries.length === 0 ? (
+        <div className="evo-card p-8 text-center space-y-3">
           <div
             className={`mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border ${
-              filter === 'pending' && deliveries.length > 0
+              filter === 'pending'
                 ? 'bg-emerald-50 text-emerald-ink border-emerald-200'
                 : 'bg-surface-subtle text-primary border-border-subtle'
             }`}
           >
-            {filter === 'pending' && deliveries.length > 0 ? (
+            {filter === 'pending' ? (
               <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
             ) : (
               <Truck className="h-6 w-6" aria-hidden="true" />
@@ -156,28 +196,22 @@ export default function ShipperDashboardPage() {
           </div>
           <div className="space-y-1">
             <p className="text-base font-bold text-ink">
-              {filter === 'pending' && deliveries.length > 0
-                ? 'Đã hoàn thành hết chuyến cần xử lý hôm nay!'
-                : 'Chưa có chuyến giao nhận nào trong mục này.'}
+              {filter === 'pending'
+                ? 'Hiện chưa có chuyến cần xử lý'
+                : filter === 'done'
+                ? 'Chưa có chuyến đã hoàn thành'
+                : 'Chưa có chuyến giao nhận nào được phân công'}
             </p>
             <p className="text-sm text-slate-600">
-              {filter === 'pending' && deliveries.length > 0
-                ? 'Chuyển sang tab "Đã xong" để xem lại lịch sử hoặc tải lại nếu có chuyến mới.'
-                : 'Nhấn tải lại để cập nhật danh sách lượt giao nhận mới nhất.'}
+              {filter === 'pending' && counts.done > 0
+                ? 'Chuyển sang tab "Đã xong" để xem lịch sử hoặc bấm nút Tải lại ở góc trên khi có chuyến mới.'
+                : 'Khi quầy phân công chuyến giao nhận cho bạn, danh sách sẽ hiển thị tại đây.'}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={loadDeliveries}
-            className="evo-btn-secondary w-full py-2.5"
-          >
-            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin motion-reduce:animate-none' : ''}`} aria-hidden="true" />
-            Tải lại danh sách
-          </button>
         </div>
       ) : (
         <div className="space-y-4">
-          {filtered.map((item) => {
+          {deliveries.map((item) => {
             const isPickup = item.LoaiLuot === 'Lấy đồ tận nơi';
             const noCod =
               item.TrangThaiThanhToan === 'Đã thanh toán' ||
@@ -402,6 +436,22 @@ export default function ShipperDashboardPage() {
               </div>
             );
           })}
+          {hasMore && (
+            <div className="pt-1 flex justify-center">
+              <button
+                type="button"
+                disabled={loadingMore}
+                onClick={() =>
+                  loadDeliveries({ targetPage: page + 1, append: true, group: filter })
+                }
+                className="evo-btn-secondary min-h-[44px] w-full text-xs font-bold"
+              >
+                {loadingMore
+                  ? 'Đang tải thêm chuyến…'
+                  : `Xem thêm chuyến cũ (${deliveries.length} / ${total})`}
+              </button>
+            </div>
+          )}
         </div>
       )}
 

@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   Banknote,
   CheckCircle2,
+  ChevronDown,
   Plus,
   Printer,
   RefreshCw,
@@ -16,6 +17,7 @@ import ConfirmDialog from '../../components/ConfirmDialog';
 import Modal from '../../components/Modal';
 import MoneyInput from '../../components/MoneyInput';
 import ReceiptPrintModal from '../../components/ReceiptPrintModal';
+import VnDateTimeInput from '../../components/VnDateTimeInput';
 import {
   calcLineAmount,
   formatCurrency,
@@ -80,6 +82,7 @@ export default function PosOrdersPage() {
   const [tabCounts, setTabCounts] = useState({});
   const [confirmState, setConfirmState] = useState(null);
   const [lastUpdatedAt, setLastUpdatedAt] = useState(null);
+  const [showMoreStatusMobile, setShowMoreStatusMobile] = useState(false);
   const [otherActionsOpen, setOtherActionsOpen] = useState(false);
   const otherMenuId = useId();
   const otherMenuRef = useRef(null);
@@ -689,158 +692,165 @@ export default function PosOrdersPage() {
 
   return (
     <div className="space-y-5">
-      {/* Thanh hành động đầu trang — Nổi bật nút Lập đơn mới trên nền Arctic Mist */}
-      <div className="relative overflow-hidden rounded-2xl border border-border-subtle bg-white p-5 sm:p-6 shadow-sm shadow-sky-900/5">
+      {/* Thanh hành động đầu trang — gọn gàng trên mobile 375px, không lặp số đếm với hàng lọc (P2) */}
+      <div className="relative overflow-hidden rounded-2xl border border-border-subtle bg-white p-4 sm:p-5 shadow-sm shadow-sky-900/5">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-cyan-200/35 blur-3xl"
         />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute right-32 -bottom-16 h-44 w-44 rounded-full bg-sky-200/35 blur-3xl"
-        />
 
-        <div className="relative flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-          <div className="space-y-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-50 border border-sky-300 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wider text-primary">
-              EVO Laundry • Counter POS
-            </span>
-            <h1 className="text-2xl font-extrabold tracking-tight text-ink">
-              Quầy Tiếp Nhận &amp; Trả Đồ
-            </h1>
-            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
-              <button
-                type="button"
-                aria-pressed={onlyWaitingWeight}
-                onClick={handleToggleWaitingWeight}
-                className={`inline-flex items-center gap-1.5 min-h-[36px] rounded-full border px-3 py-1 transition-colors cursor-pointer ${onlyWaitingWeight
-                    ? 'bg-amber-ink border-amber-ink text-white shadow-xs'
-                    : 'bg-amber-50 border-amber-300 text-amber-ink hover:bg-amber-100'
-                  }`}
-              >
-                <Scale
-                  aria-hidden="true"
-                  className={`h-3.5 w-3.5 ${onlyWaitingWeight ? 'text-white' : 'text-amber-ink'}`}
-                />
-                <span className="font-data">{waitingWeightCount}</span>
-                <span>đơn chờ cân</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSelectTab('Chờ trả hàng')}
-                className="inline-flex items-center gap-1.5 min-h-[36px] rounded-full bg-emerald-50 border border-emerald-300 px-3 py-1 text-emerald-ink hover:bg-emerald-100 transition-colors cursor-pointer"
-              >
-                <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5 text-emerald-ink" />
-                <span className="font-data">{waitingPickupCount}</span>
-                <span>đơn chờ khách lấy hàng</span>
-              </button>
+        <div className="relative flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-primary">
+                EVO Laundry • Counter POS
+              </p>
+              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-ink">
+                Quầy Tiếp Nhận &amp; Trả Đồ
+              </h1>
             </div>
+            {lastUpdatedAt && (
+              <span className="text-xs font-medium text-slate-600 font-data lg:hidden shrink-0">
+                {lastUpdatedAt.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+              </span>
+            )}
           </div>
 
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 shrink-0">
             {lastUpdatedAt && (
-              <span className="text-xs font-medium text-slate-600 font-data hidden sm:inline">
+              <span className="text-xs font-medium text-slate-600 font-data hidden lg:inline">
                 Cập nhật lúc {lastUpdatedAt.toLocaleTimeString('vi-VN')}
               </span>
             )}
             <button
               type="button"
               onClick={() => loadOrders({ targetPage: 1, append: false })}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-border-subtle bg-surface-subtle px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-sky-50 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] rounded-xl border border-border-subtle bg-surface-subtle px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-sky-50 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 transition-colors cursor-pointer shrink-0"
             >
               <RefreshCw
                 aria-hidden="true"
                 className={`h-4 w-4 ${loading || refreshing ? 'animate-spin motion-reduce:animate-none' : ''}`}
               />
-              Làm mới
+              <span>Làm mới</span>
             </button>
 
             <Link
               to="/pos/new"
-              className="evo-btn-gradient group gap-3 rounded-2xl px-6 py-3.5 shadow-lg"
+              className="evo-btn-gradient group flex-1 sm:flex-initial justify-center gap-2.5 min-h-[44px] rounded-xl px-4 sm:px-5 py-2.5 shadow-md"
             >
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/20">
-                <Plus aria-hidden="true" className="h-5 w-5 stroke-[2.5]" />
-              </span>
-              <span className="text-left leading-tight">
-                <span className="block text-base font-extrabold tracking-tight">
-                  Lập đơn giặt mới
-                </span>
-                <span className="block text-xs font-medium text-sky-50">
-                  Nhận giỏ đồ &amp; in phiếu K80
-                </span>
+              <Plus aria-hidden="true" className="h-5 w-5 stroke-[2.5] shrink-0" />
+              <span className="text-sm sm:text-base font-extrabold tracking-tight">
+                Lập đơn mới
               </span>
             </Link>
           </div>
         </div>
       </div>
 
-      {/* Bộ lọc trạng thái & tìm kiếm */}
-      <div className="rounded-2xl border border-border-subtle bg-white p-4 shadow-sm shadow-sky-900/5 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-1.5">
-            {STATUS_TABS.map((tab) => {
-              const count =
-                tabCounts[tab.key] ?? orders.filter((o) => matchesStatusTab(o, tab.key)).length;
-              const isTabActive = !onlyWaitingWeight && statusFilter === tab.key;
-              return (
-                <button
-                  key={tab.key}
-                  type="button"
-                  aria-pressed={isTabActive}
-                  onClick={() => handleSelectTab(tab.key)}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${isTabActive
-                      ? 'bg-primary text-white shadow-xs'
-                      : 'bg-surface-subtle text-slate-700 border border-border-subtle hover:bg-sky-50 hover:text-primary hover:border-sky-300'
-                    }`}
-                >
-                  <span>{tab.label}</span>
-                  <span
-                    className={`rounded-full px-1.5 py-0.5 text-xs font-data ${isTabActive
-                        ? 'bg-white/20 text-white'
-                        : 'bg-white text-slate-800'
+      {/* Bộ lọc trạng thái duy nhất (không lặp tóm tắt, nút >= 40px, gom trạng thái phụ trên mobile 375px - P2) */}
+      <div className="rounded-2xl border border-border-subtle bg-white p-3.5 sm:p-4 shadow-sm shadow-sky-900/5 space-y-2.5">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
+          {/* Hàng nút ưu tiên + mở rộng trạng thái ít dùng trên mobile */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(() => {
+              const primaryKeys = new Set(['Cần xử lý', 'Chờ trả hàng']);
+              const primaryTabs = STATUS_TABS.filter((t) => primaryKeys.has(t.key));
+              const secondaryTabs = STATUS_TABS.filter((t) => !primaryKeys.has(t.key));
+              const isSecondaryActive = !onlyWaitingWeight && !primaryKeys.has(statusFilter);
+
+              const renderTabBtn = (tab) => {
+                const count =
+                  tabCounts[tab.key] ?? orders.filter((o) => matchesStatusTab(o, tab.key)).length;
+                const isTabActive = !onlyWaitingWeight && statusFilter === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    aria-pressed={isTabActive}
+                    onClick={() => handleSelectTab(tab.key)}
+                    className={`inline-flex items-center gap-1.5 min-h-[40px] rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${isTabActive
+                        ? 'bg-primary text-white shadow-xs'
+                        : 'bg-surface-subtle text-slate-700 border border-border-subtle hover:bg-sky-50 hover:text-primary hover:border-sky-300'
                       }`}
                   >
-                    {count}
-                  </span>
-                </button>
+                    <span>{tab.label}</span>
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-xs font-data ${isTabActive
+                          ? 'bg-white/20 text-white'
+                          : 'bg-white text-slate-800'
+                        }`}
+                    >
+                      {count}
+                    </span>
+                  </button>
+                );
+              };
+
+              return (
+                <>
+                  {primaryTabs.map(renderTabBtn)}
+                  <button
+                    type="button"
+                    aria-pressed={onlyWaitingWeight}
+                    onClick={handleToggleWaitingWeight}
+                    className={`inline-flex items-center gap-1.5 min-h-[40px] rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-ink/40 ${onlyWaitingWeight
+                        ? 'bg-amber-ink border-amber-ink text-white shadow-xs'
+                        : 'bg-amber-50/70 border-amber-300 text-amber-ink hover:bg-amber-100'
+                      }`}
+                  >
+                    <Scale aria-hidden="true" className="h-3.5 w-3.5" />
+                    <span>Chờ cân</span>
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-xs font-data ${onlyWaitingWeight ? 'bg-white/20 text-white' : 'bg-white text-amber-ink'
+                        }`}
+                    >
+                      {waitingWeightCount}
+                    </span>
+                  </button>
+
+                  {/* Trên desktop (lg+) luôn hiện đủ trạng thái; trên mobile gom vào nút mở rộng */}
+                  <div className="hidden lg:contents">
+                    {secondaryTabs.map(renderTabBtn)}
+                  </div>
+
+                  <button
+                    type="button"
+                    aria-expanded={showMoreStatusMobile || isSecondaryActive}
+                    onClick={() => setShowMoreStatusMobile((v) => !v)}
+                    className={`lg:hidden inline-flex items-center gap-1 min-h-[40px] rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${isSecondaryActive
+                        ? 'border-primary bg-sky-50 text-primary'
+                        : 'border-border-subtle bg-white text-slate-700 hover:bg-surface-subtle'
+                      }`}
+                  >
+                    <span>{isSecondaryActive ? statusFilter : 'Thêm'}</span>
+                    <ChevronDown
+                      aria-hidden="true"
+                      className={`h-3.5 w-3.5 transition-transform ${showMoreStatusMobile ? 'rotate-180' : ''}`}
+                    />
+                  </button>
+
+                  {(showMoreStatusMobile || isSecondaryActive) && (
+                    <div className="lg:hidden flex flex-wrap gap-1.5 w-full pt-1">
+                      {secondaryTabs.map(renderTabBtn)}
+                    </div>
+                  )}
+                </>
               );
-            })}
+            })()}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-            <button
-              type="button"
-              aria-pressed={onlyWaitingWeight}
-              onClick={handleToggleWaitingWeight}
-              className={`inline-flex items-center gap-1.5 min-h-[36px] rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-ink/40 ${onlyWaitingWeight
-                  ? 'bg-amber-ink border-amber-ink text-white shadow-xs'
-                  : 'bg-amber-50/70 border-amber-300 text-amber-ink hover:bg-amber-100'
-                }`}
-            >
-              <Scale aria-hidden="true" className="h-3.5 w-3.5" />
-              <span>Chỉ chờ cân</span>
-              <span
-                className={`rounded-full px-1.5 py-0.5 text-xs font-data ${onlyWaitingWeight ? 'bg-white/20 text-white' : 'bg-white text-amber-ink'
-                  }`}
-              >
-                {waitingWeightCount}
-              </span>
-            </button>
-
-            <div className="relative flex-1 sm:flex-initial sm:w-64">
-              <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
-              <input
-                type="search"
-                name="posOrderFilter"
-                autoComplete="off"
-                aria-label="Lọc đơn giặt theo SĐT, tên khách hoặc mã đơn"
-                value={keyword}
-                onChange={(e) => setKeyword(e.target.value)}
-                placeholder="Lọc theo SĐT, tên khách, mã đơn…"
-                className="w-full rounded-xl border border-slate-300 bg-surface-subtle pl-9 pr-3 py-2 text-sm text-ink placeholder:text-slate-500 focus:border-primary focus:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-              />
-            </div>
+          <div className="relative w-full lg:w-64 shrink-0">
+            <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
+            <input
+              type="search"
+              name="posOrderFilter"
+              autoComplete="off"
+              aria-label="Lọc đơn giặt theo SĐT, tên khách hoặc mã đơn"
+              value={keyword}
+              onChange={(e) => setKeyword(e.target.value)}
+              placeholder="Lọc SĐT, tên khách, mã đơn…"
+              className="w-full min-h-[40px] rounded-xl border border-slate-300 bg-surface-subtle pl-9 pr-3 py-2 text-sm text-ink placeholder:text-slate-500 focus:border-primary focus:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+            />
           </div>
         </div>
         {onlyWaitingWeight && (
@@ -1751,14 +1761,13 @@ export default function PosOrdersPage() {
                           <label htmlFor="pos-deliv-time" className="sr-only">
                             Thời gian hẹn
                           </label>
-                          <input
+                          <VnDateTimeInput
                             id="pos-deliv-time"
                             name="delivTime"
-                            type="datetime-local"
                             required
+                            compact
                             value={delivTime}
-                            onChange={(e) => setDelivTime(e.target.value)}
-                            className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs text-ink"
+                            onChange={setDelivTime}
                           />
                           <p className="mt-1 text-xs text-slate-600 font-data">
                             Chuẩn VN:{' '}

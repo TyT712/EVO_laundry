@@ -11,43 +11,129 @@ import {
 export async function listDeliveries(req, res, next) {
   try {
     const pool = await getPool();
-    const request = pool.request();
     const pendingCod = req.query.pendingCod === '1';
     const includeCancelled = req.query.includeCancelled === '1';
     const statusFilter = toNullableString(req.query.status);
+    const groupFilter = toNullableString(req.query.group); // 'pending' | 'done' | 'all'
+    const paged = req.query.paged === '1';
+
+    const doneSql =
+      "(TrangThaiGiaoNhan = N'Giao thành công' OR (LoaiLuot = N'Lấy đồ tận nơi' AND TrangThaiGiaoNhan = N'Đã lấy đồ'))";
+    const pendingSql = `NOT ${doneSql}`;
+
+    const baseWhereClauses = [];
+    const baseBindings = [];
+
+    if (req.user.VaiTro === 'Nhân viên giao hàng') {
+      // R06 & R03: Shipper chỉ thấy các lượt đã được phân công đích danh cho mình và không thuộc đơn đã hủy
+      baseBindings.push(['MaNV', sql.VarChar(20), req.user.MaNhanVien]);
+      baseWhereClauses.push('MaNhanVienGiaoHang = @MaNV');
+      baseWhereClauses.push("TrangThaiDon <> N'Đã hủy'");
+    } else if (!includeCancelled) {
+      baseWhereClauses.push("TrangThaiDon <> N'Đã hủy'");
+    }
+
+    if (pendingCod) {
+      baseWhereClauses.push(
+        "TrangThaiGiaoNhan = N'Giao thành công' AND TrangThaiThanhToan = N'Chưa thanh toán' AND SoTienCanThuHo > 0"
+      );
+    }
+
+    if (statusFilter) {
+      baseBindings.push(['StatusFilter', sql.NVarChar(40), statusFilter]);
+      baseWhereClauses.push('TrangThaiGiaoNhan = @StatusFilter');
+    }
+
+    const bindBase = (reqObj) => {
+      for (const [name, type, val] of baseBindings) {
+        reqObj.input(name, type, val);
+      }
+      return reqObj;
+    };
+
+    const listWhereClauses = [...baseWhereClauses];
+    if (groupFilter === 'pending') {
+      listWhereClauses.push(pendingSql);
+    } else if (groupFilter === 'done') {
+      listWhereClauses.push(doneSql);
+    }
+
+    const listWhereSql =
+      listWhereClauses.length > 0 ? `WHERE ${listWhereClauses.join(' AND ')} ` : '';
+    const orderBySql =
+      groupFilter === 'pending'
+        ? 'ORDER BY ThoiGianHen ASC, ThoiDiemCapNhat ASC'
+        : 'ORDER BY ThoiDiemCapNhat DESC, MaYeuCauGiaoNhan DESC';
+
+    // P2: Lọc theo nhóm trạng thái trên server + trả bộ đếm tồn độc lập + phân trang tải tiếp lịch sử
+    if (paged) {
+      const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+      const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 25));
+      const offset = (page - 1) * limit;
+
+      const baseWhereSql =
+        baseWhereClauses.length > 0 ? `WHERE ${baseWhereClauses.join(' AND ')} ` : '';
+
+      const countsRes = await bindBase(pool.request()).query(
+        `SELECT
+            COUNT(*) AS totalAll,
+            SUM(CASE WHEN ${pendingSql} THEN 1 ELSE 0 END) AS pendingCount,
+            SUM(CASE WHEN ${doneSql} THEN 1 ELSE 0 END) AS doneCount
+         FROM dbo.vw_LichGiaoNhanShipper
+         ${baseWhereSql}`
+      );
+      const c = countsRes.recordset?.[0] ?? {};
+      const counts = {
+        all: Number(c.totalAll ?? 0),
+        pending: Number(c.pendingCount ?? 0),
+        done: Number(c.doneCount ?? 0),
+      };
+
+      const total =
+        groupFilter === 'pending'
+          ? counts.pending
+          : groupFilter === 'done'
+          ? counts.done
+          : counts.all;
+
+      let items = [];
+      if (total > 0 && offset < total) {
+        const itemsRes = await bindBase(pool.request())
+          .input('Offset', sql.Int, offset)
+          .input('Limit', sql.Int, limit)
+          .query(
+            `SELECT *
+             FROM dbo.vw_LichGiaoNhanShipper
+             ${listWhereSql}${orderBySql}
+             OFFSET @Offset ROWS FETCH NEXT @Limit ROWS ONLY`
+          );
+        items = itemsRes.recordset ?? [];
+      }
+
+      return res.json({
+        success: true,
+        data: {
+          items,
+          total,
+          page,
+          limit,
+          hasMore: offset + items.length < total,
+          counts,
+        },
+      });
+    }
+
     const rawLimit = req.query.limit;
     const parsedLimit = rawLimit !== undefined && rawLimit !== '' ? parseInt(rawLimit, 10) : 300;
     const limit = Number.isInteger(parsedLimit)
       ? Math.min(500, Math.max(1, parsedLimit))
       : 300;
 
-    request.input('Limit', sql.Int, limit);
-
-    const whereClauses = [];
-    if (req.user.VaiTro === 'Nhân viên giao hàng') {
-      // R06 & R03: Shipper chỉ thấy các lượt đã được phân công đích danh cho mình và không thuộc đơn đã hủy
-      request.input('MaNV', sql.VarChar(20), req.user.MaNhanVien);
-      whereClauses.push('MaNhanVienGiaoHang = @MaNV');
-      whereClauses.push("TrangThaiDon <> N'Đã hủy'");
-    } else if (!includeCancelled) {
-      whereClauses.push("TrangThaiDon <> N'Đã hủy'");
-    }
-
-    if (pendingCod) {
-      whereClauses.push(
-        "TrangThaiGiaoNhan = N'Giao thành công' AND TrangThaiThanhToan = N'Chưa thanh toán' AND SoTienCanThuHo > 0"
+    const result = await bindBase(pool.request())
+      .input('Limit', sql.Int, limit)
+      .query(
+        `SELECT TOP (@Limit) * FROM dbo.vw_LichGiaoNhanShipper ${listWhereSql}${orderBySql}`
       );
-    }
-
-    if (statusFilter) {
-      request.input('StatusFilter', sql.NVarChar(40), statusFilter);
-      whereClauses.push('TrangThaiGiaoNhan = @StatusFilter');
-    }
-
-    const whereSql = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')} ` : '';
-    const queryText = `SELECT TOP (@Limit) * FROM dbo.vw_LichGiaoNhanShipper ${whereSql}ORDER BY ThoiDiemCapNhat DESC`;
-
-    const result = await request.query(queryText);
     return res.json({
       success: true,
       data: result.recordset ?? [],

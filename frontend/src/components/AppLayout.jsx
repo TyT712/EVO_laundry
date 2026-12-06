@@ -236,11 +236,11 @@ export default function AppLayout() {
       </a>
 
       {/* Floating Pill Header kính mờ trên nền xanh băng */}
-      <div className="sticky top-0 z-30 bg-canvas pt-3 px-4 sm:px-6 lg:px-8">
-        <header className="mx-auto max-w-[1440px] rounded-2xl border border-border-subtle bg-white/95 backdrop-blur-md shadow-sm shadow-sky-900/5 px-4 sm:px-5">
+      <div className="sticky top-0 z-30 bg-canvas pt-3 px-3 sm:px-6 lg:px-8">
+        <header className="mx-auto max-w-[1440px] rounded-2xl border border-border-subtle bg-white/95 backdrop-blur-md shadow-sm shadow-sky-900/5 px-3 sm:px-5">
           {/* Hàng trên: Thương hiệu + Chuyển phân hệ + Tra cứu SĐT + Ca & Tài khoản */}
-          <div className="flex h-15 items-center justify-between gap-2.5 sm:gap-3">
-            <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+          <div className="flex h-15 items-center justify-between gap-2 sm:gap-3">
+            <div className="flex items-center gap-2 sm:gap-4 min-w-0">
               <button
                 ref={hamburgerRef}
                 type="button"
@@ -295,13 +295,13 @@ export default function AppLayout() {
               )}
             </div>
 
-            {/* Thanh tra cứu SĐT toàn cục + Ca hiện tại + User */}
-            <div className="flex items-center gap-2 sm:gap-2.5">
+            {/* Thanh tra cứu SĐT toàn cục + Ca hiện tại + User (ưu tiên đủ độ rộng trên mobile 375px - P2) */}
+            <div className="flex flex-1 md:flex-initial items-center justify-end gap-2 sm:gap-2.5 min-w-0">
               {canSearchPhone && (
-                <div ref={searchRef} className="relative w-40 sm:w-52 md:w-56 lg:w-64">
+                <div ref={searchRef} className="relative flex-1 min-w-0 sm:flex-initial sm:w-56 lg:w-64">
                   <Search
                     aria-hidden="true"
-                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500"
+                    className="pointer-events-none absolute left-2.5 sm:left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500"
                   />
                   <input
                     ref={searchInputRef}
@@ -353,7 +353,9 @@ export default function AppLayout() {
                       }
                     }}
                     placeholder="Tra cứu SĐT khách…"
-                    className="w-full rounded-xl border border-slate-300 bg-surface-subtle pl-9 pr-8 py-1.5 text-base sm:text-sm text-ink placeholder:text-slate-500 focus:border-primary focus:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                    className={`w-full min-h-[40px] rounded-xl border border-slate-300 bg-surface-subtle pl-8 sm:pl-9 ${
+                      phoneQuery ? 'pr-8' : 'pr-3'
+                    } py-2 text-sm text-ink placeholder:text-slate-500 focus:border-primary focus:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30`}
                   />
                   {phoneQuery && (
                     <button

@@ -859,6 +859,82 @@ async function runE2E() {
       );
     });
 
+    await step('4.7 P2 Shipper paging: 1 old pending delivery stays visible alongside 305 newer completed deliveries', async () => {
+      // Dùng chính pool của SQL để chèn nhanh 1 chuyến cũ đang chờ + 305 chuyến mới đã hoàn thành cho NV006 (shipper02)
+      process.env.DB_NAME = TARGET_DB;
+      const { getPool, closePool } = await import('../src/config/db.js');
+      const pool = await getPool();
+      try {
+        const dbCheck = await pool.request().query('SELECT DB_NAME() AS DbName');
+        assert.equal(
+          dbCheck.recordset?.[0]?.DbName,
+          TARGET_DB,
+          `Refusing to seed 306 test rows into unexpected DB: ${dbCheck.recordset?.[0]?.DbName}`
+        );
+        await pool.request().query(`
+          DECLARE @kh VARCHAR(20) = (SELECT TOP 1 MaKhachHang FROM dbo.KHACHHANG ORDER BY MaKhachHang);
+          DECLARE @i INT = 1;
+          INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, TrangThaiDon, TrangThaiThanhToan, MaKhachHang, MaNhanVien)
+          VALUES ('DG_P2_OLD', '2026-01-05T08:00:00', '2026-01-06T18:00:00', N'Chờ trả hàng', N'Chưa thanh toán', @kh, 'NV002');
+          INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung)
+          VALUES ('DG_P2_OLD', 'DV_LH_SOMI', 1, 15000);
+          INSERT INTO dbo.YEUCAUGIAONHAN (MaYeuCauGiaoNhan, LoaiLuot, DiaChiLayGiao, SoDienThoaiNhan, ThoiGianHen, PhiGiaoNhan, SoTienThuHo, TrangThaiGiaoNhan, ThoiDiemCapNhat, MaDonGiat, MaNhanVien)
+          VALUES ('YC_P2_OLD', N'Giao trả tận nơi', N'10 Lê Lợi, TP. Huế', '0905000999', '2026-01-06T18:00:00', 20000, 35000, N'Chờ giao trả', '2026-01-05T08:05:00', 'DG_P2_OLD', 'NV006');
+
+          WHILE @i <= 305
+          BEGIN
+            DECLARE @dg VARCHAR(20) = CONCAT('DG_P2D_', RIGHT('000' + CAST(@i AS VARCHAR(4)), 3));
+            DECLARE @yc VARCHAR(20) = CONCAT('YC_P2D_', RIGHT('000' + CAST(@i AS VARCHAR(4)), 3));
+            INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, TrangThaiDon, TrangThaiThanhToan, MaKhachHang, MaNhanVien)
+            VALUES (@dg, DATEADD(MINUTE, @i, '2026-12-01T08:00:00'), DATEADD(MINUTE, @i + 60, '2026-12-01T08:00:00'), N'Chờ trả hàng', N'Chưa thanh toán', @kh, 'NV002');
+            INSERT INTO dbo.YEUCAUGIAONHAN (MaYeuCauGiaoNhan, LoaiLuot, DiaChiLayGiao, SoDienThoaiNhan, ThoiGianHen, PhiGiaoNhan, SoTienThuHo, TrangThaiGiaoNhan, ThoiDiemCapNhat, MaDonGiat, MaNhanVien)
+            VALUES (@yc, N'Giao trả tận nơi', N'12 Hùng Vương, TP. Huế', '0905000998', DATEADD(MINUTE, @i + 60, '2026-12-01T08:00:00'), 20000, 0, N'Giao thành công', DATEADD(MINUTE, @i + 90, '2026-12-01T08:00:00'), @dg, 'NV006');
+            SET @i += 1;
+          END;
+        `);
+      } finally {
+        await closePool();
+      }
+
+      const loginS2 = await apiRequest('/api/auth/login', {
+        method: 'POST',
+        body: { tenDangNhap: 'shipper02', matKhau: '123456' },
+      });
+      assert.equal(loginS2.status, 200);
+      const s2Token = loginS2.json.data.token;
+
+      const pendingPage = await apiRequest('/api/deliveries?paged=1&group=pending&page=1&limit=25', {
+        token: s2Token,
+      });
+      assert.equal(pendingPage.status, 200);
+      assert.ok(
+        pendingPage.json.data.items.some((d) => d.MaYeuCauGiaoNhan === 'YC_P2_OLD'),
+        'Old pending delivery YC_P2_OLD must NOT be hidden by 305 newer completed deliveries!'
+      );
+      assert.ok(pendingPage.json.data.counts.pending >= 1);
+      assert.ok(pendingPage.json.data.counts.done >= 305);
+
+      const donePage1 = await apiRequest('/api/deliveries?paged=1&group=done&page=1&limit=25', {
+        token: s2Token,
+      });
+      assert.equal(donePage1.status, 200);
+      assert.equal(donePage1.json.data.items.length, 25);
+      assert.equal(donePage1.json.data.hasMore, true);
+
+      const donePage2 = await apiRequest('/api/deliveries?paged=1&group=done&page=2&limit=25', {
+        token: s2Token,
+      });
+      assert.equal(donePage2.status, 200);
+      assert.equal(donePage2.json.data.items.length, 25);
+      assert.equal(donePage2.json.data.hasMore, true);
+      const page1Ids = new Set(donePage1.json.data.items.map((d) => d.MaYeuCauGiaoNhan));
+      assert.equal(
+        donePage2.json.data.items.some((d) => page1Ids.has(d.MaYeuCauGiaoNhan)),
+        false,
+        'Done page 2 must not duplicate items from page 1'
+      );
+    });
+
     console.log(`\n[SUCCESS] All ${passedCount}/${passedCount} End-to-End integration steps PASSED 100%!`);
   } catch (err) {
     console.error('\n[FAILED] E2E integration test failed:', err);

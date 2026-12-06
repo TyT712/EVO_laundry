@@ -1,5 +1,11 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import {
+  createBrowserRouter,
+  Navigate,
+  Outlet,
+  RouterProvider,
+  useLocation,
+} from 'react-router-dom';
 import AppLayout from './components/AppLayout';
 import ErrorBoundary from './components/ErrorBoundary';
 import { PageLoader } from './components/PageState';
@@ -77,6 +83,17 @@ function RouteTitleManager() {
   );
 }
 
+function RootShell() {
+  return (
+    <>
+      <RouteTitleManager />
+      <ErrorBoundary>
+        <Outlet />
+      </ErrorBoundary>
+    </>
+  );
+}
+
 function ProtectedRoute({ allowedRoles, children }) {
   const { user, loading } = useAuth();
 
@@ -104,66 +121,65 @@ function HomeRedirect() {
   return <Navigate to={getDefaultRouteByRole(user.VaiTro)} replace />;
 }
 
+// P2: Dùng Data Router (createBrowserRouter) để hỗ trợ useBlocker thống nhất trên toàn bộ điều hướng (menu, Back, Link)
+const router = createBrowserRouter([
+  {
+    element: <RootShell />,
+    children: [
+      { path: '/login', element: <LoginPage /> },
+      { path: '/', element: <HomeRedirect /> },
+      {
+        path: '/owner',
+        element: (
+          <ProtectedRoute allowedRoles={['Chủ tiệm']}>
+            <AppLayout />
+          </ProtectedRoute>
+        ),
+        children: [
+          { index: true, element: withSuspense(OwnerDashboardPage, 'Đang tải tổng quan quản trị…') },
+          { path: 'customers', element: withSuspense(CustomersPage, 'Đang tải danh sách khách hàng…') },
+          { path: 'services', element: withSuspense(OwnerServicesPage, 'Đang tải bảng giá dịch vụ…') },
+          { path: 'inventory', element: withSuspense(OwnerInventoryPage, 'Đang tải kho vật tư…') },
+          { path: 'incidents', element: withSuspense(OwnerIncidentsOverduePage, 'Đang tải sự cố & đồ quá hạn…') },
+          { path: 'shifts', element: withSuspense(OwnerShiftsPage, 'Đang tải đối soát ca…') },
+          { path: 'staff', element: withSuspense(OwnerStaffAuditPage, 'Đang tải nhân sự & nhật ký…') },
+        ],
+      },
+      {
+        path: '/pos',
+        element: (
+          <ProtectedRoute allowedRoles={['Nhân viên tại quầy', 'Chủ tiệm']}>
+            <AppLayout />
+          </ProtectedRoute>
+        ),
+        children: [
+          { index: true, element: withSuspense(PosOrdersPage, 'Đang tải đơn giặt POS…') },
+          { path: 'new', element: withSuspense(PosCreateOrderPage, 'Đang tải màn hình lập đơn…') },
+          { path: 'customers', element: withSuspense(CustomersPage, 'Đang tải danh sách khách hàng…') },
+          { path: 'shifts', element: withSuspense(PosShiftsPage, 'Đang tải quản lý ca…') },
+          { path: 'inventory', element: withSuspense(PosInventoryPage, 'Đang tải kho vật tư…') },
+        ],
+      },
+      {
+        path: '/shipper',
+        element: (
+          <ProtectedRoute allowedRoles={['Nhân viên giao hàng', 'Chủ tiệm']}>
+            <AppLayout />
+          </ProtectedRoute>
+        ),
+        children: [
+          { index: true, element: withSuspense(ShipperDashboardPage, 'Đang tải lịch giao nhận…') },
+        ],
+      },
+      { path: '*', element: <HomeRedirect /> },
+    ],
+  },
+]);
+
 export default function App() {
   return (
     <AuthProvider>
-      <BrowserRouter>
-        <RouteTitleManager />
-        <ErrorBoundary>
-          <Routes>
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/" element={<HomeRedirect />} />
-
-            {/* Phân hệ Chủ tiệm */}
-            <Route
-              path="/owner"
-              element={
-                <ProtectedRoute allowedRoles={['Chủ tiệm']}>
-                  <AppLayout />
-                </ProtectedRoute>
-              }
-            >
-              <Route index element={withSuspense(OwnerDashboardPage, 'Đang tải tổng quan quản trị…')} />
-              <Route path="customers" element={withSuspense(CustomersPage, 'Đang tải danh sách khách hàng…')} />
-              <Route path="services" element={withSuspense(OwnerServicesPage, 'Đang tải bảng giá dịch vụ…')} />
-              <Route path="inventory" element={withSuspense(OwnerInventoryPage, 'Đang tải kho vật tư…')} />
-              <Route path="incidents" element={withSuspense(OwnerIncidentsOverduePage, 'Đang tải sự cố & đồ quá hạn…')} />
-              <Route path="shifts" element={withSuspense(OwnerShiftsPage, 'Đang tải đối soát ca…')} />
-              <Route path="staff" element={withSuspense(OwnerStaffAuditPage, 'Đang tải nhân sự & nhật ký…')} />
-            </Route>
-
-            {/* Phân hệ Quầy POS (Nhân viên tại quầy & Chủ tiệm) */}
-            <Route
-              path="/pos"
-              element={
-                <ProtectedRoute allowedRoles={['Nhân viên tại quầy', 'Chủ tiệm']}>
-                  <AppLayout />
-                </ProtectedRoute>
-              }
-            >
-              <Route index element={withSuspense(PosOrdersPage, 'Đang tải đơn giặt POS…')} />
-              <Route path="new" element={withSuspense(PosCreateOrderPage, 'Đang tải màn hình lập đơn…')} />
-              <Route path="customers" element={withSuspense(CustomersPage, 'Đang tải danh sách khách hàng…')} />
-              <Route path="shifts" element={withSuspense(PosShiftsPage, 'Đang tải quản lý ca…')} />
-              <Route path="inventory" element={withSuspense(PosInventoryPage, 'Đang tải kho vật tư…')} />
-            </Route>
-
-            {/* Phân hệ Nhân viên Giao hàng (Shipper & Chủ tiệm) */}
-            <Route
-              path="/shipper"
-              element={
-                <ProtectedRoute allowedRoles={['Nhân viên giao hàng', 'Chủ tiệm']}>
-                  <AppLayout />
-                </ProtectedRoute>
-              }
-            >
-              <Route index element={withSuspense(ShipperDashboardPage, 'Đang tải lịch giao nhận…')} />
-            </Route>
-
-            <Route path="*" element={<HomeRedirect />} />
-          </Routes>
-        </ErrorBoundary>
-      </BrowserRouter>
+      <RouterProvider router={router} />
     </AuthProvider>
   );
 }

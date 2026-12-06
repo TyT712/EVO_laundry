@@ -32,12 +32,12 @@ function RevenueLineChart({ data, maxRevenue, mode }) {
     el.scrollLeft = Math.max(0, el.scrollWidth - el.clientWidth);
   }, [data, mode]);
 
-  const width = 820;
-  const height = mode === 'week' ? 262 : 250;
-  const padLeft = 88;
-  const padRight = 32;
+  const width = 760;
+  const height = mode === 'week' ? 256 : 244;
+  const padLeft = 98;
+  const padRight = 28;
   const padTop = 28;
-  const padBottom = mode === 'week' ? 48 : 36;
+  const padBottom = mode === 'week' ? 48 : 34;
   const plotW = width - padLeft - padRight;
   const plotH = height - padTop - padBottom;
 
@@ -96,7 +96,7 @@ function RevenueLineChart({ data, maxRevenue, mode }) {
     };
   });
 
-  const labelStep = mode === 'day' && points.length > 14 ? 3 : 1;
+  const labelStep = mode === 'day' && points.length > 14 ? 4 : 1;
   const hitW = Math.max(36, plotW / Math.max(points.length, 1));
   const activePoint = hoveredIdx !== null ? points[hoveredIdx] : null;
   const safeFocusIdx = Math.min(focusIdx, Math.max(0, points.length - 1));
@@ -154,7 +154,7 @@ function RevenueLineChart({ data, maxRevenue, mode }) {
         )}
         <svg
           viewBox={`0 0 ${width} ${height}`}
-          className="w-full min-w-[580px] h-60 select-none overflow-visible"
+          className="w-full min-w-[560px] h-[252px] select-none overflow-visible"
           role="group"
           aria-label="Biểu đồ đường doanh thu EVO Laundry (dùng phím mũi tên trái/phải để duyệt từng mốc)"
         >
@@ -179,7 +179,7 @@ function RevenueLineChart({ data, maxRevenue, mode }) {
                 x={padLeft - 10}
                 y={t.y + 4}
                 textAnchor="end"
-                className="fill-slate-600 text-xs font-medium font-data"
+                className="fill-slate-700 text-[13px] font-semibold font-data"
               >
                 {formatCurrency(t.val)}
               </text>
@@ -215,8 +215,11 @@ function RevenueLineChart({ data, maxRevenue, mode }) {
           {points.map((p) => {
             const isActive = hoveredIdx === p.idx;
             const isPeak = periodStats.peak && periodStats.peak.key === p.key && p.rev > 0;
+            const remainingToEnd = points.length - 1 - p.idx;
             const showXLabel =
-              p.idx === 0 || p.idx === points.length - 1 || p.idx % labelStep === 0;
+              p.idx === 0 ||
+              p.idx === points.length - 1 ||
+              (p.idx % labelStep === 0 && remainingToEnd >= Math.max(2, Math.ceil(labelStep / 2)));
 
             return (
               <g
@@ -248,9 +251,9 @@ function RevenueLineChart({ data, maxRevenue, mode }) {
                 {(isActive || (hoveredIdx === null && isPeak)) && (
                   <text
                     x={p.x}
-                    y={Math.max(14, p.y - 11)}
+                    y={Math.max(15, p.y - 12)}
                     textAnchor="middle"
-                    className={`text-xs font-bold font-data ${
+                    className={`text-[13.5px] font-bold font-data ${
                       isPeak ? 'fill-primary' : 'fill-cyan-ink'
                     }`}
                   >
@@ -287,10 +290,10 @@ function RevenueLineChart({ data, maxRevenue, mode }) {
                 {showXLabel && (
                   <text
                     x={p.x}
-                    y={padTop + plotH + 18}
+                    y={padTop + plotH + 20}
                     textAnchor="middle"
-                    className={`text-xs font-medium font-data ${
-                      isActive ? 'fill-primary font-bold' : 'fill-slate-600'
+                    className={`text-[13px] font-semibold font-data ${
+                      isActive ? 'fill-primary font-bold' : 'fill-slate-700'
                     }`}
                   >
                     <tspan x={p.x} dy="0">
@@ -299,11 +302,11 @@ function RevenueLineChart({ data, maxRevenue, mode }) {
                     {p.xLabelSub && (
                       <tspan
                         x={p.x}
-                        dy="14"
+                        dy="15"
                         className={
                           isActive
-                            ? 'fill-primary text-xs font-semibold'
-                            : 'fill-slate-600 text-xs font-normal'
+                            ? 'fill-primary text-[12px] font-semibold'
+                            : 'fill-slate-600 text-[12px] font-medium'
                         }
                       >
                         {p.xLabelSub}
@@ -319,17 +322,6 @@ function RevenueLineChart({ data, maxRevenue, mode }) {
       <p className="sm:hidden text-xs font-medium text-slate-600 text-right">
         ← Vuốt trái để xem mốc cũ hơn
       </p>
-      {/* Ghi chú minh bạch kỳ hạch toán & phạm vi chỉ tiêu (R10 & R14) */}
-      <div className="rounded-2xl border border-sky-200 bg-sky-50/70 px-4 py-3 text-xs text-slate-700 flex items-start gap-2.5">
-        <Info aria-hidden="true" className="h-4 w-4 text-primary shrink-0 mt-0.5" />
-        <p className="leading-relaxed">
-          <strong className="text-ink">Quy ước hạch toán (Giờ TP. Huế, UTC+7):</strong>{' '}
-          <strong>Doanh thu</strong> gồm tiền dịch vụ và phí giao nhận theo ngày thanh toán (<code className="font-mono">ThoiDiemThanhToan</code>).{' '}
-          <strong>Chi phí vật tư</strong> tính theo ngày lập phiếu nhập đã duyệt (<code className="font-mono">ThoiDiemNhap</code>);{' '}
-          <strong>Bồi thường</strong> tính theo ngày ghi nhận hồ sơ đã đền (<code className="font-mono">ThoiDiemGhiNhan</code>).{' '}
-          <strong>Lãi gộp</strong> phản ánh chênh lệch trực tiếp từ 15 bảng CSDL (không trừ ước tính lương ca &amp; chi phí cố định trong thẻ Chi phí tháng).
-        </p>
-      </div>
     </div>
   );
 }
@@ -383,9 +375,9 @@ function MonthlyProfitChart({ data, selectedMonth, onSelectMonth }) {
   const niceMin = stats.maxNeg > 0 ? -Math.ceil(stats.maxNeg / niceStep) * niceStep : 0;
   const totalSpan = niceMax - niceMin;
 
-  const padLeft = 72;
+  const padLeft = 78;
   const padRight = 18;
-  const width = Math.max(820, padLeft + padRight + data.length * 52);
+  const width = Math.max(760, padLeft + padRight + data.length * 52);
   const height = 250;
   const padTop = 26;
   const padBottom = 34;
@@ -499,7 +491,7 @@ function MonthlyProfitChart({ data, selectedMonth, onSelectMonth }) {
                 x={padLeft - 10}
                 y={t.y + 4}
                 textAnchor="end"
-                className="fill-slate-600 text-xs font-medium font-data"
+                className="fill-slate-700 text-[13px] font-semibold font-data"
               >
                 {t.val === 0 ? '0đ' : formatCompactTrieu(t.val)}
               </text>
@@ -577,9 +569,9 @@ function MonthlyProfitChart({ data, selectedMonth, onSelectMonth }) {
                 {(isHovered || (hoveredKey === null && (isPeak || !isPositive))) && (
                   <text
                     x={cx}
-                    y={isPositive ? Math.max(12, barY - 6) : Math.min(height - 18, barY + barH + 12)}
+                    y={isPositive ? Math.max(14, barY - 7) : Math.min(height - 18, barY + barH + 14)}
                     textAnchor="middle"
-                    className={`text-xs font-bold font-data ${
+                    className={`text-[13px] font-bold font-data ${
                       isPositive ? 'fill-emerald-ink' : 'fill-danger-ink'
                     }`}
                   >
@@ -591,10 +583,10 @@ function MonthlyProfitChart({ data, selectedMonth, onSelectMonth }) {
                   x={cx}
                   y={padTop + plotH + 20}
                   textAnchor="middle"
-                  className={`text-xs font-data ${
+                  className={`text-[13px] font-data ${
                     isHovered || isSelected
                       ? 'fill-primary font-bold'
-                      : 'fill-slate-600 font-medium'
+                      : 'fill-slate-700 font-semibold'
                   }`}
                 >
                   {monthShort}
@@ -1038,7 +1030,7 @@ export default function OwnerDashboardPage() {
         <button
           type="button"
           onClick={() => loadData({ forceRefresh: true })}
-          className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-sky-50 hover:text-primary shadow-xs shadow-sky-900/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1.5 min-h-[40px] rounded-full border border-border-subtle bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-sky-50 hover:text-primary shadow-xs shadow-sky-900/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 transition-colors cursor-pointer"
         >
           <RefreshCw
             aria-hidden="true"
@@ -1103,23 +1095,28 @@ export default function OwnerDashboardPage() {
           <div className="min-h-[410px] rounded-2xl border border-border-subtle bg-white p-5 shadow-sm shadow-sky-900/5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-50 text-cyan-ink">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-50 text-cyan-ink shrink-0">
                   <LineChart aria-hidden="true" className="h-5 w-5" />
                 </div>
-                <h2 className="text-base font-bold text-ink">
-                  Biểu đồ Doanh thu{' '}
-                  {revenueMode === 'day'
-                    ? 'theo Ngày (30 ngày gần nhất • VNĐ)'
-                    : revenueMode === 'week'
-                    ? 'theo Tuần (12 tuần gần nhất • VNĐ)'
-                    : 'theo Tháng (12 tháng gần nhất • VNĐ)'}
-                </h2>
+                <div>
+                  <h2 className="text-base font-bold text-ink">
+                    Biểu đồ Doanh thu{' '}
+                    {revenueMode === 'day'
+                      ? 'theo Ngày (30 ngày gần nhất • VNĐ)'
+                      : revenueMode === 'week'
+                      ? 'theo Tuần (12 tuần gần nhất • VNĐ)'
+                      : 'theo Tháng (12 tháng gần nhất • VNĐ)'}
+                  </h2>
+                  <p className="text-xs text-slate-600">
+                    Hạch toán theo ngày thanh toán (gồm dịch vụ + phí giao nhận) • Giờ TP. Huế (UTC+7)
+                  </p>
+                </div>
               </div>
 
               <div
                 role="group"
                 aria-label="Chọn chu kỳ biểu đồ doanh thu"
-                className="inline-flex rounded-full bg-canvas p-0.5 border border-border-subtle"
+                className="inline-flex items-center rounded-full bg-canvas p-1 border border-border-subtle gap-0.5"
               >
                 {[
                   { id: 'day', label: 'Ngày' },
@@ -1131,7 +1128,7 @@ export default function OwnerDashboardPage() {
                     type="button"
                     aria-pressed={revenueMode === m.id}
                     onClick={() => handleChangeRevenueMode(m.id)}
-                    className={`rounded-full px-3.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
+                    className={`min-h-[40px] rounded-full px-4 py-2 text-xs font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                       revenueMode === m.id
                         ? 'bg-primary text-white shadow-xs'
                         : 'text-slate-700 hover:text-primary'
@@ -1239,7 +1236,7 @@ export default function OwnerDashboardPage() {
                   name="expenseMonth"
                   value={selectedMonth}
                   onChange={(e) => handleSelectMonth(e.target.value)}
-                  className="rounded-full border border-slate-300 bg-surface-subtle text-slate-800 px-3 py-1 text-xs font-semibold focus:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 cursor-pointer"
+                  className="min-h-[40px] rounded-full border border-slate-300 bg-surface-subtle text-slate-800 px-3.5 py-2 text-xs font-semibold focus:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 cursor-pointer"
                 >
                   {availableMonths.length === 0 ? (
                     <option value="">Đang tải…</option>

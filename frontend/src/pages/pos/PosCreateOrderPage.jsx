@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useBlocker, useSearchParams } from 'react-router-dom';
 import {
   CheckCircle2,
   Minus,
@@ -15,9 +15,11 @@ import {
 import { api } from '../../api/client';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import ReceiptPrintModal from '../../components/ReceiptPrintModal';
+import VnDateTimeInput from '../../components/VnDateTimeInput';
 import {
   calcLineAmount,
   formatCurrency,
+  formatDate,
   generateClientOrderCode,
   toLocalDateTimeInputValue,
 } from '../../utils/format';
@@ -33,7 +35,6 @@ function formatVnDateTimeHint(val) {
 }
 
 export default function PosCreateOrderPage() {
-  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const initialPhoneParam = searchParams.get('phone') || '';
   const formRef = useRef(null);
@@ -90,15 +91,29 @@ export default function PosCreateOrderPage() {
   const [loadingPrintDetail, setLoadingPrintDetail] = useState(false);
   const [printOpen, setPrintOpen] = useState(false);
   const [clearCartConfirmOpen, setClearCartConfirmOpen] = useState(false);
-  const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
 
+  // P2: Một điều kiện thống nhất cho mọi thay đổi nháp (kể cả chỉ nhập địa chỉ hoặc chỉnh giao nhận)
   const hasUnsavedDraft =
     cart.length > 0 ||
+    isWalkIn ||
+    manualTimeEdited ||
     Boolean(hoTenKhach.trim()) ||
-    Boolean(soDienThoaiKhach.trim()) ||
-    Boolean(ghiChuDon.trim());
+    soDienThoaiKhach.trim() !== initialPhoneParam.trim() ||
+    Boolean(diaChiKhach.trim()) ||
+    Boolean(ghiChuDon.trim()) ||
+    enableDelivery ||
+    Boolean(diaChiLayGiao.trim()) ||
+    Boolean(soDienThoaiNhan.trim()) ||
+    Boolean(ghiChuShip.trim()) ||
+    Boolean(maNhanVienShipper);
 
-  // R13: Bảo vệ dữ liệu đang nhập khi đóng/tải lại tab
+  // Chặn thống nhất mọi điều hướng nội bộ (menu AppLayout, nút danh sách, logo, trình duyệt Back/Forward)
+  const navigationBlocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      hasUnsavedDraft && currentLocation.pathname !== nextLocation.pathname
+  );
+
+  // Bảo vệ dữ liệu đang nhập khi đóng/tải lại tab
   useEffect(() => {
     if (!hasUnsavedDraft) return undefined;
     const onBeforeUnload = (ev) => {
@@ -169,6 +184,18 @@ export default function PosCreateOrderPage() {
     () => services.filter((s) => s.NhomDichVu === activeTab),
     [services, activeTab]
   );
+
+  // P2: Lấy ngày hiệu lực mới nhất từ dữ liệu bảng giá hiện hành thay vì gắn cố định 10/07/2025
+  const latestPriceDate = useMemo(() => {
+    let latestStr = '';
+    for (const s of services) {
+      if (s.NgayHieuLuc) {
+        const ymd = String(s.NgayHieuLuc).slice(0, 10);
+        if (ymd > latestStr) latestStr = ymd;
+      }
+    }
+    return latestStr ? formatDate(latestStr) : '';
+  }, [services]);
 
   const addService = (svc) => {
     setError('');
@@ -444,19 +471,9 @@ export default function PosCreateOrderPage() {
             Mỗi khách giặt riêng 1 giỏ. Dịch vụ tính theo Kg có thể để trống để cân sau khi giặt xong.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            if (hasUnsavedDraft) {
-              setLeaveConfirmOpen(true);
-            } else {
-              navigate('/pos');
-            }
-          }}
-          className="evo-btn-secondary"
-        >
+        <Link to="/pos" className="evo-btn-secondary min-h-[40px]">
           Danh sách đơn giặt
-        </button>
+        </Link>
       </div>
 
       {createdOrderSummary && (
@@ -538,18 +555,18 @@ export default function PosCreateOrderPage() {
         {/* CỘT TRÁI: Chọn Dịch Vụ & Giỏ Chi Tiết */}
         <div className="lg:col-span-7 space-y-5">
           <div className="rounded-2xl border border-border-subtle bg-white p-5 shadow-sm shadow-sky-900/5">
-            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-              <h2 className="text-base font-bold text-ink">
-                1. Chọn dịch vụ (Bảng giá 10/07/2025)
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <h2 className="text-[15px] font-bold text-ink whitespace-nowrap">
+                1. Chọn dịch vụ{latestPriceDate ? ` (Hiệu lực ${latestPriceDate})` : ''}
               </h2>
-              <div className="inline-flex rounded-xl border border-border-subtle bg-canvas p-0.5">
+              <div className="inline-flex rounded-xl border border-border-subtle bg-canvas p-1 gap-1">
                 {SERVICE_TABS.map((tab) => (
                   <button
                     key={tab}
                     type="button"
                     aria-pressed={activeTab === tab}
                     onClick={() => setActiveTab(tab)}
-                    className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                    className={`min-h-[40px] rounded-lg px-3 py-2 text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                       activeTab === tab
                         ? 'bg-primary text-white shadow-xs'
                         : 'text-slate-700 hover:text-primary'
@@ -943,25 +960,22 @@ export default function PosCreateOrderPage() {
                 ))}
               </div>
             </div>
-            <input
-              ref={dueRef}
+            <VnDateTimeInput
+              inputRef={dueRef}
               id="pos-new-due"
               name="thoiGianHenTra"
-              type="datetime-local"
               required
-              aria-required="true"
-              aria-invalid={Boolean(fieldErrors.due)}
-              aria-describedby={fieldErrors.due ? 'err-pos-due' : undefined}
+              invalid={Boolean(fieldErrors.due)}
+              describedBy={fieldErrors.due ? 'err-pos-due' : undefined}
               value={thoiGianHenTra}
-              onChange={(e) => {
+              onChange={(nextIso) => {
                 setManualTimeEdited(true);
-                setThoiGianHenTra(e.target.value);
+                setThoiGianHenTra(nextIso);
                 if (fieldErrors.due) setFieldErrors((p) => ({ ...p, due: undefined }));
               }}
-              className="evo-input aria-[invalid=true]:border-danger-ink"
             />
             <p className="mt-1 text-xs text-slate-600 font-data">
-              Hiển thị theo chuẩn VN:{' '}
+              Định dạng VN (24h):{' '}
               <span className="font-semibold text-ink">
                 {formatVnDateTimeHint(thoiGianHenTra)}
               </span>{' '}
@@ -1109,16 +1123,14 @@ export default function PosCreateOrderPage() {
                     <label htmlFor="pos-new-deliv-time" className="block text-xs font-semibold text-slate-700 mb-1">
                       Giờ hẹn qua lấy đồ
                     </label>
-                    <input
+                    <VnDateTimeInput
                       id="pos-new-deliv-time"
                       name="thoiGianHenShip"
-                      type="datetime-local"
                       value={thoiGianHenShip}
-                      onChange={(e) => setThoiGianHenShip(e.target.value)}
-                      className="evo-input bg-white py-1.5"
+                      onChange={setThoiGianHenShip}
                     />
                     <p className="mt-1 text-xs text-slate-600 font-data">
-                      Hiển thị theo chuẩn VN:{' '}
+                      Định dạng VN (24h):{' '}
                       <span className="font-semibold text-ink">
                         {formatVnDateTimeHint(thoiGianHenShip)}
                       </span>{' '}
@@ -1244,14 +1256,11 @@ export default function PosCreateOrderPage() {
       />
 
       <ConfirmDialog
-        open={leaveConfirmOpen}
-        onClose={() => setLeaveConfirmOpen(false)}
-        onConfirm={() => {
-          setLeaveConfirmOpen(false);
-          navigate('/pos');
-        }}
+        open={navigationBlocker.state === 'blocked'}
+        onClose={() => navigationBlocker.reset?.()}
+        onConfirm={() => navigationBlocker.proceed?.()}
         title="Rời khỏi trang Lập đơn mới?"
-        description="Bạn đang có thông tin khách hoặc dịch vụ trong giỏ chưa lưu. Nếu rời trang, dữ liệu đang nhập sẽ bị mất."
+        description="Bạn đang có bản nháp đơn hàng (dịch vụ, thông tin khách hoặc giao nhận) chưa lưu. Nếu rời trang, dữ liệu đang nhập sẽ bị mất."
         confirmLabel="Vẫn rời trang"
         variant="amber"
       />
