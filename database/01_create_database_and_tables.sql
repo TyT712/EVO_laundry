@@ -117,6 +117,11 @@ CREATE TABLE dbo.DICHVU (
     CONSTRAINT CK_DICHVU_Nhom CHECK (NhomDichVu IN (N'Áo quần', N'Chăn ga', N'Là hơi')),
     CONSTRAINT CK_DICHVU_DVT CHECK (DonViTinh IN (N'Kg', N'Chiếc')),
     CONSTRAINT CK_DICHVU_Gia CHECK (DonGiaNiemYet > 0 AND MucGiaToiThieu >= 0),
+    CONSTRAINT CK_DICHVU_Nhom_DVT_GiaSan CHECK (
+        (NhomDichVu = N'Là hơi' AND DonViTinh = N'Chiếc' AND MucGiaToiThieu = 0)
+        OR
+        (NhomDichVu IN (N'Áo quần', N'Chăn ga') AND DonViTinh = N'Kg')
+    ),
     CONSTRAINT CK_DICHVU_TrangThai CHECK (TrangThaiApDung IN (N'Đang áp dụng', N'Ngừng áp dụng'))
 );
 GO
@@ -210,6 +215,7 @@ CREATE TABLE dbo.YEUCAUGIAONHAN (
     CONSTRAINT FK_YEUCAUGIAONHAN_NHANVIEN FOREIGN KEY (MaNhanVien) REFERENCES dbo.NHANVIEN (MaNhanVien),
     CONSTRAINT CK_YEUCAUGIAONHAN_LoaiLuot CHECK (LoaiLuot IN (N'Lấy đồ tận nơi', N'Giao trả tận nơi')),
     CONSTRAINT CK_YEUCAUGIAONHAN_Phi CHECK (PhiGiaoNhan >= 0 AND SoTienThuHo >= 0),
+    CONSTRAINT CK_YEUCAUGIAONHAN_COD_LoaiLuot CHECK (LoaiLuot = N'Giao trả tận nơi' OR SoTienThuHo = 0),
     CONSTRAINT CK_YEUCAUGIAONHAN_TrangThai CHECK (
         TrangThaiGiaoNhan IN (
             N'Chờ lấy đồ', N'Đã lấy đồ', N'Đang xử lý',
@@ -386,6 +392,11 @@ GO
 CREATE UNIQUE NONCLUSTERED INDEX UX_YEUCAUGIAONHAN_MotLuotCOD
 ON dbo.YEUCAUGIAONHAN (MaDonGiat)
 WHERE SoTienThuHo > 0;
+GO
+
+-- R03: Mỗi đơn giặt chỉ có tối đa 1 lượt Lấy đồ tận nơi và 1 lượt Giao trả tận nơi (hẹn lại tái dùng cùng bản ghi)
+CREATE UNIQUE NONCLUSTERED INDEX UX_YEUCAUGIAONHAN_MotLuotMoiLoai
+ON dbo.YEUCAUGIAONHAN (MaDonGiat, LoaiLuot);
 GO
 
 PRINT N'==> [01] Đã khởi tạo thành công CSDL EVO_Laundry và 15 bảng chuẩn hóa.';

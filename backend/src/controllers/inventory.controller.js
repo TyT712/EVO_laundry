@@ -1,6 +1,6 @@
 import { getPool, sql } from '../config/db.js';
 import { handleControllerError } from '../middlewares/error.middleware.js';
-import { generateCode, toNullableString } from '../utils/helpers.js';
+import { generateCode, parseStrictNumber, toNullableString } from '../utils/helpers.js';
 
 export async function listMaterials(req, res, next) {
   try {
@@ -85,16 +85,15 @@ export async function listMaterialUsage(req, res, next) {
 export async function recordMaterialUsage(req, res, next) {
   try {
     const maVatTu = req.body.maVatTu ?? req.body.MaVatTu;
-    const soLuongXuatDung = Number(
-      req.body.soLuongXuatDung ?? req.body.SoLuongXuatDung ?? 1
-    );
-
-    if (!maVatTu || Number.isNaN(soLuongXuatDung)) {
+    const qtyParsed = parseStrictNumber(req.body.soLuongXuatDung ?? req.body.SoLuongXuatDung ?? 1);
+    if (!maVatTu || !qtyParsed.valid || qtyParsed.value <= 0) {
       return res.status(400).json({
         success: false,
-        message: 'Vui lòng chọn vật tư và số lượng xuất dùng hợp lệ.',
+        code: 'VALIDATION_ERROR',
+        message: 'Vui lòng chọn vật tư và số lượng xuất dùng hợp lệ (> 0).',
       });
     }
+    const soLuongXuatDung = qtyParsed.value;
 
     const pool = await getPool();
     const result = await pool

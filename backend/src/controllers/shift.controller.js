@@ -1,5 +1,6 @@
 import { getPool, sql } from '../config/db.js';
 import { handleControllerError } from '../middlewares/error.middleware.js';
+import { parseBoolean } from '../utils/helpers.js';
 
 export async function listShiftCatalog(req, res, next) {
   try {
@@ -162,12 +163,22 @@ export async function getCurrentShifts(req, res, next) {
 export async function openShift(req, res, next) {
   try {
     const maCa = req.body.maCa ?? req.body.MaCa;
-    const xacNhanNgoaiKhungGio = Boolean(
-      req.body.xacNhanNgoaiKhungGio ?? req.body.XacNhanNgoaiKhungGio ?? false
+    const offHoursParsed = parseBoolean(
+      req.body.xacNhanNgoaiKhungGio ?? req.body.XacNhanNgoaiKhungGio,
+      false
     );
+    if (!offHoursParsed.valid) {
+      return res.status(400).json({
+        success: false,
+        code: 'INVALID_BOOLEAN',
+        field: 'xacNhanNgoaiKhungGio',
+        message: 'Giá trị xác nhận mở ca ngoài khung giờ không hợp lệ (chỉ chấp nhận true/false).',
+      });
+    }
     if (!maCa) {
       return res.status(400).json({
         success: false,
+        code: 'VALIDATION_ERROR',
         message: 'Vui lòng chọn ca làm việc cần mở.',
       });
     }
@@ -178,7 +189,7 @@ export async function openShift(req, res, next) {
       .input('MaCaLamViec', sql.VarChar(20), null)
       .input('MaCa', sql.VarChar(10), maCa)
       .input('MaNhanVien', sql.VarChar(20), req.user.MaNhanVien)
-      .input('XacNhanNgoaiKhungGio', sql.Bit, xacNhanNgoaiKhungGio ? 1 : 0)
+      .input('XacNhanNgoaiKhungGio', sql.Bit, offHoursParsed.value ? 1 : 0)
       .execute('dbo.sp_MoCaLamViec');
 
     return res.status(201).json({

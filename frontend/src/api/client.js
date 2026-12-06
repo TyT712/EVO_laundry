@@ -98,9 +98,15 @@ async function performRequest(fetchUrl, fetchOptions) {
   if (!res.ok || !json?.success) {
     if (res.status === 401 && !fetchUrl.includes('/api/auth/login')) {
       clearStoredAuth();
-      window.dispatchEvent(new CustomEvent('evo:unauthorized'));
+      window.dispatchEvent(
+        new CustomEvent('evo:unauthorized', { detail: { code: json?.code, message: json?.message } })
+      );
     }
-    throw new Error(json?.message || `Yêu cầu thất bại (${res.status})`);
+    const apiErr = new Error(json?.message || `Yêu cầu thất bại (${res.status})`);
+    apiErr.status = res.status;
+    apiErr.code = json?.code || null;
+    apiErr.field = json?.field || null;
+    throw apiErr;
   }
 
   return json.data;

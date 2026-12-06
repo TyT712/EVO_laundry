@@ -35,6 +35,7 @@ export default function AppLayout() {
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [currentShift, setCurrentShift] = useState(null);
+  const [shiftLoadError, setShiftLoadError] = useState(false);
   const [realtimeShift, setRealtimeShift] = useState(() => getRealtimeShift());
 
   const drawerRef = useRef(null);
@@ -115,8 +116,10 @@ export default function AppLayout() {
       const data = await api.get('/api/shifts/current');
       const activeShift = Array.isArray(data) ? data[0] ?? null : data ?? null;
       setCurrentShift(activeShift);
+      setShiftLoadError(false);
     } catch {
-      setCurrentShift(null);
+      // R08: Không tự đổi sang "Chưa mở ca" khi API lỗi — giữ nguyên trạng thái trước và báo lỗi tải ca
+      setShiftLoadError(true);
     }
   };
 
@@ -489,7 +492,9 @@ export default function AppLayout() {
                 <Link
                   to="/pos/shifts"
                   title={
-                    isOverdueShift
+                    shiftLoadError
+                      ? 'Không thể tải trạng thái ca hiện tại từ máy chủ. Bấm để kiểm tra tại trang Mở & Chốt ca.'
+                      : isOverdueShift
                       ? `Ca cũ ngày trước chưa chốt (${currentShift.TenCa} - ${currentShift.MaCaLamViec}). Bấm để chốt ca trước khi thu tiền.`
                       : isShiftMismatch
                       ? `Đang mở ca khác khung giờ (${currentShift.TenCa} - ${currentShift.MaCaLamViec}). Bấm để chốt/mở ca đúng giờ.`
@@ -498,7 +503,9 @@ export default function AppLayout() {
                       : 'Chưa mở ca thu ngân — bấm để mở ca'
                   }
                   className={`hidden md:inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
-                    isOverdueShift || isShiftMismatch
+                    shiftLoadError
+                      ? 'border-rose-300 bg-rose-50 text-danger-ink hover:bg-rose-100'
+                      : isOverdueShift || isShiftMismatch
                       ? 'border-amber-300 bg-amber-50 text-amber-ink hover:bg-amber-100'
                       : !realtimeShift.isOperatingHours
                       ? 'border-slate-300 bg-slate-100 text-slate-700 hover:bg-slate-200'
@@ -509,7 +516,9 @@ export default function AppLayout() {
                 >
                   <span
                     className={`h-2 w-2 rounded-full ${
-                      isOverdueShift || isShiftMismatch
+                      shiftLoadError
+                        ? 'bg-danger-ink'
+                        : isOverdueShift || isShiftMismatch
                         ? 'bg-amber-600'
                         : !realtimeShift.isOperatingHours
                         ? 'bg-slate-500'
@@ -518,7 +527,9 @@ export default function AppLayout() {
                         : 'bg-amber-600'
                     }`}
                   />
-                  {isOverdueShift ? (
+                  {shiftLoadError ? (
+                    <span className="font-data">Lỗi tải trạng thái ca</span>
+                  ) : isOverdueShift ? (
                     <span className="font-data">
                       Ca cũ chưa chốt
                       <span className="hidden xl:inline"> ({currentShift.TenCa})</span>
@@ -535,7 +546,7 @@ export default function AppLayout() {
                       {realtimeShift.timeText}
                     </span>
                   )}
-                  {realtimeShift.isOperatingHours && !currentShift && (
+                  {!shiftLoadError && realtimeShift.isOperatingHours && !currentShift && (
                     <span className="rounded-full bg-amber-200/80 px-1.5 py-0.5 text-xs font-bold text-amber-950">
                       Chưa mở
                     </span>

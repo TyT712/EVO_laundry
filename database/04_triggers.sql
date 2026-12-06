@@ -65,7 +65,32 @@ BEGIN
 END;
 GO
 
--- 2. Trigger tự động kiểm tra tồn kho và khấu trừ khi nhân viên ghi nhận Sử dụng vật tư
+-- 1b. Trigger chặn thêm/sửa/xóa dòng CHITIETPHIEUNHAP sau khi phiếu đã Đã duyệt hoặc Đã hủy (R09)
+CREATE OR ALTER TRIGGER dbo.trg_ChiTietPhieuNhap_BaoVePhieuDaXuLy
+ON dbo.CHITIETPHIEUNHAP
+AFTER INSERT, UPDATE, DELETE
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF EXISTS (
+        SELECT 1
+        FROM (
+            SELECT MaPhieuNhap FROM inserted
+            UNION
+            SELECT MaPhieuNhap FROM deleted
+        ) t
+        INNER JOIN dbo.PHIEUNHAPVATTU pn ON t.MaPhieuNhap = pn.MaPhieuNhap
+        WHERE pn.TrangThaiDuyet <> N'Chờ duyệt'
+    )
+    BEGIN
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW 50012, N'Không thể thêm, sửa hoặc xóa chi tiết của phiếu nhập vật tư đã duyệt hoặc đã hủy.', 1;
+    END;
+END;
+GO
+
+-- 2. Trigger tự động kiểm tra tồn kho và khấu trừ khi nhân viên ghi nhận Sử dụng vật tư (có khóa UPDLOCK/HOLDLOCK chống race condition - R09)
 CREATE OR ALTER TRIGGER dbo.trg_SuDungVatTu_KhauTruTonKho
 ON dbo.SUDUNGVATTU
 AFTER INSERT
@@ -73,36 +98,36 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    ;WITH TongXuatTheoVatTu AS (
-        SELECT MaVatTu, SUM(SoLuongXuatDung) AS TongLuongXuat
-        FROM inserted
-        GROUP BY MaVatTu
-    )
-    SELECT vt.MaVatTu
-    INTO #VatTuThieuTon
-    FROM dbo.VATTU vt
-    INNER JOIN TongXuatTheoVatTu tx ON vt.MaVatTu = tx.MaVatTu
-    WHERE vt.SoLuongTon < tx.TongLuongXuat;
+    DECLARE @TongXuat TABLE (
+        MaVatTu       VARCHAR(20) PRIMARY KEY,
+        TongLuongXuat DECIMAL(10, 2) NOT NULL
+    );
 
-    IF EXISTS (SELECT 1 FROM #VatTuThieuTon)
+    INSERT INTO @TongXuat (MaVatTu, TongLuongXuat)
+    SELECT MaVatTu, SUM(SoLuongXuatDung)
+    FROM inserted
+    GROUP BY MaVatTu;
+
+    -- Khóa dòng VATTU theo tập hợp trước khi kiểm tra và khấu trừ để đảm bảo 2 phiên xuất đồng thời tuần tự hóa
+    IF EXISTS (
+        SELECT 1
+        FROM dbo.VATTU vt WITH (UPDLOCK, HOLDLOCK)
+        INNER JOIN @TongXuat tx ON vt.MaVatTu = tx.MaVatTu
+        WHERE vt.SoLuongTon < tx.TongLuongXuat
+    )
     BEGIN
         IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
         THROW 50020, N'Số lượng tồn kho vật tư hiện tại không đủ để khấu trừ sử dụng.', 1;
     END;
 
-    ;WITH TongXuatHopLe AS (
-        SELECT MaVatTu, SUM(SoLuongXuatDung) AS TongLuongXuat
-        FROM inserted
-        GROUP BY MaVatTu
-    )
     UPDATE vt
     SET vt.SoLuongTon = vt.SoLuongTon - tx.TongLuongXuat
     FROM dbo.VATTU vt
-    INNER JOIN TongXuatHopLe tx ON vt.MaVatTu = tx.MaVatTu;
+    INNER JOIN @TongXuat tx ON vt.MaVatTu = tx.MaVatTu;
 END;
 GO
 
--- 3. Trigger kiểm tra quy định bồi thường tối đa 10 lần tổng phí dịch vụ (Câu 23 Khảo sát)
+-- 3. Trigger kiểm tra quy định bồi thường tích lũy tối đa 10 lần tổng phí dịch vụ trên mỗi đơn & chặn đơn chưa cân (Câu 23 Khảo sát, R09)
 CREATE OR ALTER TRIGGER dbo.trg_SuCoBoiThuong_GioiHan10Lan
 ON dbo.SUCOBOITHUONG
 AFTER INSERT, UPDATE
@@ -110,14 +135,46 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
+    -- Chỉ kiểm tra các đơn có hồ sơ ở trạng thái khác Từ chối (Chờ duyệt hoặc Đã đền bù)
+    DECLARE @DonBiTacDong TABLE (MaDonGiat VARCHAR(20) PRIMARY KEY);
+    INSERT INTO @DonBiTacDong (MaDonGiat)
+    SELECT DISTINCT MaDonGiat
+    FROM inserted
+    WHERE TrangThaiXuLy <> N'Từ chối';
+
+    IF NOT EXISTS (SELECT 1 FROM @DonBiTacDong)
+        RETURN;
+
+    -- Chặn lập/duyệt bồi thường khi đơn chưa cân xong khối lượng Kg hoặc tổng phí dịch vụ = 0
     IF EXISTS (
         SELECT 1
-        FROM inserted i
-        WHERE i.MucTienBoiThuong > (10 * dbo.fn_TinhTongTienDichVu(i.MaDonGiat))
+        FROM @DonBiTacDong d
+        OUTER APPLY dbo.fn_TinhTienDonGiat_ITVF(d.MaDonGiat) tt
+        WHERE ISNULL(tt.ConChoCanKg, 0) = 1
+           OR ISNULL(tt.TongTienDichVu, 0) <= 0
     )
     BEGIN
         IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
-        THROW 50030, N'Mức tiền bồi thường vượt quá quy định tối đa 10 lần tổng phí dịch vụ của đơn giặt sấy.', 1;
+        THROW 50031, N'Đơn giặt chưa cân đủ khối lượng dịch vụ nên chưa thể lập hoặc duyệt bồi thường.', 1;
+    END;
+
+    -- Kiểm tra tổng tiền bồi thường tích lũy của tất cả hồ sơ không bị từ chối trên cùng đơn <= 10 lần tổng phí dịch vụ
+    IF EXISTS (
+        SELECT 1
+        FROM @DonBiTacDong d
+        INNER JOIN (
+            SELECT sc.MaDonGiat, SUM(sc.MucTienBoiThuong) AS TongBoiThuongDon
+            FROM dbo.SUCOBOITHUONG sc WITH (UPDLOCK, HOLDLOCK)
+            WHERE sc.TrangThaiXuLy <> N'Từ chối'
+              AND sc.MaDonGiat IN (SELECT MaDonGiat FROM @DonBiTacDong)
+            GROUP BY sc.MaDonGiat
+        ) agg ON d.MaDonGiat = agg.MaDonGiat
+        OUTER APPLY dbo.fn_TinhTienDonGiat_ITVF(d.MaDonGiat) tt
+        WHERE agg.TongBoiThuongDon > (10 * ISNULL(tt.TongTienDichVu, 0))
+    )
+    BEGIN
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW 50030, N'Tổng mức tiền bồi thường tích lũy của đơn vượt quá quy định tối đa 10 lần tổng phí dịch vụ.', 1;
     END;
 END;
 GO
@@ -242,5 +299,5 @@ BEGIN
 END;
 GO
 
-PRINT N'==> [04] Đã tạo thành công 5 Trigger tự động quản lý kho, bảo vệ ca làm việc, kiểm soát đền bù <=10x và lưu vết nhật ký.';
+PRINT N'==> [04] Đã tạo thành công 6 Trigger tự động quản lý kho, bảo vệ phiếu nhập & ca làm việc, kiểm soát đền bù tích lũy <=10x và lưu vết nhật ký.';
 GO

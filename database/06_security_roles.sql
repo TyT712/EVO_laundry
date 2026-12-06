@@ -20,25 +20,30 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON SCHEMA::dbo TO [Role_ChuTiem];
 GRANT EXECUTE ON SCHEMA::dbo TO [Role_ChuTiem];
 GO
 
--- 2. Role_NhanVienQuay: Thao tác đơn giặt, khách hàng, ca làm việc, ghi nhận tiêu hao vật tư qua SP; KHÔNG được DML trực tiếp DONGIATSAY/CALAMVIEC hoặc sửa bảng giá/báo cáo
+-- 2. Role_NhanVienQuay: Thao tác đơn giặt, khách hàng, ca làm việc, kho & sự cố hoàn toàn qua Stored Procedures (SP-only writes - R09)
 GRANT SELECT ON dbo.KHACHHANG TO [Role_NhanVienQuay];
-GRANT INSERT, UPDATE ON dbo.KHACHHANG TO [Role_NhanVienQuay];
 GRANT SELECT ON dbo.DICHVU TO [Role_NhanVienQuay];
 GRANT SELECT ON dbo.DONGIATSAY TO [Role_NhanVienQuay];
 GRANT SELECT ON dbo.CHITIETDONGIAT TO [Role_NhanVienQuay];
 GRANT SELECT ON dbo.YEUCAUGIAONHAN TO [Role_NhanVienQuay];
-GRANT SELECT, INSERT ON dbo.SUCOBOITHUONG TO [Role_NhanVienQuay];
+GRANT SELECT ON dbo.SUCOBOITHUONG TO [Role_NhanVienQuay];
 GRANT SELECT ON dbo.VATTU TO [Role_NhanVienQuay];
-GRANT SELECT, INSERT ON dbo.SUDUNGVATTU TO [Role_NhanVienQuay];
-GRANT SELECT, INSERT ON dbo.NHACUNGCAP TO [Role_NhanVienQuay];
-GRANT SELECT, INSERT ON dbo.PHIEUNHAPVATTU TO [Role_NhanVienQuay];
-GRANT SELECT, INSERT ON dbo.CHITIETPHIEUNHAP TO [Role_NhanVienQuay];
+GRANT SELECT ON dbo.SUDUNGVATTU TO [Role_NhanVienQuay];
+GRANT SELECT ON dbo.NHACUNGCAP TO [Role_NhanVienQuay];
+GRANT SELECT ON dbo.PHIEUNHAPVATTU TO [Role_NhanVienQuay];
+GRANT SELECT ON dbo.CHITIETPHIEUNHAP TO [Role_NhanVienQuay];
 GRANT SELECT ON dbo.CA TO [Role_NhanVienQuay];
 GRANT SELECT ON dbo.CALAMVIEC TO [Role_NhanVienQuay];
+REVOKE INSERT, UPDATE, DELETE ON dbo.KHACHHANG FROM [Role_NhanVienQuay];
 REVOKE INSERT, UPDATE, DELETE ON dbo.DONGIATSAY FROM [Role_NhanVienQuay];
 REVOKE INSERT, UPDATE, DELETE ON dbo.CHITIETDONGIAT FROM [Role_NhanVienQuay];
 REVOKE INSERT, UPDATE, DELETE ON dbo.YEUCAUGIAONHAN FROM [Role_NhanVienQuay];
 REVOKE INSERT, UPDATE, DELETE ON dbo.CALAMVIEC FROM [Role_NhanVienQuay];
+REVOKE INSERT, UPDATE, DELETE ON dbo.SUCOBOITHUONG FROM [Role_NhanVienQuay];
+REVOKE INSERT, UPDATE, DELETE ON dbo.SUDUNGVATTU FROM [Role_NhanVienQuay];
+REVOKE INSERT, UPDATE, DELETE ON dbo.NHACUNGCAP FROM [Role_NhanVienQuay];
+REVOKE INSERT, UPDATE, DELETE ON dbo.PHIEUNHAPVATTU FROM [Role_NhanVienQuay];
+REVOKE INSERT, UPDATE, DELETE ON dbo.CHITIETPHIEUNHAP FROM [Role_NhanVienQuay];
 
 GRANT SELECT ON dbo.vw_DonGiatSay_TongHop TO [Role_NhanVienQuay];
 GRANT SELECT ON dbo.vw_ChiTietDonGiat_ThanhTien TO [Role_NhanVienQuay];
@@ -78,11 +83,18 @@ DENY EXECUTE ON dbo.sp_DoiTrangThaiNhanVien TO [Role_NhanVienQuay];
 DENY SELECT ON dbo.vw_BaoCaoTaiChinhTheoNgay TO [Role_NhanVienQuay];
 GO
 
--- 3. Role_NhanVienGiaoHang: Chỉ xem View lịch giao nhận (Tên, SĐT, Địa chỉ, Tiền cần thu hộ) và cập nhật trạng thái giao nhận
+-- 3. Role_NhanVienGiaoHang: Chỉ xem View lịch giao nhận của chính mình (cô lập qua SESSION_CONTEXT) và cập nhật trạng thái duy nhất qua Stored Procedure (R06)
 GRANT SELECT ON dbo.vw_LichGiaoNhanShipper TO [Role_NhanVienGiaoHang];
-GRANT UPDATE (TrangThaiGiaoNhan, ThoiDiemCapNhat, GhiChu) ON dbo.YEUCAUGIAONHAN TO [Role_NhanVienGiaoHang];
+REVOKE SELECT, INSERT, UPDATE, DELETE ON dbo.YEUCAUGIAONHAN FROM [Role_NhanVienGiaoHang];
+DENY INSERT, UPDATE, DELETE ON dbo.YEUCAUGIAONHAN TO [Role_NhanVienGiaoHang];
 GRANT EXECUTE ON dbo.sp_CapNhatTrangThaiGiaoNhan TO [Role_NhanVienGiaoHang];
 
+DENY SELECT ON dbo.DICHVU TO [Role_NhanVienGiaoHang];
+DENY SELECT ON dbo.DONGIATSAY TO [Role_NhanVienGiaoHang];
+DENY SELECT ON dbo.KHACHHANG TO [Role_NhanVienGiaoHang];
+DENY SELECT ON dbo.VATTU TO [Role_NhanVienGiaoHang];
+DENY SELECT ON dbo.CALAMVIEC TO [Role_NhanVienGiaoHang];
+DENY SELECT ON dbo.SUCOBOITHUONG TO [Role_NhanVienGiaoHang];
 DENY SELECT ON dbo.NHANVIEN TO [Role_NhanVienGiaoHang];
 DENY SELECT ON dbo.vw_BaoCaoTaiChinhTheoNgay TO [Role_NhanVienGiaoHang];
 DENY SELECT ON dbo.NHATKYTHAOTAC TO [Role_NhanVienGiaoHang];

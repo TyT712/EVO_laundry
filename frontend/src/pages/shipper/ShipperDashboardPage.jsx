@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
   MapPin,
@@ -26,11 +26,13 @@ export default function ShipperDashboardPage() {
   const [success, setSuccess] = useState('');
   const [filter, setFilter] = useState('pending'); // 'pending' | 'done' | 'all'
   const [updatingId, setUpdatingId] = useState('');
+  const inFlightRef = useRef(new Set());
 
-  // Form nhập lý do thất bại/hẹn lại
+  // Form nhập lý do thất bại/hẹn lại & xác nhận COD trước khi đánh dấu Giao thành công (R14)
   const [failTargetId, setFailTargetId] = useState('');
   const [failReason, setFailReason] = useState('');
   const [confirmFailItem, setConfirmFailItem] = useState(null);
+  const [confirmDeliverItem, setConfirmDeliverItem] = useState(null);
 
   const loadDeliveries = useCallback(async () => {
     setLoading(true);
@@ -61,6 +63,8 @@ export default function ShipperDashboardPage() {
   }, [deliveries, filter]);
 
   const updateStatus = async (maYeuCau, trangThaiGiaoNhan, ghiChu) => {
+    if (inFlightRef.current.has(maYeuCau)) return;
+    inFlightRef.current.add(maYeuCau);
     setUpdatingId(maYeuCau);
     setError('');
     setSuccess('');
@@ -72,11 +76,14 @@ export default function ShipperDashboardPage() {
       setFailTargetId('');
       setFailReason('');
       setConfirmFailItem(null);
+      setConfirmDeliverItem(null);
       setSuccess(`Đã cập nhật lượt ${maYeuCau} sang "${trangThaiGiaoNhan}".`);
       await loadDeliveries();
     } catch (err) {
       setError(err.message);
+      setConfirmDeliverItem(null);
     } finally {
+      inFlightRef.current.delete(maYeuCau);
       setUpdatingId('');
     }
   };
@@ -95,14 +102,14 @@ export default function ShipperDashboardPage() {
         <button
           type="button"
           onClick={loadDeliveries}
-          className="evo-btn-secondary shrink-0 whitespace-nowrap px-3 py-2 text-xs"
+          className="evo-btn-secondary shrink-0 whitespace-nowrap min-h-[44px] px-3.5 py-2 text-xs"
         >
           <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin motion-reduce:animate-none' : ''}`} aria-hidden="true" />
           Tải lại
         </button>
       </div>
 
-      {/* Tabs Mobile-first */}
+      {/* Tabs Mobile-first (>= 44px touch target - R14) */}
       <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-border-soft border border-border-subtle p-1">
         {[
           { key: 'pending', label: 'Cần xử lý' },
@@ -114,7 +121,7 @@ export default function ShipperDashboardPage() {
             type="button"
             aria-pressed={filter === t.key}
             onClick={() => setFilter(t.key)}
-            className={`rounded-xl py-2 text-xs font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+            className={`min-h-[44px] rounded-xl py-2 text-xs font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
               filter === t.key
                 ? 'bg-primary text-white shadow-xs'
                 : 'text-slate-700 hover:text-slate-900'
@@ -176,6 +183,11 @@ export default function ShipperDashboardPage() {
               item.TrangThaiThanhToan === 'Đã thanh toán' ||
               Number(item.SoTienCanThuHo) <= 0;
             const isBusy = updatingId === item.MaYeuCauGiaoNhan;
+            const orderNotReadyForDropoff =
+              !isPickup &&
+              item.TrangThaiDon &&
+              item.TrangThaiDon !== 'Chờ trả hàng' &&
+              item.TrangThaiDon !== 'Đã trả hàng';
 
             return (
               <div
@@ -221,9 +233,9 @@ export default function ShipperDashboardPage() {
                     </p>
                     <a
                       href={`tel:${item.SoDienThoaiNhan}`}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-ink px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-ink tabular-nums"
+                      className="inline-flex items-center gap-1.5 min-h-[44px] rounded-xl bg-emerald-ink px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-ink tabular-nums"
                     >
-                      <Phone className="h-3.5 w-3.5" aria-hidden="true" />
+                      <Phone className="h-4 w-4" aria-hidden="true" />
                       {item.SoDienThoaiNhan}
                     </a>
                   </div>
@@ -267,17 +279,23 @@ export default function ShipperDashboardPage() {
                   </div>
                 )}
 
-                {/* Nút thao tác lớn Mobile-first */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                {orderNotReadyForDropoff && (
+                  <div className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-ink">
+                    Đơn đang ở trạng thái <strong>{item.TrangThaiDon}</strong> tại tiệm — chờ quầy cân xong &amp; chuyển &ldquo;Chờ trả hàng&rdquo; trước khi giao.
+                  </div>
+                )}
+
+                {/* Nút thao tác lớn Mobile-first (>= 44px touch target & xác nhận COD - R14) */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
                   {isPickup ? (
                     <button
                       type="button"
                       disabled={isBusy || item.TrangThaiGiaoNhan === 'Đã lấy đồ'}
                       onClick={() => updateStatus(item.MaYeuCauGiaoNhan, 'Đã lấy đồ')}
-                      className="evo-btn-primary py-3 text-sm"
+                      className="evo-btn-primary min-h-[46px] py-3 text-sm"
                     >
                       <PackageCheck className="h-4 w-4" aria-hidden="true" />
-                      Đã lấy đồ
+                      {isBusy ? 'Đang gửi…' : 'Đã lấy đồ'}
                     </button>
                   ) : (
                     <>
@@ -285,23 +303,38 @@ export default function ShipperDashboardPage() {
                         type="button"
                         disabled={
                           isBusy ||
+                          orderNotReadyForDropoff ||
                           item.TrangThaiGiaoNhan === 'Đang đi giao' ||
                           item.TrangThaiGiaoNhan === 'Giao thành công'
                         }
                         onClick={() => updateStatus(item.MaYeuCauGiaoNhan, 'Đang đi giao')}
-                        className="evo-btn-primary py-3 text-sm"
+                        className="evo-btn-primary min-h-[46px] py-3 text-sm"
                       >
                         <Truck className="h-4 w-4" aria-hidden="true" />
-                        Đang đi giao
+                        {isBusy ? 'Đang gửi…' : 'Đang đi giao'}
                       </button>
                       <button
                         type="button"
-                        disabled={isBusy || item.TrangThaiGiaoNhan === 'Giao thành công'}
-                        onClick={() => updateStatus(item.MaYeuCauGiaoNhan, 'Giao thành công')}
-                        className="evo-btn-success py-3"
+                        disabled={
+                          isBusy ||
+                          orderNotReadyForDropoff ||
+                          item.TrangThaiGiaoNhan === 'Giao thành công'
+                        }
+                        onClick={() => {
+                          if (!noCod) {
+                            setConfirmDeliverItem(item);
+                          } else {
+                            updateStatus(item.MaYeuCauGiaoNhan, 'Giao thành công');
+                          }
+                        }}
+                        className="evo-btn-success min-h-[46px] py-3 text-sm"
                       >
                         <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                        Giao thành công
+                        {isBusy
+                          ? 'Đang gửi…'
+                          : !noCod
+                            ? `Giao xong • Thu ${formatCurrency(item.SoTienCanThuHo)}`
+                            : 'Giao thành công'}
                       </button>
                     </>
                   )}
@@ -315,7 +348,7 @@ export default function ShipperDashboardPage() {
                       );
                       setFailReason('');
                     }}
-                    className={`evo-btn-secondary py-3 text-sm border-rose-200 text-danger-ink hover:bg-rose-50 hover:text-danger-ink ${
+                    className={`evo-btn-secondary min-h-[46px] py-3 text-sm border-rose-200 text-danger-ink hover:bg-rose-50 hover:text-danger-ink ${
                       isPickup ? '' : 'sm:col-span-2'
                     }`}
                   >
@@ -371,6 +404,45 @@ export default function ShipperDashboardPage() {
           })}
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(confirmDeliverItem)}
+        onClose={() => setConfirmDeliverItem(null)}
+        onConfirm={() =>
+          confirmDeliverItem &&
+          updateStatus(confirmDeliverItem.MaYeuCauGiaoNhan, 'Giao thành công')
+        }
+        title="Xác nhận đã giao hàng & thu đủ tiền COD?"
+        description="Vui lòng kiểm tra chắc chắn đã thu đúng số tiền thu hộ từ khách trước khi xác nhận Giao thành công. Sau đó nộp lại khoản COD này về quầy để quy vào ca."
+        variant="primary"
+        confirmLabel={
+          confirmDeliverItem
+            ? `Đã thu đủ ${formatCurrency(confirmDeliverItem.SoTienCanThuHo)}`
+            : 'Xác nhận'
+        }
+        loading={Boolean(
+          confirmDeliverItem && updatingId === confirmDeliverItem.MaYeuCauGiaoNhan
+        )}
+        details={
+          confirmDeliverItem
+            ? [
+                {
+                  label: 'Đơn giặt / Mã lượt',
+                  value: `${confirmDeliverItem.MaDonGiat} • ${confirmDeliverItem.MaYeuCauGiaoNhan}`,
+                },
+                {
+                  label: 'Khách hàng',
+                  value: `${confirmDeliverItem.TenKhachHang} (${confirmDeliverItem.SoDienThoaiNhan})`,
+                },
+                {
+                  label: 'Số tiền COD cần thu',
+                  value: formatCurrency(confirmDeliverItem.SoTienCanThuHo),
+                  tone: 'danger',
+                },
+              ]
+            : []
+        }
+      />
 
       <ConfirmDialog
         open={Boolean(confirmFailItem)}

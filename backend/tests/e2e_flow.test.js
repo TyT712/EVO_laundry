@@ -7,7 +7,8 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const backendDir = path.resolve(__dirname, '..');
 
-const PORT = Number(process.env.E2E_PORT || 5000);
+const PORT = Number(process.env.E2E_PORT || 5055);
+const TARGET_DB = process.env.E2E_DB_NAME || process.env.DB_NAME || 'EVO_Laundry_Test';
 const BASE_URL = `http://127.0.0.1:${PORT}`;
 
 function sleep(ms) {
@@ -76,7 +77,11 @@ async function runE2E() {
   let serverLogs = '';
   const serverProc = spawn(process.execPath, ['src/server.js'], {
     cwd: backendDir,
-    env: { ...process.env, PORT: String(PORT) },
+    env: {
+      ...process.env,
+      PORT: String(PORT),
+      DB_NAME: TARGET_DB,
+    },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
 
@@ -231,7 +236,7 @@ async function runE2E() {
       assert.equal(Number(paidOrder.TongTienThanhToan), 45000);
     });
 
-    await step('1.7b R2 & R10: Paid order blocks extra delivery fee (50144) and blocks cancellation (50124)', async () => {
+    await step('1.7b R2 & R10: Paid order blocks extra delivery fee (409/50144) and blocks cancellation (409/50124)', async () => {
       const addDelivRes = await apiRequest('/api/deliveries', {
         method: 'POST',
         token: posToken,
@@ -243,14 +248,14 @@ async function runE2E() {
           thuHoTienDon: false,
         },
       });
-      assert.equal(addDelivRes.status, 400, `Expected 400 when adding delivery to paid order, got ${addDelivRes.status}`);
+      assert.equal(addDelivRes.status, 409, `Expected 409 when adding delivery to paid order, got ${addDelivRes.status}`);
 
       const cancelRes = await apiRequest(`/api/orders/${maDonGiat}/status`, {
         method: 'PATCH',
         token: posToken,
         body: { trangThaiMoi: 'Đã hủy' },
       });
-      assert.equal(cancelRes.status, 400, `Expected 400 when cancelling paid order, got ${cancelRes.status}`);
+      assert.equal(cancelRes.status, 409, `Expected 409 when cancelling paid order, got ${cancelRes.status}`);
     });
 
     let vt001Before = 0;
@@ -296,7 +301,7 @@ async function runE2E() {
       assert.equal(Number(delivery.SoTienCanThuHo), 0, 'Paid order must have SoTienCanThuHo === 0');
     });
 
-    await step('2.3 Shipper updates delivery status to Giao thành công', async () => {
+    await step('2.3 Shipper updates delivery status to Giao thành công (R03: prepaid order auto-marks Đã trả hàng)', async () => {
       const res = await apiRequest(`/api/deliveries/${maYeuCauGiaoNhan}/status`, {
         method: 'PATCH',
         token: shipperToken,
@@ -304,12 +309,55 @@ async function runE2E() {
       });
       assert.equal(res.status, 200, `Update delivery status failed: ${JSON.stringify(res.json)}`);
       assert.equal(res.json.data.TrangThaiGiaoNhan, 'Giao thành công');
+
+      const orderCheck = await apiRequest(`/api/orders/${maDonGiat}`, { token: posToken });
+      assert.equal(orderCheck.status, 200);
+      assert.equal(orderCheck.json.data.order.TrangThaiDon, 'Đã trả hàng');
+      assert.ok(orderCheck.json.data.order.ThoiDiemTraDo, 'Prepaid delivered order must set ThoiDiemTraDo');
     });
 
-    await step('2.4 Shipper calling GET /api/admin/dashboard is blocked with HTTP 403', async () => {
-      const res = await apiRequest('/api/admin/dashboard', { token: shipperToken });
-      assert.equal(res.status, 403, `Expected 403 for shipper on admin route, got ${res.status}`);
-      assert.equal(res.json?.success, false);
+    await step('2.4 R06: Shipper blocked from /api/admin/dashboard & /api/services (403) and cannot access unassigned delivery', async () => {
+      const adminRes = await apiRequest('/api/admin/dashboard', { token: shipperToken });
+      assert.equal(adminRes.status, 403, `Expected 403 for shipper on admin route, got ${adminRes.status}`);
+
+      const svcRes = await apiRequest('/api/services', { token: shipperToken });
+      assert.equal(svcRes.status, 403, `Expected 403 for shipper on /api/services, got ${svcRes.status}`);
+
+      const unassignedOrderRes = await apiRequest('/api/orders', {
+        method: 'POST',
+        token: posToken,
+        body: {
+          hoTenKhach: 'Khách Chưa Gán Shipper',
+          soDienThoaiKhach: '0905222333',
+          diaChiKhach: '10 Lê Lợi, TP. Huế',
+          chiTietDichVu: [{ MaDichVu: 'DV_LH_SOMI', SoLuong: 1 }],
+          yeuCauGiaoNhan: {
+            loaiLuot: 'Lấy đồ tận nơi',
+            diaChiLayGiao: '10 Lê Lợi, TP. Huế',
+            soDienThoaiNhan: '0905222333',
+            maNhanVienShipper: null,
+            thuHoTienDon: false,
+          },
+        },
+      });
+      assert.equal(unassignedOrderRes.status, 201);
+      const unDetail = await apiRequest(`/api/orders/${unassignedOrderRes.json.data.MaDonGiat}`, { token: posToken });
+      const unassignedYc = unDetail.json.data.deliveries[0].MaYeuCauGiaoNhan;
+
+      const shipperList = await apiRequest('/api/deliveries', { token: shipperToken });
+      assert.equal(shipperList.status, 200);
+      assert.equal(
+        shipperList.json.data.some((d) => d.MaYeuCauGiaoNhan === unassignedYc),
+        false,
+        'Shipper must NOT see unassigned deliveries'
+      );
+
+      const claimRes = await apiRequest(`/api/deliveries/${unassignedYc}/status`, {
+        method: 'PATCH',
+        token: shipperToken,
+        body: { trangThaiMoi: 'Đã lấy đồ' },
+      });
+      assert.equal(claimRes.status, 403, `Expected 403 when shipper updates unassigned delivery, got ${claimRes.status}`);
     });
 
     await step('2.5 R4 COD flow: unpaid COD order -> weigh syncs COD (71,000đ) -> shipper delivers -> POS settles COD into shift', async () => {
@@ -358,7 +406,7 @@ async function runE2E() {
           thuHoTienDon: true,
         },
       });
-      assert.equal(dupCodRes.status, 400, `Expected 400 when creating 2nd COD delivery, got ${dupCodRes.status}`);
+      assert.equal(dupCodRes.status, 409, `Expected 409 when creating 2nd COD delivery, got ${dupCodRes.status}`);
 
       // Chuyển đơn sang Chờ trả hàng trước khi shipper giao & quy COD (N3)
       const readyRes = await apiRequest(`/api/orders/${maDonCod}/status`, {
@@ -385,7 +433,7 @@ async function runE2E() {
           traDoNgay: false,
         },
       });
-      assert.equal(bypassPayRes.status, 400, `Expected 400 when paying delivered COD order at counter, got ${bypassPayRes.status}`);
+      assert.equal(bypassPayRes.status, 409, `Expected 409 when paying delivered COD order at counter, got ${bypassPayRes.status}`);
 
       const pendingRes = await apiRequest('/api/deliveries?pendingCod=1', { token: posToken });
       assert.equal(pendingRes.status, 200);
@@ -473,7 +521,7 @@ async function runE2E() {
         token: ownerToken,
         body: { soTienThucNhan: expectedCash },
       });
-      assert.equal(recloseRes.status, 400, 'Expected 400 when re-closing closed shift');
+      assert.equal(recloseRes.status, 409, 'Expected 409 when re-closing closed shift');
 
       const reopenRes = await apiRequest(`/api/shifts/${activeShiftId}/reopen`, {
         method: 'POST',
@@ -502,7 +550,7 @@ async function runE2E() {
         token: ownerToken,
         body: { soTienThucNhan: expectedCash },
       });
-      assert.equal(recloseReconciledRes.status, 400, 'Expected 400 when closing already reconciled shift');
+      assert.equal(recloseReconciledRes.status, 409, 'Expected 409 when closing already reconciled shift');
     });
 
     await step('3.5 Owner checks GET /api/admin/audit-logs contains full trail', async () => {
@@ -536,6 +584,279 @@ async function runE2E() {
         (l) => l.HanhDong === 'Ghi nhận sử dụng vật tư' && String(l.ChiTietThayDoi).includes('VT001')
       );
       assert.ok(hasMaterialUsageLog, 'Missing audit: Ghi nhận sử dụng vật tư (VT001)');
+    });
+
+    // =========================================================================
+    // REGRESSION SUITE: PROJECT_REVIEW (R01, R02, R04, R05, R07, R09, R12)
+    // =========================================================================
+    await step('4.1 R01: Changing floor price versions DICHVU & preserves historical order total', async () => {
+      const priceRes = await apiRequest('/api/services/DV_AQ_GIAT/price', {
+        method: 'PUT',
+        token: ownerToken,
+        body: { donGiaMoi: 8000, mucGiaToiThieuMoi: 32000 },
+      });
+      assert.equal(priceRes.status, 200, `Update price failed: ${JSON.stringify(priceRes.json)}`);
+      assert.equal(Boolean(priceRes.json.data.DaTaoPhienBanMoi), true);
+      const newSvcCode = priceRes.json.data.MaDichVu;
+      assert.notEqual(newSvcCode, 'DV_AQ_GIAT');
+
+      // Đơn cũ maDonGiat vẫn giữ đúng 45.000đ (25k sàn cũ + 20k ship)
+      const oldOrderRes = await apiRequest(`/api/orders/${maDonGiat}`, { token: posToken });
+      assert.equal(Number(oldOrderRes.json.data.order.TongTienThanhToan), 45000);
+
+      // Đơn mới dùng phiên bản mới áp giá sàn 32.000đ
+      const newOrderRes = await apiRequest('/api/orders', {
+        method: 'POST',
+        token: posToken,
+        body: {
+          hoTenKhach: 'Khách Giá Mới R01',
+          soDienThoaiKhach: '0905111222',
+          chiTietDichVu: [{ MaDichVu: newSvcCode, SoLuong: 2 }],
+        },
+      });
+      assert.equal(newOrderRes.status, 201);
+      assert.equal(Number(newOrderRes.json.data.TongTienThanhToan), 32000);
+    });
+
+    await step('4.2 R02 & R07 & R12: Atomic 2-leg rollback, idempotent retry, strict date/boolean/decimal validation', async () => {
+      // Invalid date rejected (400), NOT defaulted to tomorrow
+      const badDateRes = await apiRequest('/api/orders', {
+        method: 'POST',
+        token: posToken,
+        body: {
+          hoTenKhach: 'Khách Sai Ngày',
+          thoiGianHenTra: 'khong-phai-ngay',
+          chiTietDichVu: [{ MaDichVu: 'DV_LH_SOMI', SoLuong: 1 }],
+        },
+      });
+      assert.equal(badDateRes.status, 400);
+
+      // Decimal Chiếc rejected (400)
+      const badPieceRes = await apiRequest('/api/orders', {
+        method: 'POST',
+        token: posToken,
+        body: {
+          hoTenKhach: 'Khách Chiếc Lẻ',
+          chiTietDichVu: [{ MaDichVu: 'DV_LH_SOMI', SoLuong: 1.5 }],
+        },
+      });
+      assert.equal(badPieceRes.status, 400);
+
+      // Atomic 2-leg rollback when leg 2 has invalid shipper
+      const rollbackCode = `DG_RB_${Date.now().toString().slice(-8)}`;
+      const rbRes = await apiRequest('/api/orders', {
+        method: 'POST',
+        token: posToken,
+        body: {
+          maDonGiat: rollbackCode,
+          hoTenKhach: 'Khách Rollback API',
+          soDienThoaiKhach: '0905333444',
+          diaChiKhach: '50 Hùng Vương, TP. Huế',
+          chiTietDichVu: [{ MaDichVu: 'DV_LH_SOMI', SoLuong: 2 }],
+          yeuCauGiaoNhan: [
+            {
+              loaiLuot: 'Lấy đồ tận nơi',
+              diaChiLayGiao: '50 Hùng Vương, TP. Huế',
+              soDienThoaiNhan: '0905333444',
+              maNhanVienShipper: 'NV004',
+              thuHoTienDon: false,
+            },
+            {
+              loaiLuot: 'Giao trả tận nơi',
+              diaChiLayGiao: '50 Hùng Vương, TP. Huế',
+              soDienThoaiNhan: '0905333444',
+              maNhanVienShipper: 'NV_BAD_999',
+              thuHoTienDon: true,
+            },
+          ],
+        },
+      });
+      assert.equal(rbRes.status, 400);
+      const checkGone = await apiRequest(`/api/orders/${rollbackCode}`, { token: posToken });
+      assert.equal(checkGone.status, 404, 'Rolled-back order must NOT exist in DB');
+
+      // Idempotent retry returns exact same order without duplicating
+      const idempCode = `DG_ID_${Date.now().toString().slice(-8)}`;
+      const idempBody = {
+        maDonGiat: idempCode,
+        idempotent: true,
+        hoTenKhach: 'Khách Idempotent R02',
+        soDienThoaiKhach: '0905444555',
+        diaChiKhach: '60 Nguyễn Huệ, TP. Huế',
+        chiTietDichVu: [{ MaDichVu: 'DV_LH_SOMI', SoLuong: 2 }],
+        yeuCauGiaoNhan: [
+          {
+            loaiLuot: 'Lấy đồ tận nơi',
+            diaChiLayGiao: '60 Nguyễn Huệ, TP. Huế',
+            soDienThoaiNhan: '0905444555',
+            maNhanVienShipper: 'NV004',
+            thuHoTienDon: false,
+          },
+          {
+            loaiLuot: 'Giao trả tận nơi',
+            diaChiLayGiao: '60 Nguyễn Huệ, TP. Huế',
+            soDienThoaiNhan: '0905444555',
+            maNhanVienShipper: 'NV004',
+            thuHoTienDon: true,
+          },
+        ],
+      };
+      const firstCreate = await apiRequest('/api/orders', { method: 'POST', token: posToken, body: idempBody });
+      assert.equal(firstCreate.status, 201);
+      const secondCreate = await apiRequest('/api/orders', { method: 'POST', token: posToken, body: idempBody });
+      assert.equal(secondCreate.status, 201);
+      assert.equal(secondCreate.json.data.MaDonGiat, idempCode);
+      const idempDetail = await apiRequest(`/api/orders/${idempCode}`, { token: posToken });
+      assert.equal(idempDetail.json.data.deliveries.length, 2);
+      assert.equal(Number(idempDetail.json.data.order.TongPhiGiaoNhan), 40000);
+    });
+
+    await step('4.3 R04 & R12: Parallel cancel vs pay race yields exactly 1 winner & "false" boolean is respected', async () => {
+      // Mở ca tối để có ca mở cho test thanh toán song song
+      const openNight = await apiRequest('/api/shifts/open', {
+        method: 'POST',
+        token: posToken,
+        body: { maCa: 'CA_TOI', xacNhanNgoaiKhungGio: true },
+      });
+      assert.equal(openNight.status, 201, `Open CA_TOI failed: ${JSON.stringify(openNight.json)}`);
+      const nightShiftId = openNight.json.data.MaCaLamViec;
+
+      // Verify boolean "false" string on payOrder does NOT return order
+      const boolOrderRes = await apiRequest('/api/orders', {
+        method: 'POST',
+        token: posToken,
+        body: {
+          hoTenKhach: 'Khách Boolean R12',
+          chiTietDichVu: [{ MaDichVu: 'DV_LH_PHONG', SoLuong: 1 }],
+        },
+      });
+      assert.equal(boolOrderRes.status, 201);
+      const payBoolRes = await apiRequest(`/api/orders/${boolOrderRes.json.data.MaDonGiat}/pay`, {
+        method: 'POST',
+        token: posToken,
+        body: { phuongThucThanhToan: 'Tiền mặt', maCaLamViec: nightShiftId, traDoNgay: 'false' },
+      });
+      assert.equal(payBoolRes.status, 200);
+      assert.notEqual(payBoolRes.json.data.TrangThaiDon, 'Đã trả hàng', '"false" must NOT coerce to true');
+
+      // Parallel cancel vs pay race
+      const raceOrderRes = await apiRequest('/api/orders', {
+        method: 'POST',
+        token: posToken,
+        body: {
+          hoTenKhach: 'Khách Race R04',
+          chiTietDichVu: [{ MaDichVu: 'DV_LH_SOMI', SoLuong: 2 }],
+        },
+      });
+      assert.equal(raceOrderRes.status, 201);
+      const raceId = raceOrderRes.json.data.MaDonGiat;
+
+      const [cancelOut, payOut] = await Promise.all([
+        apiRequest(`/api/orders/${raceId}/status`, {
+          method: 'PATCH',
+          token: posToken,
+          body: { trangThaiMoi: 'Đã hủy' },
+        }),
+        apiRequest(`/api/orders/${raceId}/pay`, {
+          method: 'POST',
+          token: posToken,
+          body: { phuongThucThanhToan: 'Tiền mặt', maCaLamViec: nightShiftId, traDoNgay: false },
+        }),
+      ]);
+
+      const successes = [cancelOut, payOut].filter((r) => r.status === 200).length;
+      const conflicts = [cancelOut, payOut].filter((r) => r.status === 409).length;
+      assert.equal(successes, 1, `Expected exactly 1 winner in cancel/pay race, got cancel=${cancelOut.status}, pay=${payOut.status}`);
+      assert.equal(conflicts, 1, `Expected exactly 1 409 conflict in cancel/pay race, got cancel=${cancelOut.status}, pay=${payOut.status}`);
+    });
+
+    await step('4.4 R05: Locking a logged-in staff account immediately revokes existing JWT on read & write routes', async () => {
+      const loginNv2 = await apiRequest('/api/auth/login', {
+        method: 'POST',
+        body: { tenDangNhap: 'nvquay02', matKhau: '123456' },
+      });
+      assert.equal(loginNv2.status, 200);
+      const nv2Token = loginNv2.json.data.token;
+
+      // Before lock: token works
+      const beforeRead = await apiRequest('/api/services', { token: nv2Token });
+      assert.equal(beforeRead.status, 200);
+
+      // Owner locks NV003 (nvquay02)
+      const lockRes = await apiRequest('/api/admin/staff/NV003/status', {
+        method: 'PATCH',
+        token: ownerToken,
+        body: { trangThaiLamViec: 'Đã nghỉ/Khóa' },
+      });
+      assert.equal(lockRes.status, 200);
+
+      // After lock: existing JWT is immediately rejected with 401 on BOTH read and write routes
+      const afterRead = await apiRequest('/api/services', { token: nv2Token });
+      assert.equal(afterRead.status, 401, `Expected 401 on read after account lock, got ${afterRead.status}`);
+      assert.equal(afterRead.json?.code, 'ACCOUNT_LOCKED');
+
+      const afterWrite = await apiRequest('/api/orders', {
+        method: 'POST',
+        token: nv2Token,
+        body: {
+          hoTenKhach: 'Không được phép',
+          chiTietDichVu: [{ MaDichVu: 'DV_LH_SOMI', SoLuong: 1 }],
+        },
+      });
+      assert.equal(afterWrite.status, 401, `Expected 401 on write after account lock, got ${afterWrite.status}`);
+    });
+
+    await step('4.5 R09: Concurrent material usage deduction serializes safely without negative stock', async () => {
+      const matsRes = await apiRequest('/api/inventory/materials', { token: posToken });
+      const vt005 = matsRes.json.data.find((m) => m.MaVatTu === 'VT005');
+      const currentStock = Number(vt005?.SoLuongTon ?? 0);
+      assert.ok(vt005 && currentStock > 0, `Expected positive VT005 stock, got ${vt005?.SoLuongTon}`);
+
+      const [u1, u2] = await Promise.all([
+        apiRequest('/api/inventory/usage', {
+          method: 'POST',
+          token: posToken,
+          body: { maVatTu: 'VT005', soLuongXuatDung: currentStock },
+        }),
+        apiRequest('/api/inventory/usage', {
+          method: 'POST',
+          token: posToken,
+          body: { maVatTu: 'VT005', soLuongXuatDung: currentStock },
+        }),
+      ]);
+
+      const okCount = [u1, u2].filter((r) => r.status === 201).length;
+      const errCount = [u1, u2].filter((r) => r.status === 400 && r.json?.code === 'SQL_50020').length;
+      assert.equal(okCount, 1, `Expected 1 success in stock race, got u1=${u1.status}, u2=${u2.status}`);
+      assert.equal(errCount, 1, `Expected 1 SQL_50020 error in stock race, got u1=${JSON.stringify(u1.json)}, u2=${JSON.stringify(u2.json)}`);
+
+      const afterRes = await apiRequest('/api/inventory/materials', { token: posToken });
+      const vt005After = afterRes.json.data.find((m) => m.MaVatTu === 'VT005');
+      assert.equal(Number(vt005After.SoLuongTon), 0, 'VT005 stock must be exactly 0, never negative');
+    });
+
+    await step('4.6 R11 & R12: Hue +07:00 date serialization, async gzip + Vary header preservation, CORS & unexpected error safety', async () => {
+      const gzipRes = await fetch(`${BASE_URL}/api/admin/reports/daily`, {
+        headers: {
+          Authorization: `Bearer ${ownerToken}`,
+          Origin: 'http://localhost:5173',
+          'Accept-Encoding': 'gzip',
+        },
+      });
+      assert.equal(gzipRes.status, 200);
+      const vary = String(gzipRes.headers.get('vary') || '');
+      assert.ok(vary.toLowerCase().includes('origin'), `Vary header must preserve Origin, got: ${vary}`);
+      assert.ok(
+        vary.toLowerCase().includes('accept-encoding'),
+        `Vary header must include Accept-Encoding, got: ${vary}`
+      );
+      const reportJson = await gzipRes.json();
+      assert.equal(reportJson.success, true);
+      assert.ok(reportJson.data.length > 0);
+      assert.ok(
+        String(reportJson.data[0].NgayBaoCao).endsWith('+07:00'),
+        `Dates must serialize with Hue +07:00 offset, got: ${reportJson.data[0].NgayBaoCao}`
+      );
     });
 
     console.log(`\n[SUCCESS] All ${passedCount}/${passedCount} End-to-End integration steps PASSED 100%!`);

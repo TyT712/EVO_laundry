@@ -87,16 +87,22 @@ export default function OwnerServicesPage() {
     setError('');
     setSuccess('');
     try {
-      await api.put(
+      const updated = await api.put(
         `/api/services/${encodeURIComponent(editingService.MaDichVu)}/price`,
         {
           donGiaMoi: priceNum,
-          mucGiaToiThieuMoi: minNum,
+          mucGiaToiThieuMoi: editingService.DonViTinh === 'Chiếc' ? 0 : minNum,
         }
       );
-      setSuccess(
-        `Đã cập nhật giá niêm yết mới cho "${editingService.TenDichVu}". Các đơn cũ vẫn giữ nguyên DonGiaApDung.`
-      );
+      if (updated?.DaTaoPhienBanMoi) {
+        setSuccess(
+          `Đã lưu trữ phiên bản cũ [${editingService.MaDichVu}] (Ngừng áp dụng) và tạo phiên bản mới [${updated.MaDichVu}] cho "${editingService.TenDichVu}". Toàn bộ đơn lịch sử & doanh thu cũ được bảo toàn 100%.`
+        );
+      } else {
+        setSuccess(
+          `Đã cập nhật đơn giá niêm yết mới cho "${editingService.TenDichVu}". Các đơn cũ vẫn giữ nguyên DonGiaApDung.`
+        );
+      }
       setEditingService(null);
       await loadServices();
     } catch (err) {
@@ -206,13 +212,15 @@ export default function OwnerServicesPage() {
         </div>
       </div>
 
-      {/* Hộp thông báo bảo toàn đơn giá lịch sử */}
+      {/* Hộp thông báo bảo toàn đơn giá & giá sàn lịch sử (R01) */}
       <div className="rounded-xl border border-sky-200 bg-sky-50/70 px-4 py-3 text-sm text-primary-hover flex items-start gap-2.5">
         <Info className="h-5 w-5 text-primary shrink-0 mt-0.5" aria-hidden="true" />
         <p>
-          <strong>Bảo toàn đơn giá lịch sử:</strong> Khi điều chỉnh giá niêm yết,
-          chỉ các đơn lập mới từ thời điểm này áp dụng giá mới; các đơn cũ giữ
-          nguyên <code className="font-mono font-bold">DonGiaApDung</code>.
+          <strong>Bảo toàn đơn giá &amp; giá sàn lịch sử:</strong> Khi chỉ đổi đơn giá, các đơn cũ giữ nguyên{' '}
+          <code className="font-mono font-bold">DonGiaApDung</code>. Khi đổi{' '}
+          <strong>giá sàn tối thiểu</strong> của dịch vụ đã từng dùng trong đơn, hệ thống tự động{' '}
+          <strong>lưu trữ bản cũ</strong> (Ngừng áp dụng) và tạo{' '}
+          <strong>phiên bản mã mới</strong> (VD: <code className="font-mono font-bold">_V2</code>) để không làm sai lệch tiền đơn cũ, phiếu in lại và sổ quỹ ca đã chốt.
         </p>
       </div>
 
@@ -391,10 +399,20 @@ export default function OwnerServicesPage() {
                 id="svc-edit-min"
                 name="mucGiaToiThieuMoi"
                 required
-                value={mucGiaToiThieuMoi}
+                disabled={editingService.DonViTinh === 'Chiếc'}
+                value={editingService.DonViTinh === 'Chiếc' ? '0' : mucGiaToiThieuMoi}
                 onChange={setMucGiaToiThieuMoi}
-                className="evo-input font-bold font-data tabular-nums"
+                className="evo-input font-bold font-data tabular-nums disabled:bg-slate-100 disabled:text-slate-500"
               />
+              {editingService.DonViTinh === 'Chiếc' ? (
+                <p className="mt-1 text-xs text-slate-600">
+                  Dịch vụ Là hơi (tính theo Chiếc) không áp dụng giá sàn tối thiểu (luôn bằng 0đ).
+                </p>
+              ) : Number(mucGiaToiThieuMoi || 0) !== Number(editingService.MucGiaToiThieu || 0) ? (
+                <p className="mt-1 text-xs font-medium text-amber-ink">
+                  Thay đổi giá sàn sẽ tự động lưu trữ mã {editingService.MaDichVu} và tạo phiên bản mới để bảo toàn hóa đơn lịch sử.
+                </p>
+              ) : null}
             </div>
 
             <div className="flex items-center justify-end gap-2 pt-3 border-t border-border-soft">
@@ -513,11 +531,9 @@ export default function OwnerServicesPage() {
               <select
                 id="svc-new-unit"
                 name="donViTinh"
+                disabled
                 value={newForm.donViTinh}
-                onChange={(e) =>
-                  setNewForm((p) => ({ ...p, donViTinh: e.target.value }))
-                }
-                className="evo-input font-medium"
+                className="evo-input font-medium disabled:bg-slate-100 disabled:text-slate-600"
               >
                 <option value="Kg">Kg</option>
                 <option value="Chiếc">Chiếc</option>
@@ -556,14 +572,15 @@ export default function OwnerServicesPage() {
                 id="svc-new-min"
                 name="mucGiaToiThieu"
                 required
-                value={newForm.mucGiaToiThieu}
+                disabled={newForm.donViTinh === 'Chiếc'}
+                value={newForm.donViTinh === 'Chiếc' ? '0' : newForm.mucGiaToiThieu}
                 onChange={(val) =>
                   setNewForm((p) => ({
                     ...p,
                     mucGiaToiThieu: val,
                   }))
                 }
-                className="evo-input font-bold font-data tabular-nums"
+                className="evo-input font-bold font-data tabular-nums disabled:bg-slate-100 disabled:text-slate-500"
               />
             </div>
           </div>

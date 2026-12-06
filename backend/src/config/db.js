@@ -40,9 +40,12 @@ function buildConfig() {
   }
 
   const driver = process.env.DB_DRIVER || 'ODBC Driver 18 for SQL Server';
-  const connectionString =
-    process.env.DB_CONNECTION_STRING ||
-    `Driver={${driver}};Server=${server};Database=${database};Trusted_Connection=Yes;TrustServerCertificate=Yes;`;
+  const rawConnStr = process.env.DB_CONNECTION_STRING;
+  const connectionString = rawConnStr
+    ? /Database=[^;]+/i.test(rawConnStr)
+      ? rawConnStr.replace(/Database=[^;]+/i, `Database=${database}`)
+      : `${rawConnStr.replace(/;?$/, ';')}Database=${database};`
+    : `Driver={${driver}};Server=${server};Database=${database};Trusted_Connection=Yes;TrustServerCertificate=Yes;`;
 
   return {
     connectionString,

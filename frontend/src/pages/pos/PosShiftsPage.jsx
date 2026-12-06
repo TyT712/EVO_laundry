@@ -27,6 +27,14 @@ export default function PosShiftsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  // R08: Lỗi tải độc lập theo từng khu vực — giữ dữ liệu cũ & hiển thị nút thử lại thay vì nuốt thành null/[]
+  const [sectionErrors, setSectionErrors] = useState({
+    currentShift: '',
+    pendingCod: '',
+    shifts: '',
+    catalog: '',
+  });
+  const [lastSyncedAt, setLastSyncedAt] = useState(null);
 
   // Form mở ca — tự động chọn đúng ca theo thời gian thực (ngày luôn lấy SYSDATETIME ở máy chủ)
   const [selectedMaCa, setSelectedMaCa] = useState(() => getRealtimeShift().maCa);
@@ -54,36 +62,74 @@ export default function PosShiftsPage() {
     }
     setError('');
     try {
-      const [cat, listRes, cur, pendingCod] = await Promise.all([
+      const [catRes, listRes, curRes, pendingCodRes] = await Promise.allSettled([
         append ? Promise.resolve(null) : api.get('/api/shifts/catalog'),
         api.get(`/api/shifts?paged=1&page=${targetPage}&limit=25`),
-        append ? Promise.resolve(null) : api.get('/api/shifts/current').catch(() => null),
-        append ? Promise.resolve(null) : api.get('/api/deliveries?pendingCod=1').catch(() => []),
+        append ? Promise.resolve(null) : api.get('/api/shifts/current', { skipCache: true }),
+        append ? Promise.resolve(null) : api.get('/api/deliveries?pendingCod=1', { skipCache: true }),
       ]);
-      if (!append && cat) {
-        const catList = Array.isArray(cat) ? cat : [];
-        setCatalog(catList);
-        if (catList.length > 0 && !catList.some((c) => c.MaCa === selectedMaCa)) {
-          setSelectedMaCa(catList[0].MaCa);
-        }
-      }
-      const items = Array.isArray(listRes?.items)
-        ? listRes.items
-        : Array.isArray(listRes)
-        ? listRes
-        : [];
-      setShifts((prev) => (append ? [...prev, ...items] : items));
-      setShiftPage(Number(listRes?.page || targetPage));
-      setTotalShifts(Number(listRes?.total || items.length));
-      setHasMoreShifts(Boolean(listRes?.hasMore));
+
+      const nextErrors = {
+        catalog: '',
+        shifts: '',
+        currentShift: '',
+        pendingCod: '',
+      };
 
       if (!append) {
-        const activeCur = Array.isArray(cur) ? cur[0] ?? null : cur ?? null;
-        setCurrentShift(activeCur);
-        setPendingCodList(Array.isArray(pendingCod) ? pendingCod : []);
+        if (catRes.status === 'fulfilled' && catRes.value) {
+          const catList = Array.isArray(catRes.value) ? catRes.value : [];
+          setCatalog(catList);
+          if (catList.length > 0 && !catList.some((c) => c.MaCa === selectedMaCa)) {
+            setSelectedMaCa(catList[0].MaCa);
+          }
+        } else if (catRes.status === 'rejected') {
+          nextErrors.catalog = catRes.reason?.message || 'Không thể tải danh mục khung ca.';
+        }
+
+        if (curRes.status === 'fulfilled') {
+          const cur = curRes.value;
+          const activeCur = Array.isArray(cur) ? cur[0] ?? null : cur ?? null;
+          setCurrentShift(activeCur);
+        } else {
+          nextErrors.currentShift =
+            curRes.reason?.message || 'Không thể tải trạng thái ca làm việc hiện tại.';
+        }
+
+        if (pendingCodRes.status === 'fulfilled') {
+          setPendingCodList(Array.isArray(pendingCodRes.value) ? pendingCodRes.value : []);
+        } else {
+          nextErrors.pendingCod =
+            pendingCodRes.reason?.message || 'Không thể tải danh sách tiền thu hộ COD chờ quy ca.';
+        }
       }
-    } catch (err) {
-      setError(err.message || 'Không thể tải dữ liệu ca làm việc.');
+
+      if (listRes.status === 'fulfilled') {
+        const listData = listRes.value;
+        const items = Array.isArray(listData?.items)
+          ? listData.items
+          : Array.isArray(listData)
+          ? listData
+          : [];
+        setShifts((prev) => (append ? [...prev, ...items] : items));
+        setShiftPage(Number(listData?.page || targetPage));
+        setTotalShifts(Number(listData?.total || items.length));
+        setHasMoreShifts(Boolean(listData?.hasMore));
+      } else {
+        nextErrors.shifts =
+          listRes.reason?.message || 'Không thể tải lịch sử đối soát ca làm việc.';
+      }
+
+      setSectionErrors((prev) => (append ? { ...prev, shifts: nextErrors.shifts } : nextErrors));
+      if (
+        (!append &&
+          (curRes.status === 'fulfilled' ||
+            pendingCodRes.status === 'fulfilled' ||
+            listRes.status === 'fulfilled')) ||
+        (append && listRes.status === 'fulfilled')
+      ) {
+        setLastSyncedAt(new Date());
+      }
     } finally {
       setLoading(false);
       setLoadingMoreShifts(false);
@@ -248,11 +294,27 @@ export default function PosShiftsPage() {
             )}
           </div>
 
-          {!currentShift ? (
+          {sectionErrors.currentShift && (
+            <div
+              role="alert"
+              className="rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-danger-ink flex flex-wrap items-center justify-between gap-2"
+            >
+              <span>Lỗi tải ca hiện tại: {sectionErrors.currentShift}</span>
+              <button
+                type="button"
+                onClick={() => loadData()}
+                className="rounded-lg border border-rose-300 bg-white px-2.5 py-1 text-xs font-bold text-danger-ink hover:bg-rose-100 cursor-pointer"
+              >
+                Thử tải lại
+              </button>
+            </div>
+          )}
+
+          {!currentShift && !sectionErrors.currentShift ? (
             <div className="rounded-xl border border-dashed border-border-subtle bg-surface-subtle py-8 px-4 text-center text-sm text-slate-600">
               Hiện chưa có ca nào đang mở. Hãy chọn khung ca bên phải để mở ca trước khi thu tiền đơn giặt.
             </div>
-          ) : (
+          ) : !currentShift ? null : (
             <form onSubmit={handleCloseShift} className="space-y-4">
               {Boolean(currentShift.LaCaQuaNgay) && (
                 <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-semibold text-amber-ink">
@@ -307,7 +369,8 @@ export default function PosShiftsPage() {
                     className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-base font-bold font-data text-ink focus:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
                   />
                   <p className="mt-1.5 text-xs text-slate-600 font-data">
-                    Sổ quỹ hiện tại: <strong className="text-primary">{formatCurrency(expectedCash)}</strong> — Vui lòng tự đếm két và nhập số tiền thực nhận.
+                    Sổ quỹ hiện tại: <strong className="text-primary">{formatCurrency(expectedCash)}</strong>
+                    {lastSyncedAt && ` (đồng bộ lúc ${formatDateTime(lastSyncedAt)})`} — Vui lòng tự đếm két và nhập số tiền thực nhận.
                   </p>
                 </div>
 
@@ -467,23 +530,39 @@ export default function PosShiftsPage() {
         </div>
       </div>
 
-      {/* Danh sách tiền thu hộ COD của Shipper chờ quy vào ca */}
-      {pendingCodList.length > 0 && (
-        <div className="evo-card border-amber-300 bg-amber-50/40 overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-amber-200 bg-amber-50 flex flex-wrap items-center justify-between gap-2">
+      {/* Danh sách tiền thu hộ COD của Shipper chờ quy vào ca (luôn hiển thị nếu có lỗi tải để tránh hiểu nhầm là trống - R08) */}
+      {(pendingCodList.length > 0 || sectionErrors.pendingCod) && (
+        <div className={`evo-card overflow-hidden ${sectionErrors.pendingCod ? 'border-rose-300 bg-rose-50/40' : 'border-amber-300 bg-amber-50/40'}`}>
+          <div className={`px-5 py-3.5 border-b flex flex-wrap items-center justify-between gap-2 ${sectionErrors.pendingCod ? 'border-rose-200 bg-rose-50' : 'border-amber-200 bg-amber-50'}`}>
             <div className="flex items-center gap-2">
-              <Truck aria-hidden="true" className="h-5 w-5 text-amber-ink" />
-              <h2 className="text-base font-bold text-amber-ink">
+              <Truck aria-hidden="true" className={`h-5 w-5 ${sectionErrors.pendingCod ? 'text-danger-ink' : 'text-amber-ink'}`} />
+              <h2 className={`text-base font-bold ${sectionErrors.pendingCod ? 'text-danger-ink' : 'text-amber-ink'}`}>
                 Tiền thu hộ COD Shipper chờ quy vào ca ({pendingCodList.length})
               </h2>
             </div>
-            <span className="text-xs font-semibold text-amber-ink font-data">
-              Tổng chờ nộp:{' '}
-              {formatCurrency(
-                pendingCodList.reduce((acc, i) => acc + Number(i.SoTienCanThuHo ?? 0), 0)
-              )}
-            </span>
+            {sectionErrors.pendingCod ? (
+              <button
+                type="button"
+                onClick={() => loadData()}
+                className="rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-bold text-danger-ink hover:bg-rose-100 cursor-pointer"
+              >
+                Tải lại hàng đợi COD
+              </button>
+            ) : (
+              <span className="text-xs font-semibold text-amber-ink font-data">
+                Tổng chờ nộp:{' '}
+                {formatCurrency(
+                  pendingCodList.reduce((acc, i) => acc + Number(i.SoTienCanThuHo ?? 0), 0)
+                )}
+              </span>
+            )}
           </div>
+          {sectionErrors.pendingCod && (
+            <div role="alert" className="px-5 py-3 text-xs font-semibold text-danger-ink border-b border-rose-200/70">
+              Không thể tải danh sách COD chờ quy ca ({sectionErrors.pendingCod}). Không nên chốt ca trước khi xác nhận lại hàng đợi COD.
+            </div>
+          )}
+          {pendingCodList.length > 0 && (
           <div className="divide-y divide-amber-200/70">
             {pendingCodList.map((item) => (
               <div
@@ -536,15 +615,25 @@ export default function PosShiftsPage() {
               </div>
             ))}
           </div>
+          )}
         </div>
       )}
 
       {/* Bảng lịch sử các ca */}
       <div className="evo-card overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-border-subtle bg-surface-subtle">
+        <div className="px-5 py-3.5 border-b border-border-subtle bg-surface-subtle flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-bold text-ink">
             Lịch sử &amp; Đối soát Ca làm việc
           </h2>
+          {sectionErrors.shifts && (
+            <button
+              type="button"
+              onClick={() => loadData()}
+              className="rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-1 text-xs font-bold text-danger-ink hover:bg-rose-100 cursor-pointer"
+            >
+              Lỗi tải lịch sử — Thử lại
+            </button>
+          )}
         </div>
         <div
           tabIndex={0}

@@ -8,13 +8,14 @@ import {
   ClipboardList,
   Clock,
   FileCheck2,
+  Info,
   LineChart,
   PieChart,
   RefreshCw,
   TrendingUp,
 } from 'lucide-react';
 import { api, getCachedGet } from '../../api/client';
-import { formatCurrency, formatDate } from '../../utils/format';
+import { formatCurrency, formatDate, parseDateYmd } from '../../utils/format';
 
 const SALARY_PER_SHIFT = 150000;
 const DAILY_OPERATING_COST = 300000;
@@ -318,6 +319,17 @@ function RevenueLineChart({ data, maxRevenue, mode }) {
       <p className="sm:hidden text-xs font-medium text-slate-600 text-right">
         ← Vuốt trái để xem mốc cũ hơn
       </p>
+      {/* Ghi chú minh bạch kỳ hạch toán & phạm vi chỉ tiêu (R10 & R14) */}
+      <div className="rounded-2xl border border-sky-200 bg-sky-50/70 px-4 py-3 text-xs text-slate-700 flex items-start gap-2.5">
+        <Info aria-hidden="true" className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+        <p className="leading-relaxed">
+          <strong className="text-ink">Quy ước hạch toán (Giờ TP. Huế, UTC+7):</strong>{' '}
+          <strong>Doanh thu</strong> gồm tiền dịch vụ và phí giao nhận theo ngày thanh toán (<code className="font-mono">ThoiDiemThanhToan</code>).{' '}
+          <strong>Chi phí vật tư</strong> tính theo ngày lập phiếu nhập đã duyệt (<code className="font-mono">ThoiDiemNhap</code>);{' '}
+          <strong>Bồi thường</strong> tính theo ngày ghi nhận hồ sơ đã đền (<code className="font-mono">ThoiDiemGhiNhan</code>).{' '}
+          <strong>Lãi gộp</strong> phản ánh chênh lệch trực tiếp từ 15 bảng CSDL (không trừ ước tính lương ca &amp; chi phí cố định trong thẻ Chi phí tháng).
+        </p>
+      </div>
     </div>
   );
 }
@@ -595,6 +607,17 @@ function MonthlyProfitChart({ data, selectedMonth, onSelectMonth }) {
       <p className="sm:hidden text-xs font-medium text-slate-600 text-right">
         ← Vuốt trái để xem mốc cũ hơn
       </p>
+      {/* Ghi chú minh bạch kỳ hạch toán & phạm vi chỉ tiêu (R10 & R14) */}
+      <div className="rounded-2xl border border-sky-200 bg-sky-50/70 px-4 py-3 text-xs text-slate-700 flex items-start gap-2.5">
+        <Info aria-hidden="true" className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+        <p className="leading-relaxed">
+          <strong className="text-ink">Quy ước hạch toán (Giờ TP. Huế, UTC+7):</strong>{' '}
+          <strong>Doanh thu</strong> gồm tiền dịch vụ và phí giao nhận theo ngày thanh toán (<code className="font-mono">ThoiDiemThanhToan</code>).{' '}
+          <strong>Chi phí vật tư</strong> tính theo ngày lập phiếu nhập đã duyệt (<code className="font-mono">ThoiDiemNhap</code>);{' '}
+          <strong>Bồi thường</strong> tính theo ngày ghi nhận hồ sơ đã đền (<code className="font-mono">ThoiDiemGhiNhan</code>).{' '}
+          <strong>Lãi gộp</strong> phản ánh chênh lệch trực tiếp từ 15 bảng CSDL (không trừ ước tính lương ca &amp; chi phí cố định trong thẻ Chi phí tháng).
+        </p>
+      </div>
     </div>
   );
 }
@@ -707,9 +730,9 @@ export default function OwnerDashboardPage() {
     const pad2 = (n) => String(n).padStart(2, '0');
     const monthSet = new Set();
     for (const r of reports) {
-      const d = new Date(r.NgayBaoCao);
-      if (!Number.isNaN(d.getTime())) {
-        monthSet.add(`${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}`);
+      const ymd = parseDateYmd(r.NgayBaoCao);
+      if (ymd) {
+        monthSet.add(`${ymd.year}-${pad2(ymd.month)}`);
       }
     }
     return Array.from(monthSet).sort((a, b) => b.localeCompare(a));
@@ -826,8 +849,9 @@ export default function OwnerDashboardPage() {
     const pad2 = (n) => String(n).padStart(2, '0');
 
     for (const r of source) {
-      const d = new Date(r.NgayBaoCao);
-      if (Number.isNaN(d.getTime())) continue;
+      const ymd = parseDateYmd(r.NgayBaoCao);
+      if (!ymd) continue;
+      const d = new Date(Date.UTC(ymd.year, ymd.month - 1, ymd.day));
 
       let key = '';
       let xLabel = '';
@@ -836,8 +860,8 @@ export default function OwnerDashboardPage() {
       let fullLabel = '';
 
       if (revenueMode === 'month') {
-        const y = d.getUTCFullYear();
-        const m = d.getUTCMonth() + 1;
+        const y = ymd.year;
+        const m = ymd.month;
         key = `${y}-${pad2(m)}`;
         xLabel = `T${pad2(m)}/${String(y).slice(-2)}`;
         shortLabel = `T${pad2(m)}/${y}`;
@@ -845,9 +869,7 @@ export default function OwnerDashboardPage() {
       } else {
         const dayOfWeek = d.getUTCDay();
         const diffToMon = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
-        const mon = new Date(
-          Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + diffToMon)
-        );
+        const mon = new Date(Date.UTC(ymd.year, ymd.month - 1, ymd.day + diffToMon));
         const sun = new Date(
           Date.UTC(mon.getUTCFullYear(), mon.getUTCMonth(), mon.getUTCDate() + 6)
         );
@@ -894,9 +916,9 @@ export default function OwnerDashboardPage() {
     let activeDays = 0;
 
     for (const r of reports) {
-      const d = new Date(r.NgayBaoCao);
-      if (Number.isNaN(d.getTime())) continue;
-      const ym = `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}`;
+      const ymd = parseDateYmd(r.NgayBaoCao);
+      if (!ymd) continue;
+      const ym = `${ymd.year}-${pad2(ymd.month)}`;
       if (ym === selectedMonth) {
         activeDays += 1;
         materialCost += Number(r.ChiPhiNhapVatTu || 0);
@@ -968,10 +990,10 @@ export default function OwnerDashboardPage() {
     const groups = new Map();
 
     for (const r of reports) {
-      const d = new Date(r.NgayBaoCao);
-      if (Number.isNaN(d.getTime())) continue;
-      const y = d.getUTCFullYear();
-      const m = d.getUTCMonth() + 1;
+      const ymd = parseDateYmd(r.NgayBaoCao);
+      if (!ymd) continue;
+      const y = ymd.year;
+      const m = ymd.month;
       const key = `${y}-${pad2(m)}`;
       if (!groups.has(key)) {
         groups.set(key, {
@@ -1087,10 +1109,10 @@ export default function OwnerDashboardPage() {
                 <h2 className="text-base font-bold text-ink">
                   Biểu đồ Doanh thu{' '}
                   {revenueMode === 'day'
-                    ? 'theo Ngày'
+                    ? 'theo Ngày (30 ngày gần nhất • VNĐ)'
                     : revenueMode === 'week'
-                    ? 'theo Tuần'
-                    : 'theo Tháng'}
+                    ? 'theo Tuần (12 tuần gần nhất • VNĐ)'
+                    : 'theo Tháng (12 tháng gần nhất • VNĐ)'}
                 </h2>
               </div>
 
@@ -1152,12 +1174,17 @@ export default function OwnerDashboardPage() {
                 <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-ink">
                   <TrendingUp aria-hidden="true" className="h-5 w-5" />
                 </div>
-                <h2
-                  title="Thu − Nhập vật tư − Bồi thường sự cố"
-                  className="text-base font-bold text-ink"
-                >
-                  Lợi nhuận gộp theo tháng
-                </h2>
+                <div>
+                  <h2
+                    title="Tổng doanh thu − Nhập vật tư đã duyệt − Bồi thường đã đền"
+                    className="text-base font-bold text-ink"
+                  >
+                    Lợi nhuận gộp theo tháng (VNĐ)
+                  </h2>
+                  <p className="text-xs text-slate-600">
+                    Công thức CSDL: Doanh thu (ngày thanh toán) − Nhập kho đã duyệt (ngày lập phiếu) − Bồi thường đã đền (ngày ghi nhận).
+                  </p>
+                </div>
               </div>
               {selectedMonth && (
                 <span className="rounded-full bg-surface-subtle border border-border-subtle px-3 py-1 text-xs font-semibold text-slate-600">
@@ -1350,6 +1377,17 @@ export default function OwnerDashboardPage() {
             </div>
           </div>
         </div>
+      </div>
+      {/* Ghi chú minh bạch kỳ hạch toán & phạm vi chỉ tiêu (R10 & R14) */}
+      <div className="rounded-2xl border border-sky-200 bg-sky-50/70 px-4 py-3 text-xs text-slate-700 flex items-start gap-2.5">
+        <Info aria-hidden="true" className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+        <p className="leading-relaxed">
+          <strong className="text-ink">Quy ước hạch toán (Giờ TP. Huế, UTC+7):</strong>{' '}
+          <strong>Doanh thu</strong> gồm tiền dịch vụ và phí giao nhận theo ngày thanh toán (<code className="font-mono">ThoiDiemThanhToan</code>).{' '}
+          <strong>Chi phí vật tư</strong> tính theo ngày lập phiếu nhập đã duyệt (<code className="font-mono">ThoiDiemNhap</code>);{' '}
+          <strong>Bồi thường</strong> tính theo ngày ghi nhận hồ sơ đã đền (<code className="font-mono">ThoiDiemGhiNhan</code>).{' '}
+          <strong>Lãi gộp</strong> phản ánh chênh lệch trực tiếp từ 15 bảng CSDL (không trừ ước tính lương ca &amp; chi phí cố định trong thẻ Chi phí tháng).
+        </p>
       </div>
     </div>
   );

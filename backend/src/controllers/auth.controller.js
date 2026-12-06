@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { getPool, sql } from '../config/db.js';
+import { getJwtExpiresIn, getJwtSecret } from '../config/env.js';
 import { handleControllerError } from '../middlewares/error.middleware.js';
 
 export async function healthCheck(req, res, next) {
@@ -9,7 +10,10 @@ export async function healthCheck(req, res, next) {
     await pool.request().query('SELECT 1 AS ok');
     return res.json({
       success: true,
-      data: { status: 'OK', db: 'EVO_Laundry' },
+      data: {
+        status: 'OK',
+        db: process.env.DB_NAME || 'EVO_Laundry',
+      },
     });
   } catch (err) {
     return next(err);
@@ -18,12 +22,13 @@ export async function healthCheck(req, res, next) {
 
 export async function login(req, res, next) {
   try {
-    const tenDangNhap = (req.body.tenDangNhap ?? req.body.TenDangNhap ?? '').trim();
+    const tenDangNhap = String(req.body.tenDangNhap ?? req.body.TenDangNhap ?? '').trim();
     const matKhau = req.body.matKhau ?? req.body.MatKhau ?? '';
 
     if (!tenDangNhap || !matKhau) {
       return res.status(400).json({
         success: false,
+        code: 'VALIDATION_ERROR',
         message: 'Vui lòng nhập tên đăng nhập và mật khẩu.',
       });
     }
@@ -40,30 +45,39 @@ export async function login(req, res, next) {
 
     const staff = result.recordset?.[0];
     if (!staff) {
+      req.recordLoginFailure?.();
       return res.status(401).json({
         success: false,
+        code: 'INVALID_CREDENTIALS',
         message: 'Tên đăng nhập hoặc mật khẩu không chính xác.',
       });
     }
 
     if (staff.TrangThaiLamViec !== 'Đang làm việc') {
+      req.recordLoginFailure?.();
       return res.status(403).json({
         success: false,
+        code: 'ACCOUNT_LOCKED',
         message: 'Tài khoản nhân viên đã ngừng làm việc hoặc bị khóa.',
       });
     }
 
+    // R05: Chỉ đối chiếu mật khẩu đã băm bằng bcrypt (không còn nhánh đối chiếu văn bản rõ)
     const storedPassword = String(staff.MatKhau || '');
     const isMatch = storedPassword.startsWith('$2')
       ? await bcrypt.compare(String(matKhau), storedPassword)
-      : String(matKhau) === storedPassword;
+      : false;
 
     if (!isMatch) {
+      req.recordLoginFailure?.();
       return res.status(401).json({
         success: false,
+        code: 'INVALID_CREDENTIALS',
         message: 'Tên đăng nhập hoặc mật khẩu không chính xác.',
       });
     }
+
+    req.clearLoginFailures?.();
 
     const user = {
       MaNhanVien: staff.MaNhanVien,
@@ -74,9 +88,16 @@ export async function login(req, res, next) {
       TrangThaiLamViec: staff.TrangThaiLamViec,
     };
 
-    const secret = process.env.JWT_SECRET || 'evo-laundry-super-secret-jwt-key-2025';
-    const expiresIn = process.env.JWT_EXPIRES_IN || '12h';
-    const token = jwt.sign(user, secret, { expiresIn });
+    // R05: Giảm thiểu PII trong payload JWT (chỉ giữ định danh & vai trò tối thiểu; trạng thái xác minh trực tiếp ở DB)
+    const tokenPayload = {
+      sub: staff.MaNhanVien,
+      MaNhanVien: staff.MaNhanVien,
+      VaiTro: staff.VaiTro,
+    };
+
+    const token = jwt.sign(tokenPayload, getJwtSecret(), {
+      expiresIn: getJwtExpiresIn(),
+    });
 
     return res.json({
       success: true,
@@ -89,27 +110,10 @@ export async function login(req, res, next) {
 
 export async function getMe(req, res, next) {
   try {
-    const pool = await getPool();
-    const result = await pool
-      .request()
-      .input('MaNhanVien', sql.VarChar(20), req.user.MaNhanVien)
-      .query(
-        `SELECT MaNhanVien, HoTen, SoDienThoai, TenDangNhap, VaiTro, TrangThaiLamViec
-         FROM dbo.NHANVIEN
-         WHERE MaNhanVien = @MaNhanVien`
-      );
-
-    const user = result.recordset?.[0];
-    if (!user) {
-      return res.status(401).json({
-        success: false,
-        message: 'Không tìm thấy thông tin tài khoản.',
-      });
-    }
-
+    // authenticate() đã truy vấn bản ghi NHANVIEN mới nhất và xác minh TrangThaiLamViec = 'Đang làm việc'
     return res.json({
       success: true,
-      data: { user },
+      data: { user: req.user },
     });
   } catch (err) {
     return handleControllerError(err, res, next);

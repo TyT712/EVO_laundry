@@ -16,14 +16,14 @@ INSERT INTO dbo.CA (MaCa, TenCa, GioBatDau, GioKetThuc) VALUES
 ('CA_CHIEU', N'Ca chiều', '12:00:00', '17:00:00'),
 ('CA_TOI',   N'Ca tối',   '17:00:00', '22:00:00');
 
--- 2. Nhân sự cửa hàng (SĐT thực tế miền Trung/Huế & CCCD mã tỉnh 046)
+-- 2. Nhân sự cửa hàng (SĐT thực tế miền Trung/Huế, CCCD mã tỉnh 046, mật khẩu bcrypt của '123456' - R05)
 INSERT INTO dbo.NHANVIEN (MaNhanVien, HoTen, SoDienThoai, SoCCCD, TenDangNhap, MatKhau, VaiTro, TrangThaiLamViec) VALUES
-('NV001', N'Nguyễn Văn Thắng', '0905482719', '046099004729', 'chutiem', '123456', N'Chủ tiệm', N'Đang làm việc'),
-('NV002', N'Lê Khánh Linh', '0935719462', '046103008361', 'nvquay01', '123456', N'Nhân viên tại quầy', N'Đang làm việc'),
-('NV003', N'Trần Thị Cẩm Nhung', '0779384615', '046104012947', 'nvquay02', '123456', N'Nhân viên tại quầy', N'Đang làm việc'),
-('NV004', N'Nguyễn Thúy Anh', '0983629174', '046102005813', 'shipper01', '123456', N'Nhân viên giao hàng', N'Đang làm việc'),
-('NV005', N'Đặng Nguyễn Như Quỳnh', '0914853296', '046104009472', 'nvquay03', '123456', N'Nhân viên tại quầy', N'Đang làm việc'),
-('NV006', N'Phan Thị Thùy Linh', '0368491725', '046103016284', 'shipper02', '123456', N'Nhân viên giao hàng', N'Đang làm việc');
+('NV001', N'Nguyễn Văn Thắng', '0905482719', '046099004729', 'chutiem', '$2b$10$dKnysuNkae.Z/05jnojTjO9NJkEQ9AbrCVlZ8jIop1vNLVenoDSa.', N'Chủ tiệm', N'Đang làm việc'),
+('NV002', N'Lê Khánh Linh', '0935719462', '046103008361', 'nvquay01', '$2b$10$dKnysuNkae.Z/05jnojTjO9NJkEQ9AbrCVlZ8jIop1vNLVenoDSa.', N'Nhân viên tại quầy', N'Đang làm việc'),
+('NV003', N'Trần Thị Cẩm Nhung', '0779384615', '046104012947', 'nvquay02', '$2b$10$dKnysuNkae.Z/05jnojTjO9NJkEQ9AbrCVlZ8jIop1vNLVenoDSa.', N'Nhân viên tại quầy', N'Đang làm việc'),
+('NV004', N'Nguyễn Thúy Anh', '0983629174', '046102005813', 'shipper01', '$2b$10$dKnysuNkae.Z/05jnojTjO9NJkEQ9AbrCVlZ8jIop1vNLVenoDSa.', N'Nhân viên giao hàng', N'Đang làm việc'),
+('NV005', N'Đặng Nguyễn Như Quỳnh', '0914853296', '046104009472', 'nvquay03', '$2b$10$dKnysuNkae.Z/05jnojTjO9NJkEQ9AbrCVlZ8jIop1vNLVenoDSa.', N'Nhân viên tại quầy', N'Đang làm việc'),
+('NV006', N'Phan Thị Thùy Linh', '0368491725', '046103016284', 'shipper02', '$2b$10$dKnysuNkae.Z/05jnojTjO9NJkEQ9AbrCVlZ8jIop1vNLVenoDSa.', N'Nhân viên giao hàng', N'Đang làm việc');
 
 -- 3. Danh mục Dịch vụ chuẩn Bảng giá EVO Laundry ngày 10/07/2025
 INSERT INTO dbo.DICHVU (MaDichVu, NhomDichVu, TenDichVu, DonViTinh, DonGiaNiemYet, MucGiaToiThieu, NgayHieuLuc, TrangThaiApDung) VALUES

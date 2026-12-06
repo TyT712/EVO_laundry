@@ -1,6 +1,6 @@
 import { getPool, sql } from '../config/db.js';
 import { handleControllerError } from '../middlewares/error.middleware.js';
-import { generateCode } from '../utils/helpers.js';
+import { generateCode, parseStrictNumber } from '../utils/helpers.js';
 
 export async function listServices(req, res, next) {
   try {
@@ -32,15 +32,22 @@ export async function createService(req, res, next) {
     const nhomDichVu = req.body.nhomDichVu ?? req.body.NhomDichVu;
     const tenDichVu = req.body.tenDichVu ?? req.body.TenDichVu;
     const donViTinh = req.body.donViTinh ?? req.body.DonViTinh;
-    const donGiaNiemYet = Number(req.body.donGiaNiemYet ?? req.body.DonGiaNiemYet);
-    const mucGiaToiThieu = Number(req.body.mucGiaToiThieu ?? req.body.MucGiaToiThieu ?? 0);
+    const donGiaParsed = parseStrictNumber(req.body.donGiaNiemYet ?? req.body.DonGiaNiemYet);
+    const minRaw = req.body.mucGiaToiThieu ?? req.body.MucGiaToiThieu;
+    const minParsed =
+      minRaw === undefined || minRaw === null || minRaw === ''
+        ? { valid: true, value: 0 }
+        : parseStrictNumber(minRaw);
 
-    if (!nhomDichVu || !tenDichVu || !donViTinh || Number.isNaN(donGiaNiemYet) || Number.isNaN(mucGiaToiThieu)) {
+    if (!nhomDichVu || !tenDichVu || !donViTinh || !donGiaParsed.valid || !minParsed.valid) {
       return res.status(400).json({
         success: false,
+        code: 'VALIDATION_ERROR',
         message: 'Vui lòng nhập đầy đủ thông tin dịch vụ và đơn giá hợp lệ.',
       });
     }
+    const donGiaNiemYet = donGiaParsed.value;
+    const mucGiaToiThieu = minParsed.value;
 
     const pool = await getPool();
     const result = await pool
@@ -75,15 +82,22 @@ export async function createService(req, res, next) {
 export async function updateServicePrice(req, res, next) {
   try {
     const { maDichVu } = req.params;
-    const donGiaMoi = Number(req.body.donGiaMoi ?? req.body.DonGiaMoi);
-    const mucGiaToiThieuMoi = Number(req.body.mucGiaToiThieuMoi ?? req.body.MucGiaToiThieuMoi ?? 0);
+    const donGiaParsed = parseStrictNumber(req.body.donGiaMoi ?? req.body.DonGiaMoi);
+    const minRaw = req.body.mucGiaToiThieuMoi ?? req.body.MucGiaToiThieuMoi;
+    const minParsed =
+      minRaw === undefined || minRaw === null || minRaw === ''
+        ? { valid: true, value: 0 }
+        : parseStrictNumber(minRaw);
 
-    if (Number.isNaN(donGiaMoi) || Number.isNaN(mucGiaToiThieuMoi)) {
+    if (!donGiaParsed.valid || !minParsed.valid) {
       return res.status(400).json({
         success: false,
+        code: 'VALIDATION_ERROR',
         message: 'Đơn giá mới và mức giá tối thiểu mới phải là số hợp lệ.',
       });
     }
+    const donGiaMoi = donGiaParsed.value;
+    const mucGiaToiThieuMoi = minParsed.value;
 
     const pool = await getPool();
     const result = await pool

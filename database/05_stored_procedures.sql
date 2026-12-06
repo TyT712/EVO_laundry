@@ -10,8 +10,9 @@ SET QUOTED_IDENTIFIER ON;
 GO
 
 -- ----------------------------------------------------------------------------
--- 1. Tiếp nhận khách & tạo Đơn giặt sấy mới (bảo toàn DonGiaApDung từ DonGiaNiemYet)
+-- 1. Tiếp nhận khách & tạo Đơn giặt sấy mới (+ giao nhận nguyên tử trong 1 transaction, idempotent - R02, R03, R07)
 -- @ChiTietDichVuJson mẫu: '[{"MaDichVu":"DV_AQ_GS","SoLuong":0},{"MaDichVu":"DV_LH_SOMI","SoLuong":2}]'
+-- @YeuCauGiaoNhanJson mẫu: '[{"MaYeuCauGiaoNhan":"YC...","LoaiLuot":"Lấy đồ tận nơi",...}]'
 -- ----------------------------------------------------------------------------
 CREATE OR ALTER PROCEDURE dbo.sp_TiepNhanDonGiat
     @MaDonGiat          VARCHAR(20),
@@ -21,7 +22,9 @@ CREATE OR ALTER PROCEDURE dbo.sp_TiepNhanDonGiat
     @ThoiGianHenTra     DATETIME2(0),
     @GhiChuDon          NVARCHAR(500) = NULL,
     @MaNhanVienLap      VARCHAR(20),
-    @ChiTietDichVuJson  NVARCHAR(MAX)
+    @ChiTietDichVuJson  NVARCHAR(MAX),
+    @YeuCauGiaoNhanJson NVARCHAR(MAX) = NULL,
+    @Idempotent         BIT = 0
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -31,8 +34,170 @@ BEGIN
         EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = @MaNhanVienLap;
         BEGIN TRANSACTION;
 
-        IF ISJSON(@ChiTietDichVuJson) = 0
+        IF NOT EXISTS (
+            SELECT 1 FROM dbo.NHANVIEN
+            WHERE MaNhanVien = @MaNhanVienLap
+              AND TrangThaiLamViec = N'Đang làm việc'
+              AND VaiTro IN (N'Chủ tiệm', N'Nhân viên tại quầy')
+        )
+            THROW 50155, N'Nhân viên lập đơn không tồn tại, không có quyền hoặc đã nghỉ/khóa.', 1;
+
+        SET @MaDonGiat = NULLIF(LTRIM(RTRIM(@MaDonGiat)), '');
+        IF @MaDonGiat IS NULL
+            THROW 50100, N'Mã đơn giặt sấy không hợp lệ.', 1;
+
+        -- Kiểm tra trùng mã / hỗ trợ gửi lại idempotent khi mất kết nối sau commit (R02)
+        DECLARE @ExistingOrderStaff VARCHAR(20);
+        SELECT @ExistingOrderStaff = MaNhanVien
+        FROM dbo.DONGIATSAY WITH (UPDLOCK, HOLDLOCK)
+        WHERE MaDonGiat = @MaDonGiat;
+
+        IF @ExistingOrderStaff IS NOT NULL
+        BEGIN
+            IF ISNULL(@Idempotent, 0) = 1 AND @ExistingOrderStaff = @MaNhanVienLap
+            BEGIN
+                COMMIT TRANSACTION;
+                SELECT * FROM dbo.vw_DonGiatSay_TongHop WHERE MaDonGiat = @MaDonGiat;
+                RETURN;
+            END;
+            THROW 50105, N'Mã đơn giặt sấy đã tồn tại trên hệ thống.', 1;
+        END;
+
+        IF @ChiTietDichVuJson IS NULL OR ISJSON(@ChiTietDichVuJson) = 0
             THROW 50100, N'Danh sách dịch vụ gửi vào không đúng định dạng JSON.', 1;
+
+        -- R07: Kiểm tra TOÀN BỘ dòng dịch vụ trước khi insert, không âm thầm bỏ sót qua INNER JOIN
+        DECLARE @ParsedItems TABLE (
+            RowId    INT IDENTITY(1, 1) PRIMARY KEY,
+            MaDichVu VARCHAR(20) NULL,
+            SoLuong  DECIMAL(10, 2) NULL
+        );
+
+        INSERT INTO @ParsedItems (MaDichVu, SoLuong)
+        SELECT
+            NULLIF(LTRIM(RTRIM(j.MaDichVu)), ''),
+            j.SoLuong
+        FROM OPENJSON(@ChiTietDichVuJson)
+        WITH (
+            MaDichVu VARCHAR(20)    '$.MaDichVu',
+            SoLuong  DECIMAL(10, 2) '$.SoLuong'
+        ) j;
+
+        IF NOT EXISTS (SELECT 1 FROM @ParsedItems)
+            THROW 50102, N'Đơn giặt sấy phải có ít nhất một dịch vụ đang áp dụng.', 1;
+
+        IF EXISTS (SELECT 1 FROM @ParsedItems WHERE MaDichVu IS NULL)
+            THROW 50104, N'Có dòng dịch vụ bị thiếu mã dịch vụ.', 1;
+
+        IF EXISTS (SELECT MaDichVu FROM @ParsedItems GROUP BY MaDichVu HAVING COUNT(*) > 1)
+            THROW 50103, N'Danh sách dịch vụ chứa mã dịch vụ bị trùng lặp trong cùng một đơn.', 1;
+
+        IF EXISTS (SELECT 1 FROM @ParsedItems WHERE SoLuong IS NULL OR SoLuong < 0)
+            THROW 50106, N'Số lượng dịch vụ phải là số hợp lệ lớn hơn hoặc bằng 0.', 1;
+
+        DECLARE @InvalidMaDV VARCHAR(20);
+        SELECT TOP (1) @InvalidMaDV = p.MaDichVu
+        FROM @ParsedItems p
+        LEFT JOIN dbo.DICHVU dv ON p.MaDichVu = dv.MaDichVu
+        WHERE dv.MaDichVu IS NULL OR dv.TrangThaiApDung <> N'Đang áp dụng'
+        ORDER BY p.RowId;
+
+        IF @InvalidMaDV IS NOT NULL
+        BEGIN
+            DECLARE @MsgBadDV NVARCHAR(300) = CONCAT(
+                N'Dịch vụ [', @InvalidMaDV, N'] không tồn tại hoặc đã ngừng áp dụng. Vui lòng tải lại bảng giá.'
+            );
+            THROW 50104, @MsgBadDV, 1;
+        END;
+
+        -- R07: Dịch vụ tính theo Chiếc (Là hơi) bắt buộc là số nguyên dương >= 1 ngay lúc nhận
+        IF EXISTS (
+            SELECT 1
+            FROM @ParsedItems p
+            INNER JOIN dbo.DICHVU dv ON p.MaDichVu = dv.MaDichVu
+            WHERE dv.DonViTinh = N'Chiếc'
+              AND (p.SoLuong < 1 OR p.SoLuong <> FLOOR(p.SoLuong))
+        )
+            THROW 50101, N'Dịch vụ tính theo Chiếc (Là hơi) bắt buộc nhập số nguyên dương >= 1 ngay khi nhận đồ.', 1;
+
+        -- R02 & R03: Kiểm tra toàn bộ danh sách lượt giao nhận (nếu có) trước khi ghi bất kỳ bảng nào
+        DECLARE @ParsedDeliveries TABLE (
+            RowId               INT IDENTITY(1, 1) PRIMARY KEY,
+            MaYeuCauGiaoNhan    VARCHAR(20) NULL,
+            LoaiLuot            NVARCHAR(30) NULL,
+            DiaChiLayGiao       NVARCHAR(255) NULL,
+            SoDienThoaiNhan     VARCHAR(15) NULL,
+            ThoiGianHen         DATETIME2(0) NULL,
+            MaNhanVienShipper   VARCHAR(20) NULL,
+            ThuHoTienDon        BIT NOT NULL DEFAULT (0),
+            GhiChu              NVARCHAR(255) NULL
+        );
+
+        SET @YeuCauGiaoNhanJson = NULLIF(LTRIM(RTRIM(@YeuCauGiaoNhanJson)), N'');
+        IF @YeuCauGiaoNhanJson IS NOT NULL
+        BEGIN
+            IF ISJSON(@YeuCauGiaoNhanJson) = 0
+                THROW 50107, N'Danh sách yêu cầu giao nhận không đúng định dạng JSON.', 1;
+
+            INSERT INTO @ParsedDeliveries (
+                MaYeuCauGiaoNhan, LoaiLuot, DiaChiLayGiao, SoDienThoaiNhan,
+                ThoiGianHen, MaNhanVienShipper, ThuHoTienDon, GhiChu
+            )
+            SELECT
+                NULLIF(LTRIM(RTRIM(d.MaYeuCauGiaoNhan)), ''),
+                NULLIF(LTRIM(RTRIM(d.LoaiLuot)), N''),
+                NULLIF(LTRIM(RTRIM(d.DiaChiLayGiao)), N''),
+                NULLIF(LTRIM(RTRIM(d.SoDienThoaiNhan)), ''),
+                d.ThoiGianHen,
+                NULLIF(LTRIM(RTRIM(d.MaNhanVienShipper)), ''),
+                ISNULL(d.ThuHoTienDon, 0),
+                NULLIF(LTRIM(RTRIM(d.GhiChu)), N'')
+            FROM OPENJSON(@YeuCauGiaoNhanJson)
+            WITH (
+                MaYeuCauGiaoNhan  VARCHAR(20)   '$.MaYeuCauGiaoNhan',
+                LoaiLuot          NVARCHAR(30)  '$.LoaiLuot',
+                DiaChiLayGiao     NVARCHAR(255) '$.DiaChiLayGiao',
+                SoDienThoaiNhan   VARCHAR(15)   '$.SoDienThoaiNhan',
+                ThoiGianHen       DATETIME2(0)  '$.ThoiGianHen',
+                MaNhanVienShipper VARCHAR(20)   '$.MaNhanVienShipper',
+                ThuHoTienDon      BIT           '$.ThuHoTienDon',
+                GhiChu            NVARCHAR(255) '$.GhiChu'
+            ) d;
+
+            IF EXISTS (
+                SELECT 1 FROM @ParsedDeliveries
+                WHERE LoaiLuot IS NULL OR LoaiLuot NOT IN (N'Lấy đồ tận nơi', N'Giao trả tận nơi')
+            )
+                THROW 50107, N'Loại lượt giao nhận không hợp lệ (chỉ chấp nhận Lấy đồ tận nơi hoặc Giao trả tận nơi).', 1;
+
+            IF EXISTS (
+                SELECT 1 FROM @ParsedDeliveries
+                WHERE DiaChiLayGiao IS NULL OR SoDienThoaiNhan IS NULL OR ThoiGianHen IS NULL
+            )
+                THROW 50107, N'Thiếu địa chỉ, số điện thoại nhận hoặc thời gian hẹn cho yêu cầu giao nhận.', 1;
+
+            IF EXISTS (SELECT LoaiLuot FROM @ParsedDeliveries GROUP BY LoaiLuot HAVING COUNT(*) > 1)
+                THROW 50172, N'Mỗi đơn giặt chỉ được có tối đa 1 lượt Lấy đồ tận nơi và 1 lượt Giao trả tận nơi.', 1;
+
+            IF EXISTS (
+                SELECT 1 FROM @ParsedDeliveries
+                WHERE ThuHoTienDon = 1 AND LoaiLuot <> N'Giao trả tận nơi'
+            )
+                THROW 50143, N'Chỉ được bật thu hộ COD đối với lượt Giao trả tận nơi.', 1;
+
+            IF EXISTS (
+                SELECT 1
+                FROM @ParsedDeliveries pd
+                WHERE pd.MaNhanVienShipper IS NOT NULL
+                  AND NOT EXISTS (
+                      SELECT 1 FROM dbo.NHANVIEN nv
+                      WHERE nv.MaNhanVien = pd.MaNhanVienShipper
+                        AND nv.VaiTro = N'Nhân viên giao hàng'
+                        AND nv.TrangThaiLamViec = N'Đang làm việc'
+                  )
+            )
+                THROW 50174, N'Nhân viên giao hàng được phân công không tồn tại hoặc đã ngừng làm việc.', 1;
+        END;
 
         DECLARE @MaKhachHang VARCHAR(20);
         SET @SoDienThoaiKhach = NULLIF(LTRIM(RTRIM(@SoDienThoaiKhach)), '');
@@ -62,33 +227,56 @@ BEGIN
             N'Chưa thanh toán', @GhiChuDon, @MaKhachHang, @MaNhanVienLap
         );
 
-        -- Kiểm tra dịch vụ Là hơi (Chiếc) bắt buộc phải nhập số lượng > 0 ngay lúc nhận
-        IF EXISTS (
-            SELECT 1
-            FROM OPENJSON(@ChiTietDichVuJson)
-            WITH (MaDichVu VARCHAR(20), SoLuong DECIMAL(10, 2)) j
-            INNER JOIN dbo.DICHVU dv ON j.MaDichVu = dv.MaDichVu
-            WHERE dv.DonViTinh = N'Chiếc' AND ISNULL(j.SoLuong, 0) <= 0
-        )
-            THROW 50101, N'Dịch vụ tính theo Chiếc (Là hơi) bắt buộc phải nhập số lượng cụ thể ngay khi nhận đồ.', 1;
-
         -- Lưu chi tiết đơn giặt và sao chép DonGiaNiemYet hiện hành vào DonGiaApDung
         INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung)
         SELECT
             @MaDonGiat,
             dv.MaDichVu,
-            ISNULL(j.SoLuong, 0),
+            p.SoLuong,
             dv.DonGiaNiemYet
-        FROM OPENJSON(@ChiTietDichVuJson)
-        WITH (
-            MaDichVu VARCHAR(20) '$.MaDichVu',
-            SoLuong  DECIMAL(10, 2) '$.SoLuong'
-        ) j
-        INNER JOIN dbo.DICHVU dv ON j.MaDichVu = dv.MaDichVu
-        WHERE dv.TrangThaiApDung = N'Đang áp dụng';
+        FROM @ParsedItems p
+        INNER JOIN dbo.DICHVU dv ON p.MaDichVu = dv.MaDichVu;
 
-        IF @@ROWCOUNT = 0
-            THROW 50102, N'Đơn giặt sấy phải có ít nhất một dịch vụ đang áp dụng.', 1;
+        -- Lưu toàn bộ lượt giao nhận trong cùng 1 transaction (nếu có)
+        IF EXISTS (SELECT 1 FROM @ParsedDeliveries)
+        BEGIN
+            UPDATE @ParsedDeliveries
+            SET MaYeuCauGiaoNhan = 'YC' + FORMAT(SYSDATETIME(), 'yyMMddHHmmss')
+                + RIGHT('0' + CAST(RowId AS VARCHAR(2)), 2)
+                + RIGHT(CAST(ABS(CHECKSUM(NEWID())) AS VARCHAR(10)), 2)
+            WHERE MaYeuCauGiaoNhan IS NULL;
+
+            INSERT INTO dbo.YEUCAUGIAONHAN (
+                MaYeuCauGiaoNhan, LoaiLuot, DiaChiLayGiao, SoDienThoaiNhan,
+                ThoiGianHen, PhiGiaoNhan, SoTienThuHo, TrangThaiGiaoNhan,
+                GhiChu, MaDonGiat, MaNhanVien
+            )
+            SELECT
+                pd.MaYeuCauGiaoNhan,
+                pd.LoaiLuot,
+                pd.DiaChiLayGiao,
+                pd.SoDienThoaiNhan,
+                pd.ThoiGianHen,
+                CAST(20000 AS DECIMAL(12, 0)),
+                CAST(0 AS DECIMAL(14, 0)),
+                IIF(pd.LoaiLuot = N'Lấy đồ tận nơi', N'Chờ lấy đồ', N'Chờ giao trả'),
+                pd.GhiChu,
+                @MaDonGiat,
+                pd.MaNhanVienShipper
+            FROM @ParsedDeliveries pd;
+
+            -- Cập nhật SoTienThuHo sau khi đã insert đủ mọi lượt để tổng gồm cả phí lấy + phí giao
+            IF EXISTS (SELECT 1 FROM @ParsedDeliveries WHERE ThuHoTienDon = 1)
+            BEGIN
+                DECLARE @TongThuHoMoi DECIMAL(14, 0) = dbo.fn_TinhTongThanhToan(@MaDonGiat);
+                UPDATE yc
+                SET yc.SoTienThuHo = @TongThuHoMoi,
+                    yc.ThoiDiemCapNhat = SYSDATETIME()
+                FROM dbo.YEUCAUGIAONHAN yc
+                INNER JOIN @ParsedDeliveries pd ON yc.MaYeuCauGiaoNhan = pd.MaYeuCauGiaoNhan
+                WHERE pd.ThuHoTienDon = 1;
+            END;
+        END;
 
         COMMIT TRANSACTION;
 
@@ -102,7 +290,7 @@ END;
 GO
 
 -- ----------------------------------------------------------------------------
--- 2. Cập nhật cân nặng thực tế sau khi giặt xong (Câu 6, 8 Khảo sát)
+-- 2. Cập nhật cân nặng thực tế sau khi giặt xong (chỉ dịch vụ Kg, khóa sau giao/thanh toán/hủy - R03, R07, R09)
 -- ----------------------------------------------------------------------------
 CREATE OR ALTER PROCEDURE dbo.sp_CapNhatKhoiLuongSauGiat
     @MaDonGiat          VARCHAR(20),
@@ -118,11 +306,11 @@ BEGIN
         EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = @MaNhanVienThucHien;
         BEGIN TRANSACTION;
 
-        IF @SoLuong <= 0
+        IF @SoLuong IS NULL OR @SoLuong <= 0
             THROW 50110, N'Khối lượng/số lượng cập nhật sau giặt phải lớn hơn 0.', 1;
 
-        DECLARE @TrangThaiTT_KL NVARCHAR(30);
-        SELECT @TrangThaiTT_KL = TrangThaiThanhToan
+        DECLARE @TrangThaiDon_KL NVARCHAR(30), @TrangThaiTT_KL NVARCHAR(30);
+        SELECT @TrangThaiDon_KL = TrangThaiDon, @TrangThaiTT_KL = TrangThaiThanhToan
         FROM dbo.DONGIATSAY WITH (UPDLOCK, HOLDLOCK)
         WHERE MaDonGiat = @MaDonGiat;
 
@@ -132,18 +320,51 @@ BEGIN
         IF @TrangThaiTT_KL = N'Đã thanh toán'
             THROW 50111, N'Không thể sửa khối lượng của đơn giặt đã hoàn tất thanh toán.', 1;
 
+        IF @TrangThaiDon_KL IN (N'Đã hủy', N'Đã trả hàng')
+            THROW 50113, N'Không thể sửa khối lượng của đơn giặt đã hủy hoặc đã trả hàng.', 1;
+
+        -- R03: Cố định số tiền sau khi shipper đã xác nhận Giao thành công (tránh lệch khoản COD đã thu)
+        IF EXISTS (
+            SELECT 1
+            FROM dbo.YEUCAUGIAONHAN WITH (UPDLOCK, HOLDLOCK)
+            WHERE MaDonGiat = @MaDonGiat
+              AND LoaiLuot = N'Giao trả tận nơi'
+              AND TrangThaiGiaoNhan = N'Giao thành công'
+        )
+            THROW 50114, N'Đơn giặt đã được shipper xác nhận Giao thành công, không thể sửa cân nặng làm lệch khoản thu hộ COD.', 1;
+
+        DECLARE @DonViTinhLine NVARCHAR(20);
+        SELECT @DonViTinhLine = dv.DonViTinh
+        FROM dbo.CHITIETDONGIAT ct
+        INNER JOIN dbo.DICHVU dv ON ct.MaDichVu = dv.MaDichVu
+        WHERE ct.MaDonGiat = @MaDonGiat AND ct.MaDichVu = @MaDichVu;
+
+        IF @DonViTinhLine IS NULL
+            THROW 50112, N'Không tìm thấy dòng dịch vụ tương ứng trong đơn giặt.', 1;
+
+        -- R07: Procedure cân sau giặt chỉ áp dụng cho dịch vụ tính theo Kg
+        IF @DonViTinhLine <> N'Kg'
+            THROW 50115, N'Chức năng cập nhật cân nặng sau giặt chỉ áp dụng cho dịch vụ tính theo Kg.', 1;
+
         UPDATE dbo.CHITIETDONGIAT
         SET SoLuong = @SoLuong
         WHERE MaDonGiat = @MaDonGiat AND MaDichVu = @MaDichVu;
 
-        IF @@ROWCOUNT = 0
-            THROW 50112, N'Không tìm thấy dòng dịch vụ tương ứng trong đơn giặt.', 1;
+        -- R09: Nếu giảm cân làm trần 10x phí dịch vụ thấp hơn tổng bồi thường đang chờ/đã đền thì từ chối
+        DECLARE @TongBoiThuongHienCo DECIMAL(14, 0) = (
+            SELECT ISNULL(SUM(MucTienBoiThuong), 0)
+            FROM dbo.SUCOBOITHUONG WITH (UPDLOCK, HOLDLOCK)
+            WHERE MaDonGiat = @MaDonGiat AND TrangThaiXuLy <> N'Từ chối'
+        );
+        IF @TongBoiThuongHienCo > (10 * dbo.fn_TinhTongTienDichVu(@MaDonGiat))
+            THROW 50116, N'Không thể giảm khối lượng vì sẽ làm tổng tiền bồi thường hiện có vượt quá trần 10 lần phí dịch vụ.', 1;
 
-        -- Đồng bộ lại số tiền thu hộ COD của các lượt giao chưa hoàn thành (nếu có bật thu hộ)
+        -- Đồng bộ lại số tiền thu hộ COD của lượt giao trả chưa hoàn thành (nếu có bật thu hộ)
         UPDATE dbo.YEUCAUGIAONHAN
         SET SoTienThuHo = dbo.fn_TinhTongThanhToan(@MaDonGiat),
             ThoiDiemCapNhat = SYSDATETIME()
         WHERE MaDonGiat = @MaDonGiat
+          AND LoaiLuot = N'Giao trả tận nơi'
           AND SoTienThuHo > 0
           AND TrangThaiGiaoNhan <> N'Giao thành công';
 
@@ -168,7 +389,7 @@ END;
 GO
 
 -- ----------------------------------------------------------------------------
--- 3. Chuyển đổi trạng thái xử lý Đơn giặt sấy
+-- 3. Chuyển đổi trạng thái xử lý Đơn giặt sấy (Khóa UPDLOCK/HOLDLOCK + Ma trận trạng thái + Idempotent - R04)
 -- ----------------------------------------------------------------------------
 CREATE OR ALTER PROCEDURE dbo.sp_ChuyenTrangThaiDon
     @MaDonGiat          VARCHAR(20),
@@ -183,22 +404,68 @@ BEGIN
         EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = @MaNhanVienThucHien;
         BEGIN TRANSACTION;
 
+        IF @TrangThaiMoi IS NULL
+           OR @TrangThaiMoi NOT IN (N'Nhận đồ', N'Thực hiện dịch vụ', N'Chờ trả hàng', N'Đã trả hàng', N'Đã hủy')
+            THROW 50125, N'Trạng thái đơn giặt mới không hợp lệ.', 1;
+
+        -- R04: Khóa dòng đơn giặt để đồng bộ tuyệt đối với sp_ThanhToanDonGiat & sp_QuyTienThuHoVaoCa
         DECLARE @TrangThaiCu NVARCHAR(30), @TrangThaiTT NVARCHAR(30);
         SELECT @TrangThaiCu = TrangThaiDon, @TrangThaiTT = TrangThaiThanhToan
-        FROM dbo.DONGIATSAY
+        FROM dbo.DONGIATSAY WITH (UPDLOCK, HOLDLOCK)
         WHERE MaDonGiat = @MaDonGiat;
 
         IF @TrangThaiCu IS NULL
             THROW 50120, N'Không tìm thấy đơn giặt sấy.', 1;
 
-        IF @TrangThaiCu = N'Đã hủy' AND @TrangThaiMoi <> N'Đã hủy'
+        -- Idempotent repeat: giữ nguyên dữ liệu & không ghi đè ThoiDiemTraDo
+        IF @TrangThaiCu = @TrangThaiMoi
+        BEGIN
+            COMMIT TRANSACTION;
+            SELECT * FROM dbo.vw_DonGiatSay_TongHop WHERE MaDonGiat = @MaDonGiat;
+            RETURN;
+        END;
+
+        IF @TrangThaiCu = N'Đã hủy'
             THROW 50123, N'Đơn giặt đã hủy, không thể chuyển sang trạng thái khác.', 1;
 
-        -- Không cho hủy đơn đã thanh toán hoặc đã trả hàng để bảo toàn doanh thu & sổ quỹ ca (R10)
-        IF @TrangThaiMoi = N'Đã hủy' AND (@TrangThaiTT = N'Đã thanh toán' OR @TrangThaiCu = N'Đã trả hàng')
-            THROW 50124, N'Không thể hủy đơn giặt đã thanh toán hoặc đã trả hàng.', 1;
+        -- Không cho hủy đơn đã thanh toán hoặc đã trả hàng hoặc đã giao thành công cho khách
+        IF @TrangThaiMoi = N'Đã hủy'
+        BEGIN
+            IF @TrangThaiTT = N'Đã thanh toán' OR @TrangThaiCu = N'Đã trả hàng'
+                THROW 50124, N'Không thể hủy đơn giặt đã thanh toán hoặc đã trả hàng.', 1;
 
-        -- Muốn chuyển sang Chờ trả hàng hoặc Đã trả hàng, mọi dịch vụ Kg phải cân xong (> 0)
+            IF EXISTS (
+                SELECT 1
+                FROM dbo.YEUCAUGIAONHAN WITH (UPDLOCK, HOLDLOCK)
+                WHERE MaDonGiat = @MaDonGiat
+                  AND LoaiLuot = N'Giao trả tận nơi'
+                  AND TrangThaiGiaoNhan = N'Giao thành công'
+            )
+                THROW 50126, N'Không thể hủy đơn giặt đã được shipper giao thành công cho khách.', 1;
+        END
+        ELSE
+        BEGIN
+            IF @TrangThaiCu = N'Đã trả hàng'
+                THROW 50125, N'Đơn giặt đã hoàn tất trả hàng, không thể chuyển sang trạng thái khác.', 1;
+            -- Chặn đi lùi trong quy trình trạng thái (Nhận đồ -> Thực hiện dịch vụ -> Chờ trả hàng -> Đã trả hàng)
+            DECLARE @StepCu INT = CASE @TrangThaiCu
+                WHEN N'Nhận đồ' THEN 1
+                WHEN N'Thực hiện dịch vụ' THEN 2
+                WHEN N'Chờ trả hàng' THEN 3
+                ELSE 4
+            END;
+            DECLARE @StepMoi INT = CASE @TrangThaiMoi
+                WHEN N'Nhận đồ' THEN 1
+                WHEN N'Thực hiện dịch vụ' THEN 2
+                WHEN N'Chờ trả hàng' THEN 3
+                ELSE 4
+            END;
+
+            IF @StepMoi < @StepCu
+                THROW 50125, N'Không thể chuyển ngược trạng thái đơn giặt về bước trước đó.', 1;
+        END;
+
+        -- Muốn chuyển sang Chờ trả hàng hoặc Đã trả hàng, mọi dịch vụ phải có số lượng > 0
         IF @TrangThaiMoi IN (N'Chờ trả hàng', N'Đã trả hàng')
            AND EXISTS (
                SELECT 1 FROM dbo.CHITIETDONGIAT
@@ -212,10 +479,25 @@ BEGIN
 
         UPDATE dbo.DONGIATSAY
         SET TrangThaiDon = @TrangThaiMoi,
-            ThoiDiemTraDo = CASE WHEN @TrangThaiMoi = N'Đã trả hàng' THEN SYSDATETIME() ELSE ThoiDiemTraDo END
+            ThoiDiemTraDo = CASE
+                WHEN @TrangThaiMoi = N'Đã trả hàng' THEN COALESCE(ThoiDiemTraDo, SYSDATETIME())
+                ELSE ThoiDiemTraDo
+            END
         WHERE MaDonGiat = @MaDonGiat;
 
+        -- Nếu hủy đơn thì đưa mọi khoản thu hộ COD chưa giao về 0
+        IF @TrangThaiMoi = N'Đã hủy'
+        BEGIN
+            UPDATE dbo.YEUCAUGIAONHAN
+            SET SoTienThuHo = 0,
+                ThoiDiemCapNhat = SYSDATETIME()
+            WHERE MaDonGiat = @MaDonGiat
+              AND SoTienThuHo > 0;
+        END;
+
         COMMIT TRANSACTION;
+
+        SELECT * FROM dbo.vw_DonGiatSay_TongHop WHERE MaDonGiat = @MaDonGiat;
     END TRY
     BEGIN CATCH
         IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
@@ -344,7 +626,7 @@ END;
 GO
 
 -- ----------------------------------------------------------------------------
--- 6. Tạo Yêu cầu giao nhận tận nơi (đồng giá 20.000đ/lượt - Câu 27, 29 Khảo sát)
+-- 6. Tạo Yêu cầu giao nhận tận nơi (đồng giá 20.000đ/lượt, tối đa 1 lượt mỗi loại, đồng bộ COD - R03)
 -- ----------------------------------------------------------------------------
 CREATE OR ALTER PROCEDURE dbo.sp_TaoYeuCauGiaoNhan
     @MaYeuCauGiaoNhan   VARCHAR(20),
@@ -366,6 +648,19 @@ BEGIN
         EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = @MaNhanVienThucHien;
         BEGIN TRANSACTION;
 
+        IF @LoaiLuot IS NULL OR @LoaiLuot NOT IN (N'Lấy đồ tận nơi', N'Giao trả tận nơi')
+            THROW 50139, N'Loại lượt giao nhận không hợp lệ (chỉ chấp nhận Lấy đồ tận nơi hoặc Giao trả tận nơi).', 1;
+
+        SET @MaNhanVienShipper = NULLIF(LTRIM(RTRIM(@MaNhanVienShipper)), '');
+        IF @MaNhanVienShipper IS NOT NULL
+           AND NOT EXISTS (
+               SELECT 1 FROM dbo.NHANVIEN
+               WHERE MaNhanVien = @MaNhanVienShipper
+                 AND VaiTro = N'Nhân viên giao hàng'
+                 AND TrangThaiLamViec = N'Đang làm việc'
+           )
+            THROW 50174, N'Nhân viên giao hàng được phân công không tồn tại hoặc đã ngừng làm việc.', 1;
+
         DECLARE @TrangThaiDon NVARCHAR(30), @TrangThaiTT NVARCHAR(30);
         SELECT @TrangThaiDon = TrangThaiDon, @TrangThaiTT = TrangThaiThanhToan
         FROM dbo.DONGIATSAY WITH (UPDLOCK, HOLDLOCK)
@@ -376,9 +671,16 @@ BEGIN
         IF @TrangThaiDon = N'Đã hủy'
             THROW 50142, N'Không thể tạo yêu cầu giao nhận cho đơn giặt đã hủy.', 1;
 
-        -- R2: Chặn phát sinh thêm phí giao nhận sau khi đơn đã thanh toán (tránh làm phồng sổ quỹ ca đang mở hoặc đã chốt)
+        -- R2: Chặn phát sinh thêm phí giao nhận sau khi đơn đã thanh toán
         IF @TrangThaiTT = N'Đã thanh toán'
             THROW 50144, N'Đơn giặt đã thanh toán, không thể phát sinh thêm phí giao nhận vào đơn này.', 1;
+
+        IF @TrangThaiDon = N'Đã trả hàng'
+            THROW 50173, N'Đơn giặt đã hoàn tất trả hàng, không thể phát sinh thêm yêu cầu giao nhận.', 1;
+
+        -- R03: Chỉ cho phép bật thu hộ COD trên lượt Giao trả tận nơi
+        IF @ThuHoTienDon = 1 AND @LoaiLuot <> N'Giao trả tận nơi'
+            THROW 50143, N'Chỉ được bật thu hộ COD đối với lượt Giao trả tận nơi.', 1;
 
         -- N2: Mỗi đơn chỉ được có tối đa 1 lượt giữ khoản thu hộ COD (> 0)
         IF @ThuHoTienDon = 1
@@ -389,10 +691,28 @@ BEGIN
            )
             THROW 50149, N'Đơn giặt này đã có một lượt giao nhận giữ khoản thu hộ COD. Không thể tạo thêm lượt thu hộ thứ hai.', 1;
 
+        -- R03: Chặn phát sinh thêm lượt giao nhận sau khi đơn đã có lượt Giao trả thành công (tránh làm lệch COD đã thu)
+        IF EXISTS (
+            SELECT 1
+            FROM dbo.YEUCAUGIAONHAN WITH (UPDLOCK, HOLDLOCK)
+            WHERE MaDonGiat = @MaDonGiat
+              AND LoaiLuot = N'Giao trả tận nơi'
+              AND TrangThaiGiaoNhan = N'Giao thành công'
+        )
+            THROW 50173, N'Đơn giặt đã có lượt giao trả hoàn tất, không thể tạo thêm phí giao nhận mới.', 1;
+
+        -- R03: Mỗi đơn chỉ có tối đa 1 lượt Lấy đồ và 1 lượt Giao trả (nếu giao thất bại thì cập nhật lại chính bản ghi đó)
+        IF EXISTS (
+            SELECT 1
+            FROM dbo.YEUCAUGIAONHAN WITH (UPDLOCK, HOLDLOCK)
+            WHERE MaDonGiat = @MaDonGiat AND LoaiLuot = @LoaiLuot
+        )
+            THROW 50172, N'Đơn giặt này đã có yêu cầu giao nhận cùng loại lượt. Vui lòng cập nhật lại lượt hiện có.', 1;
+
         DECLARE @PhiMacDinh DECIMAL(12, 0) = 20000;
         DECLARE @TrangThaiKhoiTao NVARCHAR(40) = IIF(@LoaiLuot = N'Lấy đồ tận nơi', N'Chờ lấy đồ', N'Chờ giao trả');
 
-        -- Insert yêu cầu trước để phí ship 20.000đ được cộng vào tổng thanh toán nếu cần thu hộ
+        -- Insert yêu cầu trước để phí ship 20.000đ được cộng vào tổng thanh toán
         INSERT INTO dbo.YEUCAUGIAONHAN (
             MaYeuCauGiaoNhan, LoaiLuot, DiaChiLayGiao, SoDienThoaiNhan,
             ThoiGianHen, PhiGiaoNhan, SoTienThuHo, TrangThaiGiaoNhan,
@@ -404,12 +724,19 @@ BEGIN
             @GhiChu, @MaDonGiat, @MaNhanVienShipper
         );
 
-        IF @ThuHoTienDon = 1 AND @TrangThaiTT = N'Chưa thanh toán'
-        BEGIN
-            UPDATE dbo.YEUCAUGIAONHAN
-            SET SoTienThuHo = dbo.fn_TinhTongThanhToan(@MaDonGiat)
-            WHERE MaYeuCauGiaoNhan = @MaYeuCauGiaoNhan;
-        END;
+        -- R03: Đồng bộ lại COD cho chính lượt vừa tạo (nếu bật thu hộ) HOẶC lượt giao COD đang mở khác của cùng đơn
+        -- (đảm bảo tạo lượt Giao trước rồi bổ sung lượt Lấy hay ngược lại đều cho cùng tổng tiền thu hộ)
+        DECLARE @TongThanhToanMoi DECIMAL(14, 0) = dbo.fn_TinhTongThanhToan(@MaDonGiat);
+        UPDATE dbo.YEUCAUGIAONHAN
+        SET SoTienThuHo = @TongThanhToanMoi,
+            ThoiDiemCapNhat = SYSDATETIME()
+        WHERE MaDonGiat = @MaDonGiat
+          AND LoaiLuot = N'Giao trả tận nơi'
+          AND TrangThaiGiaoNhan <> N'Giao thành công'
+          AND (
+              (MaYeuCauGiaoNhan = @MaYeuCauGiaoNhan AND @ThuHoTienDon = 1)
+              OR SoTienThuHo > 0
+          );
 
         COMMIT TRANSACTION;
 
@@ -551,7 +878,7 @@ END;
 GO
 
 -- ----------------------------------------------------------------------------
--- 9. Chủ tiệm điều chỉnh Bảng giá dịch vụ (Bảo toàn DonGiaApDung của đơn cũ - Câu 7)
+-- 9. Chủ tiệm điều chỉnh Bảng giá dịch vụ (Phiên bản hóa DICHVU khi đổi giá sàn để bảo toàn tiền lịch sử - R01, R07)
 -- ----------------------------------------------------------------------------
 CREATE OR ALTER PROCEDURE dbo.sp_CapNhatBangGiaDichVu
     @MaDichVu           VARCHAR(20),
@@ -569,18 +896,99 @@ BEGIN
 
         IF NOT EXISTS (
             SELECT 1 FROM dbo.NHANVIEN
-            WHERE MaNhanVien = @MaChuTiem AND VaiTro = N'Chủ tiệm'
+            WHERE MaNhanVien = @MaChuTiem
+              AND VaiTro = N'Chủ tiệm'
+              AND TrangThaiLamViec = N'Đang làm việc'
         )
-            THROW 50170, N'Chỉ Chủ tiệm mới có quyền điều chỉnh bảng giá niêm yết.', 1;
+            THROW 50170, N'Chỉ Chủ tiệm đang làm việc mới có quyền điều chỉnh bảng giá niêm yết.', 1;
 
-        DECLARE @GiaCu DECIMAL(12, 0), @GiaSanCu DECIMAL(12, 0);
-        SELECT @GiaCu = DonGiaNiemYet, @GiaSanCu = MucGiaToiThieu
-        FROM dbo.DICHVU WHERE MaDichVu = @MaDichVu;
+        IF @DonGiaMoi IS NULL OR @DonGiaMoi <= 0 OR @MucGiaToiThieuMoi IS NULL OR @MucGiaToiThieuMoi < 0
+            THROW 50191, N'Đơn giá mới phải lớn hơn 0 và mức giá tối thiểu phải lớn hơn hoặc bằng 0.', 1;
+
+        DECLARE @NhomDichVu NVARCHAR(30),
+                @TenDichVu  NVARCHAR(100),
+                @DonViTinh  NVARCHAR(20),
+                @GiaCu      DECIMAL(12, 0),
+                @GiaSanCu   DECIMAL(12, 0);
+
+        SELECT
+            @NhomDichVu = NhomDichVu,
+            @TenDichVu  = TenDichVu,
+            @DonViTinh  = DonViTinh,
+            @GiaCu      = DonGiaNiemYet,
+            @GiaSanCu   = MucGiaToiThieu
+        FROM dbo.DICHVU WITH (UPDLOCK, HOLDLOCK)
+        WHERE MaDichVu = @MaDichVu;
 
         IF @GiaCu IS NULL
             THROW 50171, N'Không tìm thấy mã dịch vụ cần cập nhật.', 1;
 
-        -- Chỉ cập nhật bảng DICHVU cho các đơn lập từ nay về sau; CHITIETDONGIAT cũ giữ nguyên DonGiaApDung
+        -- R07: Dịch vụ tính theo Chiếc bắt buộc MucGiaToiThieu = 0
+        IF @DonViTinh = N'Chiếc' AND @MucGiaToiThieuMoi <> 0
+            THROW 50191, N'Dịch vụ tính theo Chiếc (Là hơi) không áp dụng giá sàn tối thiểu (phải bằng 0).', 1;
+
+        DECLARE @DaSuDungTrongDon BIT = CASE
+            WHEN EXISTS (SELECT 1 FROM dbo.CHITIETDONGIAT WHERE MaDichVu = @MaDichVu) THEN 1
+            ELSE 0
+        END;
+
+        -- R01: Nếu đổi giá sàn (MucGiaToiThieu) của dịch vụ đã có đơn lịch sử tham chiếu:
+        -- Giữ nguyên bản ghi cũ (chuyển sang Ngừng áp dụng) và tạo phiên bản MaDichVu mới để không làm lệch tiền đơn cũ!
+        IF @MucGiaToiThieuMoi <> @GiaSanCu AND @DaSuDungTrongDon = 1
+        BEGIN
+            DECLARE @BaseCode VARCHAR(20) = @MaDichVu;
+            DECLARE @VerPos INT = PATINDEX('%[_]V[0-9]%', @BaseCode);
+            IF @VerPos > 1 AND RIGHT(@BaseCode, LEN(@BaseCode) - @VerPos - 1) NOT LIKE '%[^0-9]%'
+                SET @BaseCode = LEFT(@BaseCode, @VerPos - 1);
+
+            DECLARE @VerNum INT = 2;
+            DECLARE @MaDichVuMoi VARCHAR(20);
+            WHILE 1 = 1
+            BEGIN
+                DECLARE @Suffix VARCHAR(6) = '_V' + CAST(@VerNum AS VARCHAR(4));
+                SET @MaDichVuMoi = LEFT(@BaseCode, 20 - LEN(@Suffix)) + @Suffix;
+                IF NOT EXISTS (SELECT 1 FROM dbo.DICHVU WHERE MaDichVu = @MaDichVuMoi)
+                    BREAK;
+                SET @VerNum += 1;
+            END;
+
+            UPDATE dbo.DICHVU
+            SET TrangThaiApDung = N'Ngừng áp dụng'
+            WHERE MaDichVu = @MaDichVu;
+
+            INSERT INTO dbo.DICHVU (
+                MaDichVu, NhomDichVu, TenDichVu, DonViTinh,
+                DonGiaNiemYet, MucGiaToiThieu, NgayHieuLuc, TrangThaiApDung
+            )
+            VALUES (
+                @MaDichVuMoi, @NhomDichVu, @TenDichVu, @DonViTinh,
+                @DonGiaMoi, @MucGiaToiThieuMoi, CAST(SYSDATETIME() AS DATE), N'Đang áp dụng'
+            );
+
+            INSERT INTO dbo.NHATKYTHAOTAC (HanhDong, DoiTuongTacDong, ChiTietThayDoi, MaNhanVien)
+            VALUES (
+                N'Điều chỉnh bảng giá dịch vụ (tạo phiên bản mới)',
+                CONCAT(N'DICHVU:', @MaDichVuMoi),
+                CONCAT(
+                    N'Lưu trữ bản cũ [', @MaDichVu, N'] và tạo bản mới [', @MaDichVuMoi,
+                    N'] | Đơn giá: ', FORMAT(@GiaCu, 'N0'), N'đ -> ', FORMAT(@DonGiaMoi, 'N0'),
+                    N'đ | Giá tối thiểu: ', FORMAT(@GiaSanCu, 'N0'), N'đ -> ', FORMAT(@MucGiaToiThieuMoi, 'N0'), N'đ'
+                ),
+                @MaChuTiem
+            );
+
+            COMMIT TRANSACTION;
+
+            SELECT
+                d.*,
+                @MaDichVu AS MaDichVuCu,
+                CAST(1 AS BIT) AS DaTaoPhienBanMoi
+            FROM dbo.DICHVU d
+            WHERE d.MaDichVu = @MaDichVuMoi;
+            RETURN;
+        END;
+
+        -- Đổi đơn giá niêm yết (không đổi giá sàn) hoặc dịch vụ chưa có đơn nào: cập nhật tại chỗ; CHITIETDONGIAT cũ giữ DonGiaApDung
         UPDATE dbo.DICHVU
         SET DonGiaNiemYet = @DonGiaMoi,
             MucGiaToiThieu = @MucGiaToiThieuMoi,
@@ -599,6 +1007,13 @@ BEGIN
         );
 
         COMMIT TRANSACTION;
+
+        SELECT
+            d.*,
+            @MaDichVu AS MaDichVuCu,
+            CAST(0 AS BIT) AS DaTaoPhienBanMoi
+        FROM dbo.DICHVU d
+        WHERE d.MaDichVu = @MaDichVu;
     END TRY
     BEGIN CATCH
         IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
@@ -860,7 +1275,7 @@ END;
 GO
 
 -- ----------------------------------------------------------------------------
--- 12. Cập nhật trạng thái yêu cầu giao nhận & phân công Shipper
+-- 12. Cập nhật trạng thái yêu cầu giao nhận & phân công Shipper (Đồng bộ đơn & khóa chặt phạm vi shipper - R03, R06)
 -- ----------------------------------------------------------------------------
 CREATE OR ALTER PROCEDURE dbo.sp_CapNhatTrangThaiGiaoNhan
     @MaYeuCauGiaoNhan   VARCHAR(20),
@@ -877,16 +1292,38 @@ BEGIN
         EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = @MaNhanVienThucHien;
         BEGIN TRANSACTION;
 
-        DECLARE @TrangThaiCu NVARCHAR(40), @LoaiLuotYC NVARCHAR(30), @MaShipperHienTai VARCHAR(20);
+        DECLARE @MaDonGiat VARCHAR(20);
+        SELECT @MaDonGiat = MaDonGiat
+        FROM dbo.YEUCAUGIAONHAN
+        WHERE MaYeuCauGiaoNhan = @MaYeuCauGiaoNhan;
+
+        IF @MaDonGiat IS NULL
+            THROW 50141, N'Không tìm thấy yêu cầu giao nhận cần cập nhật.', 1;
+
+        -- Khóa theo thứ tự chuẩn DONGIATSAY -> YEUCAUGIAONHAN chống deadlock
+        DECLARE @DonTrangThai NVARCHAR(30), @DonTrangThaiTT NVARCHAR(30);
+        SELECT @DonTrangThai = TrangThaiDon, @DonTrangThaiTT = TrangThaiThanhToan
+        FROM dbo.DONGIATSAY WITH (UPDLOCK, HOLDLOCK)
+        WHERE MaDonGiat = @MaDonGiat;
+
+        DECLARE @TrangThaiCu NVARCHAR(40),
+                @LoaiLuotYC NVARCHAR(30),
+                @MaShipperHienTai VARCHAR(20),
+                @SoTienThuHoYC DECIMAL(14, 0);
+
         SELECT
             @TrangThaiCu = TrangThaiGiaoNhan,
             @LoaiLuotYC = LoaiLuot,
-            @MaShipperHienTai = MaNhanVien
+            @MaShipperHienTai = MaNhanVien,
+            @SoTienThuHoYC = SoTienThuHo
         FROM dbo.YEUCAUGIAONHAN WITH (UPDLOCK, HOLDLOCK)
         WHERE MaYeuCauGiaoNhan = @MaYeuCauGiaoNhan;
 
         IF @TrangThaiCu IS NULL
             THROW 50141, N'Không tìm thấy yêu cầu giao nhận cần cập nhật.', 1;
+
+        IF @DonTrangThai = N'Đã hủy'
+            THROW 50142, N'Đơn giặt đã bị hủy, không thể cập nhật trạng thái giao nhận.', 1;
 
         SET @MaNhanVienShipper = NULLIF(LTRIM(RTRIM(@MaNhanVienShipper)), '');
 
@@ -898,28 +1335,63 @@ BEGIN
         IF @VaiTroThucHien IS NULL
             THROW 50155, N'Nhân viên không tồn tại hoặc đã nghỉ/khóa.', 1;
 
-        -- N6: Shipper chỉ được cập nhật lượt của mình (hoặc lượt chưa gán) và không được gán cho shipper khác
+        -- R06: Shipper CHỈ được cập nhật lượt đã được quầy phân công đích danh cho mình (không tự nhận lượt chưa gán)
         IF @VaiTroThucHien = N'Nhân viên giao hàng'
         BEGIN
-            IF @MaShipperHienTai IS NOT NULL AND @MaShipperHienTai <> @MaNhanVienThucHien
+            IF @MaShipperHienTai IS NULL OR @MaShipperHienTai <> @MaNhanVienThucHien
                 THROW 50138, N'Bạn không được phân công xử lý lượt giao nhận này.', 1;
             IF @MaNhanVienShipper IS NOT NULL AND @MaNhanVienShipper <> @MaNhanVienThucHien
                 THROW 50138, N'Chỉ Quản lý hoặc Nhân viên tại quầy mới có quyền phân công cho shipper khác.', 1;
-            IF @MaShipperHienTai IS NULL
-                SET @MaNhanVienShipper = @MaNhanVienThucHien;
+        END
+        ELSE IF @MaNhanVienShipper IS NOT NULL
+        BEGIN
+            IF NOT EXISTS (
+                SELECT 1 FROM dbo.NHANVIEN
+                WHERE MaNhanVien = @MaNhanVienShipper
+                  AND VaiTro = N'Nhân viên giao hàng'
+                  AND TrangThaiLamViec = N'Đang làm việc'
+            )
+                THROW 50174, N'Nhân viên giao hàng được phân công không tồn tại hoặc đã ngừng làm việc.', 1;
         END;
 
-        -- N6: Kiểm tra tính hợp lệ của chuyển trạng thái & loại lượt
+        -- Kiểm tra tính hợp lệ của chuyển trạng thái & loại lượt
+        IF @TrangThaiMoi IS NULL
+           OR @TrangThaiMoi NOT IN (
+               N'Chờ lấy đồ', N'Đã lấy đồ', N'Đang xử lý',
+               N'Chờ giao trả', N'Đang đi giao', N'Giao thành công', N'Giao thất bại/hẹn lại'
+           )
+            THROW 50139, N'Trạng thái giao nhận mới không hợp lệ.', 1;
+
         IF @TrangThaiCu = N'Giao thành công' AND @TrangThaiMoi <> N'Giao thành công'
             THROW 50139, N'Không thể chuyển ngược trạng thái của lượt giao đã Giao thành công.', 1;
 
         IF @LoaiLuotYC = N'Lấy đồ tận nơi'
-           AND @TrangThaiMoi IN (N'Chờ giao trả', N'Đang đi giao', N'Giao thành công', N'Giao thất bại/hẹn lại')
+           AND @TrangThaiMoi IN (N'Chờ giao trả', N'Đang đi giao', N'Giao thành công')
             THROW 50139, N'Trạng thái giao trả không áp dụng cho lượt Lấy đồ tận nơi.', 1;
 
         IF @LoaiLuotYC = N'Giao trả tận nơi'
            AND @TrangThaiMoi IN (N'Chờ lấy đồ', N'Đã lấy đồ')
             THROW 50139, N'Trạng thái lấy đồ không áp dụng cho lượt Giao trả tận nơi.', 1;
+
+        -- R03: Với lượt Giao trả tận nơi, chỉ cho Đang đi giao / Giao thành công khi đơn đã cân đủ Kg và đang Chờ trả hàng
+        IF @LoaiLuotYC = N'Giao trả tận nơi'
+           AND @TrangThaiMoi IN (N'Đang đi giao', N'Giao thành công')
+        BEGIN
+            IF EXISTS (
+                SELECT 1 FROM dbo.CHITIETDONGIAT
+                WHERE MaDonGiat = @MaDonGiat AND SoLuong <= 0
+            )
+                THROW 50131, N'Chưa thể đi giao/hoàn tất giao trả vì đơn còn dịch vụ tính theo Kg chưa cân xong.', 1;
+
+            IF @DonTrangThai NOT IN (N'Chờ trả hàng', N'Đã trả hàng')
+                THROW 50136, N'Chỉ có thể đi giao hoặc xác nhận Giao thành công khi đơn đã ở trạng thái Chờ trả hàng.', 1;
+
+            -- Không cho giao thành công đơn chưa thanh toán mà lại không có COD (chống thất thoát/ghi nợ)
+            IF @TrangThaiMoi = N'Giao thành công'
+               AND @DonTrangThaiTT = N'Chưa thanh toán'
+               AND ISNULL(@SoTienThuHoYC, 0) <= 0
+                THROW 50175, N'Đơn chưa thanh toán và không bật thu hộ COD — không thể xác nhận Giao thành công.', 1;
+        END;
 
         UPDATE dbo.YEUCAUGIAONHAN
         SET TrangThaiGiaoNhan = @TrangThaiMoi,
@@ -927,6 +1399,18 @@ BEGIN
             GhiChu            = COALESCE(@GhiChu, GhiChu),
             MaNhanVien        = COALESCE(@MaNhanVienShipper, MaNhanVien)
         WHERE MaYeuCauGiaoNhan = @MaYeuCauGiaoNhan;
+
+        -- R03: Khi lượt Giao trả tận nơi hoàn tất cho đơn ĐÃ thanh toán trước -> tự động đánh dấu Đã trả hàng + ThoiDiemTraDo
+        IF @LoaiLuotYC = N'Giao trả tận nơi'
+           AND @TrangThaiMoi = N'Giao thành công'
+           AND @DonTrangThaiTT = N'Đã thanh toán'
+           AND @DonTrangThai <> N'Đã trả hàng'
+        BEGIN
+            UPDATE dbo.DONGIATSAY
+            SET TrangThaiDon = N'Đã trả hàng',
+                ThoiDiemTraDo = COALESCE(ThoiDiemTraDo, SYSDATETIME())
+            WHERE MaDonGiat = @MaDonGiat;
+        END;
 
         INSERT INTO dbo.NHATKYTHAOTAC (HanhDong, DoiTuongTacDong, ChiTietThayDoi, MaNhanVien)
         VALUES (
@@ -1124,19 +1608,21 @@ BEGIN
         EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = @MaNhanVienLap;
         BEGIN TRANSACTION;
 
-        IF ISJSON(@ChiTietNhapJson) = 0
+        IF @ChiTietNhapJson IS NULL OR ISJSON(@ChiTietNhapJson) = 0
             THROW 50162, N'Danh sách chi tiết nhập vật tư không đúng định dạng JSON.', 1;
 
         IF NOT EXISTS (SELECT 1 FROM dbo.NHACUNGCAP WHERE MaNhaCungCap = @MaNhaCungCap)
             THROW 50163, N'Không tìm thấy mã nhà cung cấp.', 1;
 
-        INSERT INTO dbo.PHIEUNHAPVATTU (MaPhieuNhap, ThoiDiemNhap, TrangThaiDuyet, MaNhaCungCap)
-        VALUES (@MaPhieuNhap, SYSDATETIME(), N'Chờ duyệt', @MaNhaCungCap);
+        DECLARE @ParsedImportItems TABLE (
+            MaVatTu     VARCHAR(20) NULL,
+            SoLuongNhap DECIMAL(10, 2) NULL,
+            DonGiaNhap  DECIMAL(12, 0) NULL
+        );
 
-        INSERT INTO dbo.CHITIETPHIEUNHAP (MaVatTu, MaPhieuNhap, SoLuongNhap, DonGiaNhap)
+        INSERT INTO @ParsedImportItems (MaVatTu, SoLuongNhap, DonGiaNhap)
         SELECT
-            j.MaVatTu,
-            @MaPhieuNhap,
+            NULLIF(LTRIM(RTRIM(j.MaVatTu)), ''),
             j.SoLuongNhap,
             j.DonGiaNhap
         FROM OPENJSON(@ChiTietNhapJson)
@@ -1146,8 +1632,28 @@ BEGIN
             DonGiaNhap  DECIMAL(12, 0) '$.DonGiaNhap'
         ) j;
 
-        IF @@ROWCOUNT = 0
+        IF NOT EXISTS (SELECT 1 FROM @ParsedImportItems)
             THROW 50164, N'Phiếu nhập vật tư phải có ít nhất một mặt hàng hợp lệ.', 1;
+
+        IF EXISTS (SELECT 1 FROM @ParsedImportItems WHERE MaVatTu IS NULL OR SoLuongNhap IS NULL OR SoLuongNhap <= 0 OR DonGiaNhap IS NULL OR DonGiaNhap < 0)
+            THROW 50169, N'Chi tiết phiếu nhập có vật tư không hợp lệ (số lượng phải > 0 và đơn giá >= 0).', 1;
+
+        IF EXISTS (SELECT MaVatTu FROM @ParsedImportItems GROUP BY MaVatTu HAVING COUNT(*) > 1)
+            THROW 50169, N'Danh sách chi tiết phiếu nhập có mã vật tư bị trùng lặp.', 1;
+
+        IF EXISTS (
+            SELECT 1 FROM @ParsedImportItems p
+            LEFT JOIN dbo.VATTU vt ON p.MaVatTu = vt.MaVatTu
+            WHERE vt.MaVatTu IS NULL
+        )
+            THROW 50169, N'Có mã vật tư trong phiếu nhập không tồn tại trong danh mục kho.', 1;
+
+        INSERT INTO dbo.PHIEUNHAPVATTU (MaPhieuNhap, ThoiDiemNhap, TrangThaiDuyet, MaNhaCungCap)
+        VALUES (@MaPhieuNhap, SYSDATETIME(), N'Chờ duyệt', @MaNhaCungCap);
+
+        INSERT INTO dbo.CHITIETPHIEUNHAP (MaVatTu, MaPhieuNhap, SoLuongNhap, DonGiaNhap)
+        SELECT MaVatTu, @MaPhieuNhap, SoLuongNhap, DonGiaNhap
+        FROM @ParsedImportItems;
 
         INSERT INTO dbo.NHATKYTHAOTAC (HanhDong, DoiTuongTacDong, ChiTietThayDoi, MaNhanVien)
         VALUES (
@@ -1296,7 +1802,10 @@ BEGIN
         EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = @MaNhanVienLap;
         BEGIN TRANSACTION;
 
-        IF NOT EXISTS (SELECT 1 FROM dbo.DONGIATSAY WHERE MaDonGiat = @MaDonGiat)
+        IF NOT EXISTS (
+            SELECT 1 FROM dbo.DONGIATSAY WITH (UPDLOCK, HOLDLOCK)
+            WHERE MaDonGiat = @MaDonGiat
+        )
             THROW 50180, N'Không tìm thấy đơn giặt sấy liên quan đến sự cố.', 1;
 
         SET @MaSuCo = NULLIF(LTRIM(RTRIM(@MaSuCo)), '');
@@ -1357,6 +1866,16 @@ BEGIN
         IF @TrangThaiMoi NOT IN (N'Đã đền bù', N'Từ chối')
             THROW 50182, N'Trạng thái xử lý sự cố không hợp lệ (chỉ chấp nhận Đã đền bù hoặc Từ chối).', 1;
 
+        DECLARE @MaDonSuCo VARCHAR(20);
+        SELECT @MaDonSuCo = MaDonGiat FROM dbo.SUCOBOITHUONG WHERE MaSuCo = @MaSuCo;
+        IF @MaDonSuCo IS NULL
+            THROW 50183, N'Không tìm thấy hồ sơ sự cố đang Chờ duyệt.', 1;
+
+        -- Khóa đơn giặt cha để tuần tự hóa kiểm tra trần bồi thường tích lũy 10x (R09)
+        SELECT TOP (1) @MaDonSuCo = MaDonGiat
+        FROM dbo.DONGIATSAY WITH (UPDLOCK, HOLDLOCK)
+        WHERE MaDonGiat = @MaDonSuCo;
+
         UPDATE dbo.SUCOBOITHUONG
         SET TrangThaiXuLy    = @TrangThaiMoi,
             MucTienBoiThuong = COALESCE(@MucTienBoiThuong, MucTienBoiThuong)
@@ -1415,6 +1934,17 @@ BEGIN
               AND TrangThaiLamViec = N'Đang làm việc'
         )
             THROW 50190, N'Chỉ Chủ tiệm mới có quyền thêm dịch vụ mới.', 1;
+
+        SET @MucGiaToiThieu = ISNULL(@MucGiaToiThieu, 0);
+        IF @DonGiaNiemYet IS NULL OR @DonGiaNiemYet <= 0 OR @MucGiaToiThieu < 0
+            THROW 50191, N'Đơn giá niêm yết phải > 0 và mức giá tối thiểu phải >= 0.', 1;
+
+        -- R07: Ràng buộc tương quan NhomDichVu <-> DonViTinh và giá sàn = 0 cho dịch vụ Chiếc
+        IF NOT (
+            (@NhomDichVu = N'Là hơi' AND @DonViTinh = N'Chiếc' AND @MucGiaToiThieu = 0)
+            OR (@NhomDichVu IN (N'Áo quần', N'Chăn ga') AND @DonViTinh = N'Kg')
+        )
+            THROW 50191, N'Tương quan nhóm dịch vụ, đơn vị tính hoặc giá sàn không hợp lệ (Là hơi dùng Chiếc với giá sàn = 0; Áo quần/Chăn ga dùng Kg).', 1;
 
         INSERT INTO dbo.DICHVU (
             MaDichVu, NhomDichVu, TenDichVu, DonViTinh,

@@ -1,12 +1,25 @@
 import { getPool, sql } from '../config/db.js';
 import { handleControllerError } from '../middlewares/error.middleware.js';
-import { toNullableString } from '../utils/helpers.js';
+import { parseStrictNumber, toNullableString } from '../utils/helpers.js';
 
 export async function listIncidents(req, res, next) {
   try {
+    const statusFilter = toNullableString(req.query.status);
+    const rawLimit = req.query.limit;
+    const parsedLimit = rawLimit !== undefined && rawLimit !== '' ? parseInt(rawLimit, 10) : 200;
+    const limit = Number.isInteger(parsedLimit)
+      ? Math.min(500, Math.max(1, parsedLimit))
+      : 200;
+
     const pool = await getPool();
-    const result = await pool.request().query(
-      `SELECT
+    const request = pool.request().input('Limit', sql.Int, limit);
+    const whereSql = statusFilter ? 'WHERE sc.TrangThaiXuLy = @StatusFilter ' : '';
+    if (statusFilter) {
+      request.input('StatusFilter', sql.NVarChar(30), statusFilter);
+    }
+
+    const result = await request.query(
+      `SELECT TOP (@Limit)
           sc.*,
           dg.TenKhachHang,
           dg.SoDienThoaiKhach,
@@ -15,7 +28,7 @@ export async function listIncidents(req, res, next) {
           dg.TrangThaiDon
        FROM dbo.SUCOBOITHUONG sc
        INNER JOIN dbo.vw_DonGiatSay_TongHop dg ON sc.MaDonGiat = dg.MaDonGiat
-       ORDER BY sc.ThoiDiemGhiNhan DESC`
+       ${whereSql}ORDER BY sc.ThoiDiemGhiNhan DESC`
     );
 
     return res.json({
@@ -30,19 +43,23 @@ export async function listIncidents(req, res, next) {
 export async function createIncident(req, res, next) {
   try {
     const maSuCo = toNullableString(req.body.maSuCo ?? req.body.MaSuCo);
-    const maDonGiat = req.body.maDonGiat ?? req.body.MaDonGiat;
-    const hangMucHuHong = (req.body.hangMucHuHong ?? req.body.HangMucHuHong ?? '').trim();
-    const moTaNguyenNhan = (req.body.moTaNguyenNhan ?? req.body.MoTaNguyenNhan ?? '').trim();
-    const mucTienBoiThuong = Number(
-      req.body.mucTienBoiThuong ?? req.body.MucTienBoiThuong ?? 0
-    );
+    const maDonGiat = toNullableString(req.body.maDonGiat ?? req.body.MaDonGiat);
+    const hangMucHuHong = String(req.body.hangMucHuHong ?? req.body.HangMucHuHong ?? '').trim();
+    const moTaNguyenNhan = String(req.body.moTaNguyenNhan ?? req.body.MoTaNguyenNhan ?? '').trim();
+    const amtRaw = req.body.mucTienBoiThuong ?? req.body.MucTienBoiThuong;
+    const amtParsed =
+      amtRaw === undefined || amtRaw === null || amtRaw === ''
+        ? { valid: true, value: 0 }
+        : parseStrictNumber(amtRaw);
 
-    if (!maDonGiat || !hangMucHuHong || !moTaNguyenNhan || Number.isNaN(mucTienBoiThuong)) {
+    if (!maDonGiat || !hangMucHuHong || !moTaNguyenNhan || !amtParsed.valid || amtParsed.value < 0) {
       return res.status(400).json({
         success: false,
-        message: 'Vui lòng nhập đầy đủ thông tin sự cố và mức tiền bồi thường.',
+        code: 'VALIDATION_ERROR',
+        message: 'Vui lòng nhập đầy đủ thông tin sự cố và mức tiền bồi thường hợp lệ (>= 0).',
       });
     }
+    const mucTienBoiThuong = amtParsed.value;
 
     const pool = await getPool();
     const result = await pool
@@ -69,15 +86,15 @@ export async function updateIncident(req, res, next) {
     const { maSuCo } = req.params;
     const trangThaiMoi = req.body.trangThaiMoi ?? req.body.TrangThaiMoi;
     const mucTienRaw = req.body.mucTienBoiThuong ?? req.body.MucTienBoiThuong;
-    const mucTienBoiThuong =
-      mucTienRaw === undefined || mucTienRaw === null || mucTienRaw === ''
-        ? null
-        : Number(mucTienRaw);
+    const hasMucTien = mucTienRaw !== undefined && mucTienRaw !== null && mucTienRaw !== '';
+    const parsedMucTien = hasMucTien ? parseStrictNumber(mucTienRaw) : { valid: true, value: null };
+    const mucTienBoiThuong = hasMucTien ? parsedMucTien.value : null;
 
-    if (!trangThaiMoi || (mucTienBoiThuong !== null && Number.isNaN(mucTienBoiThuong))) {
+    if (!trangThaiMoi || !parsedMucTien.valid || (mucTienBoiThuong !== null && mucTienBoiThuong < 0)) {
       return res.status(400).json({
         success: false,
-        message: 'Vui lòng chọn trạng thái xử lý và mức tiền hợp lệ.',
+        code: 'VALIDATION_ERROR',
+        message: 'Vui lòng chọn trạng thái xử lý và mức tiền hợp lệ (>= 0).',
       });
     }
 

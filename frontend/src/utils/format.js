@@ -1,3 +1,71 @@
+// Quy ước múi giờ duy nhất của cửa hàng EVO Laundry (TP. Huế, UTC+7 - R11)
+export const STORE_TIMEZONE = 'Asia/Ho_Chi_Minh';
+
+const pad2 = (n) => String(n).padStart(2, '0');
+
+function getHueParts(date) {
+  const d = date instanceof Date ? date : new Date(date);
+  if (Number.isNaN(d.getTime())) return null;
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: STORE_TIMEZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  }).formatToParts(d);
+  const map = {};
+  for (const p of parts) {
+    if (p.type !== 'literal') map[p.type] = p.value;
+  }
+  const hour = map.hour === '24' ? '00' : map.hour;
+  return {
+    year: Number(map.year),
+    month: Number(map.month),
+    day: Number(map.day),
+    hour: Number(hour),
+    minute: Number(map.minute),
+    second: Number(map.second),
+    yearStr: map.year,
+    monthStr: map.month,
+    dayStr: map.day,
+    hourStr: hour,
+    minuteStr: map.minute,
+    secondStr: map.second,
+  };
+}
+
+/**
+ * Tách phần ngày lịch (YYYY, MM, DD) ổn định cho các cột SQL DATE (NgayBaoCao, NgayLamViec)
+ * không phụ thuộc múi giờ máy khách.
+ */
+export function parseDateYmd(val) {
+  if (!val) return null;
+  if (typeof val === 'string') {
+    const match = val.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (match) {
+      return {
+        year: Number(match[1]),
+        month: Number(match[2]),
+        day: Number(match[3]),
+      };
+    }
+  }
+  const p = getHueParts(val);
+  if (!p) return null;
+  return { year: p.year, month: p.month, day: p.day };
+}
+
+export function generateClientOrderCode(prefix = 'DG') {
+  const p = getHueParts(new Date());
+  const yy = String(p?.year ?? new Date().getFullYear()).slice(-2);
+  const rand = pad2(Math.floor(Math.random() * 100));
+  if (!p) return `${prefix}${Date.now().toString().slice(-12)}${rand}`;
+  return `${prefix}${yy}${p.monthStr}${p.dayStr}${p.hourStr}${p.minuteStr}${p.secondStr}${rand}`;
+}
+
 export function formatCurrency(val) {
   const num = Number(val);
   if (!Number.isFinite(num)) return '0đ';
@@ -9,6 +77,7 @@ export function formatDateTime(val) {
   const d = new Date(val);
   if (Number.isNaN(d.getTime())) return String(val);
   return new Intl.DateTimeFormat('vi-VN', {
+    timeZone: STORE_TIMEZONE,
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
@@ -20,9 +89,14 @@ export function formatDateTime(val) {
 
 export function formatDate(val) {
   if (!val) return '—';
+  const ymd = parseDateYmd(val);
+  if (ymd && typeof val === 'string' && /^\d{4}-\d{2}-\d{2}(?:$|T00:00:00)/.test(val.trim())) {
+    return `${pad2(ymd.day)}/${pad2(ymd.month)}/${ymd.year}`;
+  }
   const d = new Date(val);
   if (Number.isNaN(d.getTime())) return String(val);
   return new Intl.DateTimeFormat('vi-VN', {
+    timeZone: STORE_TIMEZONE,
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
@@ -34,7 +108,6 @@ export function formatTime(val) {
   if (typeof val === 'string') {
     const match = val.match(/(\d{2}:\d{2})/);
     if (match && val.includes('T')) {
-      // Nếu SQL trả về TIME kiểu 1970-01-01T07:00:00.000Z
       const idx = val.indexOf('T');
       return val.slice(idx + 1, idx + 6);
     }
@@ -42,18 +115,16 @@ export function formatTime(val) {
       return val.slice(0, 5);
     }
   }
-  const d = new Date(val);
-  if (Number.isNaN(d.getTime())) return String(val);
-  return d.toISOString().slice(11, 16);
+  const p = getHueParts(val);
+  if (!p) return String(val);
+  return `${p.hourStr}:${p.minuteStr}`;
 }
 
 export function getRealtimeShift(date = new Date()) {
-  const d = date instanceof Date ? date : new Date(date);
-  const pad = (n) => String(n).padStart(2, '0');
-  const h = d.getHours();
-  const m = d.getMinutes();
-  const timeText = `${pad(h)}:${pad(m)}`;
-  const dateStr = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const p = getHueParts(date);
+  const h = p ? p.hour : new Date().getHours();
+  const timeText = p ? `${p.hourStr}:${p.minuteStr}` : '00:00';
+  const dateStr = p ? `${p.yearStr}-${p.monthStr}-${p.dayStr}` : '';
 
   if (h >= 7 && h < 12) {
     return {
@@ -96,13 +167,9 @@ export function getRealtimeShift(date = new Date()) {
 }
 
 export function toLocalDateTimeInputValue(date) {
-  const pad = (n) => String(n).padStart(2, '0');
-  const y = date.getFullYear();
-  const m = pad(date.getMonth() + 1);
-  const d = pad(date.getDate());
-  const h = pad(date.getHours());
-  const min = pad(date.getMinutes());
-  return `${y}-${m}-${d}T${h}:${min}`;
+  const p = getHueParts(date);
+  if (!p) return '';
+  return `${p.yearStr}-${p.monthStr}-${p.dayStr}T${p.hourStr}:${p.minuteStr}`;
 }
 
 export function calcLineAmount(soLuong, donGia, mucGiaToiThieu, donViTinh) {
@@ -118,10 +185,12 @@ export function calcLineAmount(soLuong, donGia, mucGiaToiThieu, donViTinh) {
 
 export function getOverdueDays(thoiDiemTao) {
   if (!thoiDiemTao) return 0;
-  const created = new Date(thoiDiemTao);
-  if (Number.isNaN(created.getTime())) return 0;
-  const diffMs = Date.now() - created.getTime();
-  return Math.max(0, Math.floor(diffMs / 86400000));
+  const created = parseDateYmd(thoiDiemTao);
+  const today = parseDateYmd(new Date());
+  if (!created || !today) return 0;
+  const createdUtc = Date.UTC(created.year, created.month - 1, created.day);
+  const todayUtc = Date.UTC(today.year, today.month - 1, today.day);
+  return Math.max(0, Math.floor((todayUtc - createdUtc) / 86400000));
 }
 
 export function getOrderStatusBadge(status) {

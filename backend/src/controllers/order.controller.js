@@ -1,6 +1,14 @@
 import { getPool, sql } from '../config/db.js';
 import { handleControllerError } from '../middlewares/error.middleware.js';
-import { generateCode, toNullableString, toSqlDate } from '../utils/helpers.js';
+import {
+  formatSqlWallClockIso,
+  generateCode,
+  nowHueSqlDate,
+  parseBoolean,
+  parseStrictNumber,
+  parseStrictSqlDate,
+  toNullableString,
+} from '../utils/helpers.js';
 
 export async function listOrders(req, res, next) {
   try {
@@ -256,10 +264,17 @@ export async function searchOrdersByPhone(req, res, next) {
 
 export async function listOverdueOrders(req, res, next) {
   try {
+    const rawLimit = req.query.limit;
+    const parsedLimit = rawLimit !== undefined && rawLimit !== '' ? parseInt(rawLimit, 10) : 200;
+    const limit = Number.isInteger(parsedLimit)
+      ? Math.min(500, Math.max(1, parsedLimit))
+      : 200;
+
     const pool = await getPool();
     const result = await pool
       .request()
-      .query('SELECT * FROM dbo.vw_CanhBaoDoTonQuaHan ORDER BY SoNgayLuuTiem DESC');
+      .input('Limit', sql.Int, limit)
+      .query('SELECT TOP (@Limit) * FROM dbo.vw_CanhBaoDoTonQuaHan ORDER BY SoNgayLuuTiem DESC');
 
     return res.json({
       success: true,
@@ -322,14 +337,40 @@ export async function getOrderDetail(req, res, next) {
 
 export async function createOrder(req, res, next) {
   try {
-    const maDonGiat = toNullableString(req.body.maDonGiat ?? req.body.MaDonGiat) || generateCode('DG');
-    const hoTenKhach = (req.body.hoTenKhach ?? req.body.HoTenKhach ?? '').trim();
+    const explicitMaDon = toNullableString(req.body.maDonGiat ?? req.body.MaDonGiat);
+    const maDonGiat = explicitMaDon || generateCode('DG');
+    const hoTenKhach = String(req.body.hoTenKhach ?? req.body.HoTenKhach ?? '').trim();
     const soDienThoaiKhach = toNullableString(req.body.soDienThoaiKhach ?? req.body.SoDienThoaiKhach);
     const diaChiKhach = toNullableString(req.body.diaChiKhach ?? req.body.DiaChiKhach);
-    const thoiGianHenTraRaw = req.body.thoiGianHenTra ?? req.body.ThoiGianHenTra;
-    const thoiGianHenTra =
-      toSqlDate(thoiGianHenTraRaw) || new Date(Date.now() + 24 * 60 * 60 * 1000);
     const ghiChuDon = toNullableString(req.body.ghiChuDon ?? req.body.GhiChuDon);
+
+    // R11 & R12: Từ chối ngày hẹn trả sai định dạng thay vì tự chuyển sang ngày mai
+    const parsedDue = parseStrictSqlDate(req.body.thoiGianHenTra ?? req.body.ThoiGianHenTra);
+    if (!parsedDue.valid) {
+      return res.status(400).json({
+        success: false,
+        code: 'INVALID_DUE_DATE',
+        field: 'thoiGianHenTra',
+        message: 'Thời gian hẹn trả không đúng định dạng ngày giờ hợp lệ.',
+      });
+    }
+    const thoiGianHenTra = parsedDue.provided
+      ? parsedDue.value
+      : nowHueSqlDate(24 * 60 * 60 * 1000);
+
+    // R02: Hỗ trợ idempotent khi gửi kèm maDonGiat ổn định + cờ idempotent hoặc header X-Idempotency-Key
+    const idempParsed = parseBoolean(
+      req.body.idempotent ?? req.body.Idempotent ?? (req.headers['x-idempotency-key'] ? true : false),
+      false
+    );
+    if (!idempParsed.valid) {
+      return res.status(400).json({
+        success: false,
+        code: 'VALIDATION_ERROR',
+        field: 'idempotent',
+        message: 'Giá trị cờ idempotent không hợp lệ.',
+      });
+    }
 
     const rawItems =
       req.body.chiTietDichVu ??
@@ -337,22 +378,176 @@ export async function createOrder(req, res, next) {
       req.body.ChiTietDichVu ??
       req.body.ChiTietDichVuJson;
 
-    let chiTietDichVuJson = '';
+    // R07 & R12: Chuẩn hóa & kiểm tra chặt từng dòng dịch vụ trước khi gửi xuống SQL (không ép NaN về 0)
+    let parsedItemsArray = null;
     if (typeof rawItems === 'string') {
-      chiTietDichVuJson = rawItems;
+      try {
+        const parsed = JSON.parse(rawItems);
+        if (!Array.isArray(parsed)) {
+          return res.status(400).json({
+            success: false,
+            code: 'INVALID_ITEMS',
+            field: 'chiTietDichVu',
+            message: 'Danh sách dịch vụ phải là một mảng JSON hợp lệ.',
+          });
+        }
+        parsedItemsArray = parsed;
+      } catch {
+        return res.status(400).json({
+          success: false,
+          code: 'INVALID_ITEMS',
+          field: 'chiTietDichVu',
+          message: 'Danh sách dịch vụ JSON không hợp lệ.',
+        });
+      }
     } else if (Array.isArray(rawItems)) {
-      const normalized = rawItems.map((item) => ({
-        MaDichVu: item.MaDichVu ?? item.maDichVu,
-        SoLuong: Number(item.SoLuong ?? item.soLuong ?? 0),
-      }));
-      chiTietDichVuJson = JSON.stringify(normalized);
+      parsedItemsArray = rawItems;
     }
 
-    if (!hoTenKhach || !chiTietDichVuJson) {
+    if (!hoTenKhach || !Array.isArray(parsedItemsArray) || parsedItemsArray.length === 0) {
       return res.status(400).json({
         success: false,
+        code: 'VALIDATION_ERROR',
         message: 'Vui lòng nhập họ tên khách hàng và chọn ít nhất một dịch vụ.',
       });
+    }
+
+    const normalizedItems = [];
+    for (let i = 0; i < parsedItemsArray.length; i += 1) {
+      const item = parsedItemsArray[i];
+      if (!item || typeof item !== 'object') {
+        return res.status(400).json({
+          success: false,
+          code: 'INVALID_ITEM_ROW',
+          field: `chiTietDichVu[${i}]`,
+          message: `Dòng dịch vụ thứ ${i + 1} không hợp lệ.`,
+        });
+      }
+      const maDichVu = toNullableString(item.MaDichVu ?? item.maDichVu);
+      const rawQty = item.SoLuong ?? item.soLuong;
+      const qtyParsed =
+        rawQty === undefined || rawQty === null || rawQty === ''
+          ? { provided: false, valid: true, value: 0 }
+          : parseStrictNumber(rawQty);
+
+      if (!maDichVu) {
+        return res.status(400).json({
+          success: false,
+          code: 'INVALID_ITEM_SERVICE',
+          field: `chiTietDichVu[${i}].maDichVu`,
+          message: `Dòng dịch vụ thứ ${i + 1} bị thiếu mã dịch vụ.`,
+        });
+      }
+      if (!qtyParsed.valid || qtyParsed.value < 0) {
+        return res.status(400).json({
+          success: false,
+          code: 'INVALID_ITEM_QTY',
+          field: `chiTietDichVu[${i}].soLuong`,
+          message: `Số lượng của dịch vụ [${maDichVu}] không hợp lệ (phải là số >= 0).`,
+        });
+      }
+      normalizedItems.push({
+        MaDichVu: maDichVu,
+        SoLuong: qtyParsed.value,
+      });
+    }
+    const chiTietDichVuJson = JSON.stringify(normalizedItems);
+
+    // R02: Nhận 1 lượt (object) hoặc nhiều lượt (array) và truyền thẳng vào sp_TiepNhanDonGiat trong 1 SQL transaction duy nhất
+    const rawDeliveryInput =
+      req.body.yeuCauGiaoNhan ??
+      req.body.YeuCauGiaoNhan ??
+      req.body.deliveries ??
+      null;
+
+    let yeuCauGiaoNhanJson = null;
+    if (rawDeliveryInput !== null && rawDeliveryInput !== undefined) {
+      const rawDeliveryList = Array.isArray(rawDeliveryInput)
+        ? rawDeliveryInput
+        : typeof rawDeliveryInput === 'object'
+        ? [rawDeliveryInput]
+        : null;
+
+      if (!rawDeliveryList) {
+        return res.status(400).json({
+          success: false,
+          code: 'INVALID_DELIVERY_PAYLOAD',
+          field: 'yeuCauGiaoNhan',
+          message: 'Thông tin yêu cầu giao nhận không hợp lệ.',
+        });
+      }
+
+      if (rawDeliveryList.length > 0) {
+        const normalizedDeliveries = [];
+        for (let i = 0; i < rawDeliveryList.length; i += 1) {
+          const yc = rawDeliveryList[i];
+          if (!yc || typeof yc !== 'object') {
+            return res.status(400).json({
+              success: false,
+              code: 'INVALID_DELIVERY_PAYLOAD',
+              field: `yeuCauGiaoNhan[${i}]`,
+              message: `Yêu cầu giao nhận thứ ${i + 1} không hợp lệ.`,
+            });
+          }
+
+          const maYeuCauGiaoNhan =
+            toNullableString(yc.maYeuCauGiaoNhan ?? yc.MaYeuCauGiaoNhan) ||
+            generateCode('YC');
+          const loaiLuot = String(yc.loaiLuot ?? yc.LoaiLuot ?? 'Giao trả tận nơi').trim();
+          const diaChiLayGiao = String(
+            yc.diaChiLayGiao ?? yc.DiaChiLayGiao ?? diaChiKhach ?? ''
+          ).trim();
+          const soDienThoaiNhan = String(
+            yc.soDienThoaiNhan ?? yc.SoDienThoaiNhan ?? soDienThoaiKhach ?? ''
+          ).trim();
+          const maNhanVienShipper = toNullableString(
+            yc.maNhanVienShipper ?? yc.MaNhanVienShipper
+          );
+          const ghiChu = toNullableString(yc.ghiChu ?? yc.GhiChu);
+
+          const parsedHen = parseStrictSqlDate(yc.thoiGianHen ?? yc.ThoiGianHen);
+          if (!parsedHen.valid) {
+            return res.status(400).json({
+              success: false,
+              code: 'INVALID_DELIVERY_DATE',
+              field: `yeuCauGiaoNhan[${i}].thoiGianHen`,
+              message: `Thời gian hẹn của lượt "${loaiLuot}" không đúng định dạng ngày giờ hợp lệ.`,
+            });
+          }
+          const thoiGianHen = parsedHen.provided ? parsedHen.value : thoiGianHenTra;
+
+          const parsedCod = parseBoolean(yc.thuHoTienDon ?? yc.ThuHoTienDon, false);
+          if (!parsedCod.valid) {
+            return res.status(400).json({
+              success: false,
+              code: 'INVALID_BOOLEAN',
+              field: `yeuCauGiaoNhan[${i}].thuHoTienDon`,
+              message: 'Giá trị cờ thu hộ COD không hợp lệ (chỉ chấp nhận true/false).',
+            });
+          }
+
+          if (!diaChiLayGiao || !soDienThoaiNhan) {
+            return res.status(400).json({
+              success: false,
+              code: 'VALIDATION_ERROR',
+              field: `yeuCauGiaoNhan[${i}]`,
+              message: `Thiếu địa chỉ hoặc số điện thoại cho lượt "${loaiLuot}".`,
+            });
+          }
+
+          normalizedDeliveries.push({
+            MaYeuCauGiaoNhan: maYeuCauGiaoNhan,
+            LoaiLuot: loaiLuot,
+            DiaChiLayGiao: diaChiLayGiao,
+            SoDienThoaiNhan: soDienThoaiNhan,
+            ThoiGianHen: formatSqlWallClockIso(thoiGianHen),
+            MaNhanVienShipper: maNhanVienShipper,
+            ThuHoTienDon: parsedCod.value,
+            GhiChu: ghiChu,
+          });
+        }
+        yeuCauGiaoNhanJson = JSON.stringify(normalizedDeliveries);
+      }
     }
 
     const pool = await getPool();
@@ -366,48 +561,11 @@ export async function createOrder(req, res, next) {
       .input('GhiChuDon', sql.NVarChar(500), ghiChuDon)
       .input('MaNhanVienLap', sql.VarChar(20), req.user.MaNhanVien)
       .input('ChiTietDichVuJson', sql.NVarChar(sql.MAX), chiTietDichVuJson)
+      .input('YeuCauGiaoNhanJson', sql.NVarChar(sql.MAX), yeuCauGiaoNhanJson)
+      .input('Idempotent', sql.Bit, idempParsed.value ? 1 : 0)
       .execute('dbo.sp_TiepNhanDonGiat');
 
-    let order = createRes.recordset?.[0] ?? null;
-
-    const yc = req.body.yeuCauGiaoNhan ?? req.body.YeuCauGiaoNhan;
-    if (yc && typeof yc === 'object') {
-      const maYeuCau = toNullableString(yc.maYeuCauGiaoNhan ?? yc.MaYeuCauGiaoNhan) || generateCode('YC');
-      const loaiLuot = yc.loaiLuot ?? yc.LoaiLuot ?? 'Giao trả tận nơi';
-      const diaChiLayGiao = (yc.diaChiLayGiao ?? yc.DiaChiLayGiao ?? diaChiKhach ?? '').trim();
-      const soDienThoaiNhan = (yc.soDienThoaiNhan ?? yc.SoDienThoaiNhan ?? soDienThoaiKhach ?? '').trim();
-      const thoiGianHen = toSqlDate(yc.thoiGianHen ?? yc.ThoiGianHen) || thoiGianHenTra;
-      const maNhanVienShipper = toNullableString(yc.maNhanVienShipper ?? yc.MaNhanVienShipper);
-      const thuHoTienDon = Boolean(yc.thuHoTienDon ?? yc.ThuHoTienDon ?? false);
-      const ghiChu = toNullableString(yc.ghiChu ?? yc.GhiChu);
-
-      if (!diaChiLayGiao || !soDienThoaiNhan) {
-        return res.status(400).json({
-          success: false,
-          message: 'Đã tạo đơn nhưng thiếu địa chỉ hoặc SĐT cho yêu cầu giao nhận.',
-        });
-      }
-
-      await pool
-        .request()
-        .input('MaYeuCauGiaoNhan', sql.VarChar(20), maYeuCau)
-        .input('MaDonGiat', sql.VarChar(20), maDonGiat)
-        .input('LoaiLuot', sql.NVarChar(30), loaiLuot)
-        .input('DiaChiLayGiao', sql.NVarChar(255), diaChiLayGiao)
-        .input('SoDienThoaiNhan', sql.VarChar(15), soDienThoaiNhan)
-        .input('ThoiGianHen', sql.DateTime2(0), thoiGianHen)
-        .input('MaNhanVienShipper', sql.VarChar(20), maNhanVienShipper)
-        .input('ThuHoTienDon', sql.Bit, thuHoTienDon ? 1 : 0)
-        .input('GhiChu', sql.NVarChar(255), ghiChu)
-        .input('MaNhanVienThucHien', sql.VarChar(20), req.user.MaNhanVien)
-        .execute('dbo.sp_TaoYeuCauGiaoNhan');
-
-      const refreshed = await pool
-        .request()
-        .input('MaDonGiat', sql.VarChar(20), maDonGiat)
-        .query('SELECT * FROM dbo.vw_DonGiatSay_TongHop WHERE MaDonGiat = @MaDonGiat');
-      order = refreshed.recordset?.[0] ?? order;
-    }
+    const order = createRes.recordset?.[0] ?? null;
 
     return res.status(201).json({
       success: true,
@@ -421,13 +579,14 @@ export async function createOrder(req, res, next) {
 export async function updateOrderWeight(req, res, next) {
   try {
     const { maDonGiat } = req.params;
-    const maDichVu = req.body.maDichVu ?? req.body.MaDichVu;
-    const soLuong = Number(req.body.soLuong ?? req.body.SoLuong);
+    const maDichVu = toNullableString(req.body.maDichVu ?? req.body.MaDichVu);
+    const qtyParsed = parseStrictNumber(req.body.soLuong ?? req.body.SoLuong);
 
-    if (!maDichVu || Number.isNaN(soLuong)) {
+    if (!maDichVu || !qtyParsed.valid || qtyParsed.value <= 0) {
       return res.status(400).json({
         success: false,
-        message: 'Vui lòng cung cấp mã dịch vụ và khối lượng/số lượng hợp lệ.',
+        code: 'VALIDATION_ERROR',
+        message: 'Vui lòng cung cấp mã dịch vụ và khối lượng hợp lệ (> 0).',
       });
     }
 
@@ -436,7 +595,7 @@ export async function updateOrderWeight(req, res, next) {
       .request()
       .input('MaDonGiat', sql.VarChar(20), maDonGiat)
       .input('MaDichVu', sql.VarChar(20), maDichVu)
-      .input('SoLuong', sql.Decimal(10, 2), soLuong)
+      .input('SoLuong', sql.Decimal(10, 2), qtyParsed.value)
       .input('MaNhanVienThucHien', sql.VarChar(20), req.user.MaNhanVien)
       .execute('dbo.sp_CapNhatKhoiLuongSauGiat');
 
@@ -452,11 +611,12 @@ export async function updateOrderWeight(req, res, next) {
 export async function updateOrderStatus(req, res, next) {
   try {
     const { maDonGiat } = req.params;
-    const trangThaiMoi = req.body.trangThaiMoi ?? req.body.TrangThaiMoi;
+    const trangThaiMoi = toNullableString(req.body.trangThaiMoi ?? req.body.TrangThaiMoi);
 
     if (!trangThaiMoi) {
       return res.status(400).json({
         success: false,
+        code: 'VALIDATION_ERROR',
         message: 'Vui lòng chọn trạng thái mới cho đơn giặt.',
       });
     }
@@ -490,13 +650,25 @@ export async function updateOrderStatus(req, res, next) {
 export async function payOrder(req, res, next) {
   try {
     const { maDonGiat } = req.params;
-    const phuongThucThanhToan = req.body.phuongThucThanhToan ?? req.body.PhuongThucThanhToan;
-    const maCaLamViec = req.body.maCaLamViec ?? req.body.MaCaLamViec;
-    const traDoNgay = Boolean(req.body.traDoNgay ?? req.body.TraDoNgay ?? false);
+    const phuongThucThanhToan = toNullableString(
+      req.body.phuongThucThanhToan ?? req.body.PhuongThucThanhToan
+    );
+    const maCaLamViec = toNullableString(req.body.maCaLamViec ?? req.body.MaCaLamViec);
+    const traDoParsed = parseBoolean(req.body.traDoNgay ?? req.body.TraDoNgay, false);
+
+    if (!traDoParsed.valid) {
+      return res.status(400).json({
+        success: false,
+        code: 'INVALID_BOOLEAN',
+        field: 'traDoNgay',
+        message: 'Giá trị cờ trả đồ ngay không hợp lệ (chỉ chấp nhận true/false).',
+      });
+    }
 
     if (!phuongThucThanhToan || !maCaLamViec) {
       return res.status(400).json({
         success: false,
+        code: 'VALIDATION_ERROR',
         message: 'Vui lòng chọn phương thức thanh toán và ca làm việc đang mở.',
       });
     }
@@ -508,7 +680,7 @@ export async function payOrder(req, res, next) {
       .input('PhuongThucThanhToan', sql.NVarChar(30), phuongThucThanhToan)
       .input('MaCaLamViec', sql.VarChar(20), maCaLamViec)
       .input('MaNhanVienThucHien', sql.VarChar(20), req.user.MaNhanVien)
-      .input('TraDoNgay', sql.Bit, traDoNgay ? 1 : 0)
+      .input('TraDoNgay', sql.Bit, traDoParsed.value ? 1 : 0)
       .execute('dbo.sp_ThanhToanDonGiat');
 
     return res.json({

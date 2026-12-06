@@ -25,7 +25,7 @@ SELECT
     dbo.fn_TinhThanhTienDong(ct.SoLuong, ct.DonGiaApDung, dv.MucGiaToiThieu, dv.DonViTinh) AS ThanhTien,
     CASE
         WHEN dv.DonViTinh = N'Kg' AND ct.SoLuong = 0 THEN N'Chờ cân sau giặt'
-        WHEN dv.DonViTinh = N'Kg' AND (ct.SoLuong * ct.DonGiaApDung) < dv.MucGiaToiThieu THEN N'Áp mức giá tối thiểu'
+        WHEN dv.DonViTinh = N'Kg' AND ROUND(ct.SoLuong * ct.DonGiaApDung, 0) < dv.MucGiaToiThieu THEN N'Áp mức giá tối thiểu'
         ELSE N'Tính theo khối lượng/số lượng'
     END AS GhiChuTinhGia
 FROM dbo.CHITIETDONGIAT ct
@@ -143,7 +143,7 @@ OUTER APPLY (
 ) tk;
 GO
 
--- 6. View Dành riêng cho Nhân viên giao hàng (chỉ hiển thị thông tin cần thiết + chống thu 2 lần)
+-- 6. View Dành riêng cho Nhân viên giao hàng (chỉ hiển thị thông tin cần thiết + chống thu 2 lần + cô lập phạm vi theo Role)
 CREATE OR ALTER VIEW dbo.vw_LichGiaoNhanShipper
 AS
 SELECT
@@ -156,9 +156,10 @@ SELECT
     yc.ThoiGianHen,
     yc.PhiGiaoNhan,
     CASE
-        WHEN dg.TrangThaiThanhToan = N'Đã thanh toán' THEN CAST(0 AS DECIMAL(14, 0))
+        WHEN dg.TrangThaiThanhToan = N'Đã thanh toán' OR dg.TrangThaiDon = N'Đã hủy' THEN CAST(0 AS DECIMAL(14, 0))
         ELSE yc.SoTienThuHo
     END AS SoTienCanThuHo,
+    dg.TrangThaiDon,
     dg.TrangThaiThanhToan,
     yc.TrangThaiGiaoNhan,
     yc.ThoiDiemCapNhat,
@@ -168,7 +169,16 @@ SELECT
 FROM dbo.YEUCAUGIAONHAN yc
 INNER JOIN dbo.DONGIATSAY dg ON yc.MaDonGiat = dg.MaDonGiat
 INNER JOIN dbo.KHACHHANG kh ON dg.MaKhachHang = kh.MaKhachHang
-LEFT JOIN dbo.NHANVIEN nv ON yc.MaNhanVien = nv.MaNhanVien;
+LEFT JOIN dbo.NHANVIEN nv ON yc.MaNhanVien = nv.MaNhanVien
+WHERE (
+    IS_ROLEMEMBER(N'Role_NhanVienGiaoHang') <> 1
+    OR IS_ROLEMEMBER(N'Role_ChuTiem') = 1
+    OR IS_ROLEMEMBER(N'Role_NhanVienQuay') = 1
+    OR (
+        yc.MaNhanVien = TRY_CAST(SESSION_CONTEXT(N'MaNhanVien') AS VARCHAR(20))
+        AND dg.TrangThaiDon <> N'Đã hủy'
+    )
+);
 GO
 
 -- 7. View Báo cáo Tài chính Doanh thu - Chi phí vật tư - Chi phí bồi thường theo Ngày (Câu 25 Khảo sát)
@@ -184,6 +194,7 @@ WITH DongTaiChinh AS (
         CAST(0 AS DECIMAL(14, 0)) AS ChiPhiBoiThuong
     FROM dbo.DONGIATSAY dg
     WHERE dg.TrangThaiThanhToan = N'Đã thanh toán'
+      AND dg.TrangThaiDon <> N'Đã hủy'
       AND dg.ThoiDiemThanhToan IS NOT NULL
 
     UNION ALL
@@ -206,6 +217,7 @@ WITH DongTaiChinh AS (
     INNER JOIN dbo.CHITIETDONGIAT ct ON dg.MaDonGiat = ct.MaDonGiat
     INNER JOIN dbo.DICHVU dv ON ct.MaDichVu = dv.MaDichVu
     WHERE dg.TrangThaiThanhToan = N'Đã thanh toán'
+      AND dg.TrangThaiDon <> N'Đã hủy'
       AND dg.ThoiDiemThanhToan IS NOT NULL
 
     UNION ALL
@@ -220,6 +232,7 @@ WITH DongTaiChinh AS (
     FROM dbo.DONGIATSAY dg
     INNER JOIN dbo.YEUCAUGIAONHAN yc ON dg.MaDonGiat = yc.MaDonGiat
     WHERE dg.TrangThaiThanhToan = N'Đã thanh toán'
+      AND dg.TrangThaiDon <> N'Đã hủy'
       AND dg.ThoiDiemThanhToan IS NOT NULL
 
     UNION ALL

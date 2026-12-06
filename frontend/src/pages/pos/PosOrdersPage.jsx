@@ -89,10 +89,12 @@ export default function PosOrdersPage() {
   const [detailLoading, setDetailLoading] = useState(false);
   const [actionError, setActionError] = useState('');
   const [actionSuccess, setActionSuccess] = useState('');
+  const modalFeedbackRef = useRef(null);
 
   // Dữ liệu hỗ trợ modal (ca mở, shipper)
   const [openShifts, setOpenShifts] = useState([]);
   const [shippers, setShippers] = useState([]);
+  const [supportError, setSupportError] = useState('');
 
   // Nhập cân nặng inline: { [maDichVu]: string }
   const [weightInputs, setWeightInputs] = useState({});
@@ -225,11 +227,14 @@ export default function PosOrdersPage() {
   );
 
   const loadSupportData = useCallback(async () => {
-    try {
-      const [currentShifts, shipperData] = await Promise.all([
-        api.get('/api/shifts/current').catch(() => []),
-        api.get('/api/deliveries/shippers').catch(() => []),
-      ]);
+    const [shiftsRes, shippersRes] = await Promise.allSettled([
+      api.get('/api/shifts/current', { skipCache: true }),
+      api.get('/api/deliveries/shippers'),
+    ]);
+
+    const errors = [];
+    if (shiftsRes.status === 'fulfilled') {
+      const currentShifts = shiftsRes.value;
       const opening = Array.isArray(currentShifts)
         ? currentShifts
         : currentShifts
@@ -241,12 +246,33 @@ export default function PosOrdersPage() {
         setSelectedShiftId(todayShift.MaCaLamViec);
       } else if (opening[0]?.MaCaLamViec) {
         setSelectedShiftId(opening[0].MaCaLamViec);
+      } else {
+        setSelectedShiftId('');
       }
-      setShippers(Array.isArray(shipperData) ? shipperData : []);
-    } catch {
-      // Bỏ qua lỗi phụ
+    } else {
+      errors.push(shiftsRes.reason?.message || 'Không tải được ca đang mở');
     }
+
+    if (shippersRes.status === 'fulfilled') {
+      setShippers(Array.isArray(shippersRes.value) ? shippersRes.value : []);
+    } else {
+      errors.push(shippersRes.reason?.message || 'Không tải được danh sách shipper');
+    }
+
+    setSupportError(errors.join(' • '));
   }, []);
+
+  // R13: Cuộn & điều hướng focus về vùng phản hồi trong modal mỗi khi có lỗi hoặc thông báo mới
+  useEffect(() => {
+    if (!actionError && !actionSuccess) return undefined;
+    const raf = requestAnimationFrame(() => {
+      modalFeedbackRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      if (actionError) {
+        modalFeedbackRef.current?.focus({ preventScroll: true });
+      }
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [actionError, actionSuccess]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -451,7 +477,9 @@ export default function PosOrdersPage() {
         thoiGianHen: delivTime,
         maNhanVienShipper: delivShipper || null,
         thuHoTienDon:
-          detail.order.TrangThaiThanhToan === 'Đã thanh toán' ? false : delivCod,
+          detail.order.TrangThaiThanhToan === 'Đã thanh toán' || delivLoaiLuot !== 'Giao trả tận nơi'
+            ? false
+            : delivCod,
         ghiChu: delivNote.trim() || null,
       });
       setShowDeliveryForm(false);
@@ -1063,32 +1091,66 @@ export default function PosOrdersPage() {
         ) : (
           detail?.order && (
             <div className="p-5 space-y-5">
-              {actionError && (
-                <div
-                  role="alert"
-                  aria-live="polite"
-                  className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-2.5 text-sm font-medium text-danger-ink"
-                >
-                  {actionError}
-                </div>
-              )}
-              {actionSuccess && (
-                <div
-                  role="status"
-                  aria-live="polite"
-                  className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-sm font-medium text-emerald-ink flex items-center gap-2"
-                >
-                  <CheckCircle2 aria-hidden="true" className="h-4 w-4 shrink-0" />
-                  {actionSuccess}
+              {(actionError || actionSuccess) && (
+                <div ref={modalFeedbackRef} tabIndex={-1} className="space-y-2 focus:outline-none">
+                  {actionError && (
+                    <div
+                      role="alert"
+                      aria-live="assertive"
+                      className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-2.5 text-sm font-medium text-danger-ink"
+                    >
+                      {actionError}
+                    </div>
+                  )}
+                  {actionSuccess && (
+                    <div
+                      role="status"
+                      aria-live="polite"
+                      className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-sm font-medium text-emerald-ink flex items-center gap-2"
+                    >
+                      <CheckCircle2 aria-hidden="true" className="h-4 w-4 shrink-0" />
+                      {actionSuccess}
+                    </div>
+                  )}
                 </div>
               )}
 
-              {/* Thanh trạng thái & chuyển bước theo state machine */}
+              {supportError && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-ink flex flex-wrap items-center justify-between gap-2"
+                >
+                  <span>Cảnh báo dữ liệu hỗ trợ: {supportError}</span>
+                  <button
+                    type="button"
+                    onClick={loadSupportData}
+                    className="rounded-md border border-amber-300 bg-white px-2.5 py-1 text-xs font-bold text-amber-ink hover:bg-amber-100 cursor-pointer"
+                  >
+                    Tải lại
+                  </button>
+                </div>
+              )}
+
+              {/* Thanh trạng thái & chuyển bước theo state machine (đồng bộ ma trận SQL R03/R04) */}
               {(() => {
                 const stNow = detail.order.TrangThaiDon;
                 const steps = ['Nhận đồ', 'Thực hiện dịch vụ', 'Chờ trả hàng', 'Đã trả hàng'];
                 const curStepIdx = steps.indexOf(stNow);
                 const isCancelled = stNow === 'Đã hủy';
+                const isReturned = stNow === 'Đã trả hàng';
+                const hasDeliveredDropoff = (detail.deliveries || []).some(
+                  (d) =>
+                    d.LoaiLuot === 'Giao trả tận nơi' &&
+                    d.TrangThaiGiaoNhan === 'Giao thành công'
+                );
+                const hasDeliveredPendingCod =
+                  detail.order.TrangThaiThanhToan !== 'Đã thanh toán' &&
+                  (detail.deliveries || []).some(
+                    (d) =>
+                      d.LoaiLuot === 'Giao trả tận nơi' &&
+                      d.TrangThaiGiaoNhan === 'Giao thành công' &&
+                      Number(d.SoTienCanThuHo) > 0
+                  );
 
                 let nextStep = null;
                 if (stNow === 'Nhận đồ' || stNow === 'Mới tạo') {
@@ -1114,15 +1176,31 @@ export default function PosOrdersPage() {
                     disabled: Boolean(detail.order.ConChoCanKg) || notPaid,
                     reason: detail.order.ConChoCanKg
                       ? 'Cần nhập đủ số Kg trước khi trả hàng'
-                      : notPaid
-                        ? 'Cần thu tiền thanh toán trước khi xác nhận Đã trả hàng'
-                        : '',
+                      : hasDeliveredPendingCod
+                        ? 'Đơn đã giao COD — vui lòng Quy tiền thu hộ vào ca bên dưới để hoàn tất trả hàng'
+                        : notPaid
+                          ? 'Cần thu tiền thanh toán trước khi xác nhận Đã trả hàng'
+                          : '',
                   };
                 }
 
-                const otherSteps = ['Thực hiện dịch vụ', 'Chờ trả hàng', 'Đã trả hàng', 'Đã hủy'].filter(
-                  (st) => st !== stNow && st !== nextStep?.status
-                );
+                // R04: Chỉ cho phép các bước tiến hợp lệ theo state-machine SQL (không đi lùi, không hủy khi đã thanh toán/giao xong)
+                const otherSteps = [];
+                if (!isCancelled && !isReturned) {
+                  if (stNow === 'Nhận đồ' && !detail.order.ConChoCanKg) {
+                    otherSteps.push('Chờ trả hàng');
+                  }
+                  if (
+                    detail.order.TrangThaiThanhToan === 'Đã thanh toán' &&
+                    !detail.order.ConChoCanKg &&
+                    nextStep?.status !== 'Đã trả hàng'
+                  ) {
+                    otherSteps.push('Đã trả hàng');
+                  }
+                  if (detail.order.TrangThaiThanhToan !== 'Đã thanh toán' && !hasDeliveredDropoff) {
+                    otherSteps.push('Đã hủy');
+                  }
+                }
 
                 return (
                   <div className="rounded-xl border border-border-subtle bg-surface-subtle p-4 space-y-3">
@@ -1145,6 +1223,11 @@ export default function PosOrdersPage() {
                             ? ` (${detail.order.PhuongThucThanhToan})`
                             : ''}
                         </span>
+                        {hasDeliveredPendingCod && (
+                          <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-100 px-3 py-1 text-xs font-bold text-amber-ink">
+                            Đã giao · Chờ bàn giao COD
+                          </span>
+                        )}
                       </div>
 
                       {!isCancelled && (
@@ -1291,8 +1374,17 @@ export default function PosOrdersPage() {
                       item.MucGiaToiThieu,
                       item.DonViTinh
                     );
+                    const hasDeliveredDropoff = (detail.deliveries || []).some(
+                      (d) =>
+                        d.LoaiLuot === 'Giao trả tận nơi' &&
+                        d.TrangThaiGiaoNhan === 'Giao thành công'
+                    );
                     const canEditWeight =
-                      isKg && detail.order.TrangThaiThanhToan !== 'Đã thanh toán';
+                      isKg &&
+                      detail.order.TrangThaiThanhToan !== 'Đã thanh toán' &&
+                      detail.order.TrangThaiDon !== 'Đã hủy' &&
+                      detail.order.TrangThaiDon !== 'Đã trả hàng' &&
+                      !hasDeliveredDropoff;
                     const weightInputId = `weight-${item.MaDichVu}`;
 
                     return (
@@ -1680,8 +1772,11 @@ export default function PosOrdersPage() {
                         const hasExistingCod = (detail.deliveries || []).some(
                           (d) => Number(d.SoTienCanThuHo) > 0
                         );
+                        const isPickupLeg = delivLoaiLuot !== 'Giao trả tận nơi';
                         const codDisabled =
-                          detail.order.TrangThaiThanhToan === 'Đã thanh toán' || hasExistingCod;
+                          isPickupLeg ||
+                          detail.order.TrangThaiThanhToan === 'Đã thanh toán' ||
+                          hasExistingCod;
                         return (
                           <label htmlFor="pos-deliv-cod" className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
                             <input
@@ -1692,7 +1787,9 @@ export default function PosOrdersPage() {
                               checked={codDisabled ? false : delivCod}
                               onChange={(e) => setDelivCod(e.target.checked)}
                             />
-                            {detail.order.TrangThaiThanhToan === 'Đã thanh toán'
+                            {isPickupLeg
+                              ? 'Lượt lấy đồ tận nơi không bật thu hộ COD'
+                              : detail.order.TrangThaiThanhToan === 'Đã thanh toán'
                               ? 'Đơn đã thanh toán → COD tự động = 0đ'
                               : hasExistingCod
                                 ? 'Đơn đã có lượt giữ COD → lượt này không thu hộ'

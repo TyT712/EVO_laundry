@@ -3,6 +3,7 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import express from 'express';
 import { warmUpPool } from './config/db.js';
+import { getCorsOrigins, getJwtSecret } from './config/env.js';
 import { invalidateAdminCache } from './controllers/admin.controller.js';
 import { healthCheck } from './controllers/auth.controller.js';
 import { errorHandler } from './middlewares/error.middleware.js';
@@ -15,34 +16,69 @@ import inventoryRoutes from './routes/inventory.routes.js';
 import orderRoutes from './routes/order.routes.js';
 import serviceRoutes from './routes/service.routes.js';
 import shiftRoutes from './routes/shift.routes.js';
+import { storeDateJsonReplacer } from './utils/helpers.js';
 
 dotenv.config();
 
+// R05: Fail-fast khi khởi động nếu thiếu khóa ký JWT_SECRET hợp lệ
+getJwtSecret();
+
 const app = express();
 
-app.use(cors());
+// R11: Chuẩn hóa toàn bộ trường Date trả từ SQL Server sang ISO-8601 +07:00 (giờ TP. Huế)
+app.set('json replacer', storeDateJsonReplacer);
+
+// R12: Cấu hình CORS theo danh sách origin cho phép (mặc định phục vụ localhost/dev, cấu hình qua CORS_ORIGINS)
+const allowedOrigins = new Set(getCorsOrigins());
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin || allowedOrigins.has(origin) || allowedOrigins.has('*')) {
+        return callback(null, true);
+      }
+      const err = new Error('Origin không được phép truy cập API.');
+      err.status = 403;
+      err.code = 'CORS_ORIGIN_DENIED';
+      return callback(err);
+    },
+    credentials: true,
+  })
+);
 app.use(express.json({ limit: '2mb' }));
 
-// Nén gzip cho phản hồi JSON >= 1KB nhằm giảm băng thông payload báo cáo
+function acceptsGzip(headerVal) {
+  const raw = String(headerVal || '').trim();
+  if (!raw) return false;
+  if (!/\bgzip\b/i.test(raw)) return false;
+  if (/\bgzip\s*;\s*q\s*=\s*0(?:\.0+)?\b/i.test(raw)) return false;
+  return true;
+}
+
+// R12: Nén bất đồng bộ zlib.gzip cho JSON >= 1KB, giữ nguyên các giá trị header Vary khác (VD: Origin)
 app.use((req, res, next) => {
-  const acceptEncoding = String(req.headers['accept-encoding'] || '');
-  if (!acceptEncoding.includes('gzip')) {
+  if (!acceptsGzip(req.headers['accept-encoding'])) {
     return next();
   }
 
   const origJson = res.json.bind(res);
   res.json = (body) => {
-    const jsonStr = JSON.stringify(body);
+    const jsonStr = JSON.stringify(body, storeDateJsonReplacer);
     if (!jsonStr || Buffer.byteLength(jsonStr, 'utf8') < 1024) {
       return origJson(body);
     }
 
-    const compressed = zlib.gzipSync(jsonStr, { level: 6 });
-    res.setHeader('Vary', 'Accept-Encoding');
-    res.type('application/json; charset=utf-8');
-    res.setHeader('Content-Encoding', 'gzip');
-    res.setHeader('Content-Length', compressed.length);
-    return res.end(compressed);
+    zlib.gzip(Buffer.from(jsonStr, 'utf8'), { level: 6 }, (err, compressed) => {
+      if (res.headersSent) return;
+      if (err) {
+        return origJson(body);
+      }
+      res.vary('Accept-Encoding');
+      res.type('application/json; charset=utf-8');
+      res.setHeader('Content-Encoding', 'gzip');
+      res.setHeader('Content-Length', compressed.length);
+      res.end(compressed);
+    });
+    return res;
   };
   return next();
 });
@@ -73,6 +109,7 @@ app.use('/api/admin', adminRoutes);
 app.use((req, res) => {
   res.status(404).json({
     success: false,
+    code: 'ROUTE_NOT_FOUND',
     message: `Không tìm thấy đường dẫn ${req.method} ${req.originalUrl}.`,
   });
 });

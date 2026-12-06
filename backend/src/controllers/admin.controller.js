@@ -149,11 +149,44 @@ export async function getDashboard(req, res, next) {
 
 export async function getDailyReports(req, res, next) {
   try {
-    const data = await getCachedAdminData('dailyReports', req, async () => {
+    const rawFrom = toNullableString(req.query.fromDate ?? req.query.from);
+    const rawTo = toNullableString(req.query.toDate ?? req.query.to);
+    const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
+
+    if (rawFrom && !dateRegex.test(rawFrom)) {
+      return res.status(400).json({
+        success: false,
+        code: 'INVALID_DATE_RANGE',
+        field: 'fromDate',
+        message: 'Tham số fromDate phải theo định dạng YYYY-MM-DD.',
+      });
+    }
+    if (rawTo && !dateRegex.test(rawTo)) {
+      return res.status(400).json({
+        success: false,
+        code: 'INVALID_DATE_RANGE',
+        field: 'toDate',
+        message: 'Tham số toDate phải theo định dạng YYYY-MM-DD.',
+      });
+    }
+
+    const cacheKey = `dailyReports:${rawFrom || '*'}:${rawTo || '*'}`;
+    const data = await getCachedAdminData(cacheKey, req, async () => {
       const pool = await getPool();
-      const result = await pool
-        .request()
-        .query('SELECT * FROM dbo.vw_BaoCaoTaiChinhTheoNgay ORDER BY NgayBaoCao DESC');
+      const request = pool.request();
+      const conds = [];
+      if (rawFrom) {
+        request.input('FromDate', sql.Date, rawFrom);
+        conds.push('NgayBaoCao >= @FromDate');
+      }
+      if (rawTo) {
+        request.input('ToDate', sql.Date, rawTo);
+        conds.push('NgayBaoCao <= @ToDate');
+      }
+      const whereSql = conds.length > 0 ? `WHERE ${conds.join(' AND ')} ` : '';
+      const result = await request.query(
+        `SELECT * FROM dbo.vw_BaoCaoTaiChinhTheoNgay ${whereSql}ORDER BY NgayBaoCao DESC`
+      );
       return result.recordset ?? [];
     });
 

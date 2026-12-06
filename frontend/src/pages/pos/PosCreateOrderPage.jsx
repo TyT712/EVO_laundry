@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   CheckCircle2,
   Minus,
   Plus,
   Printer,
+  RefreshCw,
   Scale,
   ShoppingBasket,
   Trash2,
@@ -17,6 +18,7 @@ import ReceiptPrintModal from '../../components/ReceiptPrintModal';
 import {
   calcLineAmount,
   formatCurrency,
+  generateClientOrderCode,
   toLocalDateTimeInputValue,
 } from '../../utils/format';
 
@@ -31,6 +33,7 @@ function formatVnDateTimeHint(val) {
 }
 
 export default function PosCreateOrderPage() {
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const initialPhoneParam = searchParams.get('phone') || '';
   const formRef = useRef(null);
@@ -44,12 +47,16 @@ export default function PosCreateOrderPage() {
 
   const [services, setServices] = useState([]);
   const [shippers, setShippers] = useState([]);
+  const [shipperLoadError, setShipperLoadError] = useState('');
   const [activeTab, setActiveTab] = useState('Áo quần');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [isSubmitVisible, setIsSubmitVisible] = useState(true);
+
+  // R02: Mã đơn dự kiến ổn định cho phiên nhập hiện tại (chống sinh đơn trùng khi gửi lại do rớt mạng)
+  const [draftOrderCode, setDraftOrderCode] = useState(() => generateClientOrderCode('DG'));
 
   // Giỏ dịch vụ: [{ MaDichVu, TenDichVu, NhomDichVu, DonViTinh, DonGiaNiemYet, MucGiaToiThieu, soLuong, weighLater }]
   const [cart, setCart] = useState([]);
@@ -76,27 +83,58 @@ export default function PosCreateOrderPage() {
   );
   const [ghiChuShip, setGhiChuShip] = useState('');
 
-  // Kết quả tạo đơn để mở modal in phiếu K80
+  // Kết quả tạo đơn để mở modal in phiếu K80 (tách riêng lỗi tải chi tiết khỏi kết quả đã commit - R02, R13)
+  const [createdOrderSummary, setCreatedOrderSummary] = useState(null);
   const [createdOrderDetail, setCreatedOrderDetail] = useState(null);
+  const [printDetailError, setPrintDetailError] = useState('');
+  const [loadingPrintDetail, setLoadingPrintDetail] = useState(false);
   const [printOpen, setPrintOpen] = useState(false);
   const [clearCartConfirmOpen, setClearCartConfirmOpen] = useState(false);
+  const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
+
+  const hasUnsavedDraft =
+    cart.length > 0 ||
+    Boolean(hoTenKhach.trim()) ||
+    Boolean(soDienThoaiKhach.trim()) ||
+    Boolean(ghiChuDon.trim());
+
+  // R13: Bảo vệ dữ liệu đang nhập khi đóng/tải lại tab
+  useEffect(() => {
+    if (!hasUnsavedDraft) return undefined;
+    const onBeforeUnload = (ev) => {
+      ev.preventDefault();
+      ev.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [hasUnsavedDraft]);
 
   useEffect(() => {
     let mounted = true;
-    Promise.all([
+    Promise.allSettled([
       api.get('/api/services'),
-      api.get('/api/deliveries/shippers').catch(() => []),
+      api.get('/api/deliveries/shippers'),
     ])
-      .then(([svcList, shipperList]) => {
+      .then(([svcRes, shipperRes]) => {
         if (!mounted) return;
-        const activeSvcs = (Array.isArray(svcList) ? svcList : []).filter(
-          (s) => s.TrangThaiApDung === 'Đang áp dụng'
-        );
-        setServices(activeSvcs);
-        setShippers(Array.isArray(shipperList) ? shipperList : []);
-      })
-      .catch((err) => {
-        if (mounted) setError(err.message);
+        if (svcRes.status === 'fulfilled') {
+          const svcList = svcRes.value;
+          const activeSvcs = (Array.isArray(svcList) ? svcList : []).filter(
+            (s) => s.TrangThaiApDung === 'Đang áp dụng'
+          );
+          setServices(activeSvcs);
+        } else {
+          setError(svcRes.reason?.message || 'Không thể tải danh mục dịch vụ.');
+        }
+
+        if (shipperRes.status === 'fulfilled') {
+          setShippers(Array.isArray(shipperRes.value) ? shipperRes.value : []);
+          setShipperLoadError('');
+        } else {
+          setShipperLoadError(
+            shipperRes.reason?.message || 'Không tải được danh sách shipper (vẫn có thể lập đơn).'
+          );
+        }
       })
       .finally(() => {
         if (mounted) setLoading(false);
@@ -214,7 +252,7 @@ export default function PosCreateOrderPage() {
   }, []);
 
   useEffect(() => {
-    if (!createdOrderDetail?.order) return undefined;
+    if (!createdOrderSummary) return undefined;
     const raf = requestAnimationFrame(() => {
       const reduced =
         typeof window !== 'undefined' &&
@@ -226,7 +264,27 @@ export default function PosCreateOrderPage() {
       createdBannerRef.current?.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(raf);
-  }, [createdOrderDetail]);
+  }, [createdOrderSummary]);
+
+  const fetchCreatedOrderDetail = async (maDonGiat) => {
+    setLoadingPrintDetail(true);
+    setPrintDetailError('');
+    try {
+      const fullDetail = await api.get(`/api/orders/${encodeURIComponent(maDonGiat)}`, {
+        skipCache: true,
+      });
+      setCreatedOrderDetail(fullDetail);
+      return fullDetail;
+    } catch (detailErr) {
+      setCreatedOrderDetail(null);
+      setPrintDetailError(
+        detailErr.message || 'Không tải được chi tiết phiếu K80 (đơn đã lưu thành công).'
+      );
+      return null;
+    } finally {
+      setLoadingPrintDetail(false);
+    }
+  };
 
   const handleSubmitOrder = async (e) => {
     e.preventDefault();
@@ -274,11 +332,20 @@ export default function PosCreateOrderPage() {
     }
 
     for (const item of cart) {
-      if (item.DonViTinh === 'Chiếc' && (!item.soLuong || Number(item.soLuong) < 1)) {
-        setError(`Dịch vụ "${item.TenDichVu}" tính theo Chiếc bắt buộc nhập số lượng >= 1.`);
+      if (
+        item.DonViTinh === 'Chiếc' &&
+        (!Number.isInteger(Number(item.soLuong)) || Number(item.soLuong) < 1)
+      ) {
+        setError(
+          `Dịch vụ "${item.TenDichVu}" tính theo Chiếc bắt buộc nhập số nguyên dương >= 1.`
+        );
         return;
       }
-      if (item.DonViTinh === 'Kg' && !item.weighLater && Number(item.soLuong) <= 0) {
+      if (
+        item.DonViTinh === 'Kg' &&
+        !item.weighLater &&
+        (!Number.isFinite(Number(item.soLuong)) || Number(item.soLuong) <= 0)
+      ) {
         setError(
           `Vui lòng nhập số Kg > 0 cho "${item.TenDichVu}" hoặc chọn "Cân sau khi giặt xong".`
         );
@@ -293,7 +360,25 @@ export default function PosCreateOrderPage() {
 
     setSubmitting(true);
     try {
+      // R02: Gửi đơn + toàn bộ lượt giao nhận trong CÙNG MỘT yêu cầu nguyên tử kèm maDonGiat ổn định (idempotent)
+      const deliveryLegs = enableDelivery
+        ? (deliveryMode === 'Cả 2 lượt'
+            ? ['Lấy đồ tận nơi', 'Giao trả tận nơi']
+            : [deliveryMode]
+          ).map((loaiLuot) => ({
+            loaiLuot,
+            diaChiLayGiao: finalAddrShip,
+            soDienThoaiNhan: finalPhoneShip,
+            thoiGianHen: loaiLuot === 'Lấy đồ tận nơi' ? thoiGianHenShip : thoiGianHenTra,
+            maNhanVienShipper: maNhanVienShipper || null,
+            thuHoTienDon: loaiLuot === 'Giao trả tận nơi',
+            ghiChu: ghiChuShip.trim() || null,
+          }))
+        : undefined;
+
       const payload = {
+        maDonGiat: draftOrderCode,
+        idempotent: true,
         hoTenKhach: finalName,
         soDienThoaiKhach: isWalkIn ? null : soDienThoaiKhach.trim(),
         diaChiKhach: diaChiKhach.trim() || null,
@@ -306,37 +391,16 @@ export default function PosCreateOrderPage() {
               ? 0
               : Number(item.soLuong) || 0,
         })),
+        ...(deliveryLegs ? { yeuCauGiaoNhan: deliveryLegs } : {}),
       };
 
       const createdOrder = await api.post('/api/orders', payload);
-      const maDonGiat = createdOrder?.MaDonGiat;
+      const maDonGiat = createdOrder?.MaDonGiat || draftOrderCode;
 
-      if (enableDelivery && maDonGiat) {
-        const legs =
-          deliveryMode === 'Cả 2 lượt'
-            ? ['Lấy đồ tận nơi', 'Giao trả tận nơi']
-            : [deliveryMode];
-
-        for (const loaiLuot of legs) {
-          await api.post('/api/deliveries', {
-            maDonGiat,
-            loaiLuot,
-            diaChiLayGiao: finalAddrShip,
-            soDienThoaiNhan: finalPhoneShip,
-            thoiGianHen: loaiLuot === 'Lấy đồ tận nơi' ? thoiGianHenShip : thoiGianHenTra,
-            maNhanVienShipper: maNhanVienShipper || null,
-            thuHoTienDon: loaiLuot === 'Giao trả tận nơi',
-            ghiChu: ghiChuShip.trim() || null,
-          });
-        }
-      }
-
-      if (maDonGiat) {
-        const fullDetail = await api.get(`/api/orders/${encodeURIComponent(maDonGiat)}`);
-        setCreatedOrderDetail(fullDetail);
-      }
-
-      // Reset giỏ cho đơn tiếp theo
+      // R02 & R13: Đơn đã commit thành công -> chốt trạng thái, reset giỏ & xoay mã dự kiến NGAY trước khi tải phiếu in
+      setCreatedOrderSummary(createdOrder || { MaDonGiat: maDonGiat, TenKhachHang: finalName });
+      setCreatedOrderDetail(null);
+      setPrintDetailError('');
       setCart([]);
       setSoDienThoaiKhach('');
       setHoTenKhach('');
@@ -344,7 +408,17 @@ export default function PosCreateOrderPage() {
       setGhiChuDon('');
       setIsWalkIn(false);
       setEnableDelivery(false);
+      setDiaChiLayGiao('');
+      setSoDienThoaiNhan('');
+      setGhiChuShip('');
+      setMaNhanVienShipper('');
       setManualTimeEdited(false);
+      setDraftOrderCode(generateClientOrderCode('DG'));
+
+      // Tải chi tiết phục vụ in K80 ở nhánh độc lập — lỗi tải in không làm báo sai kết quả tạo đơn
+      if (maDonGiat) {
+        await fetchCreatedOrderDetail(maDonGiat);
+      }
     } catch (err) {
       setError(err.message || 'Không thể tạo đơn giặt mới.');
       requestAnimationFrame(() => {
@@ -370,15 +444,22 @@ export default function PosCreateOrderPage() {
             Mỗi khách giặt riêng 1 giỏ. Dịch vụ tính theo Kg có thể để trống để cân sau khi giặt xong.
           </p>
         </div>
-        <Link
-          to="/pos"
+        <button
+          type="button"
+          onClick={() => {
+            if (hasUnsavedDraft) {
+              setLeaveConfirmOpen(true);
+            } else {
+              navigate('/pos');
+            }
+          }}
           className="evo-btn-secondary"
         >
           Danh sách đơn giặt
-        </Link>
+        </button>
       </div>
 
-      {createdOrderDetail?.order && (
+      {createdOrderSummary && (
         <div
           ref={createdBannerRef}
           role="status"
@@ -390,25 +471,49 @@ export default function PosCreateOrderPage() {
             <CheckCircle2 aria-hidden="true" className="h-6 w-6 text-emerald-600 shrink-0" />
             <div>
               <p className="text-sm font-bold text-emerald-900">
-                Đã tạo thành công đơn {createdOrderDetail.order.MaDonGiat} — Khách:{' '}
-                {createdOrderDetail.order.TenKhachHang}
+                Đã tạo thành công đơn {createdOrderSummary.MaDonGiat} — Khách:{' '}
+                {createdOrderSummary.TenKhachHang}
               </p>
-              <p className="text-xs text-emerald-700">
-                In ngay phiếu K80 để dán lên giỏ nhựa riêng của khách.
-              </p>
+              {printDetailError ? (
+                <p className="text-xs font-semibold text-amber-ink mt-0.5">
+                  Đơn đã lưu vào CSDL nhưng chưa tải được phiếu in: {printDetailError}
+                </p>
+              ) : (
+                <p className="text-xs text-emerald-700">
+                  In ngay phiếu K80 để dán lên giỏ nhựa riêng của khách.
+                </p>
+              )}
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setPrintOpen(true)}
-              className="evo-btn-success min-h-[36px] px-3.5 py-2 text-xs"
-            >
-              <Printer aria-hidden="true" className="h-4 w-4" />
-              In phiếu dán giỏ K80
-            </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {createdOrderDetail?.order ? (
+              <button
+                type="button"
+                onClick={() => setPrintOpen(true)}
+                className="evo-btn-success min-h-[36px] px-3.5 py-2 text-xs"
+              >
+                <Printer aria-hidden="true" className="h-4 w-4" />
+                In phiếu dán giỏ K80
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={loadingPrintDetail}
+                onClick={async () => {
+                  const loaded = await fetchCreatedOrderDetail(createdOrderSummary.MaDonGiat);
+                  if (loaded?.order) setPrintOpen(true);
+                }}
+                className="evo-btn-primary min-h-[36px] px-3.5 py-2 text-xs"
+              >
+                <RefreshCw
+                  aria-hidden="true"
+                  className={`h-4 w-4 ${loadingPrintDetail ? 'animate-spin' : ''}`}
+                />
+                {loadingPrintDetail ? 'Đang tải phiếu…' : 'Tải lại phiếu in K80'}
+              </button>
+            )}
             <Link
-              to={`/pos?order=${encodeURIComponent(createdOrderDetail.order.MaDonGiat)}`}
+              to={`/pos?order=${encodeURIComponent(createdOrderSummary.MaDonGiat)}`}
               className="inline-flex items-center min-h-[36px] rounded-xl border border-emerald-300 bg-white px-3.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
             >
               Xem đơn vừa tạo
@@ -991,6 +1096,11 @@ export default function PosCreateOrderPage() {
                         </option>
                       ))}
                     </select>
+                    {shipperLoadError && (
+                      <p className="mt-1 text-xs font-medium text-amber-ink">
+                        {shipperLoadError}
+                      </p>
+                    )}
                   </div>
                 </div>
 
@@ -1124,12 +1234,26 @@ export default function PosCreateOrderPage() {
         onClose={() => setClearCartConfirmOpen(false)}
         onConfirm={() => {
           setCart([]);
+          setDraftOrderCode(generateClientOrderCode('DG'));
           setClearCartConfirmOpen(false);
         }}
         title="Xóa toàn bộ dịch vụ trong giỏ?"
         description={`Bạn đang chọn ${cart.length} dịch vụ. Thao tác này sẽ làm trống giỏ đồ hiện tại.`}
         confirmLabel="Xóa hết giỏ đồ"
         variant="danger"
+      />
+
+      <ConfirmDialog
+        open={leaveConfirmOpen}
+        onClose={() => setLeaveConfirmOpen(false)}
+        onConfirm={() => {
+          setLeaveConfirmOpen(false);
+          navigate('/pos');
+        }}
+        title="Rời khỏi trang Lập đơn mới?"
+        description="Bạn đang có thông tin khách hoặc dịch vụ trong giỏ chưa lưu. Nếu rời trang, dữ liệu đang nhập sẽ bị mất."
+        confirmLabel="Vẫn rời trang"
+        variant="amber"
       />
 
       <ReceiptPrintModal

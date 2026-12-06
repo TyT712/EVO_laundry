@@ -22,6 +22,12 @@ export default function PosInventoryPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [sectionErrors, setSectionErrors] = useState({
+    materials: '',
+    usage: '',
+    suppliers: '',
+    imports: '',
+  });
 
   // Modal/inline ghi nhận xuất dùng vật tư
   const [usageAmounts, setUsageAmounts] = useState({});
@@ -38,29 +44,51 @@ export default function PosInventoryPage() {
     setLoading(true);
     setError('');
     try {
-      const [mats, usages, supps, imps] = await Promise.all([
+      // R08: Tách lỗi tải theo từng phân hệ kho, giữ dữ liệu cũ & hiện nút thử lại thay vì nuốt thành mảng rỗng
+      const [matsRes, usagesRes, suppsRes, impsRes] = await Promise.allSettled([
         api.get('/api/inventory/materials'),
-        api.get('/api/inventory/usage').catch(() => []),
-        api.get('/api/inventory/suppliers').catch(() => []),
-        api.get('/api/inventory/imports').catch(() => []),
+        api.get('/api/inventory/usage'),
+        api.get('/api/inventory/suppliers'),
+        api.get('/api/inventory/imports'),
       ]);
-      const matList = Array.isArray(mats) ? mats : [];
-      const suppList = Array.isArray(supps) ? supps : [];
-      setMaterials(matList);
-      setUsageList(Array.isArray(usages) ? usages : []);
-      setSuppliers(suppList);
-      setImports(Array.isArray(imps) ? imps : []);
 
-      if (suppList.length > 0 && !maNhaCungCap) {
-        setMaNhaCungCap(suppList[0].MaNhaCungCap);
+      const nextErrors = { materials: '', usage: '', suppliers: '', imports: '' };
+
+      if (matsRes.status === 'fulfilled') {
+        const matList = Array.isArray(matsRes.value) ? matsRes.value : [];
+        setMaterials(matList);
+        if (matList.length > 0) {
+          setImportItems((prev) =>
+            prev.map((row) => (row.maVatTu ? row : { ...row, maVatTu: matList[0].MaVatTu }))
+          );
+        }
+      } else {
+        nextErrors.materials = matsRes.reason?.message || 'Không thể tải danh sách tồn kho vật tư.';
       }
-      if (matList.length > 0) {
-        setImportItems((prev) =>
-          prev.map((row) => (row.maVatTu ? row : { ...row, maVatTu: matList[0].MaVatTu }))
-        );
+
+      if (usagesRes.status === 'fulfilled') {
+        setUsageList(Array.isArray(usagesRes.value) ? usagesRes.value : []);
+      } else {
+        nextErrors.usage = usagesRes.reason?.message || 'Không thể tải lịch sử xuất dùng vật tư.';
       }
-    } catch (err) {
-      setError(err.message || 'Không thể tải dữ liệu kho vật tư.');
+
+      if (suppsRes.status === 'fulfilled') {
+        const suppList = Array.isArray(suppsRes.value) ? suppsRes.value : [];
+        setSuppliers(suppList);
+        if (suppList.length > 0 && !maNhaCungCap) {
+          setMaNhaCungCap(suppList[0].MaNhaCungCap);
+        }
+      } else {
+        nextErrors.suppliers = suppsRes.reason?.message || 'Không thể tải danh sách nhà cung cấp.';
+      }
+
+      if (impsRes.status === 'fulfilled') {
+        setImports(Array.isArray(impsRes.value) ? impsRes.value : []);
+      } else {
+        nextErrors.imports = impsRes.reason?.message || 'Không thể tải danh sách phiếu nhập vật tư.';
+      }
+
+      setSectionErrors(nextErrors);
     } finally {
       setLoading(false);
     }
@@ -188,12 +216,28 @@ export default function PosInventoryPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Danh mục tồn kho & xuất dùng nhanh */}
         <div className="lg:col-span-7 evo-card overflow-hidden">
-          <div className="flex items-center gap-2 px-5 py-3.5 border-b border-border-subtle bg-surface-subtle">
-            <Boxes aria-hidden="true" className="h-5 w-5 text-primary" />
-            <h2 className="text-base font-bold text-ink">
-              Tồn kho vật tư hiện tại ({materials.length})
-            </h2>
+          <div className="flex items-center justify-between gap-2 px-5 py-3.5 border-b border-border-subtle bg-surface-subtle">
+            <div className="flex items-center gap-2">
+              <Boxes aria-hidden="true" className="h-5 w-5 text-primary" />
+              <h2 className="text-base font-bold text-ink">
+                Tồn kho vật tư hiện tại ({materials.length})
+              </h2>
+            </div>
+            {sectionErrors.materials && (
+              <button
+                type="button"
+                onClick={loadData}
+                className="rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-1 text-xs font-bold text-danger-ink hover:bg-rose-100 cursor-pointer"
+              >
+                Thử tải lại
+              </button>
+            )}
           </div>
+          {sectionErrors.materials && (
+            <div role="alert" className="px-5 py-2.5 text-xs font-semibold text-danger-ink bg-rose-50 border-b border-rose-200">
+              {sectionErrors.materials}
+            </div>
+          )}
 
           <div className="divide-y divide-slate-100">
             {materials.map((m) => {
@@ -281,6 +325,18 @@ export default function PosInventoryPage() {
           </div>
 
           <form onSubmit={handleSubmitImport} className="space-y-3.5">
+            {sectionErrors.suppliers && (
+              <div role="alert" className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-danger-ink flex items-center justify-between gap-2">
+                <span>{sectionErrors.suppliers}</span>
+                <button
+                  type="button"
+                  onClick={loadData}
+                  className="rounded-md border border-rose-300 bg-white px-2 py-0.5 text-xs font-bold text-danger-ink cursor-pointer"
+                >
+                  Tải lại
+                </button>
+              </div>
+            )}
             <div>
               <label htmlFor="pos-inv-supplier" className="block text-xs font-semibold text-slate-700 mb-1">
                 Nhà cung cấp
@@ -402,9 +458,23 @@ export default function PosInventoryPage() {
       {/* Lịch sử phiếu nhập & xuất dùng gần đây */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="evo-card overflow-hidden">
-          <div className="px-5 py-3 border-b border-border-subtle bg-surface-subtle">
+          <div className="px-5 py-3 border-b border-border-subtle bg-surface-subtle flex items-center justify-between gap-2">
             <h3 className="text-sm font-bold text-ink">Phiếu nhập vật tư gần đây</h3>
+            {sectionErrors.imports && (
+              <button
+                type="button"
+                onClick={loadData}
+                className="rounded-lg border border-rose-300 bg-rose-50 px-2 py-0.5 text-xs font-bold text-danger-ink cursor-pointer"
+              >
+                Thử lại
+              </button>
+            )}
           </div>
+          {sectionErrors.imports && (
+            <div role="alert" className="px-4 py-2 text-xs font-semibold text-danger-ink bg-rose-50 border-b border-rose-200">
+              {sectionErrors.imports}
+            </div>
+          )}
           <div
             tabIndex={0}
             role="region"
@@ -446,9 +516,23 @@ export default function PosInventoryPage() {
         </div>
 
         <div className="evo-card overflow-hidden">
-          <div className="px-5 py-3 border-b border-border-subtle bg-surface-subtle">
+          <div className="px-5 py-3 border-b border-border-subtle bg-surface-subtle flex items-center justify-between gap-2">
             <h3 className="text-sm font-bold text-ink">Lịch sử xuất dùng vật tư</h3>
+            {sectionErrors.usage && (
+              <button
+                type="button"
+                onClick={loadData}
+                className="rounded-lg border border-rose-300 bg-rose-50 px-2 py-0.5 text-xs font-bold text-danger-ink cursor-pointer"
+              >
+                Thử lại
+              </button>
+            )}
           </div>
+          {sectionErrors.usage && (
+            <div role="alert" className="px-4 py-2 text-xs font-semibold text-danger-ink bg-rose-50 border-b border-rose-200">
+              {sectionErrors.usage}
+            </div>
+          )}
           <div
             tabIndex={0}
             role="region"

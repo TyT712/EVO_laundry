@@ -12,7 +12,8 @@ const router = Router();
 
 router.use(authenticate);
 
-router.get('/', listServices);
+// R06: Chặn Nhân viên giao hàng truy cập danh mục bảng giá dịch vụ nội bộ
+router.get('/', authorize('Chủ tiệm', 'Nhân viên tại quầy'), listServices);
 router.post('/', authorize('Chủ tiệm'), createService);
 router.put('/:maDichVu/price', authorize('Chủ tiệm'), updateServicePrice);
 router.patch('/:maDichVu/status', authorize('Chủ tiệm'), updateServiceStatus);
