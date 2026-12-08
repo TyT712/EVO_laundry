@@ -1,5 +1,7 @@
 # Báo cáo Đánh giá UI/UX — EVO Laundry
 
+> **Bản đánh giá mới hơn cho commit `d6b740c`** có kết quả kiểm tra trực tiếp bằng Edge DevTools, ảnh của 5 màn hình và kết quả 26/26 bước E2E. [Mở báo cáo cập nhật](PROJECT_REVIEW.md)
+
 | Thông tin | Giá trị |
 | --------- | ------- |
 | **Dự án** | EVO Laundry — Hệ thống Quản lý Vận hành & POS |
