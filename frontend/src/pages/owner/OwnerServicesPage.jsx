@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Edit3,
-  Info,
   Plus,
   Power,
   RefreshCw,
@@ -207,18 +206,6 @@ export default function OwnerServicesPage() {
             Thêm gói dịch vụ
           </button>
         </div>
-      </div>
-
-      {/* Hộp thông báo bảo toàn đơn giá & giá sàn lịch sử (R01) */}
-      <div className="rounded-xl border border-sky-200 bg-sky-50/70 px-4 py-3 text-sm text-primary-hover flex items-start gap-2.5">
-        <Info className="h-5 w-5 text-primary shrink-0 mt-0.5" aria-hidden="true" />
-        <p>
-          <strong>Bảo toàn đơn giá &amp; giá sàn lịch sử:</strong> Khi chỉ đổi đơn giá, các đơn cũ giữ nguyên{' '}
-          <code className="font-mono font-bold">DonGiaApDung</code>. Khi đổi{' '}
-          <strong>giá sàn tối thiểu</strong> của dịch vụ đã từng dùng trong đơn, hệ thống tự động{' '}
-          <strong>lưu trữ bản cũ</strong> (Ngừng áp dụng) và tạo{' '}
-          <strong>phiên bản mã mới</strong> (VD: <code className="font-mono font-bold">_V2</code>) để không làm sai lệch tiền đơn cũ, phiếu in lại và sổ quỹ ca đã chốt.
-        </p>
       </div>
 
       <StatusBanner type="error" message={error} autoFocus />
