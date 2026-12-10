@@ -3,6 +3,7 @@ import {
   ClipboardCheck,
   RefreshCw,
   RotateCcw,
+  Search,
   Wallet,
 } from 'lucide-react';
 import { api } from '../../api/client';
@@ -29,8 +30,14 @@ export default function OwnerShiftsPage() {
     totalDiff: 0,
   });
   const [statusFilter, setStatusFilter] = useState('Tất cả');
+  const [rangeFilter, setRangeFilter] = useState('30d');
   const [monthFilter, setMonthFilter] = useState('');
+  const [staffFilter, setStaffFilter] = useState('');
+  const [maCaFilter, setMaCaFilter] = useState('Tất cả');
+  const [searchInput, setSearchInput] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [availableMonths, setAvailableMonths] = useState([]);
+  const [staffOptions, setStaffOptions] = useState([]);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [hasMore, setHasMore] = useState(false);
@@ -44,8 +51,22 @@ export default function OwnerShiftsPage() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(searchInput.trim()), 250);
+    return () => clearTimeout(t);
+  }, [searchInput]);
+
   const loadShifts = useCallback(
-    async (targetPage = 1, append = false, status = statusFilter, month = monthFilter) => {
+    async (
+      targetPage = 1,
+      append = false,
+      status = statusFilter,
+      month = monthFilter,
+      range = rangeFilter,
+      maNV = staffFilter,
+      maCa = maCaFilter,
+      search = debouncedSearch
+    ) => {
       if (append) {
         setLoadingMore(true);
       } else {
@@ -63,6 +84,17 @@ export default function OwnerShiftsPage() {
         }
         if (month) {
           params.set('month', month);
+        } else if (range) {
+          params.set('range', range);
+        }
+        if (maNV) {
+          params.set('maNhanVien', maNV);
+        }
+        if (maCa && maCa !== 'Tất cả') {
+          params.set('maCa', maCa);
+        }
+        if (search) {
+          params.set('search', search);
         }
         const data = await api.get(`/api/shifts?${params.toString()}`);
         const items = Array.isArray(data?.items)
@@ -76,6 +108,9 @@ export default function OwnerShiftsPage() {
         setHasMore(Boolean(data?.hasMore));
         if (Array.isArray(data?.availableMonths)) {
           setAvailableMonths(data.availableMonths);
+        }
+        if (Array.isArray(data?.staffOptions)) {
+          setStaffOptions(data.staffOptions);
         }
         if (data?.stats) {
           setStats({
@@ -93,12 +128,12 @@ export default function OwnerShiftsPage() {
         setLoadingMore(false);
       }
     },
-    [statusFilter, monthFilter]
+    [statusFilter, monthFilter, rangeFilter, staffFilter, maCaFilter, debouncedSearch]
   );
 
   useEffect(() => {
-    loadShifts(1, false, statusFilter, monthFilter);
-  }, [loadShifts, statusFilter, monthFilter]);
+    loadShifts(1, false, statusFilter, monthFilter, rangeFilter, staffFilter, maCaFilter, debouncedSearch);
+  }, [loadShifts, statusFilter, monthFilter, rangeFilter, staffFilter, maCaFilter, debouncedSearch]);
 
   const handleReconcile = async (shift) => {
     if (!shift) return;
@@ -163,16 +198,13 @@ export default function OwnerShiftsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-ink">
-            Đối soát Ca làm việc & Két tiền mặt
+            Đối soát Ca làm việc &amp; Két tiền mặt
           </h1>
-          <p className="text-sm text-slate-600">
-            Kiểm tra tiền mặt theo sổ (chỉ tính đơn thanh toán Tiền mặt trong ca), tiền thực nhận bàn giao và xác nhận đối soát.
-          </p>
         </div>
         <button
           type="button"
-          onClick={() => loadShifts(1, false, statusFilter)}
-          className="evo-btn-secondary px-3.5 py-2 text-sm"
+          onClick={() => loadShifts(1, false)}
+          className="evo-btn-secondary min-h-[40px] px-3.5 py-2 text-sm"
         >
           <RefreshCw
             className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`}
@@ -230,38 +262,104 @@ export default function OwnerShiftsPage() {
         </div>
       </div>
 
-      {/* Bộ lọc trạng thái & tháng */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          {['Tất cả', 'Đã chốt ca', 'Đang mở ca', 'Đã đối soát'].map((st) => (
-            <button
-              key={st}
-              type="button"
-              aria-pressed={statusFilter === st}
-              onClick={() => setStatusFilter(st)}
-              className={`rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-                statusFilter === st
-                  ? 'bg-primary text-white shadow-xs'
-                  : 'border border-border-subtle bg-white text-slate-700 hover:bg-surface-subtle'
-              }`}
-            >
-              {st}
-            </button>
-          ))}
+      {/* Bộ lọc trạng thái, kỳ, nhân viên, khung ca & tìm kiếm */}
+      <div className="evo-card p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {['Tất cả', 'Đã chốt ca', 'Đang mở ca', 'Đã đối soát'].map((st) => (
+              <button
+                key={st}
+                type="button"
+                aria-pressed={statusFilter === st}
+                onClick={() => setStatusFilter(st)}
+                className={`min-h-[40px] rounded-xl px-3.5 py-2 text-xs sm:text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                  statusFilter === st
+                    ? 'bg-primary text-white shadow-xs'
+                    : 'border border-border-subtle bg-white text-slate-700 hover:bg-surface-subtle'
+                }`}
+              >
+                {st}
+              </button>
+            ))}
+          </div>
+
+          <div className="inline-flex rounded-xl border border-border-subtle bg-canvas p-1 gap-1">
+            {[
+              { id: '7d', label: '7 ngày' },
+              { id: '30d', label: '30 ngày' },
+              { id: 'all', label: 'Tất cả' },
+            ].map((r) => (
+              <button
+                key={r.id}
+                type="button"
+                aria-pressed={!monthFilter && rangeFilter === r.id}
+                onClick={() => {
+                  setMonthFilter('');
+                  setRangeFilter(r.id);
+                }}
+                className={`min-h-[36px] rounded-lg px-3 py-1 text-xs font-semibold cursor-pointer ${
+                  !monthFilter && rangeFilter === r.id
+                    ? 'bg-primary text-white shadow-xs'
+                    : 'text-slate-700 hover:bg-white'
+                }`}
+              >
+                {r.label}
+              </button>
+            ))}
+          </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <label htmlFor="owner-shift-month" className="text-xs font-semibold text-slate-600">
-            Lọc tháng:
-          </label>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+          <div className="relative">
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400"
+            />
+            <input
+              type="search"
+              aria-label="Tìm mã ca hoặc tên nhân viên"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Tìm mã ca, tên nhân viên…"
+              className="evo-input min-h-[40px] pl-9 text-sm"
+            />
+          </div>
+
+          <select
+            aria-label="Lọc theo nhân viên trực ca"
+            value={staffFilter}
+            onChange={(e) => setStaffFilter(e.target.value)}
+            className="min-h-[40px] rounded-xl border border-border-subtle bg-white px-3 py-2 text-sm font-semibold text-ink cursor-pointer"
+          >
+            <option value="">Tất cả nhân viên</option>
+            {staffOptions.map((nv) => (
+              <option key={nv.MaNhanVien} value={nv.MaNhanVien}>
+                {nv.HoTen}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Lọc theo khung ca"
+            value={maCaFilter}
+            onChange={(e) => setMaCaFilter(e.target.value)}
+            className="min-h-[40px] rounded-xl border border-border-subtle bg-white px-3 py-2 text-sm font-semibold text-ink cursor-pointer"
+          >
+            <option value="Tất cả">Tất cả khung ca</option>
+            <option value="CA_SANG">Ca sáng (07:00–12:00)</option>
+            <option value="CA_CHIEU">Ca chiều (12:00–17:00)</option>
+            <option value="CA_TOI">Ca tối (17:00–22:00)</option>
+          </select>
+
           <select
             id="owner-shift-month"
             name="shiftMonth"
+            aria-label="Lọc theo tháng"
             value={monthFilter}
             onChange={(e) => setMonthFilter(e.target.value)}
-            className="rounded-xl border border-border-subtle bg-white px-3 py-2 text-sm font-semibold text-ink focus:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 cursor-pointer"
+            className="min-h-[40px] rounded-xl border border-border-subtle bg-white px-3 py-2 text-sm font-semibold text-ink cursor-pointer"
           >
-            <option value="">Tất cả các tháng</option>
+            <option value="">Theo khoảng ngày nhanh</option>
             {availableMonths.map((ym) => {
               const [y, m] = ym.split('-');
               return (

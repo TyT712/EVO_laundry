@@ -189,9 +189,6 @@ export default function PosInventoryPage() {
           <h1 className="text-2xl font-extrabold text-ink">
             Vật tư Tiêu hao &amp; Đề xuất Nhập kho
           </h1>
-          <p className="text-sm text-slate-600">
-            Ghi nhận xuất dùng hết vật tư (tồn kho tự động trừ) và lập phiếu nhập kho chờ Chủ tiệm duyệt.
-          </p>
         </div>
         <button
           type="button"

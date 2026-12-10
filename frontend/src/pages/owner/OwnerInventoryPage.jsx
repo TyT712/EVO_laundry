@@ -332,9 +332,6 @@ export default function OwnerInventoryPage() {
           <h1 className="text-2xl font-extrabold tracking-tight text-ink">
             Duyệt Phiếu nhập Kho, Vật tư & Nhà cung cấp
           </h1>
-          <p className="text-sm text-slate-600">
-            Phê duyệt phiếu nhập để kích hoạt Trigger cộng tồn kho tự động, theo dõi vật tư chạm ngưỡng tối thiểu và quản lý NCC.
-          </p>
         </div>
         <button
           type="button"

@@ -17,8 +17,20 @@ export async function listShiftCatalog(req, res, next) {
 
 export async function listShifts(req, res, next) {
   try {
-    const { paged, page: rawPage, limit: rawLimit, status, month } = req.query;
+    const {
+      paged,
+      page: rawPage,
+      limit: rawLimit,
+      status,
+      month,
+      range,
+      maNhanVien,
+      maCa,
+      search,
+    } = req.query;
     const pool = await getPool();
+    const isOwner = req.user?.VaiTro === 'Chủ tiệm';
+    const currentMaNV = req.user?.MaNhanVien || '';
 
     if (paged === '1') {
       const page = Math.max(1, parseInt(rawPage, 10) || 1);
@@ -29,56 +41,103 @@ export async function listShifts(req, res, next) {
       const trimmedMonth =
         month && /^\d{4}-\d{2}$/.test(String(month).trim()) ? String(month).trim() : null;
       const monthStartStr = trimmedMonth ? `${trimmedMonth}-01` : null;
+      const trimmedRange = ['7d', '30d', 'all'].includes(String(range || '').trim())
+        ? String(range).trim()
+        : null;
+      const filterMaNV = isOwner && maNhanVien ? String(maNhanVien).trim() : null;
+      const filterMaCa = maCa && maCa !== 'Tất cả' ? String(maCa).trim() : null;
+      const trimmedSearch = search ? String(search).trim() : '';
 
       const listConds = [];
-      if (trimmedStatus) listConds.push('clv.TrangThaiChotCa = @Status');
-      if (monthStartStr) {
-        listConds.push(
-          'clv.NgayLamViec >= CAST(@MonthStart AS DATE) AND clv.NgayLamViec < DATEADD(MONTH, 1, CAST(@MonthStart AS DATE))'
-        );
+      const statsConds = [];
+      const bindings = [];
+
+      if (!isOwner && currentMaNV) {
+        bindings.push(['CurrentMaNV', sql.VarChar(20), currentMaNV]);
+        listConds.push('clv.MaNhanVien = @CurrentMaNV');
+        statsConds.push('clv.MaNhanVien = @CurrentMaNV');
+      } else if (filterMaNV) {
+        bindings.push(['FilterMaNV', sql.VarChar(20), filterMaNV]);
+        listConds.push('clv.MaNhanVien = @FilterMaNV');
+        statsConds.push('clv.MaNhanVien = @FilterMaNV');
       }
+
+      if (monthStartStr) {
+        bindings.push(['MonthStart', sql.VarChar(10), monthStartStr]);
+        const monthSql =
+          'clv.NgayLamViec >= CAST(@MonthStart AS DATE) AND clv.NgayLamViec < DATEADD(MONTH, 1, CAST(@MonthStart AS DATE))';
+        listConds.push(monthSql);
+        statsConds.push(monthSql);
+      } else if (trimmedRange === '7d' || trimmedRange === '30d') {
+        const daysBack = trimmedRange === '7d' ? -7 : -30;
+        const rangeSql = `clv.NgayLamViec >= DATEADD(DAY, ${daysBack}, CAST(SYSDATETIME() AS DATE))`;
+        listConds.push(rangeSql);
+        statsConds.push(rangeSql);
+      }
+
+      if (filterMaCa) {
+        bindings.push(['FilterMaCa', sql.VarChar(20), filterMaCa]);
+        listConds.push('clv.MaCa = @FilterMaCa');
+        statsConds.push('clv.MaCa = @FilterMaCa');
+      }
+
+      if (trimmedSearch) {
+        bindings.push(['Search', sql.NVarChar(120), `%${trimmedSearch}%`]);
+        const searchSql = '(clv.MaCaLamViec LIKE @Search OR nv.HoTen LIKE @Search)';
+        listConds.push(searchSql);
+        statsConds.push(searchSql);
+      }
+
+      if (trimmedStatus) {
+        bindings.push(['Status', sql.NVarChar(30), trimmedStatus]);
+        listConds.push('clv.TrangThaiChotCa = @Status');
+      }
+
       const listWhere = listConds.length > 0 ? `WHERE ${listConds.join(' AND ')}` : '';
-      const statsWhere = monthStartStr
-        ? 'WHERE clv.NgayLamViec >= CAST(@MonthStart AS DATE) AND clv.NgayLamViec < DATEADD(MONTH, 1, CAST(@MonthStart AS DATE))'
+      const statsWhere = statsConds.length > 0 ? `WHERE ${statsConds.join(' AND ')}` : '';
+      const staffJoin = trimmedSearch
+        ? 'INNER JOIN dbo.NHANVIEN nv ON clv.MaNhanVien = nv.MaNhanVien'
         : '';
 
-      const totalReq = pool.request();
-      if (trimmedStatus) totalReq.input('Status', sql.NVarChar(30), trimmedStatus);
-      if (monthStartStr) totalReq.input('MonthStart', sql.VarChar(10), monthStartStr);
-      const totalRes = await totalReq.query(
-        `SELECT COUNT(*) AS TotalCount FROM dbo.CALAMVIEC clv ${listWhere}`
+      const bindParams = (reqObj) => {
+        for (const [name, type, val] of bindings) {
+          reqObj.input(name, type, val);
+        }
+        return reqObj;
+      };
+
+      const totalRes = await bindParams(pool.request()).query(
+        `SELECT COUNT(*) AS TotalCount
+         FROM dbo.CALAMVIEC clv
+         ${staffJoin}
+         ${listWhere}`
       );
       const total = Number(totalRes.recordset?.[0]?.TotalCount ?? 0);
 
       let items = [];
       if (total > 0 && offset < total) {
-        const listReq = pool
-          .request()
+        const itemsRes = await bindParams(pool.request())
           .input('Offset', sql.Int, offset)
-          .input('Limit', sql.Int, limit);
-        if (trimmedStatus) listReq.input('Status', sql.NVarChar(30), trimmedStatus);
-        if (monthStartStr) listReq.input('MonthStart', sql.VarChar(10), monthStartStr);
-
-        const itemsRes = await listReq.query(
-          `WITH PagedShifts AS (
-              SELECT clv.MaCaLamViec
-              FROM dbo.CALAMVIEC clv
-              INNER JOIN dbo.CA c ON clv.MaCa = c.MaCa
-              ${listWhere}
-              ORDER BY clv.NgayLamViec DESC, c.GioBatDau DESC
-              OFFSET @Offset ROWS FETCH NEXT @Limit ROWS ONLY
-           )
-           SELECT v.*
-           FROM PagedShifts ps
-           INNER JOIN dbo.vw_DoiSoatCaLamViec v ON ps.MaCaLamViec = v.MaCaLamViec
-           ORDER BY v.NgayLamViec DESC, v.GioBatDau DESC`
-        );
+          .input('Limit', sql.Int, limit)
+          .query(
+            `WITH PagedShifts AS (
+                SELECT clv.MaCaLamViec
+                FROM dbo.CALAMVIEC clv
+                INNER JOIN dbo.CA c ON clv.MaCa = c.MaCa
+                ${staffJoin}
+                ${listWhere}
+                ORDER BY clv.NgayLamViec DESC, c.GioBatDau DESC
+                OFFSET @Offset ROWS FETCH NEXT @Limit ROWS ONLY
+             )
+             SELECT v.*
+             FROM PagedShifts ps
+             INNER JOIN dbo.vw_DoiSoatCaLamViec v ON ps.MaCaLamViec = v.MaCaLamViec
+             ORDER BY v.NgayLamViec DESC, v.GioBatDau DESC`
+          );
         items = itemsRes.recordset ?? [];
       }
 
-      const statsReq = pool.request();
-      if (monthStartStr) statsReq.input('MonthStart', sql.VarChar(10), monthStartStr);
-      const statsRes = await statsReq.query(
+      const statsRes = await bindParams(pool.request()).query(
         `SELECT
             COUNT(*) AS totalAll,
             SUM(CASE WHEN clv.TrangThaiChotCa = N'Đang mở ca' THEN 1 ELSE 0 END) AS openCount,
@@ -86,16 +145,35 @@ export async function listShifts(req, res, next) {
             SUM(CASE WHEN clv.TrangThaiChotCa = N'Đã đối soát' THEN 1 ELSE 0 END) AS reconciledCount,
             ISNULL(SUM(CASE WHEN clv.SoTienThucNhan IS NOT NULL THEN (clv.SoTienThucNhan - clv.SoTienTheoSo) ELSE 0 END), 0) AS totalDiff
          FROM dbo.CALAMVIEC clv
+         ${staffJoin}
          ${statsWhere}`
       );
       const st = statsRes.recordset?.[0] ?? {};
 
-      const monthsRes = await pool.request().query(
+      const monthsReq = pool.request();
+      let monthsWhere = '';
+      if (!isOwner && currentMaNV) {
+        monthsReq.input('CurrentMaNV', sql.VarChar(20), currentMaNV);
+        monthsWhere = 'WHERE MaNhanVien = @CurrentMaNV';
+      }
+      const monthsRes = await monthsReq.query(
         `SELECT DISTINCT CONVERT(VARCHAR(7), NgayLamViec, 23) AS Thang
          FROM dbo.CALAMVIEC
+         ${monthsWhere}
          ORDER BY Thang DESC`
       );
       const availableMonths = (monthsRes.recordset ?? []).map((r) => r.Thang).filter(Boolean);
+
+      let staffOptions = [];
+      if (isOwner) {
+        const staffRes = await pool.request().query(
+          `SELECT DISTINCT nv.MaNhanVien, nv.HoTen
+           FROM dbo.CALAMVIEC clv
+           INNER JOIN dbo.NHANVIEN nv ON clv.MaNhanVien = nv.MaNhanVien
+           ORDER BY nv.HoTen`
+        );
+        staffOptions = staffRes.recordset ?? [];
+      }
 
       return res.json({
         success: true,
@@ -106,6 +184,7 @@ export async function listShifts(req, res, next) {
           limit,
           hasMore: offset + items.length < total,
           availableMonths,
+          staffOptions,
           stats: {
             totalAll: Number(st.totalAll ?? 0),
             openCount: Number(st.openCount ?? 0),
@@ -117,9 +196,15 @@ export async function listShifts(req, res, next) {
       });
     }
 
-    const result = await pool
-      .request()
-      .query('SELECT * FROM dbo.vw_DoiSoatCaLamViec ORDER BY NgayLamViec DESC, GioBatDau DESC');
+    const reqNonPaged = pool.request();
+    let nonPagedWhere = '';
+    if (!isOwner && currentMaNV) {
+      reqNonPaged.input('CurrentMaNV', sql.VarChar(20), currentMaNV);
+      nonPagedWhere = 'WHERE MaNhanVien = @CurrentMaNV';
+    }
+    const result = await reqNonPaged.query(
+      `SELECT * FROM dbo.vw_DoiSoatCaLamViec ${nonPagedWhere} ORDER BY NgayLamViec DESC, GioBatDau DESC`
+    );
     return res.json({
       success: true,
       data: result.recordset ?? [],

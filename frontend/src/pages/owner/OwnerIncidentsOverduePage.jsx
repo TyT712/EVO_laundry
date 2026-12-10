@@ -163,9 +163,6 @@ export default function OwnerIncidentsOverduePage() {
           <h1 className="text-2xl font-extrabold tracking-tight text-ink">
             Xét duyệt Bồi thường & Cảnh báo Đồ quá hạn
           </h1>
-          <p className="text-sm text-slate-600">
-            Phê duyệt bồi thường sự cố (tối đa 10x tiền dịch vụ) và theo dõi 6 mốc nhắc khách hàng lấy đồ lưu tiệm lâu ngày.
-          </p>
         </div>
         <button
           type="button"

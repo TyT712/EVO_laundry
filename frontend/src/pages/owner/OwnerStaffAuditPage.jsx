@@ -164,9 +164,6 @@ export default function OwnerStaffAuditPage() {
           <h1 className="text-2xl font-extrabold tracking-tight text-ink">
             Quản lý Nhân sự & Nhật ký Thao tác
           </h1>
-          <p className="text-sm text-slate-600">
-            Quản trị tài khoản 3 vai trò (Chủ tiệm, Nhân viên tại quầy, Nhân viên giao hàng) và truy vết lịch sử Trigger trong NHATKYTHAOTAC.
-          </p>
         </div>
         <button
           type="button"

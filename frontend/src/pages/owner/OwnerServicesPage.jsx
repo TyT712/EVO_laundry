@@ -185,9 +185,6 @@ export default function OwnerServicesPage() {
           <h1 className="text-2xl font-extrabold tracking-tight text-ink">
             Quản lý Bảng giá Dịch vụ
           </h1>
-          <p className="text-sm text-slate-600">
-            Quản lý danh mục dịch vụ Giặt sấy, Chăn ga, Là hơi, đơn giá niêm yết và giá sàn tối thiểu.
-          </p>
         </div>
         <div className="flex items-center gap-2">
           <button

@@ -4,7 +4,6 @@ import {
   AlertTriangle,
   Banknote,
   CheckCircle2,
-  ChevronDown,
   Plus,
   Printer,
   RefreshCw,
@@ -31,9 +30,7 @@ import {
 
 const STATUS_TABS = [
   { key: 'Cần xử lý', label: 'Cần xử lý' },
-  { key: 'Nhận đồ', label: 'Nhận đồ' },
-  { key: 'Thực hiện dịch vụ', label: 'Thực hiện dịch vụ' },
-  { key: 'Chờ trả hàng', label: 'Chờ trả hàng' },
+  { key: 'Đang giặt', label: 'Đang giặt' },
   { key: 'Đã trả hàng', label: 'Đã trả hàng' },
   { key: 'Tất cả', label: 'Tất cả' },
 ];
@@ -55,6 +52,9 @@ const isWaitingPickup = (o) => o.TrangThaiDon === 'Chờ trả hàng';
 
 const matchesStatusTab = (order, tab) => {
   if (tab === 'Cần xử lý') return isWaitingWeight(order) || isWaitingPickup(order);
+  if (tab === 'Đang giặt') {
+    return order.TrangThaiDon === 'Nhận đồ' || order.TrangThaiDon === 'Thực hiện dịch vụ';
+  }
   if (tab === 'Tất cả') return true;
   return order.TrangThaiDon === tab;
 };
@@ -63,7 +63,6 @@ export default function PosOrdersPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const validTabKeys = useMemo(() => new Set(STATUS_TABS.map((t) => t.key)), []);
   const urlTab = searchParams.get('tab');
-  const initialWaitingWeight = searchParams.get('choCan') === '1';
   const initialTab = validTabKeys.has(urlTab) ? urlTab : 'Cần xử lý';
   const initialQuery = searchParams.get('search') || searchParams.get('q') || '';
 
@@ -73,7 +72,6 @@ export default function PosOrdersPage() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
   const [statusFilter, setStatusFilter] = useState(initialTab);
-  const [onlyWaitingWeight, setOnlyWaitingWeight] = useState(initialWaitingWeight);
   const [keyword, setKeyword] = useState(initialQuery);
   const [debouncedKeyword, setDebouncedKeyword] = useState(initialQuery.trim());
   const [page, setPage] = useState(1);
@@ -82,7 +80,6 @@ export default function PosOrdersPage() {
   const [tabCounts, setTabCounts] = useState({});
   const [confirmState, setConfirmState] = useState(null);
   const [lastUpdatedAt, setLastUpdatedAt] = useState(null);
-  const [showMoreStatusMobile, setShowMoreStatusMobile] = useState(false);
   const [otherActionsOpen, setOtherActionsOpen] = useState(false);
   const otherMenuId = useId();
   const otherMenuRef = useRef(null);
@@ -153,7 +150,6 @@ export default function PosOrdersPage() {
 
   const handleSelectTab = useCallback(
     (tabKey) => {
-      setOnlyWaitingWeight(false);
       setStatusFilter(tabKey);
       setSearchParams(
         (prev) => {
@@ -169,22 +165,6 @@ export default function PosOrdersPage() {
     [setSearchParams]
   );
 
-  const handleToggleWaitingWeight = useCallback(() => {
-    setOnlyWaitingWeight((prevVal) => {
-      const nextVal = !prevVal;
-      setSearchParams(
-        (prev) => {
-          const next = new URLSearchParams(prev);
-          if (nextVal) next.set('choCan', '1');
-          else next.delete('choCan');
-          return next;
-        },
-        { replace: true }
-      );
-      return nextVal;
-    });
-  }, [setSearchParams]);
-
   const loadOrders = useCallback(
     async ({ targetPage = 1, append = false, signal } = {}) => {
       if (append) {
@@ -199,7 +179,7 @@ export default function PosOrdersPage() {
       try {
         const params = new URLSearchParams({
           paged: '1',
-          tab: onlyWaitingWeight ? 'Chờ cân Kg' : statusFilter,
+          tab: statusFilter,
           page: String(targetPage),
           limit: '24',
         });
@@ -226,7 +206,7 @@ export default function PosOrdersPage() {
         setLoadingMore(false);
       }
     },
-    [statusFilter, onlyWaitingWeight, debouncedKeyword, orders.length]
+    [statusFilter, debouncedKeyword, orders.length]
   );
 
   const loadSupportData = useCallback(async () => {
@@ -281,7 +261,7 @@ export default function PosOrdersPage() {
     const controller = new AbortController();
     loadOrders({ targetPage: 1, append: false, signal: controller.signal });
     return () => controller.abort();
-  }, [statusFilter, onlyWaitingWeight, debouncedKeyword]);
+  }, [statusFilter, debouncedKeyword]);
 
   useEffect(() => {
     loadSupportData();
@@ -747,96 +727,37 @@ export default function PosOrdersPage() {
         </div>
       </div>
 
-      {/* Bộ lọc trạng thái duy nhất (không lặp tóm tắt, nút >= 40px, gom trạng thái phụ trên mobile 375px - P2) */}
-      <div className="rounded-2xl border border-border-subtle bg-white p-3.5 sm:p-4 shadow-sm shadow-sky-900/5 space-y-2.5">
+      {/* Bộ lọc 4 tab trạng thái gọn nhẹ (không trùng lặp giữa các tab) */}
+      <div className="rounded-2xl border border-border-subtle bg-white p-3.5 sm:p-4 shadow-sm shadow-sky-900/5">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
-          {/* Hàng nút ưu tiên + mở rộng trạng thái ít dùng trên mobile */}
           <div className="flex flex-wrap items-center gap-1.5">
-            {(() => {
-              const primaryKeys = new Set(['Cần xử lý', 'Chờ trả hàng']);
-              const primaryTabs = STATUS_TABS.filter((t) => primaryKeys.has(t.key));
-              const secondaryTabs = STATUS_TABS.filter((t) => !primaryKeys.has(t.key));
-              const isSecondaryActive = !onlyWaitingWeight && !primaryKeys.has(statusFilter);
-
-              const renderTabBtn = (tab) => {
-                const count =
-                  tabCounts[tab.key] ?? orders.filter((o) => matchesStatusTab(o, tab.key)).length;
-                const isTabActive = !onlyWaitingWeight && statusFilter === tab.key;
-                return (
-                  <button
-                    key={tab.key}
-                    type="button"
-                    aria-pressed={isTabActive}
-                    onClick={() => handleSelectTab(tab.key)}
-                    className={`inline-flex items-center gap-1.5 min-h-[40px] rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${isTabActive
-                        ? 'bg-primary text-white shadow-xs'
-                        : 'bg-surface-subtle text-slate-700 border border-border-subtle hover:bg-sky-50 hover:text-primary hover:border-sky-300'
-                      }`}
-                  >
-                    <span>{tab.label}</span>
-                    <span
-                      className={`rounded-full px-1.5 py-0.5 text-xs font-data ${isTabActive
-                          ? 'bg-white/20 text-white'
-                          : 'bg-white text-slate-800'
-                        }`}
-                    >
-                      {count}
-                    </span>
-                  </button>
-                );
-              };
-
+            {STATUS_TABS.map((tab) => {
+              const count =
+                tabCounts[tab.key] ?? orders.filter((o) => matchesStatusTab(o, tab.key)).length;
+              const isTabActive = statusFilter === tab.key;
               return (
-                <>
-                  {primaryTabs.map(renderTabBtn)}
-                  <button
-                    type="button"
-                    aria-pressed={onlyWaitingWeight}
-                    onClick={handleToggleWaitingWeight}
-                    className={`inline-flex items-center gap-1.5 min-h-[40px] rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-ink/40 ${onlyWaitingWeight
-                        ? 'bg-amber-ink border-amber-ink text-white shadow-xs'
-                        : 'bg-amber-50/70 border-amber-300 text-amber-ink hover:bg-amber-100'
+                <button
+                  key={tab.key}
+                  type="button"
+                  aria-pressed={isTabActive}
+                  onClick={() => handleSelectTab(tab.key)}
+                  className={`inline-flex items-center gap-1.5 min-h-[40px] rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${isTabActive
+                      ? 'bg-primary text-white shadow-xs'
+                      : 'bg-surface-subtle text-slate-700 border border-border-subtle hover:bg-sky-50 hover:text-primary hover:border-sky-300'
+                    }`}
+                >
+                  <span>{tab.label}</span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-xs font-data ${isTabActive
+                        ? 'bg-white/20 text-white'
+                        : 'bg-white text-slate-800'
                       }`}
                   >
-                    <Scale aria-hidden="true" className="h-3.5 w-3.5" />
-                    <span>Chờ cân</span>
-                    <span
-                      className={`rounded-full px-1.5 py-0.5 text-xs font-data ${onlyWaitingWeight ? 'bg-white/20 text-white' : 'bg-white text-amber-ink'
-                        }`}
-                    >
-                      {waitingWeightCount}
-                    </span>
-                  </button>
-
-                  {/* Trên desktop (lg+) luôn hiện đủ trạng thái; trên mobile gom vào nút mở rộng */}
-                  <div className="hidden lg:contents">
-                    {secondaryTabs.map(renderTabBtn)}
-                  </div>
-
-                  <button
-                    type="button"
-                    aria-expanded={showMoreStatusMobile || isSecondaryActive}
-                    onClick={() => setShowMoreStatusMobile((v) => !v)}
-                    className={`lg:hidden inline-flex items-center gap-1 min-h-[40px] rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${isSecondaryActive
-                        ? 'border-primary bg-sky-50 text-primary'
-                        : 'border-border-subtle bg-white text-slate-700 hover:bg-surface-subtle'
-                      }`}
-                  >
-                    <span>{isSecondaryActive ? statusFilter : 'Thêm'}</span>
-                    <ChevronDown
-                      aria-hidden="true"
-                      className={`h-3.5 w-3.5 transition-transform ${showMoreStatusMobile ? 'rotate-180' : ''}`}
-                    />
-                  </button>
-
-                  {(showMoreStatusMobile || isSecondaryActive) && (
-                    <div className="lg:hidden flex flex-wrap gap-1.5 w-full pt-1">
-                      {secondaryTabs.map(renderTabBtn)}
-                    </div>
-                  )}
-                </>
+                    {count}
+                  </span>
+                </button>
               );
-            })()}
+            })}
           </div>
 
           <div className="relative w-full lg:w-64 shrink-0">
@@ -853,21 +774,6 @@ export default function PosOrdersPage() {
             />
           </div>
         </div>
-        {onlyWaitingWeight && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50/70 px-3.5 py-2 text-xs font-semibold text-amber-ink">
-            <span className="inline-flex items-center gap-1.5">
-              <Scale aria-hidden="true" className="h-3.5 w-3.5" />
-              Đang lọc: Chỉ đơn chờ nhập cân nặng
-            </span>
-            <button
-              type="button"
-              onClick={handleToggleWaitingWeight}
-              className="min-h-[36px] rounded-lg px-2.5 py-0.5 font-bold text-primary hover:bg-white/80 hover:underline cursor-pointer"
-            >
-              Bỏ lọc
-            </button>
-          </div>
-        )}
       </div>
 
       {error && (
@@ -899,7 +805,7 @@ export default function PosOrdersPage() {
             </div>
           ))}
         </div>
-      ) : !onlyWaitingWeight && statusFilter === 'Cần xử lý' ? (
+      ) : statusFilter === 'Cần xử lý' ? (
         useStackedKanban ? (
           <div className="space-y-5">
             {/* Dải ngang gọn: Chờ nhập cân nặng (khi <= 1 đơn và cột lấy hàng >= 2 đơn) */}
@@ -1415,13 +1321,9 @@ export default function PosOrdersPage() {
                             )}
                           </div>
                           <p className="text-xs text-slate-600 mt-0.5 font-data">
-                            Đơn giá lịch sử: {formatCurrency(item.DonGiaApDung)}/
-                            {item.DonViTinh}
+                            {formatCurrency(item.DonGiaApDung)}/{item.DonViTinh}
                             {item.MucGiaToiThieu > 0 &&
-                              ` • Tối thiểu: ${formatCurrency(item.MucGiaToiThieu)}`}
-                          </p>
-                          <p className="text-xs text-slate-600 mt-0.5">
-                            {item.GhiChuTinhGia}
+                              ` • Tối thiểu ${formatCurrency(item.MucGiaToiThieu)}`}
                           </p>
                         </div>
 
@@ -1671,10 +1573,10 @@ export default function PosOrdersPage() {
                     </h3>
                     {detail.order.TrangThaiThanhToan === 'Đã thanh toán' ||
                     detail.order.TrangThaiDon === 'Đã hủy' ? (
-                      <span className="text-xs font-medium text-slate-600">
+                      <span className="text-xs font-semibold text-emerald-ink">
                         {detail.order.TrangThaiDon === 'Đã hủy'
                           ? 'Đơn đã hủy'
-                          : 'Đã thanh toán — khóa phí ship'}
+                          : 'Đã thanh toán'}
                       </span>
                     ) : (
                       <button

@@ -42,6 +42,7 @@ export default function PosCreateOrderPage() {
   const createdBannerRef = useRef(null);
   const errorBannerRef = useRef(null);
   const phoneRef = useRef(null);
+  const phoneWrapRef = useRef(null);
   const nameRef = useRef(null);
   const dueRef = useRef(null);
   const delivAddrRef = useRef(null);
@@ -91,6 +92,75 @@ export default function PosCreateOrderPage() {
   const [loadingPrintDetail, setLoadingPrintDetail] = useState(false);
   const [printOpen, setPrintOpen] = useState(false);
   const [clearCartConfirmOpen, setClearCartConfirmOpen] = useState(false);
+
+  // Gợi ý SĐT khách hàng khi lập đơn (tránh gõ nhầm SĐT khách quen & nhận biết khách mới)
+  const [phoneSuggestions, setPhoneSuggestions] = useState([]);
+  const [phoneSuggestOpen, setPhoneSuggestOpen] = useState(false);
+  const [phoneSearching, setPhoneSearching] = useState(false);
+  const [phoneSearchDoneFor, setPhoneSearchDoneFor] = useState('');
+
+  useEffect(() => {
+    if (isWalkIn) {
+      setPhoneSuggestions([]);
+      setPhoneSuggestOpen(false);
+      setPhoneSearchDoneFor('');
+      return undefined;
+    }
+    const raw = soDienThoaiKhach.trim();
+    if (raw.length < 3) {
+      setPhoneSuggestions([]);
+      setPhoneSuggestOpen(false);
+      setPhoneSearchDoneFor('');
+      return undefined;
+    }
+    let active = true;
+    const timer = setTimeout(async () => {
+      setPhoneSearching(true);
+      try {
+        const res = await api.get(
+          `/api/customers?paged=1&search=${encodeURIComponent(raw)}&limit=8`
+        );
+        if (!active) return;
+        const list = Array.isArray(res?.items)
+          ? res.items
+          : Array.isArray(res)
+          ? res.slice(0, 8)
+          : [];
+        setPhoneSuggestions(list);
+        setPhoneSearchDoneFor(raw);
+      } catch {
+        if (!active) return;
+        setPhoneSuggestions([]);
+        setPhoneSearchDoneFor(raw);
+      } finally {
+        if (active) setPhoneSearching(false);
+      }
+    }, 220);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [soDienThoaiKhach, isWalkIn]);
+
+  useEffect(() => {
+    const onOutside = (e) => {
+      if (phoneWrapRef.current && !phoneWrapRef.current.contains(e.target)) {
+        setPhoneSuggestOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onOutside);
+    return () => document.removeEventListener('mousedown', onOutside);
+  }, []);
+
+  const handleSelectCustomerSuggestion = (cust) => {
+    if (!cust) return;
+    setSoDienThoaiKhach(cust.SoDienThoai || '');
+    setHoTenKhach(cust.HoTen || '');
+    if (cust.DiaChi) setDiaChiKhach(cust.DiaChi);
+    setFieldErrors((p) => ({ ...p, phone: undefined, name: undefined }));
+    setPhoneSuggestOpen(false);
+  };
 
   // P2: Một điều kiện thống nhất cho mọi thay đổi nháp (kể cả chỉ nhập địa chỉ hoặc chỉnh giao nhận)
   const hasUnsavedDraft =
@@ -467,9 +537,6 @@ export default function PosCreateOrderPage() {
           <h1 className="text-2xl font-extrabold tracking-tight text-ink">
             Tiếp nhận Đơn Giặt Sấy Mới
           </h1>
-          <p className="text-sm text-slate-600">
-            Mỗi khách giặt riêng 1 giỏ. Dịch vụ tính theo Kg có thể để trống để cân sau khi giặt xong.
-          </p>
         </div>
         <Link to="/pos" className="evo-btn-secondary min-h-[40px]">
           Danh sách đơn giặt
@@ -867,7 +934,7 @@ export default function PosCreateOrderPage() {
           </label>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
+            <div ref={phoneWrapRef} className="relative">
               <label htmlFor="pos-new-phone" className="block text-[13px] font-semibold text-slate-700 mb-1">
                 Số điện thoại {!isWalkIn && <span className="text-danger-ink">*</span>}
               </label>
@@ -883,13 +950,90 @@ export default function PosCreateOrderPage() {
                 aria-invalid={Boolean(fieldErrors.phone)}
                 aria-describedby={fieldErrors.phone ? 'err-pos-phone' : undefined}
                 value={soDienThoaiKhach}
+                onFocus={() => {
+                  if (!isWalkIn && soDienThoaiKhach.trim().length >= 3) {
+                    setPhoneSuggestOpen(true);
+                  }
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') setPhoneSuggestOpen(false);
+                }}
                 onChange={(e) => {
-                  setSoDienThoaiKhach(e.target.value);
+                  const val = e.target.value;
+                  setSoDienThoaiKhach(val);
+                  if (!isWalkIn && val.trim().length >= 3) {
+                    setPhoneSuggestOpen(true);
+                  } else {
+                    setPhoneSuggestOpen(false);
+                  }
                   if (fieldErrors.phone) setFieldErrors((p) => ({ ...p, phone: undefined }));
                 }}
                 placeholder={isWalkIn ? 'Không cung cấp SĐT' : '0905 xxx xxx…'}
                 className="evo-input disabled:bg-slate-100 disabled:text-slate-500 aria-[invalid=true]:border-danger-ink"
               />
+
+              {phoneSuggestOpen && !isWalkIn && soDienThoaiKhach.trim().length >= 3 && (
+                <div className="absolute left-0 right-0 z-30 mt-1 max-h-60 overflow-y-auto rounded-xl border border-border-subtle bg-white shadow-lg shadow-sky-900/10 p-1">
+                  {phoneSearching ? (
+                    <p className="px-3 py-2 text-xs text-slate-500">Đang tìm khách…</p>
+                  ) : phoneSuggestions.length === 0 ? (
+                    <p className="px-3 py-2 text-xs font-medium text-sky-700">
+                      Chưa có SĐT trùng — Khách mới
+                    </p>
+                  ) : (
+                    phoneSuggestions.map((cust) => (
+                      <button
+                        key={cust.MaKhachHang}
+                        type="button"
+                        onClick={() => handleSelectCustomerSuggestion(cust)}
+                        className="w-full text-left rounded-lg px-2.5 py-2 hover:bg-sky-50 transition-colors cursor-pointer"
+                      >
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="font-bold text-primary font-data">
+                            {cust.SoDienThoai || '—'}
+                          </span>
+                          <span className="font-semibold text-ink truncate">
+                            {cust.HoTen}
+                          </span>
+                        </div>
+                        {cust.DiaChi && (
+                          <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                            {cust.DiaChi}
+                          </p>
+                        )}
+                      </button>
+                    ))
+                  )}
+                </div>
+              )}
+
+              {!isWalkIn &&
+                !phoneSearching &&
+                phoneSearchDoneFor === soDienThoaiKhach.trim() &&
+                soDienThoaiKhach.replace(/\D/g, '').length >= 9 && (() => {
+                  const exact = phoneSuggestions.find(
+                    (c) =>
+                      String(c.SoDienThoai || '').replace(/\D/g, '') ===
+                      soDienThoaiKhach.replace(/\D/g, '')
+                  );
+                  if (exact) {
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => handleSelectCustomerSuggestion(exact)}
+                        className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-emerald-ink hover:underline cursor-pointer"
+                      >
+                        Khách quen: {exact.HoTen}
+                      </button>
+                    );
+                  }
+                  return (
+                    <p className="mt-1 text-xs font-medium text-primary">
+                      Khách mới (chưa có SĐT này)
+                    </p>
+                  );
+                })()}
+
               {fieldErrors.phone && (
                 <p id="err-pos-phone" className="mt-1 text-xs font-medium text-danger-ink">
                   {fieldErrors.phone}
@@ -928,7 +1072,7 @@ export default function PosCreateOrderPage() {
 
           <div>
             <label htmlFor="pos-new-addr" className="block text-[13px] font-semibold text-slate-700 mb-1">
-              Địa chỉ khách (không bắt buộc nếu nhận tại quầy)
+              Địa chỉ khách (tùy chọn)
             </label>
             <input
               id="pos-new-addr"

@@ -21,6 +21,8 @@ export default function PosShiftsPage() {
   const [totalShifts, setTotalShifts] = useState(0);
   const [hasMoreShifts, setHasMoreShifts] = useState(false);
   const [loadingMoreShifts, setLoadingMoreShifts] = useState(false);
+  const [shiftRange, setShiftRange] = useState('30d');
+  const [shiftStatus, setShiftStatus] = useState('Tất cả');
   const [currentShift, setCurrentShift] = useState(null);
   const [pendingCodList, setPendingCodList] = useState([]);
   const [settlingCodId, setSettlingCodId] = useState('');
@@ -54,20 +56,35 @@ export default function PosShiftsPage() {
   const [closing, setClosing] = useState(false);
   const [closeConfirmOpen, setCloseConfirmOpen] = useState(false);
 
-  const loadData = useCallback(async ({ targetPage = 1, append = false } = {}) => {
-    if (append) {
-      setLoadingMoreShifts(true);
-    } else {
-      setLoading(true);
-    }
-    setError('');
-    try {
-      const [catRes, listRes, curRes, pendingCodRes] = await Promise.allSettled([
-        append ? Promise.resolve(null) : api.get('/api/shifts/catalog'),
-        api.get(`/api/shifts?paged=1&page=${targetPage}&limit=25`),
-        append ? Promise.resolve(null) : api.get('/api/shifts/current', { skipCache: true }),
-        append ? Promise.resolve(null) : api.get('/api/deliveries?pendingCod=1', { skipCache: true }),
-      ]);
+  const loadData = useCallback(
+    async ({
+      targetPage = 1,
+      append = false,
+      range = shiftRange,
+      status = shiftStatus,
+    } = {}) => {
+      if (append) {
+        setLoadingMoreShifts(true);
+      } else {
+        setLoading(true);
+      }
+      setError('');
+      try {
+        const shiftParams = new URLSearchParams({
+          paged: '1',
+          page: String(targetPage),
+          limit: '25',
+          range,
+        });
+        if (status && status !== 'Tất cả') {
+          shiftParams.set('status', status);
+        }
+        const [catRes, listRes, curRes, pendingCodRes] = await Promise.allSettled([
+          append ? Promise.resolve(null) : api.get('/api/shifts/catalog'),
+          api.get(`/api/shifts?${shiftParams.toString()}`),
+          append ? Promise.resolve(null) : api.get('/api/shifts/current', { skipCache: true }),
+          append ? Promise.resolve(null) : api.get('/api/deliveries?pendingCod=1', { skipCache: true }),
+        ]);
 
       const nextErrors = {
         catalog: '',
@@ -134,7 +151,7 @@ export default function PosShiftsPage() {
       setLoading(false);
       setLoadingMoreShifts(false);
     }
-  }, [selectedMaCa]);
+  }, [selectedMaCa, shiftRange, shiftStatus]);
 
   useEffect(() => {
     loadData();
@@ -258,10 +275,6 @@ export default function PosShiftsPage() {
           <h1 className="text-2xl font-extrabold tracking-tight text-ink">
             Quản lý Ca Làm Việc &amp; Chốt Két Tiền Mặt
           </h1>
-          <p className="text-sm text-slate-600">
-            3 ca cố định: Ca sáng (07:00–12:00), Ca chiều (12:00–17:00), Ca tối (17:00–22:00).
-            Tiền chuyển khoản về thẳng Chủ tiệm, không cộng vào két tiền mặt bàn giao.
-          </p>
         </div>
         <button
           type="button"
@@ -619,21 +632,60 @@ export default function PosShiftsPage() {
         </div>
       )}
 
-      {/* Bảng lịch sử các ca */}
+      {/* Bảng lịch sử các ca (chỉ hiển thị ca của nhân viên hiện tại, mặc định 30 ngày gần nhất) */}
       <div className="evo-card overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-border-subtle bg-surface-subtle flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-bold text-ink">
-            Lịch sử &amp; Đối soát Ca làm việc
-          </h2>
-          {sectionErrors.shifts && (
-            <button
-              type="button"
-              onClick={() => loadData()}
-              className="rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-1 text-xs font-bold text-danger-ink hover:bg-rose-100 cursor-pointer"
+        <div className="px-5 py-3.5 border-b border-border-subtle bg-surface-subtle flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <h2 className="text-base font-bold text-ink">
+              Lịch sử ca của tôi ({shifts.length}/{totalShifts})
+            </h2>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-xl border border-border-subtle bg-white p-0.5 gap-0.5">
+              {[
+                { id: '7d', label: '7 ngày' },
+                { id: '30d', label: '30 ngày' },
+                { id: 'all', label: 'Tất cả' },
+              ].map((r) => (
+                <button
+                  key={r.id}
+                  type="button"
+                  aria-pressed={shiftRange === r.id}
+                  onClick={() => setShiftRange(r.id)}
+                  className={`min-h-[36px] rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
+                    shiftRange === r.id
+                      ? 'bg-primary text-white'
+                      : 'text-slate-700 hover:bg-surface-subtle'
+                  }`}
+                >
+                  {r.label}
+                </button>
+              ))}
+            </div>
+
+            <select
+              aria-label="Lọc trạng thái ca"
+              value={shiftStatus}
+              onChange={(e) => setShiftStatus(e.target.value)}
+              className="min-h-[38px] rounded-xl border border-border-subtle bg-white px-2.5 py-1.5 text-xs font-semibold text-ink cursor-pointer"
             >
-              Lỗi tải lịch sử — Thử lại
-            </button>
-          )}
+              <option value="Tất cả">Mọi trạng thái</option>
+              <option value="Đang mở ca">Đang mở ca</option>
+              <option value="Đã chốt ca">Đã chốt ca</option>
+              <option value="Đã đối soát">Đã đối soát</option>
+            </select>
+
+            {sectionErrors.shifts && (
+              <button
+                type="button"
+                onClick={() => loadData()}
+                className="rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-1 text-xs font-bold text-danger-ink hover:bg-rose-100 cursor-pointer"
+              >
+                Thử lại
+              </button>
+            )}
+          </div>
         </div>
         <div
           tabIndex={0}

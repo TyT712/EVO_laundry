@@ -43,6 +43,10 @@ export async function listOrders(req, res, next) {
           narrowConditions.push(
             `(${choCanExists} AND dg.TrangThaiDon NOT IN (N'Đã trả hàng', N'Đã hủy'))`
           );
+        } else if (tab === 'Đang giặt') {
+          narrowConditions.push(
+            "dg.TrangThaiDon IN (N'Nhận đồ', N'Thực hiện dịch vụ')"
+          );
         } else {
           bindings.push(['TabStatus', sql.NVarChar(30), tab]);
           narrowConditions.push('dg.TrangThaiDon = @TabStatus');
@@ -148,6 +152,7 @@ export async function listOrders(req, res, next) {
           hasMore: offset + items.length < total,
           counts: {
             'Cần xử lý': Number(c.needAction ?? 0),
+            'Đang giặt': Number(c.received ?? 0) + Number(c.processing ?? 0),
             'Chờ cân Kg': Number(c.waitingWeight ?? 0),
             'Chờ trả hàng': Number(c.waitingPickup ?? 0),
             'Nhận đồ': Number(c.received ?? 0),
@@ -170,6 +175,8 @@ export async function listOrders(req, res, next) {
         conditions.push(
           "(ConChoCanKg = 1 AND TrangThaiDon NOT IN (N'Đã trả hàng', N'Đã hủy'))"
         );
+      } else if (tab === 'Đang giặt') {
+        conditions.push("TrangThaiDon IN (N'Nhận đồ', N'Thực hiện dịch vụ')");
       } else {
         request.input('TabStatus', sql.NVarChar(30), tab);
         conditions.push('TrangThaiDon = @TabStatus');

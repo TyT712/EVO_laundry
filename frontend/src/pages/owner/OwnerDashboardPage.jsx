@@ -8,7 +8,6 @@ import {
   ClipboardList,
   Clock,
   FileCheck2,
-  Info,
   LineChart,
   PieChart,
   RefreshCw,
@@ -599,17 +598,6 @@ function MonthlyProfitChart({ data, selectedMonth, onSelectMonth }) {
       <p className="sm:hidden text-xs font-medium text-slate-600 text-right">
         ← Vuốt trái để xem mốc cũ hơn
       </p>
-      {/* Ghi chú minh bạch kỳ hạch toán & phạm vi chỉ tiêu (R10 & R14) */}
-      <div className="rounded-2xl border border-sky-200 bg-sky-50/70 px-4 py-3 text-xs text-slate-700 flex items-start gap-2.5">
-        <Info aria-hidden="true" className="h-4 w-4 text-primary shrink-0 mt-0.5" />
-        <p className="leading-relaxed">
-          <strong className="text-ink">Quy ước hạch toán (Giờ TP. Huế, UTC+7):</strong>{' '}
-          <strong>Doanh thu</strong> gồm tiền dịch vụ và phí giao nhận theo ngày thanh toán (<code className="font-mono">ThoiDiemThanhToan</code>).{' '}
-          <strong>Chi phí vật tư</strong> tính theo ngày lập phiếu nhập đã duyệt (<code className="font-mono">ThoiDiemNhap</code>);{' '}
-          <strong>Bồi thường</strong> tính theo ngày ghi nhận hồ sơ đã đền (<code className="font-mono">ThoiDiemGhiNhan</code>).{' '}
-          <strong>Lãi gộp</strong> phản ánh chênh lệch trực tiếp từ 15 bảng CSDL (không trừ ước tính lương ca &amp; chi phí cố định trong thẻ Chi phí tháng).
-        </p>
-      </div>
     </div>
   );
 }
@@ -1087,304 +1075,287 @@ export default function OwnerDashboardPage() {
         })}
       </div>
 
-      {/* Hàng 2: Lưới Bento Bất Đối Xứng 8 / 4 */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-        {/* CỘT TRÁI (8 CỘT): Biểu đồ Đường Doanh thu + Biểu đồ Lợi nhuận gộp theo tháng */}
-        <div className="xl:col-span-8 space-y-6">
-          {/* Biểu đồ Đường Doanh thu */}
-          <div className="min-h-[410px] rounded-2xl border border-border-subtle bg-white p-5 shadow-sm shadow-sky-900/5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-50 text-cyan-ink shrink-0">
-                  <LineChart aria-hidden="true" className="h-5 w-5" />
-                </div>
-                <div>
-                  <h2 className="text-base font-bold text-ink">
-                    Biểu đồ Doanh thu{' '}
-                    {revenueMode === 'day'
-                      ? 'theo Ngày (30 ngày gần nhất • VNĐ)'
-                      : revenueMode === 'week'
-                      ? 'theo Tuần (12 tuần gần nhất • VNĐ)'
-                      : 'theo Tháng (12 tháng gần nhất • VNĐ)'}
-                  </h2>
-                  <p className="text-xs text-slate-600">
-                    Hạch toán theo ngày thanh toán (gồm dịch vụ + phí giao nhận) • Giờ TP. Huế (UTC+7)
-                  </p>
-                </div>
+      {/* Hàng 2: Biểu đồ Doanh thu (8 cột) + Cần duyệt & Cảnh báo vận hành (4 cột, cùng chiều cao) */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch">
+        {/* Biểu đồ Đường Doanh thu */}
+        <div className="xl:col-span-8 h-full flex flex-col min-h-[410px] rounded-2xl border border-border-subtle bg-white p-5 shadow-sm shadow-sky-900/5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-50 text-cyan-ink shrink-0">
+                <LineChart aria-hidden="true" className="h-5 w-5" />
               </div>
+              <div>
+                <h2 className="text-base font-bold text-ink">
+                  Biểu đồ Doanh thu{' '}
+                  {revenueMode === 'day'
+                    ? 'theo Ngày (30 ngày gần nhất • VNĐ)'
+                    : revenueMode === 'week'
+                    ? 'theo Tuần (12 tuần gần nhất • VNĐ)'
+                    : 'theo Tháng (12 tháng gần nhất • VNĐ)'}
+                </h2>
+              </div>
+            </div>
 
-              <div
-                role="group"
-                aria-label="Chọn chu kỳ biểu đồ doanh thu"
-                className="inline-flex items-center rounded-full bg-canvas p-1 border border-border-subtle gap-0.5"
-              >
-                {[
-                  { id: 'day', label: 'Ngày' },
-                  { id: 'week', label: 'Tuần' },
-                  { id: 'month', label: 'Tháng' },
-                ].map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    aria-pressed={revenueMode === m.id}
-                    onClick={() => handleChangeRevenueMode(m.id)}
-                    className={`min-h-[40px] rounded-full px-4 py-2 text-xs font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-                      revenueMode === m.id
-                        ? 'bg-primary text-white shadow-xs'
-                        : 'text-slate-700 hover:text-primary'
-                    }`}
-                  >
-                    {m.label}
-                  </button>
+            <div
+              role="group"
+              aria-label="Chọn chu kỳ biểu đồ doanh thu"
+              className="inline-flex items-center rounded-full bg-canvas p-1 border border-border-subtle gap-0.5"
+            >
+              {[
+                { id: 'day', label: 'Ngày' },
+                { id: 'week', label: 'Tuần' },
+                { id: 'month', label: 'Tháng' },
+              ].map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  aria-pressed={revenueMode === m.id}
+                  onClick={() => handleChangeRevenueMode(m.id)}
+                  className={`min-h-[40px] rounded-full px-4 py-2 text-xs font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                    revenueMode === m.id
+                      ? 'bg-primary text-white shadow-xs'
+                      : 'text-slate-700 hover:text-primary'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {reportsLoading && revenueChartData.length === 0 ? (
+            <div className="min-h-[340px] space-y-4 py-2" aria-busy="true">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {[1, 2].map((k) => (
+                  <div key={k} className="h-16 rounded-xl bg-slate-100 animate-pulse" />
                 ))}
               </div>
+              <div className="h-60 w-full rounded-xl bg-slate-100 animate-pulse" />
             </div>
-
-            {reportsLoading && revenueChartData.length === 0 ? (
-              <div className="min-h-[340px] space-y-4 py-2" aria-busy="true">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {[1, 2].map((k) => (
-                    <div key={k} className="h-16 rounded-xl bg-slate-100 animate-pulse" />
-                  ))}
-                </div>
-                <div className="h-60 w-full rounded-xl bg-slate-100 animate-pulse" />
-              </div>
-            ) : revenueChartData.length === 0 ? (
-              <p className="min-h-[340px] flex items-center justify-center text-sm text-slate-600">
-                Chưa có phát sinh doanh thu để vẽ biểu đồ.
-              </p>
-            ) : (
-              <div className="min-h-[340px]">
-                <RevenueLineChart
-                  data={revenueChartData}
-                  maxRevenue={maxRevenue}
-                  mode={revenueMode}
-                />
-              </div>
-            )}
-          </div>
-
-          {/* Biểu đồ Thống kê Lợi nhuận gộp theo tháng */}
-          <div className="min-h-[410px] rounded-2xl border border-border-subtle bg-white p-5 shadow-sm shadow-sky-900/5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-ink">
-                  <TrendingUp aria-hidden="true" className="h-5 w-5" />
-                </div>
-                <div>
-                  <h2
-                    title="Tổng doanh thu − Nhập vật tư đã duyệt − Bồi thường đã đền"
-                    className="text-base font-bold text-ink"
-                  >
-                    Lợi nhuận gộp theo tháng (VNĐ)
-                  </h2>
-                  <p className="text-xs text-slate-600">
-                    Công thức CSDL: Doanh thu (ngày thanh toán) − Nhập kho đã duyệt (ngày lập phiếu) − Bồi thường đã đền (ngày ghi nhận).
-                  </p>
-                </div>
-              </div>
-              {selectedMonth && (
-                <span className="rounded-full bg-surface-subtle border border-border-subtle px-3 py-1 text-xs font-semibold text-slate-600">
-                  Đang xem chi phí: <strong className="text-primary">{formatMonthLabel(selectedMonth)}</strong>
-                </span>
-              )}
+          ) : revenueChartData.length === 0 ? (
+            <p className="min-h-[340px] flex items-center justify-center text-sm text-slate-600">
+              Chưa có phát sinh doanh thu để vẽ biểu đồ.
+            </p>
+          ) : (
+            <div className="min-h-[340px]">
+              <RevenueLineChart
+                data={revenueChartData}
+                maxRevenue={maxRevenue}
+                mode={revenueMode}
+              />
             </div>
-
-            {reportsLoading && monthlyProfitData.length === 0 ? (
-              <div className="min-h-[340px] space-y-4 py-2" aria-busy="true">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {[1, 2].map((k) => (
-                    <div key={k} className="h-16 rounded-xl bg-slate-100 animate-pulse" />
-                  ))}
-                </div>
-                <div className="h-60 w-full rounded-xl bg-slate-100 animate-pulse" />
-              </div>
-            ) : monthlyProfitData.length === 0 ? (
-              <p className="min-h-[340px] flex items-center justify-center text-sm text-slate-600">
-                Chưa có dữ liệu lợi nhuận theo tháng.
-              </p>
-            ) : (
-              <div className="min-h-[340px]">
-                <MonthlyProfitChart
-                  data={monthlyProfitData}
-                  selectedMonth={selectedMonth}
-                  onSelectMonth={handleSelectMonth}
-                />
-              </div>
-            )}
-          </div>
+          )}
         </div>
 
-        {/* CỘT PHẢI (4 CỘT): Biểu đồ Tròn Chi phí trong tháng + Hộp Cảnh báo & Duyệt nhanh */}
-        <div className="xl:col-span-4 space-y-6">
-          {/* Biểu đồ Tròn Chi phí trong tháng */}
-          <div className="min-h-[430px] rounded-2xl border border-border-subtle bg-white p-5 shadow-sm shadow-sky-900/5 space-y-5">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-sky-50 text-primary">
-                  <PieChart aria-hidden="true" className="h-4 w-4" />
-                </div>
-                <h2 className="text-base font-bold text-ink">Chi phí tháng</h2>
-              </div>
-
-              <div>
-                <label htmlFor="expense-month-select" className="sr-only">
-                  Chọn tháng xem chi phí
-                </label>
-                <select
-                  id="expense-month-select"
-                  name="expenseMonth"
-                  value={selectedMonth}
-                  onChange={(e) => handleSelectMonth(e.target.value)}
-                  className="min-h-[40px] rounded-full border border-slate-300 bg-surface-subtle text-slate-800 px-3.5 py-2 text-xs font-semibold focus:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 cursor-pointer"
-                >
-                  {availableMonths.length === 0 ? (
-                    <option value="">Đang tải…</option>
-                  ) : (
-                    availableMonths.map((ym) => (
-                      <option key={ym} value={ym}>
-                        {formatMonthLabel(ym)}
-                      </option>
-                    ))
-                  )}
-                </select>
-              </div>
-            </div>
-
-            {reportsLoading && monthlyExpenseBreakdown.total === 0 ? (
-              <div className="min-h-[340px] space-y-4 py-2" aria-busy="true">
-                <div className="mx-auto h-44 w-44 rounded-full bg-slate-100 animate-pulse" />
-                <div className="space-y-2">
-                  {[1, 2, 3].map((k) => (
-                    <div key={k} className="h-12 rounded-xl bg-slate-100 animate-pulse" />
-                  ))}
-                </div>
-              </div>
-            ) : monthlyExpenseBreakdown.total === 0 ? (
-              <p className="min-h-[340px] flex items-center justify-center text-sm text-slate-600">
-                Chưa có chi phí trong tháng đã chọn.
-              </p>
-            ) : (
-              <div className="min-h-[340px] space-y-5">
-                <div className="flex justify-center">
-                  <div className="relative flex h-44 w-44 items-center justify-center">
-                    <div
-                      style={pieGradientStyle}
-                      className="h-44 w-44 rounded-full shadow-inner ring-4 ring-canvas"
-                      role="img"
-                      aria-label={`Biểu đồ tròn cơ cấu chi phí ${formatMonthLabel(selectedMonth)}`}
-                    />
-                    <div className="absolute flex h-28 w-28 flex-col items-center justify-center rounded-full bg-white text-center shadow-xs px-2">
-                      <span className="text-xs font-bold text-slate-600">
-                        {activeExpenseItem ? `${activeExpenseItem.percent}%` : 'Tổng chi'}
-                      </span>
-                      <span className="mt-0.5 text-sm font-bold text-ink font-data">
-                        {formatCurrency(
-                          activeExpenseItem
-                            ? activeExpenseItem.amount
-                            : monthlyExpenseBreakdown.total
-                        )}
-                      </span>
-                      {activeExpenseItem && (
-                        <span className="mt-0.5 text-xs text-slate-600 line-clamp-1">
-                          {activeExpenseItem.label}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  {monthlyExpenseBreakdown.items.map((item) => {
-                    const isFocused = activeExpenseKey === item.key;
-                    return (
-                      <div
-                        key={item.key}
-                        tabIndex={0}
-                        onMouseEnter={() => setActiveExpenseKey(item.key)}
-                        onMouseLeave={() => setActiveExpenseKey(null)}
-                        onFocus={() => setActiveExpenseKey(item.key)}
-                        onBlur={() => setActiveExpenseKey(null)}
-                        className={`rounded-xl border px-3 py-2.5 flex items-center justify-between gap-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-                          isFocused
-                            ? 'border-primary bg-sky-50/70'
-                            : 'border-border-subtle bg-surface-subtle'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <span
-                            className={`h-2.5 w-2.5 shrink-0 rounded-full ${item.dotClass}`}
-                          />
-                          <p className="text-xs font-bold text-ink truncate">
-                            {item.label}
-                          </p>
-                        </div>
-                        <div className="text-right shrink-0 font-data">
-                          <p className="text-xs font-bold text-ink">
-                            {formatCurrency(item.amount)}
-                          </p>
-                          <p className="text-xs font-semibold text-slate-600">
-                            {item.percent}%
-                          </p>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
+        {/* Hộp Cảnh báo & Phê duyệt nhanh (đưa lên trên, cao bằng Biểu đồ Doanh thu bên cạnh) */}
+        <div
+          data-owner-card="pending-actions"
+          className="xl:col-span-4 h-full flex flex-col rounded-2xl border border-border-subtle bg-white p-5 shadow-sm shadow-sky-900/5 space-y-4"
+        >
+          <div className="flex items-center justify-between shrink-0">
+            <h2 className="text-base font-bold text-ink">
+              Cần duyệt &amp; Cảnh báo vận hành
+            </h2>
+            <CheckCircle2 aria-hidden="true" className="h-5 w-5 text-cyan-ink" />
           </div>
 
-          {/* Hộp Cảnh báo & Phê duyệt nhanh */}
-          <div className="rounded-2xl border border-border-subtle bg-white p-5 shadow-sm shadow-sky-900/5 space-y-3.5">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold text-ink">
-                Cần duyệt &amp; Cảnh báo vận hành
-              </h2>
-              <CheckCircle2 aria-hidden="true" className="h-4 w-4 text-cyan-ink" />
-            </div>
-
-            <div className="space-y-2">
-              {pendingActions.map((act) => {
-                const Icon = act.icon;
-                return (
-                  <Link
-                    key={act.label}
-                    to={act.to}
-                    className="group flex items-center justify-between gap-3 rounded-xl border border-border-subtle bg-surface-subtle px-3.5 py-3 hover:border-primary hover:bg-sky-50/80 transition-colors"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${act.badgeTone}`}>
-                        <Icon aria-hidden="true" className="h-4 w-4" />
-                      </div>
-                      <p className="text-xs font-bold text-ink truncate">{act.label}</p>
+          <div className="flex-1 grid grid-cols-1 gap-3">
+            {pendingActions.map((act) => {
+              const Icon = act.icon;
+              return (
+                <Link
+                  key={act.label}
+                  to={act.to}
+                  className="group flex items-center justify-between gap-3 rounded-xl border border-border-subtle bg-surface-subtle px-4 py-3 hover:border-primary hover:bg-sky-50/80 transition-colors"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${act.badgeTone}`}>
+                      <Icon aria-hidden="true" className="h-4 w-4" />
                     </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="rounded-full bg-white border border-slate-300 px-2.5 py-0.5 text-xs font-extrabold text-slate-800 font-data group-hover:border-primary group-hover:text-primary">
-                        {act.count}
-                      </span>
-                      <ArrowUpRight
-                        aria-hidden="true"
-                        className="h-3.5 w-3.5 text-slate-500 group-hover:text-primary"
-                      />
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
+                    <p className="text-sm font-bold text-ink truncate">{act.label}</p>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span className="rounded-full bg-white border border-slate-300 px-2.5 py-0.5 text-xs font-extrabold text-slate-800 font-data group-hover:border-primary group-hover:text-primary">
+                      {act.count}
+                    </span>
+                    <ArrowUpRight
+                      aria-hidden="true"
+                      className="h-4 w-4 text-slate-500 group-hover:text-primary"
+                    />
+                  </div>
+                </Link>
+              );
+            })}
           </div>
         </div>
       </div>
-      {/* Ghi chú minh bạch kỳ hạch toán & phạm vi chỉ tiêu (R10 & R14) */}
-      <div className="rounded-2xl border border-sky-200 bg-sky-50/70 px-4 py-3 text-xs text-slate-700 flex items-start gap-2.5">
-        <Info aria-hidden="true" className="h-4 w-4 text-primary shrink-0 mt-0.5" />
-        <p className="leading-relaxed">
-          <strong className="text-ink">Quy ước hạch toán (Giờ TP. Huế, UTC+7):</strong>{' '}
-          <strong>Doanh thu</strong> gồm tiền dịch vụ và phí giao nhận theo ngày thanh toán (<code className="font-mono">ThoiDiemThanhToan</code>).{' '}
-          <strong>Chi phí vật tư</strong> tính theo ngày lập phiếu nhập đã duyệt (<code className="font-mono">ThoiDiemNhap</code>);{' '}
-          <strong>Bồi thường</strong> tính theo ngày ghi nhận hồ sơ đã đền (<code className="font-mono">ThoiDiemGhiNhan</code>).{' '}
-          <strong>Lãi gộp</strong> phản ánh chênh lệch trực tiếp từ 15 bảng CSDL (không trừ ước tính lương ca &amp; chi phí cố định trong thẻ Chi phí tháng).
-        </p>
+
+      {/* Hàng 3: Lợi nhuận gộp theo tháng (8 cột) + Chi phí tháng (4 cột) */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch">
+        {/* Biểu đồ Thống kê Lợi nhuận gộp theo tháng */}
+        <div className="xl:col-span-8 h-full flex flex-col min-h-[410px] rounded-2xl border border-border-subtle bg-white p-5 shadow-sm shadow-sky-900/5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-ink">
+                <TrendingUp aria-hidden="true" className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 className="text-base font-bold text-ink">
+                  Lợi nhuận gộp theo tháng (VNĐ)
+                </h2>
+              </div>
+            </div>
+            {selectedMonth && (
+              <span className="rounded-full bg-surface-subtle border border-border-subtle px-3 py-1 text-xs font-semibold text-slate-600">
+                Đang xem chi phí: <strong className="text-primary">{formatMonthLabel(selectedMonth)}</strong>
+              </span>
+            )}
+          </div>
+
+          {reportsLoading && monthlyProfitData.length === 0 ? (
+            <div className="min-h-[340px] space-y-4 py-2" aria-busy="true">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {[1, 2].map((k) => (
+                  <div key={k} className="h-16 rounded-xl bg-slate-100 animate-pulse" />
+                ))}
+              </div>
+              <div className="h-60 w-full rounded-xl bg-slate-100 animate-pulse" />
+            </div>
+          ) : monthlyProfitData.length === 0 ? (
+            <p className="min-h-[340px] flex items-center justify-center text-sm text-slate-600">
+              Chưa có dữ liệu lợi nhuận theo tháng.
+            </p>
+          ) : (
+            <div className="min-h-[340px]">
+              <MonthlyProfitChart
+                data={monthlyProfitData}
+                selectedMonth={selectedMonth}
+                onSelectMonth={handleSelectMonth}
+              />
+            </div>
+          )}
+        </div>
+
+        {/* Biểu đồ Tròn Chi phí trong tháng (đưa xuống dưới) */}
+        <div
+          data-owner-card="monthly-expenses"
+          className="xl:col-span-4 h-full flex flex-col min-h-[430px] rounded-2xl border border-border-subtle bg-white p-5 shadow-sm shadow-sky-900/5 space-y-5"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-sky-50 text-primary">
+                <PieChart aria-hidden="true" className="h-4 w-4" />
+              </div>
+              <h2 className="text-base font-bold text-ink">Chi phí tháng</h2>
+            </div>
+
+            <div>
+              <label htmlFor="expense-month-select" className="sr-only">
+                Chọn tháng xem chi phí
+              </label>
+              <select
+                id="expense-month-select"
+                name="expenseMonth"
+                value={selectedMonth}
+                onChange={(e) => handleSelectMonth(e.target.value)}
+                className="min-h-[40px] rounded-full border border-slate-300 bg-surface-subtle text-slate-800 px-3.5 py-2 text-xs font-semibold focus:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 cursor-pointer"
+              >
+                {availableMonths.length === 0 ? (
+                  <option value="">Đang tải…</option>
+                ) : (
+                  availableMonths.map((ym) => (
+                    <option key={ym} value={ym}>
+                      {formatMonthLabel(ym)}
+                    </option>
+                  ))
+                )}
+              </select>
+            </div>
+          </div>
+
+          {reportsLoading && monthlyExpenseBreakdown.total === 0 ? (
+            <div className="min-h-[340px] space-y-4 py-2" aria-busy="true">
+              <div className="mx-auto h-44 w-44 rounded-full bg-slate-100 animate-pulse" />
+              <div className="space-y-2">
+                {[1, 2, 3].map((k) => (
+                  <div key={k} className="h-12 rounded-xl bg-slate-100 animate-pulse" />
+                ))}
+              </div>
+            </div>
+          ) : monthlyExpenseBreakdown.total === 0 ? (
+            <p className="min-h-[340px] flex items-center justify-center text-sm text-slate-600">
+              Chưa có chi phí trong tháng đã chọn.
+            </p>
+          ) : (
+            <div className="flex-1 flex flex-col justify-between min-h-[340px] space-y-5">
+              <div className="flex justify-center">
+                <div className="relative flex h-44 w-44 items-center justify-center">
+                  <div
+                    style={pieGradientStyle}
+                    className="h-44 w-44 rounded-full shadow-inner ring-4 ring-canvas"
+                    role="img"
+                    aria-label={`Biểu đồ tròn cơ cấu chi phí ${formatMonthLabel(selectedMonth)}`}
+                  />
+                  <div className="absolute flex h-28 w-28 flex-col items-center justify-center rounded-full bg-white text-center shadow-xs px-2">
+                    <span className="text-xs font-bold text-slate-600">
+                      {activeExpenseItem ? `${activeExpenseItem.percent}%` : 'Tổng chi'}
+                    </span>
+                    <span className="mt-0.5 text-sm font-bold text-ink font-data">
+                      {formatCurrency(
+                        activeExpenseItem
+                          ? activeExpenseItem.amount
+                          : monthlyExpenseBreakdown.total
+                      )}
+                    </span>
+                    {activeExpenseItem && (
+                      <span className="mt-0.5 text-xs text-slate-600 line-clamp-1">
+                        {activeExpenseItem.label}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                {monthlyExpenseBreakdown.items.map((item) => {
+                  const isFocused = activeExpenseKey === item.key;
+                  return (
+                    <div
+                      key={item.key}
+                      tabIndex={0}
+                      onMouseEnter={() => setActiveExpenseKey(item.key)}
+                      onMouseLeave={() => setActiveExpenseKey(null)}
+                      onFocus={() => setActiveExpenseKey(item.key)}
+                      onBlur={() => setActiveExpenseKey(null)}
+                      className={`rounded-xl border px-3 py-2.5 flex items-center justify-between gap-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                        isFocused
+                          ? 'border-primary bg-sky-50/70'
+                          : 'border-border-subtle bg-surface-subtle'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          className={`h-2.5 w-2.5 shrink-0 rounded-full ${item.dotClass}`}
+                        />
+                        <p className="text-xs font-bold text-ink truncate">
+                          {item.label}
+                        </p>
+                      </div>
+                      <div className="text-right shrink-0 font-data">
+                        <p className="text-xs font-bold text-ink">
+                          {formatCurrency(item.amount)}
+                        </p>
+                        <p className="text-xs font-semibold text-slate-600">
+                          {item.percent}%
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

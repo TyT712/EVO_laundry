@@ -121,15 +121,12 @@ export default function ShipperDashboardPage() {
           <h1 className="text-2xl font-extrabold tracking-tight text-ink">
             Lịch Giao Nhận Shipper
           </h1>
-          <p className="text-xs text-slate-600 mt-0.5">
-            Kiểm tra kỹ trạng thái thu hộ (COD) trước khi thu tiền khách.
             {lastUpdatedAt && (
-              <span className="block font-data text-slate-500 mt-0.5">
+              <p className="text-xs font-data text-slate-500 mt-1">
                 Cập nhật lúc {formatTime(lastUpdatedAt)}
-              </span>
+              </p>
             )}
-          </p>
-        </div>
+          </div>
         <button
           type="button"
           onClick={() => loadDeliveries({ targetPage: 1, append: false, group: filter })}
@@ -213,6 +210,9 @@ export default function ShipperDashboardPage() {
         <div className="space-y-4">
           {deliveries.map((item) => {
             const isPickup = item.LoaiLuot === 'Lấy đồ tận nơi';
+            const isCompleted =
+              item.TrangThaiGiaoNhan === 'Giao thành công' ||
+              (isPickup && item.TrangThaiGiaoNhan === 'Đã lấy đồ');
             const noCod =
               item.TrangThaiThanhToan === 'Đã thanh toán' ||
               Number(item.SoTienCanThuHo) <= 0;
@@ -320,84 +320,90 @@ export default function ShipperDashboardPage() {
                 )}
 
                 {/* Nút thao tác lớn Mobile-first (>= 44px touch target & xác nhận COD - R14) */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-                  {isPickup ? (
-                    <button
-                      type="button"
-                      disabled={isBusy || item.TrangThaiGiaoNhan === 'Đã lấy đồ'}
-                      onClick={() => updateStatus(item.MaYeuCauGiaoNhan, 'Đã lấy đồ')}
-                      className="evo-btn-primary min-h-[46px] py-3 text-sm"
-                    >
-                      <PackageCheck className="h-4 w-4" aria-hidden="true" />
-                      {isBusy ? 'Đang gửi…' : 'Đã lấy đồ'}
-                    </button>
-                  ) : (
-                    <>
+                {isCompleted ? (
+                  <div className="flex items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2.5 text-xs font-bold text-emerald-ink">
+                    <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>
+                      {isPickup ? 'Đã hoàn tất lượt lấy đồ' : 'Đã giao thành công'}
+                    </span>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                    {isPickup ? (
                       <button
                         type="button"
-                        disabled={
-                          isBusy ||
-                          orderNotReadyForDropoff ||
-                          item.TrangThaiGiaoNhan === 'Đang đi giao' ||
-                          item.TrangThaiGiaoNhan === 'Giao thành công'
-                        }
-                        onClick={() => updateStatus(item.MaYeuCauGiaoNhan, 'Đang đi giao')}
+                        disabled={isBusy}
+                        onClick={() => updateStatus(item.MaYeuCauGiaoNhan, 'Đã lấy đồ')}
                         className="evo-btn-primary min-h-[46px] py-3 text-sm"
                       >
-                        <Truck className="h-4 w-4" aria-hidden="true" />
-                        {isBusy ? 'Đang gửi…' : 'Đang đi giao'}
+                        <PackageCheck className="h-4 w-4" aria-hidden="true" />
+                        {isBusy ? 'Đang gửi…' : 'Đã lấy đồ'}
                       </button>
-                      <button
-                        type="button"
-                        disabled={
-                          isBusy ||
-                          orderNotReadyForDropoff ||
-                          item.TrangThaiGiaoNhan === 'Giao thành công'
-                        }
-                        onClick={() => {
-                          if (!noCod) {
-                            setConfirmDeliverItem(item);
-                          } else {
-                            updateStatus(item.MaYeuCauGiaoNhan, 'Giao thành công');
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          disabled={
+                            isBusy ||
+                            orderNotReadyForDropoff ||
+                            item.TrangThaiGiaoNhan === 'Đang đi giao'
                           }
-                        }}
-                        className="evo-btn-success min-h-[46px] py-3 text-sm"
-                      >
-                        <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                        {isBusy
-                          ? 'Đang gửi…'
-                          : !noCod
-                            ? `Giao xong • Thu ${formatCurrency(item.SoTienCanThuHo)}`
-                            : 'Giao thành công'}
-                      </button>
-                    </>
-                  )}
+                          onClick={() => updateStatus(item.MaYeuCauGiaoNhan, 'Đang đi giao')}
+                          className="evo-btn-primary min-h-[46px] py-3 text-sm"
+                        >
+                          <Truck className="h-4 w-4" aria-hidden="true" />
+                          {isBusy ? 'Đang gửi…' : 'Đang đi giao'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isBusy || orderNotReadyForDropoff}
+                          onClick={() => {
+                            if (!noCod) {
+                              setConfirmDeliverItem(item);
+                            } else {
+                              updateStatus(item.MaYeuCauGiaoNhan, 'Giao thành công');
+                            }
+                          }}
+                          className="evo-btn-success min-h-[46px] py-3 text-sm"
+                        >
+                          <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                          {isBusy
+                            ? 'Đang gửi…'
+                            : !noCod
+                              ? `Giao xong • Thu ${formatCurrency(item.SoTienCanThuHo)}`
+                              : 'Giao thành công'}
+                        </button>
+                      </>
+                    )}
 
-                  <button
-                    type="button"
-                    disabled={isBusy || item.TrangThaiGiaoNhan === 'Giao thành công'}
-                    onClick={() => {
-                      setFailTargetId(
-                        failTargetId === item.MaYeuCauGiaoNhan ? '' : item.MaYeuCauGiaoNhan
-                      );
-                      setFailReason('');
-                    }}
-                    className={`evo-btn-secondary min-h-[46px] py-3 text-sm border-rose-200 text-danger-ink hover:bg-rose-50 hover:text-danger-ink ${
-                      isPickup ? '' : 'sm:col-span-2'
-                    }`}
-                  >
-                    <XCircle className="h-4 w-4" aria-hidden="true" />
-                    Giao thất bại / hẹn lại
-                  </button>
-                </div>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => {
+                        setFailTargetId(
+                          failTargetId === item.MaYeuCauGiaoNhan ? '' : item.MaYeuCauGiaoNhan
+                        );
+                        setFailReason('');
+                      }}
+                      className={`evo-btn-secondary min-h-[46px] py-3 text-sm border-rose-200 text-danger-ink hover:bg-rose-50 hover:text-danger-ink ${
+                        isPickup ? '' : 'sm:col-span-2'
+                      }`}
+                    >
+                      <XCircle className="h-4 w-4" aria-hidden="true" />
+                      {isPickup ? 'Lấy thất bại / hẹn lại' : 'Giao thất bại / hẹn lại'}
+                    </button>
+                  </div>
+                )}
 
-                {failTargetId === item.MaYeuCauGiaoNhan && (
+                {!isCompleted && failTargetId === item.MaYeuCauGiaoNhan && (
                   <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-3 space-y-2">
                     <label
                       htmlFor={`fail-reason-${item.MaYeuCauGiaoNhan}`}
                       className="block text-xs font-semibold text-danger-ink"
                     >
-                      Lý do giao thất bại / giờ hẹn lại
+                      {isPickup
+                        ? 'Lý do lấy thất bại / giờ hẹn lại'
+                        : 'Lý do giao thất bại / giờ hẹn lại'}
                     </label>
                     <input
                       id={`fail-reason-${item.MaYeuCauGiaoNhan}`}
@@ -406,7 +412,7 @@ export default function ShipperDashboardPage() {
                       autoComplete="off"
                       value={failReason}
                       onChange={(e) => setFailReason(e.target.value)}
-                      placeholder="VD: Khách không nghe máy, hẹn giao lại 18h…"
+                      placeholder="VD: Khách không nghe máy, hẹn lại 18h…"
                       className="evo-input"
                     />
                     <div className="flex justify-end gap-2">
