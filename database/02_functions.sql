@@ -132,5 +132,46 @@ BEGIN
 END;
 GO
 
-PRINT N'==> [02] Đã tạo thành công các Function tính tiền dịch vụ, phí giao nhận và mốc quá hạn.';
+-- 6. Hàm tính Phí lưu kho dự kiến (v2 Phase 1: miễn 30 ngày đầu hoặc đến hạn gia hạn gần nhất, sau đó 5.000đ/tuần)
+CREATE OR ALTER FUNCTION dbo.fn_TinhPhiLuuKho (
+    @MaDonGiat VARCHAR(20),
+    @NgayTinh  DATE = NULL
+)
+RETURNS DECIMAL(12, 0)
+AS
+BEGIN
+    DECLARE @MocTinh DATE = ISNULL(@NgayTinh, CAST(SYSDATETIME() AS DATE));
+    DECLARE @NgayTao DATE, @ThoiDiemTra DATETIME2(0), @TrangThaiDon NVARCHAR(30);
+
+    SELECT
+        @NgayTao = CAST(ThoiDiemTao AS DATE),
+        @ThoiDiemTra = ThoiDiemTraDo,
+        @TrangThaiDon = TrangThaiDon
+    FROM dbo.DONGIATSAY
+    WHERE MaDonGiat = @MaDonGiat;
+
+    IF @NgayTao IS NULL OR @ThoiDiemTra IS NOT NULL OR @TrangThaiDon IN (N'Đã trả hàng', N'Đã hủy')
+        RETURN CAST(0 AS DECIMAL(12, 0));
+
+    -- Mốc miễn phí: tối thiểu 30 ngày kể từ ngày tạo đơn, hoặc DenNgay của lần gia hạn đã thanh toán gần nhất
+    DECLARE @MocMienPhi DATE = DATEADD(DAY, 30, @NgayTao);
+    DECLARE @GiaHanDenNgay DATE;
+    SELECT @GiaHanDenNgay = MAX(DenNgay)
+    FROM dbo.GIAHANLUUKHO
+    WHERE MaDonGiat = @MaDonGiat
+      AND TrangThaiThanhToan = N'Đã thanh toán';
+
+    IF @GiaHanDenNgay IS NOT NULL AND @GiaHanDenNgay > @MocMienPhi
+        SET @MocMienPhi = @GiaHanDenNgay;
+
+    DECLARE @SoNgayTinhPhi INT = DATEDIFF(DAY, @MocMienPhi, @MocTinh);
+    IF @SoNgayTinhPhi <= 0
+        RETURN CAST(0 AS DECIMAL(12, 0));
+
+    DECLARE @SoTuan INT = CEILING(@SoNgayTinhPhi / 7.0);
+    RETURN CAST(@SoTuan * 5000 AS DECIMAL(12, 0));
+END;
+GO
+
+PRINT N'==> [02] Đã tạo thành công các Function tính tiền dịch vụ, phí giao nhận, phí lưu kho và mốc quá hạn.';
 GO

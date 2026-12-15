@@ -12,6 +12,7 @@ import {
   PlusCircle,
   Search,
   ShieldCheck,
+  ShoppingBag,
   Sparkles,
   Tags,
   Truck,
@@ -180,6 +181,7 @@ export default function AppLayout() {
     { to: '/pos/customers', label: 'Khách hàng', icon: UserRound },
     { to: '/pos/shifts', label: 'Mở & Chốt ca', icon: Clock },
     { to: '/pos/inventory', label: 'Vật tư', icon: PackagePlus },
+    { to: '/pos/clearance', label: 'Kệ 2hand & Tồn', icon: ShoppingBag },
   ];
 
   const shipperNav = [

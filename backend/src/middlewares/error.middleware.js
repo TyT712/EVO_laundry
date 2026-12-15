@@ -95,14 +95,29 @@ const TSQL_ERROR_MESSAGES = {
   50262: 'Thời điểm hiện tại nằm ngoài khung giờ của ca đã chọn. Vui lòng xác nhận nếu bạn chắc chắn muốn mở ca này.',
   50263: 'Vui lòng nhập lý do mở lại ca đã chốt.',
   50264: 'Chỉ cho phép mở lại ca đã chốt trong vòng 7 ngày gần nhất.',
+  50280: 'Chỉ Chủ tiệm đang làm việc mới có quyền lập hoặc duyệt đợt xử lý đồ tồn quá hạn.',
+  50281: 'Chỉ được đưa đơn quá 365 ngày (hết hạn gia hạn) và đã có tối thiểu 3 lần liên hệ ở 3 ngày khác nhau (hoặc xác nhận bỏ đồ) vào xử lý đồ tồn.',
+  50282: 'Đơn giặt vẫn đang trong thời hạn gia hạn lưu kho nên chưa được phép thanh lý/xử lý.',
+  50283: 'Đơn giặt này đã nằm trong một đợt xử lý đồ tồn đang chờ duyệt hoặc đã duyệt trước đó.',
+  50284: 'Đơn giặt đã trả hàng hoặc đã hủy, không thể thao tác xử lý đồ tồn.',
+  50285: 'Chỉ Chủ tiệm hoặc Nhân viên tại quầy đang làm việc mới có quyền bán hàng trên Kệ 2hand.',
+  50286: 'Sản phẩm thanh lý này đã được bán, đã xử lý hoặc chưa mở bán.',
+  50287: 'Dữ liệu thao tác đồ tồn quá hạn hoặc gia hạn lưu kho không hợp lệ.',
+  50288: 'Giá niêm yết hoặc số tiền thu bán thanh lý phải lớn hơn 0.',
+  50289: 'Hình thức Từ thiện bắt buộc ghi rõ đơn vị hoặc chương trình tiếp nhận.',
+  50290: 'Đợt xử lý đồ tồn không tồn tại hoặc đã được duyệt/hủy trước đó.',
+  50291: 'Trạng thái duyệt đợt xử lý không hợp lệ (chỉ chấp nhận Đã duyệt hoặc Đã hủy).',
+  50292: 'Không tìm thấy sản phẩm thanh lý trên hệ thống.',
 };
 
 const FORBIDDEN_SQL_CODES = new Set([
   50133, 50138, 50152, 50158, 50160, 50165, 50170, 50181, 50190, 50192, 50194, 50195, 50196, 50197,
+  50280, 50285,
 ]);
 
 const NOT_FOUND_SQL_CODES = new Set([
   50112, 50120, 50140, 50141, 50150, 50154, 50163, 50168, 50171, 50180, 50193, 50199, 50251,
+  50292,
 ]);
 
 const CONFLICT_SQL_CODES = new Set([
@@ -113,6 +128,7 @@ const CONFLICT_SQL_CODES = new Set([
   50130, 50132, 50134, 50142, 50144, 50148, 50149,
   50151, 50153, 50156, 50157,
   50161, 50166, 50172, 50173, 50175, 50183, 50250, 50260,
+  50282, 50283, 50284, 50286, 50290,
 ]);
 
 export function extractSqlErrorNumber(err) {

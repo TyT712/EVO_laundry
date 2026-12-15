@@ -115,8 +115,12 @@ SELECT
     nv.MaNhanVien,
     nv.HoTen AS TenNhanVienTrucCa,
     ISNULL(tk.TongSoDonThuTien, 0) AS TongSoDonThuTien,
-    ISNULL(tk.DoanhThuTienMatThucTinh, CAST(0 AS DECIMAL(14, 0))) AS DoanhThuTienMatTinhToan,
-    ISNULL(tk.DoanhThuChuyenKhoan, CAST(0 AS DECIMAL(14, 0))) AS DoanhThuChuyenKhoan,
+    ISNULL(tk.DoanhThuTienMatThucTinh, CAST(0 AS DECIMAL(14, 0)))
+        + ISNULL(gh.TienMatGiaHan, CAST(0 AS DECIMAL(14, 0)))
+        + ISNULL(tl.TienMatThanhLy, CAST(0 AS DECIMAL(14, 0))) AS DoanhThuTienMatTinhToan,
+    ISNULL(tk.DoanhThuChuyenKhoan, CAST(0 AS DECIMAL(14, 0)))
+        + ISNULL(gh.ChuyenKhoanGiaHan, CAST(0 AS DECIMAL(14, 0)))
+        + ISNULL(tl.ChuyenKhoanThanhLy, CAST(0 AS DECIMAL(14, 0))) AS DoanhThuChuyenKhoan,
     clv.SoTienTheoSo,
     clv.SoTienThucNhan,
     CASE
@@ -140,7 +144,22 @@ OUTER APPLY (
     WHERE dg.MaCaLamViec = clv.MaCaLamViec
       AND dg.TrangThaiThanhToan = N'Đã thanh toán'
       AND dg.TrangThaiDon <> N'Đã hủy'
-) tk;
+) tk
+OUTER APPLY (
+    SELECT
+        CAST(ISNULL(SUM(CASE WHEN g.PhuongThucThanhToan = N'Tiền mặt' THEN g.PhiLuuKho ELSE 0 END), 0) AS DECIMAL(14, 0)) AS TienMatGiaHan,
+        CAST(ISNULL(SUM(CASE WHEN g.PhuongThucThanhToan = N'Chuyển khoản' THEN g.PhiLuuKho ELSE 0 END), 0) AS DECIMAL(14, 0)) AS ChuyenKhoanGiaHan
+    FROM dbo.GIAHANLUUKHO g
+    WHERE g.MaCaLamViec = clv.MaCaLamViec
+      AND g.TrangThaiThanhToan = N'Đã thanh toán'
+) gh
+OUTER APPLY (
+    SELECT
+        CAST(ISNULL(SUM(CASE WHEN b.PhuongThucThanhToan = N'Tiền mặt' THEN b.SoTienThu ELSE 0 END), 0) AS DECIMAL(14, 0)) AS TienMatThanhLy,
+        CAST(ISNULL(SUM(CASE WHEN b.PhuongThucThanhToan = N'Chuyển khoản' THEN b.SoTienThu ELSE 0 END), 0) AS DECIMAL(14, 0)) AS ChuyenKhoanThanhLy
+    FROM dbo.DONBANTHANHLY b
+    WHERE b.MaCaLamViec = clv.MaCaLamViec
+) tl;
 GO
 
 -- 6. View Dành riêng cho Nhân viên giao hàng (chỉ hiển thị thông tin cần thiết + chống thu 2 lần + cô lập phạm vi theo Role)
@@ -190,6 +209,8 @@ WITH DongTaiChinh AS (
         1 AS SoDonDaThanhToan,
         CAST(0 AS DECIMAL(14, 0)) AS DoanhThuDichVu,
         CAST(0 AS DECIMAL(14, 0)) AS DoanhThuGiaoNhan,
+        CAST(0 AS DECIMAL(14, 0)) AS DoanhThuLuuKho,
+        CAST(0 AS DECIMAL(14, 0)) AS DoanhThuThanhLy,
         CAST(0 AS DECIMAL(14, 0)) AS ChiPhiNhapVatTu,
         CAST(0 AS DECIMAL(14, 0)) AS ChiPhiBoiThuong
     FROM dbo.DONGIATSAY dg
@@ -211,6 +232,8 @@ WITH DongTaiChinh AS (
             END AS DECIMAL(14, 0)
         ) AS DoanhThuDichVu,
         CAST(0 AS DECIMAL(14, 0)) AS DoanhThuGiaoNhan,
+        CAST(0 AS DECIMAL(14, 0)) AS DoanhThuLuuKho,
+        CAST(0 AS DECIMAL(14, 0)) AS DoanhThuThanhLy,
         CAST(0 AS DECIMAL(14, 0)) AS ChiPhiNhapVatTu,
         CAST(0 AS DECIMAL(14, 0)) AS ChiPhiBoiThuong
     FROM dbo.DONGIATSAY dg
@@ -227,6 +250,8 @@ WITH DongTaiChinh AS (
         0 AS SoDonDaThanhToan,
         CAST(0 AS DECIMAL(14, 0)) AS DoanhThuDichVu,
         CAST(ISNULL(yc.PhiGiaoNhan, 0) AS DECIMAL(14, 0)) AS DoanhThuGiaoNhan,
+        CAST(0 AS DECIMAL(14, 0)) AS DoanhThuLuuKho,
+        CAST(0 AS DECIMAL(14, 0)) AS DoanhThuThanhLy,
         CAST(0 AS DECIMAL(14, 0)) AS ChiPhiNhapVatTu,
         CAST(0 AS DECIMAL(14, 0)) AS ChiPhiBoiThuong
     FROM dbo.DONGIATSAY dg
@@ -242,6 +267,8 @@ WITH DongTaiChinh AS (
         0 AS SoDonDaThanhToan,
         CAST(0 AS DECIMAL(14, 0)) AS DoanhThuDichVu,
         CAST(0 AS DECIMAL(14, 0)) AS DoanhThuGiaoNhan,
+        CAST(0 AS DECIMAL(14, 0)) AS DoanhThuLuuKho,
+        CAST(0 AS DECIMAL(14, 0)) AS DoanhThuThanhLy,
         CAST(ROUND(ct.SoLuongNhap * ct.DonGiaNhap, 0) AS DECIMAL(14, 0)) AS ChiPhiNhapVatTu,
         CAST(0 AS DECIMAL(14, 0)) AS ChiPhiBoiThuong
     FROM dbo.PHIEUNHAPVATTU pn
@@ -255,23 +282,172 @@ WITH DongTaiChinh AS (
         0 AS SoDonDaThanhToan,
         CAST(0 AS DECIMAL(14, 0)) AS DoanhThuDichVu,
         CAST(0 AS DECIMAL(14, 0)) AS DoanhThuGiaoNhan,
+        CAST(0 AS DECIMAL(14, 0)) AS DoanhThuLuuKho,
+        CAST(0 AS DECIMAL(14, 0)) AS DoanhThuThanhLy,
         CAST(0 AS DECIMAL(14, 0)) AS ChiPhiNhapVatTu,
         CAST(sc.MucTienBoiThuong AS DECIMAL(14, 0)) AS ChiPhiBoiThuong
     FROM dbo.SUCOBOITHUONG sc
     WHERE sc.TrangThaiXuLy = N'Đã đền bù'
+
+    UNION ALL
+
+    SELECT
+        CAST(g.ThoiDiemTao AS DATE) AS NgayBaoCao,
+        0 AS SoDonDaThanhToan,
+        CAST(0 AS DECIMAL(14, 0)) AS DoanhThuDichVu,
+        CAST(0 AS DECIMAL(14, 0)) AS DoanhThuGiaoNhan,
+        CAST(g.PhiLuuKho AS DECIMAL(14, 0)) AS DoanhThuLuuKho,
+        CAST(0 AS DECIMAL(14, 0)) AS DoanhThuThanhLy,
+        CAST(0 AS DECIMAL(14, 0)) AS ChiPhiNhapVatTu,
+        CAST(0 AS DECIMAL(14, 0)) AS ChiPhiBoiThuong
+    FROM dbo.GIAHANLUUKHO g
+    WHERE g.TrangThaiThanhToan = N'Đã thanh toán' AND g.PhiLuuKho > 0
+
+    UNION ALL
+
+    SELECT
+        CAST(b.ThoiDiemBan AS DATE) AS NgayBaoCao,
+        0 AS SoDonDaThanhToan,
+        CAST(0 AS DECIMAL(14, 0)) AS DoanhThuDichVu,
+        CAST(0 AS DECIMAL(14, 0)) AS DoanhThuGiaoNhan,
+        CAST(0 AS DECIMAL(14, 0)) AS DoanhThuLuuKho,
+        CAST(b.SoTienThu AS DECIMAL(14, 0)) AS DoanhThuThanhLy,
+        CAST(0 AS DECIMAL(14, 0)) AS ChiPhiNhapVatTu,
+        CAST(0 AS DECIMAL(14, 0)) AS ChiPhiBoiThuong
+    FROM dbo.DONBANTHANHLY b
 )
 SELECT
     NgayBaoCao,
     SUM(SoDonDaThanhToan) AS SoDonDaThanhToan,
     SUM(DoanhThuDichVu) AS DoanhThuDichVu,
     SUM(DoanhThuGiaoNhan) AS DoanhThuGiaoNhan,
-    SUM(DoanhThuDichVu) + SUM(DoanhThuGiaoNhan) AS TongDoanhThu,
+    SUM(DoanhThuLuuKho) AS DoanhThuLuuKho,
+    SUM(DoanhThuThanhLy) AS DoanhThuThanhLy,
+    SUM(DoanhThuDichVu) + SUM(DoanhThuGiaoNhan) + SUM(DoanhThuLuuKho) + SUM(DoanhThuThanhLy) AS TongDoanhThu,
     SUM(ChiPhiNhapVatTu) AS ChiPhiNhapVatTu,
     SUM(ChiPhiBoiThuong) AS ChiPhiBoiThuong,
-    SUM(DoanhThuDichVu) + SUM(DoanhThuGiaoNhan) - SUM(ChiPhiNhapVatTu) - SUM(ChiPhiBoiThuong) AS LoiNhuanThuan
+    SUM(DoanhThuDichVu) + SUM(DoanhThuGiaoNhan) + SUM(DoanhThuLuuKho) + SUM(DoanhThuThanhLy)
+        - SUM(ChiPhiNhapVatTu) - SUM(ChiPhiBoiThuong) AS LoiNhuanThuan
 FROM DongTaiChinh
 GROUP BY NgayBaoCao;
 GO
 
-PRINT N'==> [03] Đã tạo thành công 7 View tổng hợp, đối soát ca, cảnh báo kho/quá hạn và báo cáo tài chính.';
+-- 8. View Đồ tồn quá hạn v2 (Phí lưu kho + Gia hạn + Tiến độ liên hệ 3 ngày + Mở khóa xử lý)
+CREATE OR ALTER VIEW dbo.vw_DoTonQuaHan_ChiTietV2
+AS
+SELECT
+    dg.MaDonGiat,
+    dg.MaKhachHang,
+    kh.HoTen AS TenKhachHang,
+    kh.SoDienThoai,
+    dg.ThoiDiemTao,
+    dg.ThoiGianHenTra,
+    dg.TrangThaiDon,
+    dg.TrangThaiThanhToan,
+    dbo.fn_TinhTongThanhToan(dg.MaDonGiat) AS TongTienDon,
+    DATEDIFF(DAY, dg.ThoiDiemTao, SYSDATETIME()) AS SoNgayLuuTiem,
+    dbo.fn_PhanLoaiMocQuaHan(DATEDIFF(DAY, dg.ThoiDiemTao, SYSDATETIME())) AS MocCanhBao,
+    dbo.fn_TinhPhiLuuKho(dg.MaDonGiat, CAST(SYSDATETIME() AS DATE)) AS PhiLuuKhoDuKien,
+    gh.GiaHanDenNgay,
+    ISNULL(gh.TongPhiGiaHanDaThu, CAST(0 AS DECIMAL(14, 0))) AS TongPhiGiaHanDaThu,
+    ISNULL(lh.SoLanLienHe, 0) AS SoLanLienHe,
+    ISNULL(lh.SoNgayLienHeKhacNhau, 0) AS SoNgayLienHeKhacNhau,
+    lh.LanLienHeGanNhat,
+    ISNULL(lh.DaXacNhanBoDo, CAST(0 AS BIT)) AS DaXacNhanBoDo,
+    sp.MaDotXuLyGanNhat,
+    sp.HinhThucXuLyGanNhat,
+    sp.TrangThaiXuLyDoTon,
+    CAST(
+        CASE
+            WHEN DATEDIFF(DAY, dg.ThoiDiemTao, SYSDATETIME()) >= 365
+                 AND (gh.GiaHanDenNgay IS NULL OR gh.GiaHanDenNgay < CAST(SYSDATETIME() AS DATE))
+                 AND (ISNULL(lh.SoNgayLienHeKhacNhau, 0) >= 3 OR ISNULL(lh.DaXacNhanBoDo, 0) = 1)
+                 AND sp.MaDotXuLyGanNhat IS NULL
+                THEN 1
+            ELSE 0
+        END AS BIT
+    ) AS DuDieuKienXuLy
+FROM dbo.DONGIATSAY dg
+INNER JOIN dbo.KHACHHANG kh ON dg.MaKhachHang = kh.MaKhachHang
+OUTER APPLY (
+    SELECT
+        MAX(g.DenNgay) AS GiaHanDenNgay,
+        CAST(ISNULL(SUM(g.PhiLuuKho), 0) AS DECIMAL(14, 0)) AS TongPhiGiaHanDaThu
+    FROM dbo.GIAHANLUUKHO g
+    WHERE g.MaDonGiat = dg.MaDonGiat
+      AND g.TrangThaiThanhToan = N'Đã thanh toán'
+) gh
+OUTER APPLY (
+    SELECT
+        COUNT(*) AS SoLanLienHe,
+        COUNT(DISTINCT CAST(l.ThoiDiemLienHe AS DATE)) AS SoNgayLienHeKhacNhau,
+        MAX(l.ThoiDiemLienHe) AS LanLienHeGanNhat,
+        CAST(MAX(CASE WHEN l.KetQuaLienHe = N'Khách xác nhận bỏ đồ' THEN 1 ELSE 0 END) AS BIT) AS DaXacNhanBoDo
+    FROM dbo.LICHSULIENHEQUAHAN l
+    WHERE l.MaDonGiat = dg.MaDonGiat
+) lh
+OUTER APPLY (
+    SELECT TOP (1)
+        s.MaDotXuLy AS MaDotXuLyGanNhat,
+        s.HinhThucXuLy AS HinhThucXuLyGanNhat,
+        s.TrangThaiBan AS TrangThaiXuLyDoTon
+    FROM dbo.SANPHAMTHANHLY s
+    INNER JOIN dbo.DOTXULYDOTON d ON s.MaDotXuLy = d.MaDotXuLy
+    WHERE s.MaDonGiat = dg.MaDonGiat
+      AND d.TrangThaiDuyet <> N'Đã hủy'
+      AND s.TrangThaiBan <> N'Đã hủy'
+    ORDER BY s.ThoiDiemCapNhat DESC
+) sp
+WHERE dg.ThoiDiemTraDo IS NULL
+  AND dg.TrangThaiDon NOT IN (N'Đã trả hàng', N'Đã hủy')
+  AND DATEDIFF(DAY, dg.ThoiDiemTao, SYSDATETIME()) >= 10;
+GO
+
+-- 9. View Kệ Thanh lý 2hand & Nhật ký xử lý đồ tồn (4 đầu ra + đối trừ công nợ đơn cũ)
+CREATE OR ALTER VIEW dbo.vw_KeThanhLy2Hand
+AS
+SELECT
+    s.MaSanPhamTL,
+    s.MaDotXuLy,
+    d.NgayLap AS NgayLapDot,
+    d.TrangThaiDuyet AS TrangThaiDot,
+    d.MaNhanVienLap,
+    nvLap.HoTen AS TenNhanVienLapDot,
+    d.MaChuTiemDuyet,
+    nvDuyet.HoTen AS TenChuTiemDuyet,
+    d.ThoiDiemDuyet,
+    s.MaDonGiat,
+    kh.HoTen AS TenKhachHangCu,
+    kh.SoDienThoai AS SoDienThoaiKhachCu,
+    dg.TrangThaiThanhToan AS TrangThaiTTDonCu,
+    dbo.fn_TinhTongThanhToan(dg.MaDonGiat) AS TongTienDonCu,
+    s.HinhThucXuLy,
+    s.TenMoTaMonDo,
+    s.PhanLoaiDo,
+    s.HinhAnhUrl,
+    s.GiaNiemYetTL,
+    s.KhoiLuongKg,
+    s.TrangThaiBan,
+    s.DonViNhanTuThien,
+    s.ThoiDiemCapNhat,
+    b.MaDonTL,
+    b.SoTienThu,
+    b.PhuongThucThanhToan AS PhuongThucBan,
+    b.ThoiDiemBan,
+    b.TenKhachMua,
+    b.SoTienBuPhiGiatCu,
+    b.SoTienDoanhThuPhu,
+    b.MaCaLamViec AS MaCaBan,
+    nvBan.HoTen AS TenNhanVienBan
+FROM dbo.SANPHAMTHANHLY s
+INNER JOIN dbo.DOTXULYDOTON d ON s.MaDotXuLy = d.MaDotXuLy
+INNER JOIN dbo.DONGIATSAY dg ON s.MaDonGiat = dg.MaDonGiat
+INNER JOIN dbo.KHACHHANG kh ON dg.MaKhachHang = kh.MaKhachHang
+INNER JOIN dbo.NHANVIEN nvLap ON d.MaNhanVienLap = nvLap.MaNhanVien
+LEFT JOIN dbo.NHANVIEN nvDuyet ON d.MaChuTiemDuyet = nvDuyet.MaNhanVien
+LEFT JOIN dbo.DONBANTHANHLY b ON s.MaSanPhamTL = b.MaSanPhamTL
+LEFT JOIN dbo.NHANVIEN nvBan ON b.MaNhanVienBan = nvBan.MaNhanVien;
+GO
+
+PRINT N'==> [03] Đã tạo thành công 9 View tổng hợp, đối soát ca, đồ tồn v2, kệ 2hand và báo cáo tài chính.';
 GO

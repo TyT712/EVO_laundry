@@ -4,39 +4,29 @@ import {
   AlertTriangle,
   CheckCircle2,
   Clock,
-  PhoneCall,
   RefreshCw,
   ShieldAlert,
+  ShoppingBag,
   XCircle,
 } from 'lucide-react';
 import { api } from '../../api/client';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import MoneyInput from '../../components/MoneyInput';
+import OverdueClearanceWorkspace from '../../components/OverdueClearanceWorkspace';
 import StatusBanner from '../../components/StatusBanner';
-import {
-  formatCurrency,
-  formatDateTime,
-  getOrderStatusBadge,
-} from '../../utils/format';
-
-const OVERDUE_MILESTONES = [
-  { key: 'all', label: 'Tất cả' },
-  { key: '10d', label: '10 ngày' },
-  { key: '1m', label: '1 tháng' },
-  { key: '3m', label: '3 tháng' },
-  { key: '5-6m', label: '5-6 tháng' },
-  { key: '1y', label: 'Quá 1 năm - Từ thiện' },
-];
+import { formatCurrency, formatDateTime } from '../../utils/format';
 
 export default function OwnerIncidentsOverduePage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialTab = searchParams.get('tab') === 'overdue' ? 'overdue' : 'incidents';
+  const rawTab = searchParams.get('tab');
+  const initialTab =
+    rawTab === 'overdue' || rawTab === 'clearance' ? rawTab : 'incidents';
 
   const [activeTab, setActiveTab] = useState(initialTab);
   const [incidents, setIncidents] = useState([]);
-  const [overdueOrders, setOverdueOrders] = useState([]);
+  const [overdueCount, setOverdueCount] = useState(null);
+  const [clearanceOnSaleCount, setClearanceOnSaleCount] = useState(null);
   const [compensationInputs, setCompensationInputs] = useState({});
-  const [milestoneFilter, setMilestoneFilter] = useState('all');
 
   const [loading, setLoading] = useState(true);
   const [processingId, setProcessingId] = useState('');
@@ -46,7 +36,7 @@ export default function OwnerIncidentsOverduePage() {
 
   useEffect(() => {
     const tabParam = searchParams.get('tab');
-    if (tabParam === 'overdue' || tabParam === 'incidents') {
+    if (tabParam === 'overdue' || tabParam === 'incidents' || tabParam === 'clearance') {
       setActiveTab(tabParam);
     }
   }, [searchParams]);
@@ -55,13 +45,15 @@ export default function OwnerIncidentsOverduePage() {
     setLoading(true);
     setError('');
     try {
-      const [incList, overList] = await Promise.all([
+      const [incList, overRes, clrRes] = await Promise.all([
         api.get('/api/incidents'),
-        api.get('/api/orders/overdue'),
+        api.get('/api/overdue?limit=1'),
+        api.get('/api/overdue/clearance?status=Đang bán'),
       ]);
       const incArr = Array.isArray(incList) ? incList : [];
       setIncidents(incArr);
-      setOverdueOrders(Array.isArray(overList) ? overList : []);
+      setOverdueCount(Number(overRes?.summary?.totalOverdue ?? 0));
+      setClearanceOnSaleCount(Number(clrRes?.summary?.onSaleCount ?? 0));
 
       const initialAmounts = {};
       for (const item of incArr) {
@@ -81,7 +73,7 @@ export default function OwnerIncidentsOverduePage() {
 
   const switchTab = (tab) => {
     setActiveTab(tab);
-    setSearchParams(tab === 'overdue' ? { tab: 'overdue' } : {});
+    setSearchParams(tab === 'incidents' ? {} : { tab });
   };
 
   const requestDecision = (incident, trangThaiMoi) => {
@@ -132,25 +124,14 @@ export default function OwnerIncidentsOverduePage() {
     }
   };
 
-  const filteredOverdue = useMemo(() => {
-    return overdueOrders.filter((o) => {
-      const days = Number(o.SoNgayLuuTiem || 0);
-      switch (milestoneFilter) {
-        case '10d':
-          return days >= 10 && days < 30;
-        case '1m':
-          return days >= 30 && days < 90;
-        case '3m':
-          return days >= 90 && days < 150;
-        case '5-6m':
-          return days >= 150 && days < 365;
-        case '1y':
-          return days >= 365;
-        default:
-          return true;
-      }
-    });
-  }, [overdueOrders, milestoneFilter]);
+  const handleWorkspaceCountChange = useCallback((counts) => {
+    if (counts?.overdueCount !== undefined) {
+      setOverdueCount(counts.overdueCount);
+    }
+    if (counts?.clearanceOnSaleCount !== undefined) {
+      setClearanceOnSaleCount(counts.clearanceOnSaleCount);
+    }
+  }, []);
 
   const pendingIncidentsCount = incidents.filter(
     (i) => i.TrangThaiXuLy === 'Chờ duyệt'
@@ -161,36 +142,38 @@ export default function OwnerIncidentsOverduePage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-ink">
-            Xét duyệt Bồi thường & Cảnh báo Đồ quá hạn
+            Bồi thường, Đồ tồn quá hạn &amp; Kệ 2hand
           </h1>
         </div>
-        <button
-          type="button"
-          onClick={loadData}
-          className="evo-btn-secondary px-3.5 py-2 text-sm"
-        >
-          <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
-          Làm mới
-        </button>
+        {activeTab === 'incidents' && (
+          <button
+            type="button"
+            onClick={loadData}
+            className="evo-btn-secondary px-3.5 py-2 text-sm"
+          >
+            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+            Làm mới
+          </button>
+        )}
       </div>
 
       <StatusBanner type="error" message={error} autoFocus />
       <StatusBanner type="success" message={success} />
 
-      {/* 2 Tabs */}
+      {/* 3 Tabs */}
       <div className="flex flex-wrap gap-2 border-b border-border-subtle pb-3">
         <button
           type="button"
           aria-pressed={activeTab === 'incidents'}
           onClick={() => switchTab('incidents')}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+          className={`inline-flex items-center gap-2 min-h-[40px] rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
             activeTab === 'incidents'
               ? 'bg-primary text-white shadow-xs'
               : 'border border-border-subtle bg-white text-slate-700 hover:bg-surface-subtle'
           }`}
         >
           <ShieldAlert className="h-4 w-4" aria-hidden="true" />
-          Hồ sơ Sự cố Bồi thường ({incidents.length})
+          Sự cố Bồi thường ({incidents.length})
           {pendingIncidentsCount > 0 && (
             <span className="rounded-full bg-danger-ink px-2 py-0.5 text-xs font-bold text-white tabular-nums">
               {pendingIncidentsCount} chờ
@@ -202,14 +185,33 @@ export default function OwnerIncidentsOverduePage() {
           type="button"
           aria-pressed={activeTab === 'overdue'}
           onClick={() => switchTab('overdue')}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+          className={`inline-flex items-center gap-2 min-h-[40px] rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
             activeTab === 'overdue'
               ? 'bg-primary text-white shadow-xs'
               : 'border border-border-subtle bg-white text-slate-700 hover:bg-surface-subtle'
           }`}
         >
           <Clock className="h-4 w-4" aria-hidden="true" />
-          Cảnh báo Đồ tồn quá hạn ({overdueOrders.length})
+          Đồ tồn quá hạn &amp; Lưu kho{overdueCount !== null ? ` (${overdueCount})` : ''}
+        </button>
+
+        <button
+          type="button"
+          aria-pressed={activeTab === 'clearance'}
+          onClick={() => switchTab('clearance')}
+          className={`inline-flex items-center gap-2 min-h-[40px] rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+            activeTab === 'clearance'
+              ? 'bg-primary text-white shadow-xs'
+              : 'border border-border-subtle bg-white text-slate-700 hover:bg-surface-subtle'
+          }`}
+        >
+          <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+          Kệ Thanh lý 2hand &amp; Đợt xử lý
+          {clearanceOnSaleCount !== null && clearanceOnSaleCount > 0 && (
+            <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-xs font-bold text-white tabular-nums">
+              {clearanceOnSaleCount} đang bán
+            </span>
+          )}
         </button>
       </div>
 
@@ -375,137 +377,22 @@ export default function OwnerIncidentsOverduePage() {
         </div>
       )}
 
-      {/* TAB 2: CẢNH BÁO ĐỒ TỒN QUÁ HẠN (6 MỐC) */}
+      {/* TAB 2: ĐỒ TỒN QUÁ HẠN, PHÍ LƯU KHO & NHẬT KÝ 3 LẦN LIÊN HỆ (V2 PHASE 1) */}
       {activeTab === 'overdue' && (
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center gap-2">
-            {OVERDUE_MILESTONES.map((m) => (
-              <button
-                key={m.key}
-                type="button"
-                aria-pressed={milestoneFilter === m.key}
-                onClick={() => setMilestoneFilter(m.key)}
-                className={`min-h-[36px] rounded-xl px-3.5 py-2 text-xs sm:text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-                  milestoneFilter === m.key
-                    ? 'bg-primary text-white shadow-xs'
-                    : 'border border-border-subtle bg-white text-slate-700 hover:bg-surface-subtle'
-                }`}
-              >
-                {m.label}
-              </button>
-            ))}
-          </div>
+        <OverdueClearanceWorkspace
+          mode="overdue"
+          isOwner
+          onCountChange={handleWorkspaceCountChange}
+        />
+      )}
 
-          <div className="evo-card overflow-hidden">
-            <div
-              tabIndex={0}
-              role="region"
-              aria-label="Bảng cảnh báo đồ tồn quá hạn"
-              className="evo-table-scroll"
-            >
-              <table className="w-full min-w-[900px] text-left text-sm">
-                <caption className="sr-only">Cảnh báo đồ tồn quá hạn</caption>
-                <thead className="sticky top-0 z-10 bg-surface-subtle text-xs uppercase text-slate-600 border-b border-border-subtle">
-                  <tr>
-                    <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Mã đơn</th>
-                    <th scope="col" className="px-4 py-3 font-semibold">Khách hàng</th>
-                    <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Ngày gửi đồ</th>
-                    <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Trạng thái đơn</th>
-                    <th scope="col" className="px-4 py-3 font-semibold text-right whitespace-nowrap">Tổng tiền</th>
-                    <th scope="col" className="px-4 py-3 font-semibold text-right whitespace-nowrap">Lưu tiệm</th>
-                    <th scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">Mốc cảnh báo</th>
-                    <th scope="col" className="px-4 py-3 font-semibold text-right whitespace-nowrap">Nhắc khách</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border-soft">
-                  {filteredOverdue.length === 0 ? (
-                    <tr>
-                      <td colSpan={8} className="px-4 py-8 text-center text-slate-600">
-                        Không có đơn tồn quá hạn nào trong mốc cảnh báo đã chọn.
-                      </td>
-                    </tr>
-                  ) : (
-                    filteredOverdue.map((o) => {
-                      const days = Number(o.SoNgayLuuTiem || 0);
-                      const isCharity = days >= 365;
-                      const isCritical = days >= 150;
-                      return (
-                        <tr
-                          key={o.MaDonGiat}
-                          className={
-                            isCharity
-                              ? 'bg-rose-50/70'
-                              : isCritical
-                              ? 'bg-amber-50/50'
-                              : 'hover:bg-surface-subtle'
-                          }
-                        >
-                          <td className="px-4 py-3 font-mono text-xs font-bold text-primary whitespace-nowrap">
-                            {o.MaDonGiat}
-                          </td>
-                          <td className="px-4 py-3">
-                            <p className="font-bold text-slate-900">
-                              {o.TenKhachHang}
-                            </p>
-                            <p className="text-xs text-slate-600">
-                              {o.SoDienThoai || 'Khách vãng lai (chưa có SĐT)'}
-                            </p>
-                          </td>
-                          <td className="px-4 py-3 text-xs text-slate-600 tabular-nums whitespace-nowrap">
-                            {formatDateTime(o.ThoiDiemTao)}
-                          </td>
-                          <td className="px-4 py-3 whitespace-nowrap">
-                            <span
-                              className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold ${getOrderStatusBadge(
-                                o.TrangThaiDon
-                              )}`}
-                            >
-                              {o.TrangThaiDon}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">
-                            {formatCurrency(o.TongTienDon)}
-                          </td>
-                          <td className="px-4 py-3 text-right font-extrabold text-danger-ink tabular-nums whitespace-nowrap">
-                            {days} ngày
-                          </td>
-                          <td className="px-4 py-3 whitespace-nowrap">
-                            <span
-                              className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-bold ${
-                                isCharity
-                                  ? 'bg-rose-50 text-danger-ink border-rose-200'
-                                  : isCritical
-                                  ? 'bg-amber-50 text-amber-ink border-amber-200'
-                                  : 'bg-sky-50 text-primary border-sky-200'
-                              }`}
-                            >
-                              {o.MocCanhBao}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3 text-right whitespace-nowrap">
-                            {o.SoDienThoai ? (
-                              <a
-                                href={`tel:${o.SoDienThoai}`}
-                                className="evo-btn-primary min-h-[32px] px-3 py-1.5 text-xs"
-                              >
-                                <PhoneCall className="h-3.5 w-3.5" aria-hidden="true" />
-                                Gọi nhắc
-                              </a>
-                            ) : (
-                              <span className="text-xs text-slate-600">
-                                Không có SĐT
-                              </span>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
+      {/* TAB 3: KỆ THANH LÝ 2HAND & DUYỆT ĐỢT XỬ LÝ ĐỒ TỒN (V2 PHASE 1) */}
+      {activeTab === 'clearance' && (
+        <OverdueClearanceWorkspace
+          mode="clearance"
+          isOwner
+          onCountChange={handleWorkspaceCountChange}
+        />
       )}
 
       <ConfirmDialog

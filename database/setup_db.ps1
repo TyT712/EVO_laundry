@@ -31,7 +31,7 @@ if ($DatabaseName -eq "EVO_Laundry" -and -not $isInPlaceUpgrade -and -not $Force
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $migrationsDir = Join-Path $scriptDir "migrations"
 $migrationFiles = @()
-if ($isInPlaceUpgrade -and (Test-Path $migrationsDir)) {
+if (Test-Path $migrationsDir) {
     $migrationFiles = Get-ChildItem -Path $migrationsDir -Filter "V*.sql" -File |
         Sort-Object Name |
         ForEach-Object { Join-Path "migrations" $_.Name }
@@ -49,8 +49,9 @@ $sqlFiles = if ($isInPlaceUpgrade) {
     )
     $list
 } else {
-    $list = @(
-        "01_create_database_and_tables.sql",
+    $list = @("01_create_database_and_tables.sql")
+    $list += $migrationFiles
+    $list += @(
         "02_functions.sql",
         "03_views.sql",
         "04_triggers.sql",

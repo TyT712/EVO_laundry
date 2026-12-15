@@ -951,6 +951,217 @@ async function runE2E() {
       );
     });
 
+    await step('5.1 v2 Phase 1: Storage extension, 3-day contact gate (50281), 2hand batch & concurrent sale race (50286)', async () => {
+      // RBAC: Shipper bị chặn /api/overdue; POS bị chặn lập đợt xử lý
+      const shipperBlocked = await apiRequest('/api/overdue', { token: shipperToken });
+      assert.equal(shipperBlocked.status, 403, 'Shipper must be blocked from /api/overdue');
+
+      const posBatchBlocked = await apiRequest('/api/overdue/batches', {
+        method: 'POST',
+        token: posToken,
+        body: {
+          items: [
+            {
+              maDonGiat: 'DG0004',
+              hinhThucXuLy: 'Bán thanh lý 2hand',
+              tenMoTaMonDo: 'Áo khoác gió xanh',
+              giaNiemYetTL: 50000,
+            },
+          ],
+        },
+      });
+      assert.equal(posBatchBlocked.status, 403, 'POS staff must NOT be allowed to create disposal batch');
+
+      // Kiểm tra danh sách quá hạn >= 1 năm có DG0004 chưa mở khóa
+      const over1yRes = await apiRequest('/api/overdue?milestone=1y', { token: ownerToken });
+      assert.equal(over1yRes.status, 200);
+      const dg0004 = over1yRes.json.data.items.find((o) => o.MaDonGiat === 'DG0004');
+      assert.ok(dg0004, 'DG0004 (>= 365 days) must exist in /api/overdue?milestone=1y');
+      assert.equal(Boolean(dg0004.DuDieuKienXuLy), false, 'DG0004 must be LOCKED before 3 distinct contact days');
+      assert.ok(Number(dg0004.PhiLuuKhoDuKien) > 0, 'DG0004 expected storage fee must be > 0');
+
+      // Chủ tiệm cố đưa DG0004 vào đợt xử lý khi mới 0 lần liên hệ -> bị chặn SQL_50281
+      const blockedBefore3 = await apiRequest('/api/overdue/batches', {
+        method: 'POST',
+        token: ownerToken,
+        body: {
+          items: [
+            {
+              maDonGiat: 'DG0004',
+              hinhThucXuLy: 'Bán thanh lý 2hand',
+              tenMoTaMonDo: 'Áo khoác gió tồn kho DG0004',
+              phanLoaiDo: 'Áo khoác',
+              giaNiemYetTL: 50000,
+            },
+          ],
+        },
+      });
+      assert.equal(blockedBefore3.status, 400);
+      assert.equal(blockedBefore3.json.code, 'SQL_50281');
+
+      // Ghi nhận 2 lần liên hệ ở 2 ngày khác nhau -> vẫn bị chặn 50281
+      const c1 = await apiRequest('/api/overdue/DG0004/contacts', {
+        method: 'POST',
+        token: posToken,
+        body: {
+          kenhLienHe: 'Gọi điện',
+          ketQuaLienHe: 'Không nghe máy',
+          ghiChu: 'Lần 1 nhắc lấy đồ quá hạn',
+          thoiDiemLienHe: '2026-10-01T09:00:00',
+        },
+      });
+      assert.equal(c1.status, 201);
+      const c2 = await apiRequest('/api/overdue/DG0004/contacts', {
+        method: 'POST',
+        token: posToken,
+        body: {
+          kenhLienHe: 'Zalo',
+          ketQuaLienHe: 'Không nghe máy',
+          ghiChu: 'Lần 2 nhắn Zalo đính kèm phiếu',
+          thoiDiemLienHe: '2026-11-01T10:30:00',
+        },
+      });
+      assert.equal(c2.status, 201);
+
+      const stillBlockedAt2 = await apiRequest('/api/overdue/batches', {
+        method: 'POST',
+        token: ownerToken,
+        body: {
+          items: [
+            {
+              maDonGiat: 'DG0004',
+              hinhThucXuLy: 'Bán thanh lý 2hand',
+              tenMoTaMonDo: 'Áo khoác gió tồn kho DG0004',
+              phanLoaiDo: 'Áo khoác',
+              giaNiemYetTL: 50000,
+            },
+          ],
+        },
+      });
+      assert.equal(stillBlockedAt2.status, 400);
+      assert.equal(stillBlockedAt2.json.code, 'SQL_50281');
+
+      // Ghi nhận lần thứ 3 ở ngày thứ 3 -> mở khóa DuDieuKienXuLy = true
+      const c3 = await apiRequest('/api/overdue/DG0004/contacts', {
+        method: 'POST',
+        token: ownerToken,
+        body: {
+          kenhLienHe: 'SMS',
+          ketQuaLienHe: 'Thuê bao/Sai số',
+          ghiChu: 'Lần 3 thông báo chót trước khi thanh lý',
+          thoiDiemLienHe: '2026-12-01T14:00:00',
+        },
+      });
+      assert.equal(c3.status, 201);
+
+      const histAfter3 = await apiRequest('/api/overdue/DG0004/history', { token: ownerToken });
+      assert.equal(histAfter3.status, 200);
+      assert.equal(histAfter3.json.data.contacts.length, 3);
+      assert.equal(Boolean(histAfter3.json.data.order.DuDieuKienXuLy), true, 'DG0004 must unlock after 3 distinct contact days');
+
+      // Lấy ca đang mở hiện tại (CA_TOI từ bước 4.3)
+      const shiftRes = await apiRequest('/api/shifts/current', { token: posToken });
+      const activeOpenShift = Array.isArray(shiftRes.json.data)
+        ? shiftRes.json.data[0]
+        : shiftRes.json.data;
+      assert.ok(activeOpenShift?.MaCaLamViec, 'Active open shift is required for Phase 1 cash tests');
+      const shiftCashBefore = Number(activeOpenShift.DoanhThuTienMatTinhToan || 0);
+
+      // Test gia hạn lưu kho 30 ngày cho DG0007 bằng tiền mặt -> cộng vào két ca
+      const extRes = await apiRequest('/api/overdue/DG0007/extensions', {
+        method: 'POST',
+        token: posToken,
+        body: {
+          soNgayGiaHan: 30,
+          phiLuuKho: 25000,
+          phuongThucThanhToan: 'Tiền mặt',
+          kenhYeuCau: 'Tại quầy',
+          maCaLamViec: activeOpenShift.MaCaLamViec,
+          ghiChu: 'Khách công tác Đà Nẵng xin giữ thêm 30 ngày',
+        },
+      });
+      assert.equal(extRes.status, 201, `Storage extension failed: ${JSON.stringify(extRes.json)}`);
+
+      // Chủ tiệm lập & duyệt đợt xử lý đưa DG0004 lên Kệ 2hand giá 50.000đ
+      const batchRes = await apiRequest('/api/overdue/batches', {
+        method: 'POST',
+        token: ownerToken,
+        body: {
+          ghiChu: 'Đợt xử lý đồ tồn tháng 12/2026',
+          items: [
+            {
+              maDonGiat: 'DG0004',
+              hinhThucXuLy: 'Bán thanh lý 2hand',
+              tenMoTaMonDo: 'Áo khoác gió xanh DG0004 (sạch đẹp)',
+              phanLoaiDo: 'Áo khoác',
+              giaNiemYetTL: 50000,
+            },
+          ],
+        },
+      });
+      assert.equal(batchRes.status, 201, `Create batch failed: ${JSON.stringify(batchRes.json)}`);
+      const maDotXuLy = batchRes.json.data.maDotXuLy;
+      const maSanPhamTL = batchRes.json.data.items[0].MaSanPhamTL;
+      assert.equal(batchRes.json.data.items[0].TrangThaiBan, 'Chờ duyệt');
+
+      const approveBatchRes = await apiRequest(`/api/overdue/batches/${encodeURIComponent(maDotXuLy)}`, {
+        method: 'PATCH',
+        token: ownerToken,
+        body: { trangThaiMoi: 'Đã duyệt' },
+      });
+      assert.equal(approveBatchRes.status, 200);
+      assert.equal(approveBatchRes.json.data[0].TrangThaiBan, 'Đang bán');
+
+      // Race-condition bán trùng cùng 1 món 2hand đồng thời -> đúng 1 giao dịch 201 và 1 giao dịch 409 (SQL_50286)
+      const [saleA, saleB] = await Promise.all([
+        apiRequest(`/api/overdue/clearance/${encodeURIComponent(maSanPhamTL)}/sell`, {
+          method: 'POST',
+          token: posToken,
+          body: {
+            soTienThu: 50000,
+            phuongThucThanhToan: 'Tiền mặt',
+            tenKhachMua: 'Khách mua 2hand A',
+            maCaLamViec: activeOpenShift.MaCaLamViec,
+          },
+        }),
+        apiRequest(`/api/overdue/clearance/${encodeURIComponent(maSanPhamTL)}/sell`, {
+          method: 'POST',
+          token: ownerToken,
+          body: {
+            soTienThu: 50000,
+            phuongThucThanhToan: 'Tiền mặt',
+            tenKhachMua: 'Khách mua 2hand B',
+            maCaLamViec: activeOpenShift.MaCaLamViec,
+          },
+        }),
+      ]);
+      const statuses = [saleA.status, saleB.status].sort((a, b) => a - b);
+      assert.deepEqual(
+        statuses,
+        [201, 409],
+        `Concurrent 2hand sale must yield [201, 409], got ${JSON.stringify(statuses)}`
+      );
+      const winner = saleA.status === 201 ? saleA.json.data : saleB.json.data;
+      const loser = saleA.status === 409 ? saleA.json : saleB.json;
+      assert.equal(loser.code, 'SQL_50286');
+      assert.equal(
+        Number(winner.SoTienBuPhiGiatCu) + Number(winner.SoTienDoanhThuPhu),
+        50000,
+        'Offset old fee + extra revenue must equal total sale amount'
+      );
+
+      // Xác nhận két tiền mặt của ca đang mở đã cộng đúng +25.000đ (gia hạn) + 50.000đ (bán 2hand) = +75.000đ
+      const shiftAfterRes = await apiRequest('/api/shifts/current', { token: posToken });
+      const activeShiftAfter = Array.isArray(shiftAfterRes.json.data)
+        ? shiftAfterRes.json.data[0]
+        : shiftAfterRes.json.data;
+      assert.equal(
+        Number(activeShiftAfter.DoanhThuTienMatTinhToan),
+        shiftCashBefore + 75000,
+        'Shift cash book must include +25,000 storage extension + 50,000 2hand sale'
+      );
+    });
+
     console.log(`\n[SUCCESS] All ${passedCount}/${passedCount} End-to-End integration steps PASSED 100%!`);
   } catch (err) {
     console.error('\n[FAILED] E2E integration test failed:', err);

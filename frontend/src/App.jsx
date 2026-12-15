@@ -23,6 +23,7 @@ const PosOrdersPage = lazy(() => import('./pages/pos/PosOrdersPage'));
 const PosCreateOrderPage = lazy(() => import('./pages/pos/PosCreateOrderPage'));
 const PosShiftsPage = lazy(() => import('./pages/pos/PosShiftsPage'));
 const PosInventoryPage = lazy(() => import('./pages/pos/PosInventoryPage'));
+const PosClearancePage = lazy(() => import('./pages/pos/PosClearancePage'));
 const ShipperDashboardPage = lazy(() => import('./pages/shipper/ShipperDashboardPage'));
 
 function withSuspense(Component, label) {
@@ -46,6 +47,7 @@ const ROUTE_TITLES = [
   { prefix: '/pos/customers', title: 'Khách hàng (Quầy POS)' },
   { prefix: '/pos/shifts', title: 'Mở & Chốt ca' },
   { prefix: '/pos/inventory', title: 'Xuất & Nhập vật tư' },
+  { prefix: '/pos/clearance', title: 'Kệ 2hand & Đồ tồn quá hạn' },
   { prefix: '/pos', title: 'Quản lý Đơn giặt (POS)' },
   { prefix: '/shipper', title: 'Lịch Giao nhận Shipper' },
 ];
@@ -158,6 +160,7 @@ const router = createBrowserRouter([
           { path: 'customers', element: withSuspense(CustomersPage, 'Đang tải danh sách khách hàng…') },
           { path: 'shifts', element: withSuspense(PosShiftsPage, 'Đang tải quản lý ca…') },
           { path: 'inventory', element: withSuspense(PosInventoryPage, 'Đang tải kho vật tư…') },
+          { path: 'clearance', element: withSuspense(PosClearancePage, 'Đang tải kệ 2hand & đồ tồn…') },
         ],
       },
       {

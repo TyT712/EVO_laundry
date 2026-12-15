@@ -14,6 +14,7 @@ import deliveryRoutes from './routes/delivery.routes.js';
 import incidentRoutes from './routes/incident.routes.js';
 import inventoryRoutes from './routes/inventory.routes.js';
 import orderRoutes from './routes/order.routes.js';
+import overdueRoutes from './routes/overdue.routes.js';
 import serviceRoutes from './routes/service.routes.js';
 import shiftRoutes from './routes/shift.routes.js';
 import { storeDateJsonReplacer } from './utils/helpers.js';
@@ -103,6 +104,7 @@ app.use('/api/deliveries', deliveryRoutes);
 app.use('/api/shifts', shiftRoutes);
 app.use('/api/inventory', inventoryRoutes);
 app.use('/api/incidents', incidentRoutes);
+app.use('/api/overdue', overdueRoutes);
 app.use('/api/customers', customerRoutes);
 app.use('/api/admin', adminRoutes);
 
