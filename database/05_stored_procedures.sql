@@ -24,7 +24,8 @@ CREATE OR ALTER PROCEDURE dbo.sp_TiepNhanDonGiat
     @MaNhanVienLap      VARCHAR(20),
     @ChiTietDichVuJson  NVARCHAR(MAX),
     @YeuCauGiaoNhanJson NVARCHAR(MAX) = NULL,
-    @Idempotent         BIT = 0
+    @Idempotent         BIT = 0,
+    @HashYeuCau         CHAR(64) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -46,8 +47,30 @@ BEGIN
         IF @MaDonGiat IS NULL
             THROW 50100, N'Mã đơn giặt sấy không hợp lệ.', 1;
 
-        -- Kiểm tra trùng mã / hỗ trợ gửi lại idempotent khi mất kết nối sau commit (R02)
+        -- Chuẩn hóa dấu vân tay nội dung yêu cầu (chống retry trùng mã nhưng khác khách/dịch vụ - Phase 0)
+        DECLARE @EffectiveHash CHAR(64) = NULLIF(UPPER(LTRIM(RTRIM(@HashYeuCau))), '');
+        IF @EffectiveHash IS NULL
+        BEGIN
+            SET @EffectiveHash = CONVERT(
+                CHAR(64),
+                HASHBYTES(
+                    'SHA2_256',
+                    CONCAT(
+                        ISNULL(LTRIM(RTRIM(@HoTenKhach)), N''), N'|',
+                        ISNULL(LTRIM(RTRIM(@SoDienThoaiKhach)), N''), N'|',
+                        ISNULL(LTRIM(RTRIM(@DiaChiKhach)), N''), N'|',
+                        ISNULL(LTRIM(RTRIM(@GhiChuDon)), N''), N'|',
+                        ISNULL(@ChiTietDichVuJson, N''), N'|',
+                        ISNULL(@YeuCauGiaoNhanJson, N'')
+                    )
+                ),
+                2
+            );
+        END;
+
+        -- Kiểm tra trùng mã / hỗ trợ gửi lại idempotent chỉ khi cùng nhân viên VÀ trùng nội dung nghiệp vụ
         DECLARE @ExistingOrderStaff VARCHAR(20);
+        DECLARE @StoredHash CHAR(64);
         SELECT @ExistingOrderStaff = MaNhanVien
         FROM dbo.DONGIATSAY WITH (UPDLOCK, HOLDLOCK)
         WHERE MaDonGiat = @MaDonGiat;
@@ -56,9 +79,18 @@ BEGIN
         BEGIN
             IF ISNULL(@Idempotent, 0) = 1 AND @ExistingOrderStaff = @MaNhanVienLap
             BEGIN
-                COMMIT TRANSACTION;
-                SELECT * FROM dbo.vw_DonGiatSay_TongHop WHERE MaDonGiat = @MaDonGiat;
-                RETURN;
+                SELECT @StoredHash = HashYeuCau
+                FROM dbo.YEUCAULAPDON_IDEMPOTENCY WITH (UPDLOCK, HOLDLOCK)
+                WHERE MaDonGiat = @MaDonGiat;
+
+                IF @StoredHash IS NOT NULL AND @StoredHash = @EffectiveHash
+                BEGIN
+                    COMMIT TRANSACTION;
+                    SELECT * FROM dbo.vw_DonGiatSay_TongHop WHERE MaDonGiat = @MaDonGiat;
+                    RETURN;
+                END;
+
+                THROW 50108, N'Mã đơn giặt sấy đã tồn tại với nội dung khác. Vui lòng tạo mã đơn mới trước khi gửi lại.', 1;
             END;
             THROW 50105, N'Mã đơn giặt sấy đã tồn tại trên hệ thống.', 1;
         END;
@@ -217,15 +249,20 @@ BEGIN
             VALUES (@MaKhachHang, @HoTenKhach, @SoDienThoaiKhach, @DiaChiKhach);
         END;
 
-        -- Tạo đơn giặt sấy ở trạng thái Nhận đồ
+        -- Tạo đơn giặt sấy ở trạng thái Nhận đồ (tự cấp mã QR tra cứu MaTraCuu ngẫu nhiên)
+        DECLARE @MaTraCuuMoi VARCHAR(32) = UPPER(LEFT(REPLACE(CONVERT(VARCHAR(36), NEWID()), '-', ''), 16));
         INSERT INTO dbo.DONGIATSAY (
-            MaDonGiat, ThoiDiemTao, ThoiGianHenTra, TrangThaiDon,
+            MaDonGiat, MaTraCuu, ThoiDiemTao, ThoiGianHenTra, TrangThaiDon,
             TrangThaiThanhToan, GhiChu, MaKhachHang, MaNhanVien
         )
         VALUES (
-            @MaDonGiat, SYSDATETIME(), @ThoiGianHenTra, N'Nhận đồ',
+            @MaDonGiat, @MaTraCuuMoi, SYSDATETIME(), @ThoiGianHenTra, N'Nhận đồ',
             N'Chưa thanh toán', @GhiChuDon, @MaKhachHang, @MaNhanVienLap
         );
+
+        -- Lưu dấu vân tay nội dung yêu cầu để xác thực chính xác khi retry
+        INSERT INTO dbo.YEUCAULAPDON_IDEMPOTENCY (MaDonGiat, MaNhanVien, HashYeuCau)
+        VALUES (@MaDonGiat, @MaNhanVienLap, @EffectiveHash);
 
         -- Lưu chi tiết đơn giặt và sao chép DonGiaNiemYet hiện hành vào DonGiaApDung
         INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung)
@@ -409,8 +446,8 @@ BEGIN
             THROW 50125, N'Trạng thái đơn giặt mới không hợp lệ.', 1;
 
         -- R04: Khóa dòng đơn giặt để đồng bộ tuyệt đối với sp_ThanhToanDonGiat & sp_QuyTienThuHoVaoCa
-        DECLARE @TrangThaiCu NVARCHAR(30), @TrangThaiTT NVARCHAR(30);
-        SELECT @TrangThaiCu = TrangThaiDon, @TrangThaiTT = TrangThaiThanhToan
+        DECLARE @TrangThaiCu NVARCHAR(30), @TrangThaiTT NVARCHAR(30), @DonMaHopDong VARCHAR(20), @DonMaBangKe VARCHAR(20);
+        SELECT @TrangThaiCu = TrangThaiDon, @TrangThaiTT = TrangThaiThanhToan, @DonMaHopDong = MaHopDong, @DonMaBangKe = MaBangKe
         FROM dbo.DONGIATSAY WITH (UPDLOCK, HOLDLOCK)
         WHERE MaDonGiat = @MaDonGiat;
 
@@ -428,11 +465,11 @@ BEGIN
         IF @TrangThaiCu = N'Đã hủy'
             THROW 50123, N'Đơn giặt đã hủy, không thể chuyển sang trạng thái khác.', 1;
 
-        -- Không cho hủy đơn đã thanh toán hoặc đã trả hàng hoặc đã giao thành công cho khách
+        -- Không cho hủy đơn đã thanh toán, đã trả hàng, đã chốt bảng kê B2B hoặc đã giao thành công cho khách
         IF @TrangThaiMoi = N'Đã hủy'
         BEGIN
-            IF @TrangThaiTT = N'Đã thanh toán' OR @TrangThaiCu = N'Đã trả hàng'
-                THROW 50124, N'Không thể hủy đơn giặt đã thanh toán hoặc đã trả hàng.', 1;
+            IF @TrangThaiTT = N'Đã thanh toán' OR @TrangThaiCu = N'Đã trả hàng' OR @DonMaBangKe IS NOT NULL
+                THROW 50124, N'Không thể hủy đơn giặt đã thanh toán, đã chốt bảng kê B2B hoặc đã trả hàng.', 1;
 
             IF EXISTS (
                 SELECT 1
@@ -473,8 +510,10 @@ BEGIN
            )
             THROW 50121, N'Vui lòng cập nhật đầy đủ khối lượng cân sau giặt cho tất cả dịch vụ trước khi chờ trả/trả đồ.', 1;
 
-        -- Muốn trả đồ cho khách, đơn phải đã thanh toán (không cho ghi nợ - Câu 22)
-        IF @TrangThaiMoi = N'Đã trả hàng' AND @TrangThaiTT <> N'Đã thanh toán'
+        -- Muốn trả đồ cho khách B2C, đơn phải đã thanh toán (riêng đơn hợp đồng B2B được trả đồ theo cơ chế Ghi nợ B2B)
+        IF @TrangThaiMoi = N'Đã trả hàng'
+           AND @TrangThaiTT <> N'Đã thanh toán'
+           AND NOT (@DonMaHopDong IS NOT NULL AND @TrangThaiTT = N'Ghi nợ B2B')
             THROW 50122, N'Cửa hàng không áp dụng ghi nợ. Vui lòng thu tiền đơn giặt trước khi xác nhận Đã trả hàng.', 1;
 
         UPDATE dbo.DONGIATSAY
@@ -548,8 +587,11 @@ BEGIN
            )
             THROW 50133, N'Chỉ nhân viên trực ca hoặc Chủ tiệm mới được ghi nhận thanh toán vào ca làm việc này.', 1;
 
-        DECLARE @DonTrangThai NVARCHAR(30), @DonTrangThaiTT NVARCHAR(30);
-        SELECT @DonTrangThai = TrangThaiDon, @DonTrangThaiTT = TrangThaiThanhToan
+        IF @PhuongThucThanhToan NOT IN (N'Tiền mặt', N'Chuyển khoản', N'Ví thành viên')
+            THROW 50135, N'Phương thức thanh toán không hợp lệ (chỉ chấp nhận Tiền mặt, Chuyển khoản hoặc Ví thành viên).', 1;
+
+        DECLARE @DonTrangThai NVARCHAR(30), @DonTrangThaiTT NVARCHAR(30), @DonMaKhach VARCHAR(20);
+        SELECT @DonTrangThai = TrangThaiDon, @DonTrangThaiTT = TrangThaiThanhToan, @DonMaKhach = MaKhachHang
         FROM dbo.DONGIATSAY WITH (UPDLOCK, HOLDLOCK)
         WHERE MaDonGiat = @MaDonGiat;
 
@@ -578,6 +620,37 @@ BEGIN
         )
             THROW 50148, N'Đơn đã được shipper thu hộ COD. Vui lòng dùng chức năng Quy tiền thu hộ vào ca thay vì thu tiền tại quầy.', 1;
 
+        DECLARE @TongPhaiThu DECIMAL(14, 0) = dbo.fn_TinhTongThanhToan(@MaDonGiat);
+
+        -- Thanh toán bằng Ví thành viên: khóa độc quyền TAIKHOANTHANHVIEN, kiểm tra đủ số dư và ghi sổ cái GIAODICHVI
+        IF @PhuongThucThanhToan = N'Ví thành viên' AND @TongPhaiThu > 0
+        BEGIN
+            DECLARE @SoDuHienTai DECIMAL(14, 0);
+            SELECT @SoDuHienTai = SoDuVi
+            FROM dbo.TAIKHOANTHANHVIEN WITH (UPDLOCK, HOLDLOCK)
+            WHERE MaKhachHang = @DonMaKhach;
+
+            IF @SoDuHienTai IS NULL OR @SoDuHienTai < @TongPhaiThu
+                THROW 50301, N'Số dư ví thành viên của khách hàng không đủ để thanh toán đơn giặt này.', 1;
+
+            DECLARE @SoDuMoi DECIMAL(14, 0) = @SoDuHienTai - @TongPhaiThu;
+            UPDATE dbo.TAIKHOANTHANHVIEN
+            SET SoDuVi = @SoDuMoi,
+                NgayCapNhat = SYSDATETIME()
+            WHERE MaKhachHang = @DonMaKhach;
+
+            INSERT INTO dbo.GIAODICHVI (
+                MaGiaoDich, MaKhachHang, LoaiGiaoDich, SoTien, SoDiemThayDoi, SoDuSauGiaoDich,
+                PhuongThucThanhToan, MaDonGiat, MaCaLamViec, MaNhanVien, GhiChu
+            )
+            VALUES (
+                'GDV' + FORMAT(SYSDATETIME(), 'yyMMddHHmmss') + RIGHT(CAST(ABS(CHECKSUM(NEWID())) AS VARCHAR(10)), 4),
+                @DonMaKhach, N'Thanh toán đơn', -@TongPhaiThu, 0, @SoDuMoi,
+                N'Ví thành viên', @MaDonGiat, @MaCaLamViec, @MaNhanVienThucHien,
+                CONCAT(N'Thanh toán đơn giặt ', @MaDonGiat, N' từ Ví thành viên')
+            );
+        END;
+
         UPDATE dbo.DONGIATSAY
         SET TrangThaiThanhToan = N'Đã thanh toán',
             PhuongThucThanhToan = @PhuongThucThanhToan,
@@ -586,6 +659,45 @@ BEGIN
             TrangThaiDon = CASE WHEN @TraDoNgay = 1 THEN N'Đã trả hàng' ELSE TrangThaiDon END,
             ThoiDiemTraDo = CASE WHEN @TraDoNgay = 1 THEN SYSDATETIME() ELSE ThoiDiemTraDo END
         WHERE MaDonGiat = @MaDonGiat;
+
+        -- Tích điểm thành viên tự động (10.000đ = 1 điểm; >= 50 điểm -> Bạc, >= 150 điểm -> Vàng)
+        DECLARE @DiemCong INT = CAST(FLOOR(@TongPhaiThu / 10000.0) AS INT);
+        IF @DiemCong > 0 AND @DonMaKhach IS NOT NULL
+        BEGIN
+            IF NOT EXISTS (SELECT 1 FROM dbo.TAIKHOANTHANHVIEN WITH (UPDLOCK, HOLDLOCK) WHERE MaKhachHang = @DonMaKhach)
+            BEGIN
+                INSERT INTO dbo.TAIKHOANTHANHVIEN (MaKhachHang, HangThanhVien, DiemTichLuy, SoDuVi)
+                VALUES (@DonMaKhach, N'Đồng', 0, 0);
+            END;
+
+            DECLARE @DiemMoi INT, @SoDuHienTai2 DECIMAL(14, 0), @HangMoi NVARCHAR(20);
+            SELECT @DiemMoi = DiemTichLuy + @DiemCong, @SoDuHienTai2 = SoDuVi
+            FROM dbo.TAIKHOANTHANHVIEN WITH (UPDLOCK, HOLDLOCK)
+            WHERE MaKhachHang = @DonMaKhach;
+
+            SET @HangMoi = CASE
+                WHEN @DiemMoi >= 150 THEN N'Vàng'
+                WHEN @DiemMoi >= 50  THEN N'Bạc'
+                ELSE N'Đồng'
+            END;
+
+            UPDATE dbo.TAIKHOANTHANHVIEN
+            SET DiemTichLuy = @DiemMoi,
+                HangThanhVien = @HangMoi,
+                NgayCapNhat = SYSDATETIME()
+            WHERE MaKhachHang = @DonMaKhach;
+
+            INSERT INTO dbo.GIAODICHVI (
+                MaGiaoDich, MaKhachHang, LoaiGiaoDich, SoTien, SoDiemThayDoi, SoDuSauGiaoDich,
+                PhuongThucThanhToan, MaDonGiat, MaCaLamViec, MaNhanVien, GhiChu
+            )
+            VALUES (
+                'GDV' + FORMAT(SYSDATETIME(), 'yyMMddHHmmss') + RIGHT(CAST(ABS(CHECKSUM(NEWID())) AS VARCHAR(10)), 4),
+                @DonMaKhach, N'Tích điểm', 0, @DiemCong, @SoDuHienTai2,
+                @PhuongThucThanhToan, @MaDonGiat, @MaCaLamViec, @MaNhanVienThucHien,
+                CONCAT(N'Tích ', @DiemCong, N' điểm từ đơn ', @MaDonGiat, N' (Hạng: ', @HangMoi, N')')
+            );
+        END;
 
         -- Đảm bảo các yêu cầu giao trả chưa hoàn thành của đơn này tự động về SoTienThuHo = 0 (tránh Shipper thu lần 2)
         UPDATE dbo.YEUCAUGIAONHAN
@@ -2350,5 +2462,2661 @@ BEGIN
 END;
 GO
 
-PRINT N'==> [05] Đã tạo thành công toàn bộ bộ Stored Procedures giao dịch và quản trị danh mục.';
+-- ============================================================================
+-- PHẦN V2 — PHASE 1: XỬ LÝ ĐỒ TỒN QUÁ HẠN (LƯU KHO + LIÊN HỆ 3 LẦN + KỆ 2HAND)
+-- ============================================================================
+
+-- 22. Ghi nhận nhật ký bằng chứng liên hệ nhắc khách đồ tồn quá hạn
+CREATE OR ALTER PROCEDURE dbo.sp_GhiNhanLienHeQuaHan
+    @MaDonGiat          VARCHAR(20),
+    @KenhLienHe         NVARCHAR(30),
+    @KetQuaLienHe       NVARCHAR(50),
+    @GhiChu             NVARCHAR(400) = NULL,
+    @DuongDanBangChung  NVARCHAR(500) = NULL,
+    @MaNhanVienThucHien VARCHAR(20),
+    @ThoiDiemLienHe     DATETIME2(0)  = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    BEGIN TRY
+        EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = @MaNhanVienThucHien;
+        BEGIN TRANSACTION;
+
+        IF NOT EXISTS (
+            SELECT 1 FROM dbo.NHANVIEN
+            WHERE MaNhanVien = @MaNhanVienThucHien
+              AND TrangThaiLamViec = N'Đang làm việc'
+              AND VaiTro IN (N'Chủ tiệm', N'Nhân viên tại quầy')
+        )
+            THROW 50155, N'Nhân viên không tồn tại, không có quyền hoặc đã nghỉ/khóa.', 1;
+
+        DECLARE @TrangThaiDon NVARCHAR(30), @ThoiDiemTra DATETIME2(0);
+        SELECT @TrangThaiDon = TrangThaiDon, @ThoiDiemTra = ThoiDiemTraDo
+        FROM dbo.DONGIATSAY WITH (UPDLOCK, HOLDLOCK)
+        WHERE MaDonGiat = @MaDonGiat;
+
+        IF @TrangThaiDon IS NULL
+            THROW 50120, N'Không tìm thấy đơn giặt sấy.', 1;
+
+        IF @ThoiDiemTra IS NOT NULL OR @TrangThaiDon IN (N'Đã trả hàng', N'Đã hủy')
+            THROW 50284, N'Đơn giặt đã trả hàng hoặc đã hủy, không thể ghi nhận liên hệ đồ tồn.', 1;
+
+        IF @KenhLienHe NOT IN (N'Gọi điện', N'Zalo', N'SMS', N'Email')
+            THROW 50287, N'Kênh liên hệ không hợp lệ (chỉ chấp nhận Gọi điện, Zalo, SMS, Email).', 1;
+
+        IF @KetQuaLienHe NOT IN (N'Khách hẹn lấy', N'Khách xin gia hạn', N'Không nghe máy', N'Thuê bao/Sai số', N'Khách xác nhận bỏ đồ')
+            THROW 50287, N'Kết quả liên hệ không hợp lệ.', 1;
+
+        DECLARE @LanThu INT;
+        SELECT @LanThu = ISNULL(MAX(LanThu), 0) + 1
+        FROM dbo.LICHSULIENHEQUAHAN WITH (UPDLOCK, HOLDLOCK)
+        WHERE MaDonGiat = @MaDonGiat;
+
+        DECLARE @MaLienHe VARCHAR(20) = 'LH' + FORMAT(SYSDATETIME(), 'yyMMddHHmmss') + RIGHT(CAST(ABS(CHECKSUM(NEWID())) AS VARCHAR(10)), 4);
+        DECLARE @EffectiveTime DATETIME2(0) = ISNULL(@ThoiDiemLienHe, SYSDATETIME());
+
+        INSERT INTO dbo.LICHSULIENHEQUAHAN (
+            MaLienHe, MaDonGiat, LanThu, KenhLienHe, ThoiDiemLienHe,
+            KetQuaLienHe, GhiChu, DuongDanBangChung, MaNhanVien
+        )
+        VALUES (
+            @MaLienHe, @MaDonGiat, @LanThu, @KenhLienHe, @EffectiveTime,
+            @KetQuaLienHe, NULLIF(LTRIM(RTRIM(@GhiChu)), N''), NULLIF(LTRIM(RTRIM(@DuongDanBangChung)), N''), @MaNhanVienThucHien
+        );
+
+        INSERT INTO dbo.NHATKYTHAOTAC (HanhDong, DoiTuongTacDong, ChiTietThayDoi, MaNhanVien)
+        VALUES (
+            N'Ghi nhận liên hệ đồ tồn quá hạn',
+            CONCAT(N'DONGIATSAY:', @MaDonGiat),
+            CONCAT(N'Lần ', @LanThu, N' qua ', @KenhLienHe, N' | Kết quả: ', @KetQuaLienHe),
+            @MaNhanVienThucHien
+        );
+
+        COMMIT TRANSACTION;
+
+        SELECT l.*, nv.HoTen AS TenNhanVienLienHe
+        FROM dbo.LICHSULIENHEQUAHAN l
+        INNER JOIN dbo.NHANVIEN nv ON l.MaNhanVien = nv.MaNhanVien
+        WHERE l.MaLienHe = @MaLienHe;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END;
+GO
+
+-- 23. Gia hạn lưu kho & thu phí lưu kho (gắn ca làm việc đang mở khi có thu tiền)
+CREATE OR ALTER PROCEDURE dbo.sp_GiaHanLuuKho
+    @MaDonGiat          VARCHAR(20),
+    @SoNgayGiaHan       INT,
+    @PhiLuuKho          DECIMAL(12, 0) = NULL,
+    @PhuongThucThanhToan NVARCHAR(30)  = N'Tiền mặt',
+    @KenhYeuCau         NVARCHAR(30)   = N'Tại quầy',
+    @MaCaLamViec        VARCHAR(20)    = NULL,
+    @MaNhanVienThucHien VARCHAR(20),
+    @GhiChu             NVARCHAR(300)  = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    BEGIN TRY
+        EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = @MaNhanVienThucHien;
+        BEGIN TRANSACTION;
+
+        DECLARE @VaiTroNV NVARCHAR(30);
+        SELECT @VaiTroNV = VaiTro
+        FROM dbo.NHANVIEN
+        WHERE MaNhanVien = @MaNhanVienThucHien
+          AND TrangThaiLamViec = N'Đang làm việc'
+          AND VaiTro IN (N'Chủ tiệm', N'Nhân viên tại quầy');
+
+        IF @VaiTroNV IS NULL
+            THROW 50155, N'Nhân viên không tồn tại, không có quyền hoặc đã nghỉ/khóa.', 1;
+
+        IF @SoNgayGiaHan IS NULL OR @SoNgayGiaHan < 7 OR @SoNgayGiaHan > 365
+            THROW 50287, N'Số ngày gia hạn lưu kho phải nằm trong khoảng từ 7 đến 365 ngày.', 1;
+
+        DECLARE @TrangThaiDon NVARCHAR(30), @ThoiDiemTra DATETIME2(0);
+        SELECT @TrangThaiDon = TrangThaiDon, @ThoiDiemTra = ThoiDiemTraDo
+        FROM dbo.DONGIATSAY WITH (UPDLOCK, HOLDLOCK)
+        WHERE MaDonGiat = @MaDonGiat;
+
+        IF @TrangThaiDon IS NULL
+            THROW 50120, N'Không tìm thấy đơn giặt sấy.', 1;
+
+        IF @ThoiDiemTra IS NOT NULL OR @TrangThaiDon IN (N'Đã trả hàng', N'Đã hủy')
+            THROW 50284, N'Đơn giặt đã trả hàng hoặc đã hủy, không thể gia hạn lưu kho.', 1;
+
+        DECLARE @Today DATE = CAST(SYSDATETIME() AS DATE);
+        DECLARE @MaxDenNgay DATE;
+        SELECT @MaxDenNgay = MAX(DenNgay)
+        FROM dbo.GIAHANLUUKHO
+        WHERE MaDonGiat = @MaDonGiat
+          AND TrangThaiThanhToan = N'Đã thanh toán';
+
+        DECLARE @TuNgay DATE = CASE WHEN @MaxDenNgay IS NOT NULL AND @MaxDenNgay > @Today THEN @MaxDenNgay ELSE @Today END;
+        DECLARE @DenNgay DATE = DATEADD(DAY, @SoNgayGiaHan, @TuNgay);
+        DECLARE @SoTuan INT = CEILING(@SoNgayGiaHan / 7.0);
+        DECLARE @PhiNoTruoc DECIMAL(12, 0) = dbo.fn_TinhPhiLuuKho(@MaDonGiat, @Today);
+        DECLARE @FinalPhi DECIMAL(12, 0) = ISNULL(@PhiLuuKho, @PhiNoTruoc + CAST(@SoTuan * 5000 AS DECIMAL(12, 0)));
+
+        IF @FinalPhi < 0
+            THROW 50287, N'Phí lưu kho phải lớn hơn hoặc bằng 0.', 1;
+
+        IF @FinalPhi > 0
+        BEGIN
+            IF @PhuongThucThanhToan NOT IN (N'Tiền mặt', N'Chuyển khoản')
+                THROW 50135, N'Phương thức thanh toán không hợp lệ (chỉ chấp nhận Tiền mặt hoặc Chuyển khoản).', 1;
+
+            DECLARE @CaNgay DATE, @CaTrangThai NVARCHAR(30), @CaNV VARCHAR(20);
+            SELECT @CaNgay = NgayLamViec, @CaTrangThai = TrangThaiChotCa, @CaNV = MaNhanVien
+            FROM dbo.CALAMVIEC WITH (UPDLOCK, HOLDLOCK)
+            WHERE MaCaLamViec = @MaCaLamViec;
+
+            IF @CaTrangThai IS NULL OR @CaTrangThai <> N'Đang mở ca' OR @CaNgay <> @Today
+                THROW 50132, N'Ca làm việc không mở trong hôm nay hoặc đã chốt ca, không thể thu phí lưu kho vào ca này.', 1;
+
+            IF @CaNV <> @MaNhanVienThucHien AND @VaiTroNV <> N'Chủ tiệm'
+                THROW 50133, N'Chỉ nhân viên trực ca hoặc Chủ tiệm mới được ghi nhận thu tiền vào ca làm việc này.', 1;
+        END
+        ELSE
+        BEGIN
+            SET @PhuongThucThanhToan = NULL;
+            SET @MaCaLamViec = NULL;
+        END;
+
+        DECLARE @MaGiaHan VARCHAR(20) = 'GH' + FORMAT(SYSDATETIME(), 'yyMMddHHmmss') + RIGHT(CAST(ABS(CHECKSUM(NEWID())) AS VARCHAR(10)), 4);
+
+        INSERT INTO dbo.GIAHANLUUKHO (
+            MaGiaHan, MaDonGiat, TuNgay, DenNgay, SoTuanTinhPhi, PhiLuuKho,
+            PhuongThucThanhToan, TrangThaiThanhToan, KenhYeuCau, MaCaLamViec, MaNhanVien, GhiChu
+        )
+        VALUES (
+            @MaGiaHan, @MaDonGiat, @TuNgay, @DenNgay, @SoTuan, @FinalPhi,
+            @PhuongThucThanhToan, N'Đã thanh toán', ISNULL(NULLIF(LTRIM(RTRIM(@KenhYeuCau)), N''), N'Tại quầy'),
+            @MaCaLamViec, @MaNhanVienThucHien, NULLIF(LTRIM(RTRIM(@GhiChu)), N'')
+        );
+
+        IF @FinalPhi > 0 AND @PhuongThucThanhToan = N'Tiền mặt'
+        BEGIN
+            UPDATE dbo.CALAMVIEC
+            SET SoTienTheoSo = SoTienTheoSo + @FinalPhi
+            WHERE MaCaLamViec = @MaCaLamViec;
+        END;
+
+        INSERT INTO dbo.NHATKYTHAOTAC (HanhDong, DoiTuongTacDong, ChiTietThayDoi, MaNhanVien)
+        VALUES (
+            N'Gia hạn lưu kho đồ tồn',
+            CONCAT(N'DONGIATSAY:', @MaDonGiat),
+            CONCAT(N'Gia hạn thêm ', @SoNgayGiaHan, N' ngày đến ', FORMAT(@DenNgay, 'dd/MM/yyyy'), N' | Phí: ', FORMAT(@FinalPhi, 'N0', 'vi-VN'), N'đ'),
+            @MaNhanVienThucHien
+        );
+
+        COMMIT TRANSACTION;
+
+        SELECT g.*, nv.HoTen AS TenNhanVienThucHien
+        FROM dbo.GIAHANLUUKHO g
+        LEFT JOIN dbo.NHANVIEN nv ON g.MaNhanVien = nv.MaNhanVien
+        WHERE g.MaGiaHan = @MaGiaHan;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END;
+GO
+
+-- 24. Lập Đợt xử lý đồ tồn quá 1 năm (4 đầu ra: 2hand / Tái chế / Từ thiện / Tiêu hủy; khóa cứng >= 365 ngày & >= 3 ngày liên hệ)
+CREATE OR ALTER PROCEDURE dbo.sp_TaoDotXuLyDoTon
+    @MaDotXuLy          VARCHAR(20) = NULL,
+    @ChiTietXuLyJson    NVARCHAR(MAX),
+    @GhiChu             NVARCHAR(400) = NULL,
+    @MaChuTiem          VARCHAR(20)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    BEGIN TRY
+        EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = @MaChuTiem;
+        BEGIN TRANSACTION;
+
+        IF NOT EXISTS (
+            SELECT 1 FROM dbo.NHANVIEN
+            WHERE MaNhanVien = @MaChuTiem
+              AND VaiTro = N'Chủ tiệm'
+              AND TrangThaiLamViec = N'Đang làm việc'
+        )
+            THROW 50280, N'Chỉ Chủ tiệm đang làm việc mới có quyền lập hoặc duyệt đợt xử lý đồ tồn quá hạn.', 1;
+
+        IF @ChiTietXuLyJson IS NULL OR ISJSON(@ChiTietXuLyJson) = 0
+            THROW 50287, N'Danh sách đồ tồn xử lý không đúng định dạng JSON.', 1;
+
+        DECLARE @Items TABLE (
+            RowId            INT IDENTITY(1, 1) PRIMARY KEY,
+            MaDonGiat        VARCHAR(20) NULL,
+            HinhThucXuLy     NVARCHAR(40) NULL,
+            TenMoTaMonDo     NVARCHAR(200) NULL,
+            PhanLoaiDo       NVARCHAR(50) NULL,
+            HinhAnhUrl       NVARCHAR(500) NULL,
+            GiaNiemYetTL     DECIMAL(12, 0) NULL,
+            KhoiLuongKg      DECIMAL(10, 2) NULL,
+            DonViNhanTuThien NVARCHAR(200) NULL
+        );
+
+        INSERT INTO @Items (
+            MaDonGiat, HinhThucXuLy, TenMoTaMonDo, PhanLoaiDo,
+            HinhAnhUrl, GiaNiemYetTL, KhoiLuongKg, DonViNhanTuThien
+        )
+        SELECT
+            NULLIF(LTRIM(RTRIM(j.MaDonGiat)), ''),
+            NULLIF(LTRIM(RTRIM(j.HinhThucXuLy)), N''),
+            NULLIF(LTRIM(RTRIM(j.TenMoTaMonDo)), N''),
+            ISNULL(NULLIF(LTRIM(RTRIM(j.PhanLoaiDo)), N''), N'Áo quần'),
+            NULLIF(LTRIM(RTRIM(j.HinhAnhUrl)), N''),
+            ISNULL(j.GiaNiemYetTL, 0),
+            j.KhoiLuongKg,
+            NULLIF(LTRIM(RTRIM(j.DonViNhanTuThien)), N'')
+        FROM OPENJSON(@ChiTietXuLyJson)
+        WITH (
+            MaDonGiat        VARCHAR(20)    '$.MaDonGiat',
+            HinhThucXuLy     NVARCHAR(40)   '$.HinhThucXuLy',
+            TenMoTaMonDo     NVARCHAR(200)  '$.TenMoTaMonDo',
+            PhanLoaiDo       NVARCHAR(50)   '$.PhanLoaiDo',
+            HinhAnhUrl       NVARCHAR(500)  '$.HinhAnhUrl',
+            GiaNiemYetTL     DECIMAL(12, 0) '$.GiaNiemYetTL',
+            KhoiLuongKg      DECIMAL(10, 2) '$.KhoiLuongKg',
+            DonViNhanTuThien NVARCHAR(200)  '$.DonViNhanTuThien'
+        ) j;
+
+        IF NOT EXISTS (SELECT 1 FROM @Items)
+            THROW 50287, N'Đợt xử lý đồ tồn phải có ít nhất một hạng mục.', 1;
+
+        IF EXISTS (SELECT 1 FROM @Items WHERE MaDonGiat IS NULL OR TenMoTaMonDo IS NULL)
+            THROW 50287, N'Thiếu mã đơn giặt hoặc mô tả món đồ trong danh sách xử lý.', 1;
+
+        IF EXISTS (
+            SELECT 1 FROM @Items
+            WHERE HinhThucXuLy NOT IN (N'Bán thanh lý 2hand', N'Bán tái chế vải', N'Từ thiện', N'Tiêu hủy')
+        )
+            THROW 50287, N'Hình thức xử lý không hợp lệ (chỉ chấp nhận Bán thanh lý 2hand, Bán tái chế vải, Từ thiện, Tiêu hủy).', 1;
+
+        IF EXISTS (
+            SELECT 1 FROM @Items
+            WHERE HinhThucXuLy IN (N'Bán thanh lý 2hand', N'Bán tái chế vải') AND ISNULL(GiaNiemYetTL, 0) <= 0
+        )
+            THROW 50288, N'Món đưa lên Kệ 2hand hoặc Bán tái chế vải phải có giá niêm yết > 0.', 1;
+
+        IF EXISTS (
+            SELECT 1 FROM @Items
+            WHERE HinhThucXuLy = N'Từ thiện' AND DonViNhanTuThien IS NULL
+        )
+            THROW 50289, N'Hình thức Từ thiện bắt buộc ghi rõ đơn vị hoặc chương trình tiếp nhận.', 1;
+
+        -- Khóa các đơn giặt liên quan và kiểm tra từng điều kiện bắt buộc
+        DECLARE @Today DATE = CAST(SYSDATETIME() AS DATE);
+
+        IF EXISTS (
+            SELECT 1 FROM @Items i
+            LEFT JOIN dbo.DONGIATSAY dg WITH (UPDLOCK, HOLDLOCK) ON i.MaDonGiat = dg.MaDonGiat
+            WHERE dg.MaDonGiat IS NULL OR dg.ThoiDiemTraDo IS NOT NULL OR dg.TrangThaiDon IN (N'Đã trả hàng', N'Đã hủy')
+        )
+            THROW 50284, N'Có đơn giặt không tồn tại, đã trả hàng hoặc đã hủy trong danh sách xử lý.', 1;
+
+        IF EXISTS (
+            SELECT 1
+            FROM @Items i
+            INNER JOIN dbo.DONGIATSAY dg ON i.MaDonGiat = dg.MaDonGiat
+            WHERE EXISTS (
+                SELECT 1 FROM dbo.GIAHANLUUKHO g
+                WHERE g.MaDonGiat = dg.MaDonGiat
+                  AND g.TrangThaiThanhToan = N'Đã thanh toán'
+                  AND g.DenNgay >= @Today
+            )
+        )
+            THROW 50282, N'Có đơn giặt vẫn đang trong thời hạn gia hạn lưu kho nên chưa được phép thanh lý/xử lý.', 1;
+
+        IF EXISTS (
+            SELECT 1
+            FROM @Items i
+            INNER JOIN dbo.DONGIATSAY dg ON i.MaDonGiat = dg.MaDonGiat
+            OUTER APPLY (
+                SELECT
+                    COUNT(DISTINCT CAST(l.ThoiDiemLienHe AS DATE)) AS SoNgayLienHe,
+                    MAX(CASE WHEN l.KetQuaLienHe = N'Khách xác nhận bỏ đồ' THEN 1 ELSE 0 END) AS DaXacNhanBoDo
+                FROM dbo.LICHSULIENHEQUAHAN l
+                WHERE l.MaDonGiat = dg.MaDonGiat
+            ) lh
+            WHERE DATEDIFF(DAY, dg.ThoiDiemTao, SYSDATETIME()) < 365
+               OR (ISNULL(lh.SoNgayLienHe, 0) < 3 AND ISNULL(lh.DaXacNhanBoDo, 0) = 0)
+        )
+            THROW 50281, N'Chỉ được đưa đơn quá 365 ngày và đã có tối thiểu 3 lần liên hệ ở 3 ngày khác nhau (hoặc khách xác nhận bỏ đồ) vào đợt xử lý.', 1;
+
+        IF EXISTS (
+            SELECT 1
+            FROM @Items i
+            INNER JOIN dbo.SANPHAMTHANHLY s WITH (UPDLOCK, HOLDLOCK) ON i.MaDonGiat = s.MaDonGiat
+            INNER JOIN dbo.DOTXULYDOTON d ON s.MaDotXuLy = d.MaDotXuLy
+            WHERE d.TrangThaiDuyet <> N'Đã hủy'
+              AND s.TrangThaiBan <> N'Đã hủy'
+        )
+            THROW 50283, N'Đơn giặt này đã nằm trong một đợt xử lý đồ tồn đang chờ duyệt hoặc đã duyệt trước đó.', 1;
+
+        SET @MaDotXuLy = ISNULL(
+            NULLIF(LTRIM(RTRIM(@MaDotXuLy)), ''),
+            'DXL' + FORMAT(SYSDATETIME(), 'yyMMddHHmmss') + RIGHT(CAST(ABS(CHECKSUM(NEWID())) AS VARCHAR(10)), 3)
+        );
+
+        INSERT INTO dbo.DOTXULYDOTON (MaDotXuLy, MaNhanVienLap, TrangThaiDuyet, GhiChu)
+        VALUES (@MaDotXuLy, @MaChuTiem, N'Chờ duyệt', NULLIF(LTRIM(RTRIM(@GhiChu)), N''));
+
+        INSERT INTO dbo.SANPHAMTHANHLY (
+            MaSanPhamTL, MaDotXuLy, MaDonGiat, HinhThucXuLy, TenMoTaMonDo,
+            PhanLoaiDo, HinhAnhUrl, GiaNiemYetTL, KhoiLuongKg, TrangThaiBan, DonViNhanTuThien
+        )
+        SELECT
+            'TL' + FORMAT(SYSDATETIME(), 'yyMMddHHmmss') + RIGHT('0' + CAST(i.RowId AS VARCHAR(2)), 2) + RIGHT(CAST(ABS(CHECKSUM(NEWID())) AS VARCHAR(10)), 2),
+            @MaDotXuLy,
+            i.MaDonGiat,
+            i.HinhThucXuLy,
+            i.TenMoTaMonDo,
+            i.PhanLoaiDo,
+            i.HinhAnhUrl,
+            CASE WHEN i.HinhThucXuLy IN (N'Bán thanh lý 2hand', N'Bán tái chế vải') THEN i.GiaNiemYetTL ELSE 0 END,
+            i.KhoiLuongKg,
+            N'Chờ duyệt',
+            i.DonViNhanTuThien
+        FROM @Items i;
+
+        INSERT INTO dbo.NHATKYTHAOTAC (HanhDong, DoiTuongTacDong, ChiTietThayDoi, MaNhanVien)
+        VALUES (
+            N'Lập đợt xử lý đồ tồn quá hạn',
+            CONCAT(N'DOTXULYDOTON:', @MaDotXuLy),
+            CONCAT(N'Lập đợt xử lý gồm ', (SELECT COUNT(*) FROM @Items), N' hạng mục (Chờ duyệt)'),
+            @MaChuTiem
+        );
+
+        COMMIT TRANSACTION;
+
+        SELECT * FROM dbo.vw_KeThanhLy2Hand WHERE MaDotXuLy = @MaDotXuLy ORDER BY MaSanPhamTL;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END;
+GO
+
+-- 25. Duyệt hoặc Hủy Đợt xử lý đồ tồn (Chủ tiệm duyệt -> mở bán Kệ 2hand / chốt Từ thiện & Tiêu hủy)
+CREATE OR ALTER PROCEDURE dbo.sp_DuyetDotXuLyDoTon
+    @MaDotXuLy          VARCHAR(20),
+    @TrangThaiMoi       NVARCHAR(30),
+    @MaChuTiem          VARCHAR(20),
+    @GhiChu             NVARCHAR(400) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    BEGIN TRY
+        EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = @MaChuTiem;
+        BEGIN TRANSACTION;
+
+        IF NOT EXISTS (
+            SELECT 1 FROM dbo.NHANVIEN
+            WHERE MaNhanVien = @MaChuTiem
+              AND VaiTro = N'Chủ tiệm'
+              AND TrangThaiLamViec = N'Đang làm việc'
+        )
+            THROW 50280, N'Chỉ Chủ tiệm đang làm việc mới có quyền duyệt hoặc hủy đợt xử lý đồ tồn.', 1;
+
+        IF @TrangThaiMoi NOT IN (N'Đã duyệt', N'Đã hủy')
+            THROW 50291, N'Trạng thái duyệt đợt xử lý không hợp lệ (chỉ chấp nhận Đã duyệt hoặc Đã hủy).', 1;
+
+        DECLARE @CurrentStatus NVARCHAR(30);
+        SELECT @CurrentStatus = TrangThaiDuyet
+        FROM dbo.DOTXULYDOTON WITH (UPDLOCK, HOLDLOCK)
+        WHERE MaDotXuLy = @MaDotXuLy;
+
+        IF @CurrentStatus IS NULL
+            THROW 50290, N'Không tìm thấy đợt xử lý đồ tồn.', 1;
+
+        IF @CurrentStatus <> N'Chờ duyệt'
+            THROW 50290, N'Đợt xử lý đồ tồn này đã được duyệt hoặc hủy trước đó.', 1;
+
+        UPDATE dbo.DOTXULYDOTON
+        SET TrangThaiDuyet = @TrangThaiMoi,
+            MaChuTiemDuyet = @MaChuTiem,
+            ThoiDiemDuyet = SYSDATETIME(),
+            GhiChu = COALESCE(NULLIF(LTRIM(RTRIM(@GhiChu)), N''), GhiChu)
+        WHERE MaDotXuLy = @MaDotXuLy;
+
+        IF @TrangThaiMoi = N'Đã duyệt'
+        BEGIN
+            UPDATE dbo.SANPHAMTHANHLY
+            SET TrangThaiBan = CASE
+                    WHEN HinhThucXuLy IN (N'Bán thanh lý 2hand', N'Bán tái chế vải') THEN N'Đang bán'
+                    ELSE N'Đã xử lý'
+                END,
+                ThoiDiemCapNhat = SYSDATETIME()
+            WHERE MaDotXuLy = @MaDotXuLy;
+        END
+        ELSE
+        BEGIN
+            UPDATE dbo.SANPHAMTHANHLY
+            SET TrangThaiBan = N'Đã hủy',
+                ThoiDiemCapNhat = SYSDATETIME()
+            WHERE MaDotXuLy = @MaDotXuLy;
+        END;
+
+        INSERT INTO dbo.NHATKYTHAOTAC (HanhDong, DoiTuongTacDong, ChiTietThayDoi, MaNhanVien)
+        VALUES (
+            N'Duyệt đợt xử lý đồ tồn',
+            CONCAT(N'DOTXULYDOTON:', @MaDotXuLy),
+            CONCAT(N'Chuyển trạng thái đợt xử lý sang: ', @TrangThaiMoi),
+            @MaChuTiem
+        );
+
+        COMMIT TRANSACTION;
+
+        SELECT * FROM dbo.vw_KeThanhLy2Hand WHERE MaDotXuLy = @MaDotXuLy ORDER BY MaSanPhamTL;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END;
+GO
+
+-- 26. Bán sản phẩm trên Kệ Thanh lý 2hand / Vải tái chế (khóa UPDLOCK chống bán trùng, tự đối trừ phí giặt cũ & cộng két ca)
+CREATE OR ALTER PROCEDURE dbo.sp_BanSanPhamThanhLy
+    @MaSanPhamTL        VARCHAR(20),
+    @SoTienThu          DECIMAL(14, 0) = NULL,
+    @PhuongThucThanhToan NVARCHAR(30),
+    @TenKhachMua        NVARCHAR(100),
+    @MaKhachMua         VARCHAR(20)    = NULL,
+    @MaCaLamViec        VARCHAR(20),
+    @MaNhanVienBan      VARCHAR(20),
+    @GhiChu             NVARCHAR(300)  = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    BEGIN TRY
+        EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = @MaNhanVienBan;
+        BEGIN TRANSACTION;
+
+        DECLARE @VaiTroNV NVARCHAR(30);
+        SELECT @VaiTroNV = VaiTro
+        FROM dbo.NHANVIEN
+        WHERE MaNhanVien = @MaNhanVienBan
+          AND TrangThaiLamViec = N'Đang làm việc'
+          AND VaiTro IN (N'Chủ tiệm', N'Nhân viên tại quầy');
+
+        IF @VaiTroNV IS NULL
+            THROW 50285, N'Chỉ Chủ tiệm hoặc Nhân viên tại quầy đang làm việc mới có quyền bán hàng trên Kệ 2hand.', 1;
+
+        IF @PhuongThucThanhToan NOT IN (N'Tiền mặt', N'Chuyển khoản')
+            THROW 50135, N'Phương thức thanh toán không hợp lệ (chỉ chấp nhận Tiền mặt hoặc Chuyển khoản).', 1;
+
+        SET @TenKhachMua = NULLIF(LTRIM(RTRIM(@TenKhachMua)), N'');
+        IF @TenKhachMua IS NULL
+            SET @TenKhachMua = N'Khách mua kệ 2hand';
+
+        -- Khóa độc quyền dòng sản phẩm thanh lý để chống 2 giao dịch bán trùng cùng 1 món
+        DECLARE @MaDonGiat VARCHAR(20), @TrangThaiBan NVARCHAR(30), @GiaNiemYet DECIMAL(12, 0), @HinhThuc NVARCHAR(40);
+        SELECT
+            @MaDonGiat = MaDonGiat,
+            @TrangThaiBan = TrangThaiBan,
+            @GiaNiemYet = GiaNiemYetTL,
+            @HinhThuc = HinhThucXuLy
+        FROM dbo.SANPHAMTHANHLY WITH (UPDLOCK, HOLDLOCK)
+        WHERE MaSanPhamTL = @MaSanPhamTL;
+
+        IF @MaDonGiat IS NULL
+            THROW 50292, N'Không tìm thấy sản phẩm thanh lý trên hệ thống.', 1;
+
+        IF @TrangThaiBan <> N'Đang bán'
+            THROW 50286, N'Sản phẩm thanh lý này đã được bán, đã xử lý hoặc chưa mở bán.', 1;
+
+        DECLARE @FinalAmount DECIMAL(14, 0) = ISNULL(@SoTienThu, @GiaNiemYet);
+        IF @FinalAmount IS NULL OR @FinalAmount <= 0
+            THROW 50288, N'Số tiền thu bán thanh lý phải lớn hơn 0.', 1;
+
+        DECLARE @Today DATE = CAST(SYSDATETIME() AS DATE);
+        DECLARE @CaNgay DATE, @CaTrangThai NVARCHAR(30), @CaNV VARCHAR(20);
+        SELECT @CaNgay = NgayLamViec, @CaTrangThai = TrangThaiChotCa, @CaNV = MaNhanVien
+        FROM dbo.CALAMVIEC WITH (UPDLOCK, HOLDLOCK)
+        WHERE MaCaLamViec = @MaCaLamViec;
+
+        IF @CaTrangThai IS NULL OR @CaTrangThai <> N'Đang mở ca' OR @CaNgay <> @Today
+            THROW 50132, N'Ca làm việc không mở trong hôm nay hoặc đã chốt ca, không thể ghi nhận bán thanh lý vào ca này.', 1;
+
+        IF @CaNV <> @MaNhanVienBan AND @VaiTroNV <> N'Chủ tiệm'
+            THROW 50133, N'Chỉ nhân viên trực ca hoặc Chủ tiệm mới được ghi nhận thu tiền vào ca làm việc này.', 1;
+
+        -- Tính phần công nợ đơn cũ chưa thu (tiền giặt chưa thanh toán + phí lưu kho tồn đọng) để đối trừ tự động
+        DECLARE @TrangThaiTTDonCu NVARCHAR(30);
+        SELECT @TrangThaiTTDonCu = TrangThaiThanhToan
+        FROM dbo.DONGIATSAY
+        WHERE MaDonGiat = @MaDonGiat;
+
+        DECLARE @NoPhiGiatCu DECIMAL(14, 0) = CASE
+            WHEN @TrangThaiTTDonCu = N'Chưa thanh toán' THEN dbo.fn_TinhTongThanhToan(@MaDonGiat)
+            ELSE CAST(0 AS DECIMAL(14, 0))
+        END;
+        DECLARE @NoLuuKhoCu DECIMAL(14, 0) = dbo.fn_TinhPhiLuuKho(@MaDonGiat, @Today);
+        DECLARE @DaBuTruoc DECIMAL(14, 0) = ISNULL((
+            SELECT SUM(b.SoTienBuPhiGiatCu)
+            FROM dbo.DONBANTHANHLY b
+            INNER JOIN dbo.SANPHAMTHANHLY s2 ON b.MaSanPhamTL = s2.MaSanPhamTL
+            WHERE s2.MaDonGiat = @MaDonGiat
+        ), 0);
+
+        DECLARE @ConNoCanBu DECIMAL(14, 0) = CASE
+            WHEN (@NoPhiGiatCu + @NoLuuKhoCu - @DaBuTruoc) > 0 THEN (@NoPhiGiatCu + @NoLuuKhoCu - @DaBuTruoc)
+            ELSE CAST(0 AS DECIMAL(14, 0))
+        END;
+
+        DECLARE @SoTienBuPhi DECIMAL(14, 0) = CASE WHEN @FinalAmount >= @ConNoCanBu THEN @ConNoCanBu ELSE @FinalAmount END;
+        DECLARE @SoTienDTPhu DECIMAL(14, 0) = @FinalAmount - @SoTienBuPhi;
+
+        DECLARE @MaDonTL VARCHAR(20) = 'BTL' + FORMAT(SYSDATETIME(), 'yyMMddHHmmss') + RIGHT(CAST(ABS(CHECKSUM(NEWID())) AS VARCHAR(10)), 3);
+
+        INSERT INTO dbo.DONBANTHANHLY (
+            MaDonTL, MaSanPhamTL, SoTienThu, PhuongThucThanhToan,
+            MaKhachMua, TenKhachMua, SoTienBuPhiGiatCu, SoTienDoanhThuPhu,
+            MaCaLamViec, MaNhanVienBan, GhiChu
+        )
+        VALUES (
+            @MaDonTL, @MaSanPhamTL, @FinalAmount, @PhuongThucThanhToan,
+            NULLIF(LTRIM(RTRIM(@MaKhachMua)), ''), @TenKhachMua, @SoTienBuPhi, @SoTienDTPhu,
+            @MaCaLamViec, @MaNhanVienBan, NULLIF(LTRIM(RTRIM(@GhiChu)), N'')
+        );
+
+        UPDATE dbo.SANPHAMTHANHLY
+        SET TrangThaiBan = N'Đã bán',
+            ThoiDiemCapNhat = SYSDATETIME()
+        WHERE MaSanPhamTL = @MaSanPhamTL;
+
+        IF @PhuongThucThanhToan = N'Tiền mặt'
+        BEGIN
+            UPDATE dbo.CALAMVIEC
+            SET SoTienTheoSo = SoTienTheoSo + @FinalAmount
+            WHERE MaCaLamViec = @MaCaLamViec;
+        END;
+
+        INSERT INTO dbo.NHATKYTHAOTAC (HanhDong, DoiTuongTacDong, ChiTietThayDoi, MaNhanVien)
+        VALUES (
+            N'Bán sản phẩm thanh lý 2hand',
+            CONCAT(N'SANPHAMTHANHLY:', @MaSanPhamTL),
+            CONCAT(
+                N'Hóa đơn ', @MaDonTL, N' (', @HinhThuc, N') | Thu: ', FORMAT(@FinalAmount, 'N0', 'vi-VN'),
+                N'đ (', @PhuongThucThanhToan, N') | Bù phí đơn ', @MaDonGiat, N': ', FORMAT(@SoTienBuPhi, 'N0', 'vi-VN'),
+                N'đ | DT phụ: ', FORMAT(@SoTienDTPhu, 'N0', 'vi-VN'), N'đ'
+            ),
+            @MaNhanVienBan
+        );
+
+        COMMIT TRANSACTION;
+
+        SELECT * FROM dbo.vw_KeThanhLy2Hand WHERE MaSanPhamTL = @MaSanPhamTL;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END;
+GO
+
+-- ============================================================================
+-- PHẦN V2 — PHASE 2: CỔNG KHÁCH HÀNG, THÀNH VIÊN, VÍ, GÓI THÁNG & KHUYẾN MÃI
+-- ============================================================================
+
+-- 27. Nạp tiền vào Ví thành viên (cộng két ca nếu Tiền mặt, ghi sổ cái bất biến GIAODICHVI)
+CREATE OR ALTER PROCEDURE dbo.sp_NapViThanhVien
+    @MaKhachHang         VARCHAR(20),
+    @SoTienNap           DECIMAL(14, 0),
+    @PhuongThucThanhToan NVARCHAR(30),
+    @MaCaLamViec         VARCHAR(20),
+    @MaNhanVienThucHien  VARCHAR(20),
+    @GhiChu              NVARCHAR(300) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    BEGIN TRY
+        EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = @MaNhanVienThucHien;
+        BEGIN TRANSACTION;
+
+        DECLARE @VaiTroNV NVARCHAR(30);
+        SELECT @VaiTroNV = VaiTro
+        FROM dbo.NHANVIEN
+        WHERE MaNhanVien = @MaNhanVienThucHien
+          AND TrangThaiLamViec = N'Đang làm việc'
+          AND VaiTro IN (N'Chủ tiệm', N'Nhân viên tại quầy');
+
+        IF @VaiTroNV IS NULL
+            THROW 50155, N'Nhân viên không tồn tại, không có quyền hoặc đã nghỉ/khóa.', 1;
+
+        IF NOT EXISTS (SELECT 1 FROM dbo.KHACHHANG WHERE MaKhachHang = @MaKhachHang)
+            THROW 50251, N'Không tìm thấy khách hàng để nạp ví.', 1;
+
+        IF @SoTienNap IS NULL OR @SoTienNap <= 0
+            THROW 50302, N'Số tiền nạp vào ví thành viên phải lớn hơn 0.', 1;
+
+        IF @PhuongThucThanhToan NOT IN (N'Tiền mặt', N'Chuyển khoản')
+            THROW 50135, N'Nạp ví chỉ chấp nhận Tiền mặt hoặc Chuyển khoản.', 1;
+
+        DECLARE @Today DATE = CAST(SYSDATETIME() AS DATE);
+        DECLARE @CaNgay DATE, @CaTrangThai NVARCHAR(30), @CaNV VARCHAR(20);
+        SELECT @CaNgay = NgayLamViec, @CaTrangThai = TrangThaiChotCa, @CaNV = MaNhanVien
+        FROM dbo.CALAMVIEC WITH (UPDLOCK, HOLDLOCK)
+        WHERE MaCaLamViec = @MaCaLamViec;
+
+        IF @CaTrangThai IS NULL OR @CaTrangThai <> N'Đang mở ca' OR @CaNgay <> @Today
+            THROW 50132, N'Ca làm việc không mở trong hôm nay hoặc đã chốt ca, không thể ghi nhận nạp ví vào ca này.', 1;
+
+        IF @CaNV <> @MaNhanVienThucHien AND @VaiTroNV <> N'Chủ tiệm'
+            THROW 50133, N'Chỉ nhân viên trực ca hoặc Chủ tiệm mới được ghi nhận thu tiền vào ca làm việc này.', 1;
+
+        IF NOT EXISTS (SELECT 1 FROM dbo.TAIKHOANTHANHVIEN WITH (UPDLOCK, HOLDLOCK) WHERE MaKhachHang = @MaKhachHang)
+        BEGIN
+            INSERT INTO dbo.TAIKHOANTHANHVIEN (MaKhachHang, HangThanhVien, DiemTichLuy, SoDuVi)
+            VALUES (@MaKhachHang, N'Đồng', 0, 0);
+        END;
+
+        DECLARE @SoDuMoi DECIMAL(14, 0);
+        SELECT @SoDuMoi = SoDuVi + @SoTienNap
+        FROM dbo.TAIKHOANTHANHVIEN WITH (UPDLOCK, HOLDLOCK)
+        WHERE MaKhachHang = @MaKhachHang;
+
+        UPDATE dbo.TAIKHOANTHANHVIEN
+        SET SoDuVi = @SoDuMoi,
+            NgayCapNhat = SYSDATETIME()
+        WHERE MaKhachHang = @MaKhachHang;
+
+        DECLARE @MaGD VARCHAR(20) = 'GDV' + FORMAT(SYSDATETIME(), 'yyMMddHHmmss') + RIGHT(CAST(ABS(CHECKSUM(NEWID())) AS VARCHAR(10)), 4);
+        INSERT INTO dbo.GIAODICHVI (
+            MaGiaoDich, MaKhachHang, LoaiGiaoDich, SoTien, SoDiemThayDoi, SoDuSauGiaoDich,
+            PhuongThucThanhToan, MaCaLamViec, MaNhanVien, GhiChu
+        )
+        VALUES (
+            @MaGD, @MaKhachHang, N'Nạp ví', @SoTienNap, 0, @SoDuMoi,
+            @PhuongThucThanhToan, @MaCaLamViec, @MaNhanVienThucHien,
+            ISNULL(NULLIF(LTRIM(RTRIM(@GhiChu)), N''), CONCAT(N'Nạp ví tại quầy (', @PhuongThucThanhToan, N')'))
+        );
+
+        IF @PhuongThucThanhToan = N'Tiền mặt'
+        BEGIN
+            UPDATE dbo.CALAMVIEC
+            SET SoTienTheoSo = SoTienTheoSo + @SoTienNap
+            WHERE MaCaLamViec = @MaCaLamViec;
+        END;
+
+        INSERT INTO dbo.NHATKYTHAOTAC (HanhDong, DoiTuongTacDong, ChiTietThayDoi, MaNhanVien)
+        VALUES (
+            N'Nạp ví thành viên',
+            CONCAT(N'KHACHHANG:', @MaKhachHang),
+            CONCAT(N'Nạp ', FORMAT(@SoTienNap, 'N0', 'vi-VN'), N'đ (', @PhuongThucThanhToan, N') | Số dư mới: ', FORMAT(@SoDuMoi, 'N0', 'vi-VN'), N'đ'),
+            @MaNhanVienThucHien
+        );
+
+        COMMIT TRANSACTION;
+
+        SELECT * FROM dbo.vw_KhachHangThanhVien WHERE MaKhachHang = @MaKhachHang;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END;
+GO
+
+-- 28. Đăng ký Gói giặt theo tháng (Kg) cho khách hàng (Tiền mặt / Chuyển khoản / Ví thành viên)
+CREATE OR ALTER PROCEDURE dbo.sp_DangKyGoiGiat
+    @MaKhachHang         VARCHAR(20),
+    @MaGoi               VARCHAR(20),
+    @PhuongThucThanhToan NVARCHAR(30),
+    @MaCaLamViec         VARCHAR(20) = NULL,
+    @MaNhanVienThucHien  VARCHAR(20)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    BEGIN TRY
+        EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = @MaNhanVienThucHien;
+        BEGIN TRANSACTION;
+
+        DECLARE @VaiTroNV NVARCHAR(30);
+        SELECT @VaiTroNV = VaiTro
+        FROM dbo.NHANVIEN
+        WHERE MaNhanVien = @MaNhanVienThucHien
+          AND TrangThaiLamViec = N'Đang làm việc'
+          AND VaiTro IN (N'Chủ tiệm', N'Nhân viên tại quầy');
+
+        IF @VaiTroNV IS NULL
+            THROW 50155, N'Nhân viên không tồn tại, không có quyền hoặc đã nghỉ/khóa.', 1;
+
+        IF NOT EXISTS (SELECT 1 FROM dbo.KHACHHANG WHERE MaKhachHang = @MaKhachHang)
+            THROW 50251, N'Không tìm thấy khách hàng đăng ký gói giặt.', 1;
+
+        DECLARE @TenGoi NVARCHAR(120), @SoKg DECIMAL(10, 2), @SoNgay INT, @GiaBan DECIMAL(12, 0), @TrangThaiGoi NVARCHAR(30);
+        SELECT
+            @TenGoi = TenGoi,
+            @SoKg = SoKgDinhMuc,
+            @SoNgay = SoNgayHieuLuc,
+            @GiaBan = GiaBan,
+            @TrangThaiGoi = TrangThaiApDung
+        FROM dbo.GOIDICHVU
+        WHERE MaGoi = @MaGoi;
+
+        IF @TenGoi IS NULL OR @TrangThaiGoi <> N'Đang áp dụng'
+            THROW 50303, N'Gói giặt tháng không tồn tại hoặc đã ngừng áp dụng.', 1;
+
+        IF @PhuongThucThanhToan NOT IN (N'Tiền mặt', N'Chuyển khoản', N'Ví thành viên')
+            THROW 50135, N'Phương thức thanh toán gói tháng không hợp lệ.', 1;
+
+        DECLARE @Today DATE = CAST(SYSDATETIME() AS DATE);
+        IF @PhuongThucThanhToan IN (N'Tiền mặt', N'Chuyển khoản')
+        BEGIN
+            DECLARE @CaNgay DATE, @CaTrangThai NVARCHAR(30), @CaNV VARCHAR(20);
+            SELECT @CaNgay = NgayLamViec, @CaTrangThai = TrangThaiChotCa, @CaNV = MaNhanVien
+            FROM dbo.CALAMVIEC WITH (UPDLOCK, HOLDLOCK)
+            WHERE MaCaLamViec = @MaCaLamViec;
+
+            IF @CaTrangThai IS NULL OR @CaTrangThai <> N'Đang mở ca' OR @CaNgay <> @Today
+                THROW 50132, N'Ca làm việc không mở trong hôm nay hoặc đã chốt ca, không thể ghi nhận bán gói vào ca này.', 1;
+
+            IF @CaNV <> @MaNhanVienThucHien AND @VaiTroNV <> N'Chủ tiệm'
+                THROW 50133, N'Chỉ nhân viên trực ca hoặc Chủ tiệm mới được ghi nhận thu tiền vào ca làm việc này.', 1;
+        END
+        ELSE
+        BEGIN
+            DECLARE @SoDuHienTai DECIMAL(14, 0);
+            SELECT @SoDuHienTai = SoDuVi
+            FROM dbo.TAIKHOANTHANHVIEN WITH (UPDLOCK, HOLDLOCK)
+            WHERE MaKhachHang = @MaKhachHang;
+
+            IF @SoDuHienTai IS NULL OR @SoDuHienTai < @GiaBan
+                THROW 50301, N'Số dư ví thành viên không đủ để mua gói giặt tháng này.', 1;
+
+            DECLARE @SoDuMoi DECIMAL(14, 0) = @SoDuHienTai - @GiaBan;
+            UPDATE dbo.TAIKHOANTHANHVIEN
+            SET SoDuVi = @SoDuMoi,
+                NgayCapNhat = SYSDATETIME()
+            WHERE MaKhachHang = @MaKhachHang;
+
+            INSERT INTO dbo.GIAODICHVI (
+                MaGiaoDich, MaKhachHang, LoaiGiaoDich, SoTien, SoDiemThayDoi, SoDuSauGiaoDich,
+                PhuongThucThanhToan, MaCaLamViec, MaNhanVien, GhiChu
+            )
+            VALUES (
+                'GDV' + FORMAT(SYSDATETIME(), 'yyMMddHHmmss') + RIGHT(CAST(ABS(CHECKSUM(NEWID())) AS VARCHAR(10)), 4),
+                @MaKhachHang, N'Mua gói tháng', -@GiaBan, 0, @SoDuMoi,
+                N'Ví thành viên', @MaCaLamViec, @MaNhanVienThucHien,
+                CONCAT(N'Mua gói ', @TenGoi, N' (', @SoKg, N'kg)')
+            );
+        END;
+
+        DECLARE @MaDK VARCHAR(20) = 'DKG' + FORMAT(SYSDATETIME(), 'yyMMddHHmmss') + RIGHT(CAST(ABS(CHECKSUM(NEWID())) AS VARCHAR(10)), 3);
+        DECLARE @NgayHetHan DATE = DATEADD(DAY, @SoNgay, @Today);
+
+        INSERT INTO dbo.DANGKYGOIGIAT (
+            MaDangKyGoi, MaKhachHang, MaGoi, NgayBatDau, NgayHetHan,
+            SoKgBanDau, SoKgConLai, GiaMuaThucTe, PhuongThucThanhToan,
+            TrangThai, MaCaLamViec, MaNhanVien
+        )
+        VALUES (
+            @MaDK, @MaKhachHang, @MaGoi, @Today, @NgayHetHan,
+            @SoKg, @SoKg, @GiaBan, @PhuongThucThanhToan,
+            N'Đang hiệu lực', @MaCaLamViec, @MaNhanVienThucHien
+        );
+
+        IF @PhuongThucThanhToan = N'Tiền mặt'
+        BEGIN
+            UPDATE dbo.CALAMVIEC
+            SET SoTienTheoSo = SoTienTheoSo + @GiaBan
+            WHERE MaCaLamViec = @MaCaLamViec;
+        END;
+
+        INSERT INTO dbo.NHATKYTHAOTAC (HanhDong, DoiTuongTacDong, ChiTietThayDoi, MaNhanVien)
+        VALUES (
+            N'Đăng ký gói giặt tháng',
+            CONCAT(N'DANGKYGOIGIAT:', @MaDK),
+            CONCAT(N'Khách ', @MaKhachHang, N' mua ', @TenGoi, N' (', @SoKg, N'kg, ', FORMAT(@GiaBan, 'N0', 'vi-VN'), N'đ - ', @PhuongThucThanhToan, N')'),
+            @MaNhanVienThucHien
+        );
+
+        COMMIT TRANSACTION;
+
+        SELECT dk.*, g.TenGoi, g.MoTa
+        FROM dbo.DANGKYGOIGIAT dk
+        INNER JOIN dbo.GOIDICHVU g ON dk.MaGoi = g.MaGoi
+        WHERE dk.MaDangKyGoi = @MaDK;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END;
+GO
+
+-- 29. Khấu trừ Kg từ Gói giặt tháng vào đơn giặt đã cân (khóa UPDLOCK chống trừ âm số kg)
+CREATE OR ALTER PROCEDURE dbo.sp_KhauTruGoiGiatChoDon
+    @MaDonGiat          VARCHAR(20),
+    @MaDangKyGoi        VARCHAR(20) = NULL,
+    @MaNhanVienThucHien VARCHAR(20)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    BEGIN TRY
+        EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = @MaNhanVienThucHien;
+        BEGIN TRANSACTION;
+
+        IF NOT EXISTS (
+            SELECT 1 FROM dbo.NHANVIEN
+            WHERE MaNhanVien = @MaNhanVienThucHien
+              AND TrangThaiLamViec = N'Đang làm việc'
+              AND VaiTro IN (N'Chủ tiệm', N'Nhân viên tại quầy')
+        )
+            THROW 50155, N'Nhân viên không tồn tại, không có quyền hoặc đã nghỉ/khóa.', 1;
+
+        DECLARE @DonTrangThai NVARCHAR(30), @DonTT NVARCHAR(30), @MaKhachHang VARCHAR(20);
+        SELECT @DonTrangThai = TrangThaiDon, @DonTT = TrangThaiThanhToan, @MaKhachHang = MaKhachHang
+        FROM dbo.DONGIATSAY WITH (UPDLOCK, HOLDLOCK)
+        WHERE MaDonGiat = @MaDonGiat;
+
+        IF @DonTrangThai IS NULL
+            THROW 50120, N'Không tìm thấy đơn giặt sấy.', 1;
+
+        IF @DonTT = N'Đã thanh toán' OR @DonTrangThai IN (N'Đã hủy', N'Đã trả hàng')
+            THROW 50304, N'Chỉ áp dụng khấu trừ gói tháng cho đơn chưa thanh toán và chưa hủy/trả.', 1;
+
+        IF EXISTS (SELECT 1 FROM dbo.SUDUNGGOIGIAT WHERE MaDonGiat = @MaDonGiat)
+            THROW 50305, N'Đơn giặt này đã được khấu trừ gói giặt tháng trước đó.', 1;
+
+        IF EXISTS (
+            SELECT 1 FROM dbo.CHITIETDONGIAT ct
+            INNER JOIN dbo.DICHVU dv ON ct.MaDichVu = dv.MaDichVu
+            WHERE ct.MaDonGiat = @MaDonGiat AND dv.DonViTinh = N'Kg' AND ct.SoLuong <= 0
+        )
+            THROW 50131, N'Vui lòng cập nhật cân nặng sau giặt trước khi khấu trừ gói tháng.', 1;
+
+        DECLARE @TongKgDon DECIMAL(10, 2) = 0, @TongTienKgDon DECIMAL(14, 0) = 0;
+        SELECT
+            @TongKgDon = ISNULL(SUM(ct.SoLuong), 0),
+            @TongTienKgDon = ISNULL(SUM(dbo.fn_TinhThanhTienDong(ct.SoLuong, ct.DonGiaApDung, dv.MucGiaToiThieu, dv.DonViTinh)), 0)
+        FROM dbo.CHITIETDONGIAT ct
+        INNER JOIN dbo.DICHVU dv ON ct.MaDichVu = dv.MaDichVu
+        WHERE ct.MaDonGiat = @MaDonGiat
+          AND dv.DonViTinh = N'Kg';
+
+        IF @TongKgDon <= 0
+            THROW 50306, N'Đơn giặt không có dịch vụ tính theo Kg để khấu trừ gói tháng.', 1;
+
+        DECLARE @Today DATE = CAST(SYSDATETIME() AS DATE);
+        DECLARE @SoKgConLai DECIMAL(10, 2);
+
+        IF @MaDangKyGoi IS NULL
+        BEGIN
+            SELECT TOP (1) @MaDangKyGoi = MaDangKyGoi, @SoKgConLai = SoKgConLai
+            FROM dbo.DANGKYGOIGIAT WITH (UPDLOCK, HOLDLOCK)
+            WHERE MaKhachHang = @MaKhachHang
+              AND TrangThai = N'Đang hiệu lực'
+              AND NgayHetHan >= @Today
+              AND SoKgConLai > 0
+            ORDER BY NgayHetHan ASC, ThoiDiemDangKy ASC;
+        END
+        ELSE
+        BEGIN
+            SELECT @SoKgConLai = SoKgConLai
+            FROM dbo.DANGKYGOIGIAT WITH (UPDLOCK, HOLDLOCK)
+            WHERE MaDangKyGoi = @MaDangKyGoi
+              AND MaKhachHang = @MaKhachHang
+              AND TrangThai = N'Đang hiệu lực'
+              AND NgayHetHan >= @Today
+              AND SoKgConLai > 0;
+        END;
+
+        IF @MaDangKyGoi IS NULL OR @SoKgConLai IS NULL OR @SoKgConLai <= 0
+            THROW 50307, N'Khách hàng không có gói giặt tháng còn hiệu lực và còn số Kg khả dụng.', 1;
+
+        DECLARE @KgTru DECIMAL(10, 2) = CASE WHEN @SoKgConLai >= @TongKgDon THEN @TongKgDon ELSE @SoKgConLai END;
+        DECLARE @TienGiam DECIMAL(14, 0) = CASE
+            WHEN @KgTru >= @TongKgDon THEN @TongTienKgDon
+            ELSE CAST(ROUND(@TongTienKgDon * (@KgTru / @TongKgDon), 0) AS DECIMAL(14, 0))
+        END;
+
+        DECLARE @KgMoi DECIMAL(10, 2) = @SoKgConLai - @KgTru;
+        UPDATE dbo.DANGKYGOIGIAT
+        SET SoKgConLai = @KgMoi,
+            TrangThai = CASE WHEN @KgMoi <= 0 THEN N'Đã dùng hết' ELSE TrangThai END
+        WHERE MaDangKyGoi = @MaDangKyGoi;
+
+        DECLARE @MaSD VARCHAR(20) = 'SDG' + FORMAT(SYSDATETIME(), 'yyMMddHHmmss') + RIGHT(CAST(ABS(CHECKSUM(NEWID())) AS VARCHAR(10)), 3);
+        INSERT INTO dbo.SUDUNGGOIGIAT (MaSuDungGoi, MaDangKyGoi, MaDonGiat, SoKgKhauTru, SoTienGiamTuGoi, MaNhanVien)
+        VALUES (@MaSD, @MaDangKyGoi, @MaDonGiat, @KgTru, @TienGiam, @MaNhanVienThucHien);
+
+        INSERT INTO dbo.NHATKYTHAOTAC (HanhDong, DoiTuongTacDong, ChiTietThayDoi, MaNhanVien)
+        VALUES (
+            N'Khấu trừ gói giặt tháng',
+            CONCAT(N'DONGIATSAY:', @MaDonGiat),
+            CONCAT(N'Trừ ', @KgTru, N'kg từ gói ', @MaDangKyGoi, N' (giảm ', FORMAT(@TienGiam, 'N0', 'vi-VN'), N'đ, còn ', @KgMoi, N'kg)'),
+            @MaNhanVienThucHien
+        );
+
+        COMMIT TRANSACTION;
+
+        SELECT * FROM dbo.vw_DonGiatSay_TongHop WHERE MaDonGiat = @MaDonGiat;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END;
+GO
+
+-- 30. Áp dụng Mã khuyến mãi / Voucher giờ thấp điểm vào đơn giặt (khóa UPDLOCK chống vượt GioiHanLuot)
+CREATE OR ALTER PROCEDURE dbo.sp_ApDungKhuyenMaiChoDon
+    @MaDonGiat          VARCHAR(20),
+    @MaCode             VARCHAR(30),
+    @MaNhanVienThucHien VARCHAR(20)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    BEGIN TRY
+        EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = @MaNhanVienThucHien;
+        BEGIN TRANSACTION;
+
+        IF NOT EXISTS (
+            SELECT 1 FROM dbo.NHANVIEN
+            WHERE MaNhanVien = @MaNhanVienThucHien
+              AND TrangThaiLamViec = N'Đang làm việc'
+              AND VaiTro IN (N'Chủ tiệm', N'Nhân viên tại quầy')
+        )
+            THROW 50155, N'Nhân viên không tồn tại, không có quyền hoặc đã nghỉ/khóa.', 1;
+
+        SET @MaCode = UPPER(NULLIF(LTRIM(RTRIM(@MaCode)), ''));
+        IF @MaCode IS NULL
+            THROW 50308, N'Vui lòng nhập mã khuyến mãi hợp lệ.', 1;
+
+        DECLARE @DonTrangThai NVARCHAR(30), @DonTT NVARCHAR(30), @DonTao DATETIME2(0);
+        SELECT @DonTrangThai = TrangThaiDon, @DonTT = TrangThaiThanhToan, @DonTao = ThoiDiemTao
+        FROM dbo.DONGIATSAY WITH (UPDLOCK, HOLDLOCK)
+        WHERE MaDonGiat = @MaDonGiat;
+
+        IF @DonTrangThai IS NULL
+            THROW 50120, N'Không tìm thấy đơn giặt sấy.', 1;
+
+        IF @DonTT = N'Đã thanh toán' OR @DonTrangThai IN (N'Đã hủy', N'Đã trả hàng')
+            THROW 50304, N'Chỉ áp dụng mã khuyến mãi cho đơn chưa thanh toán và chưa hủy/trả.', 1;
+
+        IF EXISTS (SELECT 1 FROM dbo.APDUNGKHUYENMAI WHERE MaDonGiat = @MaDonGiat)
+            THROW 50309, N'Đơn giặt này đã áp dụng một mã khuyến mãi trước đó.', 1;
+
+        DECLARE @MaKM VARCHAR(20), @LoaiGiam NVARCHAR(20), @GiaTri DECIMAL(12, 0), @GiamToiDa DECIMAL(12, 0),
+                @DonTTMin DECIMAL(12, 0), @GioBD TIME(0), @GioKT TIME(0), @NgayBD DATE, @NgayKT DATE,
+                @GioiHan INT, @DaDung INT, @TrangThaiKM NVARCHAR(30);
+
+        SELECT
+            @MaKM = MaKhuyenMai,
+            @LoaiGiam = LoaiGiam,
+            @GiaTri = GiaTriGiam,
+            @GiamToiDa = GiamToiDa,
+            @DonTTMin = DonToiThieu,
+            @GioBD = GioBatDauApDung,
+            @GioKT = GioKetThucApDung,
+            @NgayBD = NgayBatDau,
+            @NgayKT = NgayKetThuc,
+            @GioiHan = GioiHanLuot,
+            @DaDung = DaSuDung,
+            @TrangThaiKM = TrangThai
+        FROM dbo.KHUYENMAI WITH (UPDLOCK, HOLDLOCK)
+        WHERE UPPER(MaCode) = @MaCode;
+
+        IF @MaKM IS NULL
+            THROW 50308, N'Mã khuyến mãi không tồn tại trên hệ thống.', 1;
+
+        DECLARE @Today DATE = CAST(SYSDATETIME() AS DATE);
+        IF @TrangThaiKM <> N'Đang áp dụng' OR @Today < @NgayBD OR @Today > @NgayKT
+            THROW 50310, N'Mã khuyến mãi đã hết hạn hoặc đang tạm ngừng áp dụng.', 1;
+
+        IF @GioiHan IS NOT NULL AND @DaDung >= @GioiHan
+            THROW 50311, N'Mã khuyến mãi đã hết lượt sử dụng.', 1;
+
+        IF @GioBD IS NOT NULL AND @GioKT IS NOT NULL
+        BEGIN
+            DECLARE @GioDon TIME(0) = CAST(@DonTao AS TIME(0));
+            IF @GioDon < @GioBD OR @GioDon > @GioKT
+                THROW 50312, N'Đơn giặt không nằm trong khung giờ thấp điểm áp dụng của mã khuyến mãi này.', 1;
+        END;
+
+        DECLARE @TongTienDV DECIMAL(14, 0), @TongPhaiThuHienTai DECIMAL(14, 0);
+        SELECT @TongTienDV = TongTienDichVu, @TongPhaiThuHienTai = TongTienThanhToan
+        FROM dbo.fn_TinhTienDonGiat_ITVF(@MaDonGiat);
+
+        IF @TongTienDV < @DonTTMin
+            THROW 50313, N'Giá trị dịch vụ của đơn chưa đạt mức đơn tối thiểu để áp dụng mã khuyến mãi này.', 1;
+
+        DECLARE @SoTienGiam DECIMAL(14, 0) = CASE
+            WHEN @LoaiGiam = N'Phần trăm' THEN CAST(ROUND(@TongTienDV * @GiaTri / 100.0, 0) AS DECIMAL(14, 0))
+            ELSE @GiaTri
+        END;
+
+        IF @GiamToiDa IS NOT NULL AND @SoTienGiam > @GiamToiDa
+            SET @SoTienGiam = @GiamToiDa;
+
+        IF @SoTienGiam > @TongPhaiThuHienTai
+            SET @SoTienGiam = @TongPhaiThuHienTai;
+
+        IF @SoTienGiam <= 0
+            THROW 50313, N'Đơn giặt hiện không còn phần tiền cần giảm để áp dụng mã khuyến mãi.', 1;
+
+        INSERT INTO dbo.APDUNGKHUYENMAI (MaDonGiat, MaKhuyenMai, SoTienGiam, MaNhanVien)
+        VALUES (@MaDonGiat, @MaKM, @SoTienGiam, @MaNhanVienThucHien);
+
+        UPDATE dbo.KHUYENMAI
+        SET DaSuDung = DaSuDung + 1
+        WHERE MaKhuyenMai = @MaKM;
+
+        INSERT INTO dbo.NHATKYTHAOTAC (HanhDong, DoiTuongTacDong, ChiTietThayDoi, MaNhanVien)
+        VALUES (
+            N'Áp dụng mã khuyến mãi',
+            CONCAT(N'DONGIATSAY:', @MaDonGiat),
+            CONCAT(N'Áp mã ', @MaCode, N' giảm ', FORMAT(@SoTienGiam, 'N0', 'vi-VN'), N'đ'),
+            @MaNhanVienThucHien
+        );
+
+        COMMIT TRANSACTION;
+
+        SELECT * FROM dbo.vw_DonGiatSay_TongHop WHERE MaDonGiat = @MaDonGiat;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END;
+GO
+
+-- 31. Chủ tiệm tạo Gói giặt tháng mới
+CREATE OR ALTER PROCEDURE dbo.sp_TaoGoiDichVu
+    @MaGoi          VARCHAR(20) = NULL,
+    @TenGoi         NVARCHAR(120),
+    @MoTa           NVARCHAR(300) = NULL,
+    @SoKgDinhMuc    DECIMAL(10, 2),
+    @SoNgayHieuLuc  INT,
+    @GiaBan         DECIMAL(12, 0),
+    @MaChuTiem      VARCHAR(20)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    BEGIN TRY
+        EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = @MaChuTiem;
+        BEGIN TRANSACTION;
+
+        IF NOT EXISTS (
+            SELECT 1 FROM dbo.NHANVIEN
+            WHERE MaNhanVien = @MaChuTiem AND VaiTro = N'Chủ tiệm' AND TrangThaiLamViec = N'Đang làm việc'
+        )
+            THROW 50314, N'Chỉ Chủ tiệm đang làm việc mới có quyền tạo gói giặt tháng hoặc khuyến mãi.', 1;
+
+        SET @MaGoi = ISNULL(NULLIF(LTRIM(RTRIM(@MaGoi)), ''), 'GOI_' + FORMAT(SYSDATETIME(), 'yyMMddHHmmss'));
+
+        INSERT INTO dbo.GOIDICHVU (MaGoi, TenGoi, MoTa, SoKgDinhMuc, SoNgayHieuLuc, GiaBan, TrangThaiApDung)
+        VALUES (@MaGoi, LTRIM(RTRIM(@TenGoi)), NULLIF(LTRIM(RTRIM(@MoTa)), N''), @SoKgDinhMuc, @SoNgayHieuLuc, @GiaBan, N'Đang áp dụng');
+
+        COMMIT TRANSACTION;
+        SELECT * FROM dbo.GOIDICHVU WHERE MaGoi = @MaGoi;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END;
+GO
+
+-- 32. Chủ tiệm tạo & bật/tắt Chương trình khuyến mãi (Voucher)
+CREATE OR ALTER PROCEDURE dbo.sp_TaoKhuyenMai
+    @MaCode          VARCHAR(30),
+    @TenChuongTrinh  NVARCHAR(150),
+    @LoaiGiam        NVARCHAR(20),
+    @GiaTriGiam      DECIMAL(12, 0),
+    @GiamToiDa       DECIMAL(12, 0) = NULL,
+    @DonToiThieu     DECIMAL(12, 0) = 0,
+    @GioBatDauApDung TIME(0) = NULL,
+    @GioKetThucApDung TIME(0) = NULL,
+    @NgayBatDau      DATE,
+    @NgayKetThuc     DATE,
+    @GioiHanLuot     INT = NULL,
+    @MaChuTiem       VARCHAR(20)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    BEGIN TRY
+        EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = @MaChuTiem;
+        BEGIN TRANSACTION;
+
+        IF NOT EXISTS (
+            SELECT 1 FROM dbo.NHANVIEN
+            WHERE MaNhanVien = @MaChuTiem AND VaiTro = N'Chủ tiệm' AND TrangThaiLamViec = N'Đang làm việc'
+        )
+            THROW 50314, N'Chỉ Chủ tiệm đang làm việc mới có quyền tạo gói giặt tháng hoặc khuyến mãi.', 1;
+
+        DECLARE @CleanCode VARCHAR(30) = UPPER(LTRIM(RTRIM(@MaCode)));
+        DECLARE @MaKM VARCHAR(20) = 'KM' + FORMAT(SYSDATETIME(), 'yyMMddHHmmss') + RIGHT(CAST(ABS(CHECKSUM(NEWID())) AS VARCHAR(10)), 3);
+
+        INSERT INTO dbo.KHUYENMAI (
+            MaKhuyenMai, MaCode, TenChuongTrinh, LoaiGiam, GiaTriGiam, GiamToiDa,
+            DonToiThieu, GioBatDauApDung, GioKetThucApDung, NgayBatDau, NgayKetThuc, GioiHanLuot, TrangThai
+        )
+        VALUES (
+            @MaKM, @CleanCode, LTRIM(RTRIM(@TenChuongTrinh)), @LoaiGiam, @GiaTriGiam, @GiamToiDa,
+            ISNULL(@DonToiThieu, 0), @GioBatDauApDung, @GioKetThucApDung, @NgayBatDau, @NgayKetThuc, @GioiHanLuot, N'Đang áp dụng'
+        );
+
+        COMMIT TRANSACTION;
+        SELECT * FROM dbo.KHUYENMAI WHERE MaKhuyenMai = @MaKM;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.sp_DoiTrangThaiKhuyenMai
+    @MaKhuyenMai VARCHAR(20),
+    @TrangThai   NVARCHAR(30),
+    @MaChuTiem   VARCHAR(20)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    BEGIN TRY
+        EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = @MaChuTiem;
+        BEGIN TRANSACTION;
+
+        IF NOT EXISTS (
+            SELECT 1 FROM dbo.NHANVIEN
+            WHERE MaNhanVien = @MaChuTiem AND VaiTro = N'Chủ tiệm' AND TrangThaiLamViec = N'Đang làm việc'
+        )
+            THROW 50314, N'Chỉ Chủ tiệm đang làm việc mới có quyền thay đổi trạng thái khuyến mãi.', 1;
+
+        IF NOT EXISTS (SELECT 1 FROM dbo.KHUYENMAI WHERE MaKhuyenMai = @MaKhuyenMai)
+            THROW 50308, N'Không tìm thấy chương trình khuyến mãi.', 1;
+
+        UPDATE dbo.KHUYENMAI SET TrangThai = @TrangThai WHERE MaKhuyenMai = @MaKhuyenMai;
+
+        COMMIT TRANSACTION;
+        SELECT * FROM dbo.KHUYENMAI WHERE MaKhuyenMai = @MaKhuyenMai;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END;
+GO
+
+-- 33. Khách hàng đặt lịch lấy đồ online từ Cổng Khách hàng (/portal)
+CREATE OR ALTER PROCEDURE dbo.sp_TaoDatLichOnline
+    @HoTenKhach       NVARCHAR(100),
+    @SoDienThoai      VARCHAR(15),
+    @DiaChiLayDo      NVARCHAR(255),
+    @ThoiGianHenLay   DATETIME2(0),
+    @NhomDichVuDuKien NVARCHAR(100) = N'Giặt sấy áo quần',
+    @GhiChu           NVARCHAR(400) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    BEGIN TRY
+        BEGIN TRANSACTION;
+
+        DECLARE @MaDL VARCHAR(20) = 'DLO' + FORMAT(SYSDATETIME(), 'yyMMddHHmmss') + RIGHT(CAST(ABS(CHECKSUM(NEWID())) AS VARCHAR(10)), 3);
+
+        INSERT INTO dbo.DATLICHONLINE (
+            MaDatLich, HoTenKhach, SoDienThoai, DiaChiLayDo, ThoiGianHenLay,
+            NhomDichVuDuKien, GhiChu, TrangThaiDatLich
+        )
+        VALUES (
+            @MaDL, LTRIM(RTRIM(@HoTenKhach)), LTRIM(RTRIM(@SoDienThoai)), LTRIM(RTRIM(@DiaChiLayDo)),
+            @ThoiGianHenLay, ISNULL(NULLIF(LTRIM(RTRIM(@NhomDichVuDuKien)), N''), N'Giặt sấy áo quần'),
+            NULLIF(LTRIM(RTRIM(@GhiChu)), N''), N'Chờ xác nhận'
+        );
+
+        COMMIT TRANSACTION;
+        SELECT * FROM dbo.DATLICHONLINE WHERE MaDatLich = @MaDL;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END;
+GO
+
+-- 34. Quầy POS xác nhận hoặc hủy đặt lịch online (khi xác nhận sẽ tự tạo DONGIATSAY + YEUCAUGIAONHAN lấy đồ tận nơi)
+CREATE OR ALTER PROCEDURE dbo.sp_XacNhanDatLichOnline
+    @MaDatLich          VARCHAR(20),
+    @HanhDong           NVARCHAR(20), -- N'Xác nhận' | N'Hủy'
+    @MaDichVuMacDinh    VARCHAR(20) = 'DV_AQ_GS',
+    @MaNhanVienShipper  VARCHAR(20) = NULL,
+    @MaNhanVienXuLy     VARCHAR(20),
+    @GhiChu             NVARCHAR(300) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    BEGIN TRY
+        EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = @MaNhanVienXuLy;
+        BEGIN TRANSACTION;
+
+        IF NOT EXISTS (
+            SELECT 1 FROM dbo.NHANVIEN
+            WHERE MaNhanVien = @MaNhanVienXuLy
+              AND TrangThaiLamViec = N'Đang làm việc'
+              AND VaiTro IN (N'Chủ tiệm', N'Nhân viên tại quầy')
+        )
+            THROW 50155, N'Nhân viên không tồn tại, không có quyền hoặc đã nghỉ/khóa.', 1;
+
+        DECLARE @HoTen NVARCHAR(100), @SDT VARCHAR(15), @DiaChi NVARCHAR(255),
+                @GioHen DATETIME2(0), @NhomDV NVARCHAR(100), @GhiChuCu NVARCHAR(400), @TrangThai NVARCHAR(30);
+
+        SELECT
+            @HoTen = HoTenKhach, @SDT = SoDienThoai, @DiaChi = DiaChiLayDo,
+            @GioHen = ThoiGianHenLay, @NhomDV = NhomDichVuDuKien, @GhiChuCu = GhiChu, @TrangThai = TrangThaiDatLich
+        FROM dbo.DATLICHONLINE WITH (UPDLOCK, HOLDLOCK)
+        WHERE MaDatLich = @MaDatLich;
+
+        IF @TrangThai IS NULL
+            THROW 50315, N'Không tìm thấy yêu cầu đặt lịch online.', 1;
+
+        IF @TrangThai <> N'Chờ xác nhận'
+            THROW 50316, N'Yêu cầu đặt lịch online này đã được xử lý trước đó.', 1;
+
+        IF @HanhDong = N'Hủy'
+        BEGIN
+            UPDATE dbo.DATLICHONLINE
+            SET TrangThaiDatLich = N'Đã hủy',
+                MaNhanVienXuLy = @MaNhanVienXuLy,
+                GhiChu = COALESCE(NULLIF(LTRIM(RTRIM(@GhiChu)), N''), GhiChu),
+                ThoiDiemCapNhat = SYSDATETIME()
+            WHERE MaDatLich = @MaDatLich;
+
+            COMMIT TRANSACTION;
+            SELECT * FROM dbo.DATLICHONLINE WHERE MaDatLich = @MaDatLich;
+            RETURN;
+        END;
+
+        -- Tìm hoặc tạo khách hàng
+        DECLARE @MaKH VARCHAR(20);
+        SELECT @MaKH = MaKhachHang FROM dbo.KHACHHANG WHERE SoDienThoai = @SDT;
+        IF @MaKH IS NULL
+        BEGIN
+            SET @MaKH = 'KH' + FORMAT(SYSDATETIME(), 'yyMMddHHmmss') + RIGHT(CAST(ABS(CHECKSUM(NEWID())) AS VARCHAR(10)), 2);
+            INSERT INTO dbo.KHACHHANG (MaKhachHang, HoTen, SoDienThoai, DiaChi)
+            VALUES (@MaKH, @HoTen, @SDT, @DiaChi);
+        END;
+
+        -- Đảm bảo dịch vụ mặc định đang áp dụng
+        DECLARE @DVUse VARCHAR(20) = @MaDichVuMacDinh;
+        DECLARE @DonGia DECIMAL(12, 0), @DVT NVARCHAR(20);
+        SELECT @DonGia = DonGiaNiemYet, @DVT = DonViTinh
+        FROM dbo.DICHVU
+        WHERE MaDichVu = @DVUse AND TrangThaiApDung = N'Đang áp dụng';
+
+        IF @DonGia IS NULL
+        BEGIN
+            SELECT TOP (1) @DVUse = MaDichVu, @DonGia = DonGiaNiemYet, @DVT = DonViTinh
+            FROM dbo.DICHVU
+            WHERE TrangThaiApDung = N'Đang áp dụng' AND DonViTinh = N'Kg'
+            ORDER BY MaDichVu;
+        END;
+
+        DECLARE @MaDonMoi VARCHAR(20) = 'DG' + FORMAT(SYSDATETIME(), 'yyMMddHHmmss') + RIGHT(CAST(ABS(CHECKSUM(NEWID())) AS VARCHAR(10)), 4);
+        DECLARE @MaTraCuuMoi VARCHAR(32) = UPPER(LEFT(REPLACE(CONVERT(VARCHAR(36), NEWID()), '-', ''), 16));
+        DECLARE @HenTra DATETIME2(0) = DATEADD(HOUR, 24, @GioHen);
+
+        INSERT INTO dbo.DONGIATSAY (
+            MaDonGiat, MaTraCuu, ThoiDiemTao, ThoiGianHenTra, TrangThaiDon,
+            TrangThaiThanhToan, GhiChu, MaKhachHang, MaNhanVien
+        )
+        VALUES (
+            @MaDonMoi, @MaTraCuuMoi, SYSDATETIME(), @HenTra, N'Nhận đồ', N'Chưa thanh toán',
+            CONCAT(N'[Đặt lịch online ', @MaDatLich, N' - ', @NhomDV, N'] ', ISNULL(@GhiChuCu, N'')),
+            @MaKH, @MaNhanVienXuLy
+        );
+
+        INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung)
+        VALUES (@MaDonMoi, @DVUse, CASE WHEN @DVT = N'Chiếc' THEN 1 ELSE 0 END, @DonGia);
+
+        DECLARE @MaYC VARCHAR(20) = 'YC' + FORMAT(SYSDATETIME(), 'yyMMddHHmmss') + RIGHT(CAST(ABS(CHECKSUM(NEWID())) AS VARCHAR(10)), 4);
+        INSERT INTO dbo.YEUCAUGIAONHAN (
+            MaYeuCauGiaoNhan, LoaiLuot, DiaChiLayGiao, SoDienThoaiNhan, ThoiGianHen,
+            PhiGiaoNhan, SoTienThuHo, TrangThaiGiaoNhan, GhiChu, MaDonGiat, MaNhanVien
+        )
+        VALUES (
+            @MaYC, N'Lấy đồ tận nơi', @DiaChi, @SDT, @GioHen,
+            20000, 0, N'Chờ lấy đồ', CONCAT(N'Đặt lịch online ', @MaDatLich), @MaDonMoi, NULLIF(LTRIM(RTRIM(@MaNhanVienShipper)), '')
+        );
+
+        UPDATE dbo.DATLICHONLINE
+        SET TrangThaiDatLich = N'Đã xác nhận',
+            MaDonGiat = @MaDonMoi,
+            MaNhanVienXuLy = @MaNhanVienXuLy,
+            ThoiDiemCapNhat = SYSDATETIME()
+        WHERE MaDatLich = @MaDatLich;
+
+        INSERT INTO dbo.NHATKYTHAOTAC (HanhDong, DoiTuongTacDong, ChiTietThayDoi, MaNhanVien)
+        VALUES (
+            N'Xác nhận đặt lịch online',
+            CONCAT(N'DATLICHONLINE:', @MaDatLich),
+            CONCAT(N'Tạo đơn ', @MaDonMoi, N' + lượt lấy đồ ', @MaYC),
+            @MaNhanVienXuLy
+        );
+
+        COMMIT TRANSACTION;
+
+        SELECT d.*, dg.MaTraCuu
+        FROM dbo.DATLICHONLINE d
+        LEFT JOIN dbo.DONGIATSAY dg ON d.MaDonGiat = dg.MaDonGiat
+        WHERE d.MaDatLich = @MaDatLich;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END;
+GO
+
+-- 35. Khách hàng gửi đánh giá dịch vụ 1–5 sao qua MaTraCuu trên Cổng Khách hàng
+CREATE OR ALTER PROCEDURE dbo.sp_GuiDanhGiaDichVu
+    @MaTraCuu   VARCHAR(32),
+    @SoSao      TINYINT,
+    @TheNhanXet NVARCHAR(250) = NULL,
+    @NhanXet    NVARCHAR(500) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    BEGIN TRY
+        BEGIN TRANSACTION;
+
+        IF @SoSao IS NULL OR @SoSao < 1 OR @SoSao > 5
+            THROW 50317, N'Số sao đánh giá phải nằm từ 1 đến 5.', 1;
+
+        DECLARE @MaDonGiat VARCHAR(20), @MaKhachHang VARCHAR(20), @TrangThaiDon NVARCHAR(30);
+        SELECT @MaDonGiat = MaDonGiat, @MaKhachHang = MaKhachHang, @TrangThaiDon = TrangThaiDon
+        FROM dbo.DONGIATSAY WITH (UPDLOCK, HOLDLOCK)
+        WHERE MaTraCuu = UPPER(LTRIM(RTRIM(@MaTraCuu)));
+
+        IF @MaDonGiat IS NULL
+            THROW 50318, N'Không tìm thấy đơn giặt tương ứng với mã tra cứu.', 1;
+
+        IF @TrangThaiDon = N'Đã hủy'
+            THROW 50319, N'Không thể đánh giá đơn giặt đã bị hủy.', 1;
+
+        IF EXISTS (SELECT 1 FROM dbo.DANHGIADICHVU WHERE MaDonGiat = @MaDonGiat)
+            THROW 50320, N'Đơn giặt này đã được gửi đánh giá trước đó.', 1;
+
+        DECLARE @MaDG VARCHAR(20) = 'DGV' + FORMAT(SYSDATETIME(), 'yyMMddHHmmss') + RIGHT(CAST(ABS(CHECKSUM(NEWID())) AS VARCHAR(10)), 3);
+        INSERT INTO dbo.DANHGIADICHVU (MaDanhGia, MaDonGiat, MaKhachHang, SoSao, TheNhanXet, NhanXet)
+        VALUES (
+            @MaDG, @MaDonGiat, @MaKhachHang, @SoSao,
+            NULLIF(LTRIM(RTRIM(@TheNhanXet)), N''),
+            NULLIF(LTRIM(RTRIM(@NhanXet)), N'')
+        );
+
+        COMMIT TRANSACTION;
+
+        SELECT * FROM dbo.DANHGIADICHVU WHERE MaDanhGia = @MaDG;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END;
+GO
+
+-- ============================================================================
+-- PHẦN V2 — PHASE 3: GIẶT HỢP ĐỒNG B2B (KHÁCH SẠN, HOMESTAY, SPA TẠI HUẾ)
+-- ============================================================================
+
+-- 36. Chủ tiệm tạo Hợp đồng B2B mới (tự động gắn hoặc tạo KHACHHANG doanh nghiệp)
+CREATE OR ALTER PROCEDURE dbo.sp_TaoHopDongB2B
+    @SoHopDong          VARCHAR(40),
+    @TenDonVi           NVARCHAR(150),
+    @LoaiDoiTac         NVARCHAR(40)  = N'Khách sạn',
+    @NguoiDaiDien       NVARCHAR(100) = NULL,
+    @SoDienThoaiLienHe  VARCHAR(15),
+    @DiaChi             NVARCHAR(255) = NULL,
+    @MaSoThue           VARCHAR(20)   = NULL,
+    @Email              VARCHAR(120)  = NULL,
+    @ChuKyDoiSoat       NVARCHAR(20)  = N'Tháng',
+    @NgayChotSo         TINYINT       = 28,
+    @HanMucCongNo       DECIMAL(14, 0) = 15000000,
+    @NgayBatDau         DATE,
+    @NgayKetThuc        DATE,
+    @GhiChu             NVARCHAR(400) = NULL,
+    @MaChuTiem          VARCHAR(20)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    BEGIN TRY
+        EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = @MaChuTiem;
+        BEGIN TRANSACTION;
+
+        IF NOT EXISTS (
+            SELECT 1 FROM dbo.NHANVIEN
+            WHERE MaNhanVien = @MaChuTiem AND VaiTro = N'Chủ tiệm' AND TrangThaiLamViec = N'Đang làm việc'
+        )
+            THROW 50330, N'Chỉ Chủ tiệm đang làm việc mới có quyền tạo/cập nhật hợp đồng, bảng giá hoặc chốt công nợ B2B.', 1;
+
+        SET @SoHopDong = UPPER(NULLIF(LTRIM(RTRIM(@SoHopDong)), ''));
+        SET @SoDienThoaiLienHe = NULLIF(LTRIM(RTRIM(@SoDienThoaiLienHe)), '');
+        IF @SoHopDong IS NULL OR NULLIF(LTRIM(RTRIM(@TenDonVi)), N'') IS NULL OR @SoDienThoaiLienHe IS NULL
+            THROW 50337, N'Vui lòng nhập đầy đủ số hợp đồng, tên đơn vị và số điện thoại liên hệ.', 1;
+
+        DECLARE @MaKH VARCHAR(20);
+        SELECT @MaKH = MaKhachHang FROM dbo.KHACHHANG WHERE SoDienThoai = @SoDienThoaiLienHe;
+        IF @MaKH IS NULL
+        BEGIN
+            SET @MaKH = 'KHB2B_' + FORMAT(SYSDATETIME(), 'yyMMddHHmmss') + RIGHT(CAST(ABS(CHECKSUM(NEWID())) AS VARCHAR(10)), 2);
+            INSERT INTO dbo.KHACHHANG (MaKhachHang, HoTen, SoDienThoai, DiaChi, LoaiKhachHang, MaSoThue, Email)
+            VALUES (
+                @MaKH, LTRIM(RTRIM(@TenDonVi)), @SoDienThoaiLienHe,
+                NULLIF(LTRIM(RTRIM(@DiaChi)), N''), N'Doanh nghiệp B2B',
+                NULLIF(LTRIM(RTRIM(@MaSoThue)), ''), NULLIF(LTRIM(RTRIM(@Email)), '')
+            );
+        END
+        ELSE
+        BEGIN
+            UPDATE dbo.KHACHHANG
+            SET LoaiKhachHang = N'Doanh nghiệp B2B',
+                MaSoThue = COALESCE(NULLIF(LTRIM(RTRIM(@MaSoThue)), ''), MaSoThue),
+                Email = COALESCE(NULLIF(LTRIM(RTRIM(@Email)), ''), Email),
+                DiaChi = COALESCE(NULLIF(LTRIM(RTRIM(@DiaChi)), N''), DiaChi)
+            WHERE MaKhachHang = @MaKH;
+        END;
+
+        DECLARE @MaHD VARCHAR(20) = 'HDB' + FORMAT(SYSDATETIME(), 'yyMMddHHmmss') + RIGHT(CAST(ABS(CHECKSUM(NEWID())) AS VARCHAR(10)), 3);
+
+        INSERT INTO dbo.HOPDONGB2B (
+            MaHopDong, MaKhachHang, SoHopDong, TenDonVi, LoaiDoiTac, NguoiDaiDien,
+            SoDienThoaiLienHe, ChuKyDoiSoat, NgayChotSo, HanMucCongNo,
+            NgayBatDau, NgayKetThuc, TrangThaiHopDong, GhiChu
+        )
+        VALUES (
+            @MaHD, @MaKH, @SoHopDong, LTRIM(RTRIM(@TenDonVi)), @LoaiDoiTac,
+            NULLIF(LTRIM(RTRIM(@NguoiDaiDien)), N''), @SoDienThoaiLienHe,
+            @ChuKyDoiSoat, ISNULL(@NgayChotSo, 28), ISNULL(@HanMucCongNo, 15000000),
+            @NgayBatDau, @NgayKetThuc, N'Đang hiệu lực', NULLIF(LTRIM(RTRIM(@GhiChu)), N'')
+        );
+
+        INSERT INTO dbo.NHATKYTHAOTAC (HanhDong, DoiTuongTacDong, ChiTietThayDoi, MaNhanVien)
+        VALUES (
+            N'Tạo hợp đồng B2B',
+            CONCAT(N'HOPDONGB2B:', @MaHD),
+            CONCAT(N'HĐ ', @SoHopDong, N' - ', LTRIM(RTRIM(@TenDonVi)), N' | Hạn mức: ', FORMAT(ISNULL(@HanMucCongNo, 0), 'N0', 'vi-VN'), N'đ'),
+            @MaChuTiem
+        );
+
+        COMMIT TRANSACTION;
+        SELECT * FROM dbo.vw_HopDongB2B_CongNo WHERE MaHopDong = @MaHD;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END;
+GO
+
+-- 37. Chủ tiệm cập nhật trạng thái / hạn mức hợp đồng B2B
+CREATE OR ALTER PROCEDURE dbo.sp_CapNhatHopDongB2B
+    @MaHopDong        VARCHAR(20),
+    @HanMucCongNo     DECIMAL(14, 0) = NULL,
+    @NgayKetThuc      DATE           = NULL,
+    @TrangThaiHopDong NVARCHAR(30)   = NULL,
+    @GhiChu           NVARCHAR(400)  = NULL,
+    @MaChuTiem        VARCHAR(20)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    BEGIN TRY
+        EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = @MaChuTiem;
+        BEGIN TRANSACTION;
+
+        IF NOT EXISTS (
+            SELECT 1 FROM dbo.NHANVIEN
+            WHERE MaNhanVien = @MaChuTiem AND VaiTro = N'Chủ tiệm' AND TrangThaiLamViec = N'Đang làm việc'
+        )
+            THROW 50330, N'Chỉ Chủ tiệm đang làm việc mới có quyền cập nhật hợp đồng B2B.', 1;
+
+        IF NOT EXISTS (SELECT 1 FROM dbo.HOPDONGB2B WHERE MaHopDong = @MaHopDong)
+            THROW 50331, N'Không tìm thấy hợp đồng B2B.', 1;
+
+        UPDATE dbo.HOPDONGB2B
+        SET HanMucCongNo     = ISNULL(@HanMucCongNo, HanMucCongNo),
+            NgayKetThuc      = ISNULL(@NgayKetThuc, NgayKetThuc),
+            TrangThaiHopDong = ISNULL(@TrangThaiHopDong, TrangThaiHopDong),
+            GhiChu           = COALESCE(NULLIF(LTRIM(RTRIM(@GhiChu)), N''), GhiChu)
+        WHERE MaHopDong = @MaHopDong;
+
+        COMMIT TRANSACTION;
+        SELECT * FROM dbo.vw_HopDongB2B_CongNo WHERE MaHopDong = @MaHopDong;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END;
+GO
+
+-- 38. Chủ tiệm cấu hình Bảng giá riêng theo Hợp đồng B2B
+CREATE OR ALTER PROCEDURE dbo.sp_CauHinhBangGiaB2B
+    @MaHopDong             VARCHAR(20),
+    @MaDichVu              VARCHAR(20),
+    @DonGiaHopDong         DECIMAL(12, 0),
+    @MucGiaToiThieuHopDong DECIMAL(12, 0) = 0,
+    @MaChuTiem             VARCHAR(20)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    BEGIN TRY
+        EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = @MaChuTiem;
+        BEGIN TRANSACTION;
+
+        IF NOT EXISTS (
+            SELECT 1 FROM dbo.NHANVIEN
+            WHERE MaNhanVien = @MaChuTiem AND VaiTro = N'Chủ tiệm' AND TrangThaiLamViec = N'Đang làm việc'
+        )
+            THROW 50330, N'Chỉ Chủ tiệm đang làm việc mới có quyền cấu hình bảng giá B2B.', 1;
+
+        IF NOT EXISTS (SELECT 1 FROM dbo.HOPDONGB2B WHERE MaHopDong = @MaHopDong)
+            THROW 50331, N'Không tìm thấy hợp đồng B2B.', 1;
+
+        IF NOT EXISTS (SELECT 1 FROM dbo.DICHVU WHERE MaDichVu = @MaDichVu)
+            THROW 50171, N'Không tìm thấy mã dịch vụ.', 1;
+
+        IF @DonGiaHopDong IS NULL OR @DonGiaHopDong <= 0
+            THROW 50337, N'Đơn giá hợp đồng B2B phải lớn hơn 0.', 1;
+
+        IF EXISTS (SELECT 1 FROM dbo.BANGGIAB2B WHERE MaHopDong = @MaHopDong AND MaDichVu = @MaDichVu)
+        BEGIN
+            UPDATE dbo.BANGGIAB2B
+            SET DonGiaHopDong = @DonGiaHopDong,
+                MucGiaToiThieuHopDong = ISNULL(@MucGiaToiThieuHopDong, 0),
+                NgayHieuLuc = CAST(SYSDATETIME() AS DATE)
+            WHERE MaHopDong = @MaHopDong AND MaDichVu = @MaDichVu;
+        END
+        ELSE
+        BEGIN
+            INSERT INTO dbo.BANGGIAB2B (MaHopDong, MaDichVu, DonGiaHopDong, MucGiaToiThieuHopDong)
+            VALUES (@MaHopDong, @MaDichVu, @DonGiaHopDong, ISNULL(@MucGiaToiThieuHopDong, 0));
+        END;
+
+        INSERT INTO dbo.NHATKYTHAOTAC (HanhDong, DoiTuongTacDong, ChiTietThayDoi, MaNhanVien)
+        VALUES (
+            N'Cấu hình bảng giá B2B',
+            CONCAT(N'HOPDONGB2B:', @MaHopDong),
+            CONCAT(N'Dịch vụ ', @MaDichVu, N' -> ', FORMAT(@DonGiaHopDong, 'N0', 'vi-VN'), N'đ'),
+            @MaChuTiem
+        );
+
+        COMMIT TRANSACTION;
+
+        SELECT bg.*, dv.TenDichVu, dv.NhomDichVu, dv.DonViTinh, dv.DonGiaNiemYet
+        FROM dbo.BANGGIAB2B bg
+        INNER JOIN dbo.DICHVU dv ON bg.MaDichVu = dv.MaDichVu
+        WHERE bg.MaHopDong = @MaHopDong
+        ORDER BY dv.NhomDichVu, dv.TenDichVu;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END;
+GO
+
+-- 39. Lập Đơn giặt lô B2B (ưu tiên giá BANGGIAB2B, kiểm tra hạn mức công nợ, ghi nợ theo kỳ)
+CREATE OR ALTER PROCEDURE dbo.sp_LapDonGiatB2B
+    @MaHopDong          VARCHAR(20),
+    @ThoiGianHenTra     DATETIME2(0),
+    @GhiChuDon          NVARCHAR(500) = NULL,
+    @ChiTietDichVuJson  NVARCHAR(MAX),
+    @MaNhanVienLap      VARCHAR(20),
+    @VuotHanMucChuTiem  BIT = 0
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    BEGIN TRY
+        EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = @MaNhanVienLap;
+        BEGIN TRANSACTION;
+
+        DECLARE @VaiTroNV NVARCHAR(30);
+        SELECT @VaiTroNV = VaiTro
+        FROM dbo.NHANVIEN
+        WHERE MaNhanVien = @MaNhanVienLap
+          AND TrangThaiLamViec = N'Đang làm việc'
+          AND VaiTro IN (N'Chủ tiệm', N'Nhân viên tại quầy');
+
+        IF @VaiTroNV IS NULL
+            THROW 50155, N'Nhân viên không tồn tại, không có quyền hoặc đã nghỉ/khóa.', 1;
+
+        DECLARE @MaKH VARCHAR(20), @TrangThaiHD NVARCHAR(30), @NgayBD DATE, @NgayKT DATE, @HanMuc DECIMAL(14, 0), @TenDonVi NVARCHAR(150);
+        SELECT
+            @MaKH = MaKhachHang,
+            @TrangThaiHD = TrangThaiHopDong,
+            @NgayBD = NgayBatDau,
+            @NgayKT = NgayKetThuc,
+            @HanMuc = HanMucCongNo,
+            @TenDonVi = TenDonVi
+        FROM dbo.HOPDONGB2B WITH (UPDLOCK, HOLDLOCK)
+        WHERE MaHopDong = @MaHopDong;
+
+        DECLARE @Today DATE = CAST(SYSDATETIME() AS DATE);
+        IF @MaKH IS NULL OR @TrangThaiHD <> N'Đang hiệu lực' OR @Today < @NgayBD OR @Today > @NgayKT
+            THROW 50331, N'Hợp đồng B2B không tồn tại, đã hết hạn hoặc đang tạm ngưng.', 1;
+
+        IF @ChiTietDichVuJson IS NULL OR ISJSON(@ChiTietDichVuJson) = 0
+            THROW 50100, N'Danh sách dịch vụ gửi vào không đúng định dạng JSON.', 1;
+
+        DECLARE @Items TABLE (
+            MaDichVu VARCHAR(20) NOT NULL PRIMARY KEY,
+            SoLuong  DECIMAL(10, 2) NOT NULL
+        );
+
+        INSERT INTO @Items (MaDichVu, SoLuong)
+        SELECT
+            NULLIF(LTRIM(RTRIM(j.MaDichVu)), ''),
+            ISNULL(j.SoLuong, 0)
+        FROM OPENJSON(@ChiTietDichVuJson)
+        WITH (
+            MaDichVu VARCHAR(20)    '$.MaDichVu',
+            SoLuong  DECIMAL(10, 2) '$.SoLuong'
+        ) j;
+
+        IF NOT EXISTS (SELECT 1 FROM @Items)
+            THROW 50102, N'Đơn giặt lô B2B phải có ít nhất một dịch vụ.', 1;
+
+        IF EXISTS (SELECT 1 FROM @Items WHERE SoLuong < 0)
+            THROW 50106, N'Số lượng dịch vụ phải >= 0.', 1;
+
+        IF EXISTS (
+            SELECT 1 FROM @Items i
+            LEFT JOIN dbo.DICHVU dv ON i.MaDichVu = dv.MaDichVu
+            WHERE dv.MaDichVu IS NULL OR dv.TrangThaiApDung <> N'Đang áp dụng'
+        )
+            THROW 50104, N'Có dịch vụ không tồn tại hoặc đã ngừng áp dụng trong đơn B2B.', 1;
+
+        -- Tính giá trị ước tính đơn mới theo giá ưu tiên BANGGIAB2B -> DICHVU
+        DECLARE @GiaTriDonMoi DECIMAL(14, 0) = 0;
+        SELECT @GiaTriDonMoi = CAST(ISNULL(SUM(
+            CASE
+                WHEN i.SoLuong <= 0 THEN 0
+                WHEN dv.DonViTinh = N'Kg' AND ROUND(i.SoLuong * COALESCE(bg.DonGiaHopDong, dv.DonGiaNiemYet), 0) < COALESCE(bg.MucGiaToiThieuHopDong, dv.MucGiaToiThieu)
+                    THEN COALESCE(bg.MucGiaToiThieuHopDong, dv.MucGiaToiThieu)
+                ELSE ROUND(i.SoLuong * COALESCE(bg.DonGiaHopDong, dv.DonGiaNiemYet), 0)
+            END
+        ), 0) AS DECIMAL(14, 0))
+        FROM @Items i
+        INNER JOIN dbo.DICHVU dv ON i.MaDichVu = dv.MaDichVu
+        LEFT JOIN dbo.BANGGIAB2B bg ON bg.MaHopDong = @MaHopDong AND bg.MaDichVu = i.MaDichVu;
+
+        DECLARE @CongNoHienTai DECIMAL(14, 0) = 0;
+        SELECT @CongNoHienTai = ISNULL(TongCongNoHienTai, 0)
+        FROM dbo.vw_HopDongB2B_CongNo
+        WHERE MaHopDong = @MaHopDong;
+
+        IF (@CongNoHienTai + @GiaTriDonMoi) > @HanMuc
+           AND NOT (@VuotHanMucChuTiem = 1 AND @VaiTroNV = N'Chủ tiệm')
+            THROW 50332, N'Tổng công nợ đối tác B2B sẽ vượt hạn mức hợp đồng cho phép. Vui lòng tất toán kỳ cũ hoặc nhờ Chủ tiệm phê duyệt vượt hạn mức.', 1;
+
+        DECLARE @MaDonMoi VARCHAR(20) = 'B2B' + FORMAT(SYSDATETIME(), 'yyMMddHHmmss') + RIGHT(CAST(ABS(CHECKSUM(NEWID())) AS VARCHAR(10)), 3);
+        DECLARE @MaTraCuuMoi VARCHAR(32) = UPPER(LEFT(REPLACE(CONVERT(VARCHAR(36), NEWID()), '-', ''), 16));
+
+        INSERT INTO dbo.DONGIATSAY (
+            MaDonGiat, MaTraCuu, MaHopDong, ThoiDiemTao, ThoiGianHenTra,
+            TrangThaiDon, TrangThaiThanhToan, GhiChu, MaKhachHang, MaNhanVien
+        )
+        VALUES (
+            @MaDonMoi, @MaTraCuuMoi, @MaHopDong, SYSDATETIME(), @ThoiGianHenTra,
+            N'Nhận đồ', N'Ghi nợ B2B', NULLIF(LTRIM(RTRIM(@GhiChuDon)), N''), @MaKH, @MaNhanVienLap
+        );
+
+        -- Sao chép đơn giá B2B (ưu tiên BANGGIAB2B) vào CHITIETDONGIAT để bảo toàn lịch sử
+        INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung)
+        SELECT
+            @MaDonMoi,
+            i.MaDichVu,
+            i.SoLuong,
+            COALESCE(bg.DonGiaHopDong, dv.DonGiaNiemYet)
+        FROM @Items i
+        INNER JOIN dbo.DICHVU dv ON i.MaDichVu = dv.MaDichVu
+        LEFT JOIN dbo.BANGGIAB2B bg ON bg.MaHopDong = @MaHopDong AND bg.MaDichVu = i.MaDichVu;
+
+        INSERT INTO dbo.NHATKYTHAOTAC (HanhDong, DoiTuongTacDong, ChiTietThayDoi, MaNhanVien)
+        VALUES (
+            N'Lập đơn giặt lô B2B',
+            CONCAT(N'DONGIATSAY:', @MaDonMoi),
+            CONCAT(N'Đối tác ', @TenDonVi, N' (', @MaHopDong, N') | Giá trị dự kiến: ', FORMAT(@GiaTriDonMoi, 'N0', 'vi-VN'), N'đ'),
+            @MaNhanVienLap
+        );
+
+        COMMIT TRANSACTION;
+        SELECT * FROM dbo.vw_DonGiatSay_TongHop WHERE MaDonGiat = @MaDonMoi;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END;
+GO
+
+-- 40. Chủ tiệm chốt Bảng kê Công nợ định kỳ B2B (khóa các đơn vào MaBangKe, chống đối soát trùng)
+CREATE OR ALTER PROCEDURE dbo.sp_ChotBangKeCongNoB2B
+    @MaHopDong      VARCHAR(20),
+    @TuNgay         DATE,
+    @DenNgay        DATE,
+    @HanThanhToan   DATE = NULL,
+    @GhiChu         NVARCHAR(400) = NULL,
+    @MaChuTiem      VARCHAR(20)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    BEGIN TRY
+        EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = @MaChuTiem;
+        BEGIN TRANSACTION;
+
+        IF NOT EXISTS (
+            SELECT 1 FROM dbo.NHANVIEN
+            WHERE MaNhanVien = @MaChuTiem AND VaiTro = N'Chủ tiệm' AND TrangThaiLamViec = N'Đang làm việc'
+        )
+            THROW 50330, N'Chỉ Chủ tiệm đang làm việc mới có quyền chốt bảng kê công nợ B2B.', 1;
+
+        IF NOT EXISTS (SELECT 1 FROM dbo.HOPDONGB2B WITH (UPDLOCK, HOLDLOCK) WHERE MaHopDong = @MaHopDong)
+            THROW 50331, N'Không tìm thấy hợp đồng B2B.', 1;
+
+        DECLARE @EligibleOrders TABLE (
+            MaDonGiat         VARCHAR(20) PRIMARY KEY,
+            TongTienDichVu    DECIMAL(14, 0),
+            TongPhiGiaoNhan   DECIMAL(14, 0),
+            TongTienThanhToan DECIMAL(14, 0),
+            ConChoCanKg       BIT
+        );
+
+        INSERT INTO @EligibleOrders (MaDonGiat, TongTienDichVu, TongPhiGiaoNhan, TongTienThanhToan, ConChoCanKg)
+        SELECT
+            dg.MaDonGiat,
+            ISNULL(tt.TongTienDichVu, 0),
+            ISNULL(tt.TongPhiGiaoNhan, 0),
+            ISNULL(tt.TongTienThanhToan, 0),
+            ISNULL(tt.ConChoCanKg, 0)
+        FROM dbo.DONGIATSAY dg WITH (UPDLOCK, HOLDLOCK)
+        OUTER APPLY dbo.fn_TinhTienDonGiat_ITVF(dg.MaDonGiat) tt
+        WHERE dg.MaHopDong = @MaHopDong
+          AND dg.MaBangKe IS NULL
+          AND dg.TrangThaiThanhToan = N'Ghi nợ B2B'
+          AND dg.TrangThaiDon <> N'Đã hủy'
+          AND CAST(dg.ThoiDiemTao AS DATE) BETWEEN @TuNgay AND @DenNgay;
+
+        IF NOT EXISTS (SELECT 1 FROM @EligibleOrders)
+            THROW 50334, N'Không có đơn B2B chưa chốt kỳ nào trong khoảng ngày đã chọn.', 1;
+
+        IF EXISTS (SELECT 1 FROM @EligibleOrders WHERE ConChoCanKg = 1)
+            THROW 50333, N'Còn đơn B2B trong kỳ chưa nhập cân nặng sau giặt. Vui lòng cân đủ trước khi chốt bảng kê.', 1;
+
+        DECLARE @SoDon INT, @TongDV DECIMAL(14, 0), @TongShip DECIMAL(14, 0), @TongThu DECIMAL(14, 0);
+        SELECT
+            @SoDon = COUNT(*),
+            @TongDV = SUM(TongTienDichVu),
+            @TongShip = SUM(TongPhiGiaoNhan),
+            @TongThu = SUM(TongTienThanhToan)
+        FROM @EligibleOrders;
+
+        DECLARE @MaBK VARCHAR(20) = 'BKB' + FORMAT(SYSDATETIME(), 'yyMMddHHmmss') + RIGHT(CAST(ABS(CHECKSUM(NEWID())) AS VARCHAR(10)), 3);
+        DECLARE @HanTT DATE = ISNULL(@HanThanhToan, DATEADD(DAY, 10, @DenNgay));
+
+        INSERT INTO dbo.BANGKECONGNOB2B (
+            MaBangKe, MaHopDong, TuNgay, DenNgay, SoDonTrongKy,
+            TongTienDichVu, TongPhiGiaoNhan, TongPhaiThu, DaThanhToan,
+            HanThanhToan, TrangThaiThanhToan, MaNhanVienChot, GhiChu
+        )
+        VALUES (
+            @MaBK, @MaHopDong, @TuNgay, @DenNgay, @SoDon,
+            @TongDV, @TongShip, @TongThu, 0,
+            @HanTT, N'Chưa thanh toán', @MaChuTiem, NULLIF(LTRIM(RTRIM(@GhiChu)), N'')
+        );
+
+        UPDATE dg
+        SET dg.MaBangKe = @MaBK
+        FROM dbo.DONGIATSAY dg
+        INNER JOIN @EligibleOrders e ON dg.MaDonGiat = e.MaDonGiat;
+
+        INSERT INTO dbo.NHATKYTHAOTAC (HanhDong, DoiTuongTacDong, ChiTietThayDoi, MaNhanVien)
+        VALUES (
+            N'Chốt bảng kê công nợ B2B',
+            CONCAT(N'BANGKECONGNOB2B:', @MaBK),
+            CONCAT(N'HĐ ', @MaHopDong, N' | ', @SoDon, N' đơn | Tổng phải thu: ', FORMAT(@TongThu, 'N0', 'vi-VN'), N'đ'),
+            @MaChuTiem
+        );
+
+        COMMIT TRANSACTION;
+
+        SELECT bk.*, hd.SoHopDong, hd.TenDonVi
+        FROM dbo.BANGKECONGNOB2B bk
+        INNER JOIN dbo.HOPDONGB2B hd ON bk.MaHopDong = hd.MaHopDong
+        WHERE bk.MaBangKe = @MaBK;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END;
+GO
+
+-- 41. Thu tiền Bảng kê công nợ B2B (toàn phần hoặc từng phần, gắn ca mở & chống thu vượt)
+CREATE OR ALTER PROCEDURE dbo.sp_ThanhToanBangKeB2B
+    @MaBangKe            VARCHAR(20),
+    @SoTienThanhToan     DECIMAL(14, 0),
+    @PhuongThucThanhToan NVARCHAR(30),
+    @MaCaLamViec         VARCHAR(20),
+    @MaNhanVienThu       VARCHAR(20),
+    @GhiChu              NVARCHAR(300) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    BEGIN TRY
+        EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = @MaNhanVienThu;
+        BEGIN TRANSACTION;
+
+        DECLARE @VaiTroNV NVARCHAR(30);
+        SELECT @VaiTroNV = VaiTro
+        FROM dbo.NHANVIEN
+        WHERE MaNhanVien = @MaNhanVienThu
+          AND TrangThaiLamViec = N'Đang làm việc'
+          AND VaiTro IN (N'Chủ tiệm', N'Nhân viên tại quầy');
+
+        IF @VaiTroNV IS NULL
+            THROW 50155, N'Nhân viên không tồn tại, không có quyền hoặc đã nghỉ/khóa.', 1;
+
+        IF @PhuongThucThanhToan NOT IN (N'Tiền mặt', N'Chuyển khoản')
+            THROW 50135, N'Thanh toán công nợ B2B chỉ chấp nhận Tiền mặt hoặc Chuyển khoản.', 1;
+
+        DECLARE @Today DATE = CAST(SYSDATETIME() AS DATE);
+        DECLARE @CaNgay DATE, @CaTrangThai NVARCHAR(30), @CaNV VARCHAR(20);
+        SELECT @CaNgay = NgayLamViec, @CaTrangThai = TrangThaiChotCa, @CaNV = MaNhanVien
+        FROM dbo.CALAMVIEC WITH (UPDLOCK, HOLDLOCK)
+        WHERE MaCaLamViec = @MaCaLamViec;
+
+        IF @CaTrangThai IS NULL OR @CaTrangThai <> N'Đang mở ca' OR @CaNgay <> @Today
+            THROW 50132, N'Ca làm việc không mở trong hôm nay hoặc đã chốt ca, không thể ghi nhận thu công nợ B2B.', 1;
+
+        IF @CaNV <> @MaNhanVienThu AND @VaiTroNV <> N'Chủ tiệm'
+            THROW 50133, N'Chỉ nhân viên trực ca hoặc Chủ tiệm mới được ghi nhận thu tiền vào ca làm việc này.', 1;
+
+        DECLARE @TongPhaiThu DECIMAL(14, 0), @DaTT DECIMAL(14, 0), @TrangThaiBK NVARCHAR(30);
+        SELECT @TongPhaiThu = TongPhaiThu, @DaTT = DaThanhToan, @TrangThaiBK = TrangThaiThanhToan
+        FROM dbo.BANGKECONGNOB2B WITH (UPDLOCK, HOLDLOCK)
+        WHERE MaBangKe = @MaBangKe;
+
+        IF @TrangThaiBK IS NULL
+            THROW 50338, N'Không tìm thấy bảng kê công nợ B2B.', 1;
+
+        IF @TrangThaiBK = N'Đã thanh toán'
+            THROW 50336, N'Bảng kê công nợ B2B này đã được thanh toán đủ trước đó.', 1;
+
+        DECLARE @ConNo DECIMAL(14, 0) = @TongPhaiThu - @DaTT;
+        IF @SoTienThanhToan IS NULL OR @SoTienThanhToan <= 0 OR @SoTienThanhToan > @ConNo
+            THROW 50335, N'Số tiền thu bảng kê phải lớn hơn 0 và không vượt quá số dư công nợ còn lại.', 1;
+
+        DECLARE @MaTT VARCHAR(20) = 'TTB' + FORMAT(SYSDATETIME(), 'yyMMddHHmmss') + RIGHT(CAST(ABS(CHECKSUM(NEWID())) AS VARCHAR(10)), 3);
+        INSERT INTO dbo.THANHTOANBANGKEB2B (
+            MaThanhToanBK, MaBangKe, SoTienThanhToan, PhuongThucThanhToan,
+            MaCaLamViec, MaNhanVienThu, GhiChu
+        )
+        VALUES (
+            @MaTT, @MaBangKe, @SoTienThanhToan, @PhuongThucThanhToan,
+            @MaCaLamViec, @MaNhanVienThu, NULLIF(LTRIM(RTRIM(@GhiChu)), N'')
+        );
+
+        DECLARE @DaTTMoi DECIMAL(14, 0) = @DaTT + @SoTienThanhToan;
+        DECLARE @TrangThaiMoi NVARCHAR(30) = CASE
+            WHEN @DaTTMoi >= @TongPhaiThu THEN N'Đã thanh toán'
+            ELSE N'Thanh toán một phần'
+        END;
+
+        UPDATE dbo.BANGKECONGNOB2B
+        SET DaThanhToan = @DaTTMoi,
+            TrangThaiThanhToan = @TrangThaiMoi,
+            PhuongThucThanhToan = @PhuongThucThanhToan,
+            MaCaLamViec = @MaCaLamViec,
+            ThoiDiemThanhToan = CASE WHEN @TrangThaiMoi = N'Đã thanh toán' THEN SYSDATETIME() ELSE ThoiDiemThanhToan END
+        WHERE MaBangKe = @MaBangKe;
+
+        -- Khi bảng kê tất toán đủ: đồng bộ trạng thái 'Đã thanh toán' cho toàn bộ đơn thuộc bảng kê
+        IF @TrangThaiMoi = N'Đã thanh toán'
+        BEGIN
+            UPDATE dbo.DONGIATSAY
+            SET TrangThaiThanhToan = N'Đã thanh toán',
+                PhuongThucThanhToan = @PhuongThucThanhToan,
+                ThoiDiemThanhToan = SYSDATETIME(),
+                MaCaLamViec = @MaCaLamViec
+            WHERE MaBangKe = @MaBangKe
+              AND TrangThaiThanhToan = N'Ghi nợ B2B';
+        END;
+
+        IF @PhuongThucThanhToan = N'Tiền mặt'
+        BEGIN
+            UPDATE dbo.CALAMVIEC
+            SET SoTienTheoSo = SoTienTheoSo + @SoTienThanhToan
+            WHERE MaCaLamViec = @MaCaLamViec;
+        END;
+
+        INSERT INTO dbo.NHATKYTHAOTAC (HanhDong, DoiTuongTacDong, ChiTietThayDoi, MaNhanVien)
+        VALUES (
+            N'Thu tiền công nợ B2B',
+            CONCAT(N'BANGKECONGNOB2B:', @MaBangKe),
+            CONCAT(N'Thu ', FORMAT(@SoTienThanhToan, 'N0', 'vi-VN'), N'đ (', @PhuongThucThanhToan, N') | Trạng thái: ', @TrangThaiMoi),
+            @MaNhanVienThu
+        );
+
+        COMMIT TRANSACTION;
+
+        SELECT bk.*, hd.SoHopDong, hd.TenDonVi
+        FROM dbo.BANGKECONGNOB2B bk
+        INNER JOIN dbo.HOPDONGB2B hd ON bk.MaHopDong = hd.MaHopDong
+        WHERE bk.MaBangKe = @MaBangKe;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END;
+GO
+
+-- ============================================================================
+-- PHẦN V2 — PHASE 4: TÀI CHÍNH P&L VẬN HÀNH, CHẤM CÔNG 3 CA & LƯƠNG/HOA HỒNG
+-- ============================================================================
+
+-- 42. Chủ tiệm ghi nhận khoản Chi phí vận hành (Mặt bằng, Điện, Nước, Bảo trì, Marketing, Khác)
+CREATE OR ALTER PROCEDURE dbo.sp_GhiNhanChiPhiVanHanh
+    @NhomChiPhi    NVARCHAR(40),
+    @TenKhoanChi   NVARCHAR(200),
+    @SoTien        DECIMAL(14, 0),
+    @NgayChi       DATE,
+    @PhuongThucChi NVARCHAR(30)  = N'Chuyển khoản',
+    @SoChungTu     VARCHAR(50)   = NULL,
+    @GhiChu        NVARCHAR(400) = NULL,
+    @MaChuTiem     VARCHAR(20)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    BEGIN TRY
+        EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = @MaChuTiem;
+        BEGIN TRANSACTION;
+
+        IF NOT EXISTS (
+            SELECT 1 FROM dbo.NHANVIEN
+            WHERE MaNhanVien = @MaChuTiem AND VaiTro = N'Chủ tiệm' AND TrangThaiLamViec = N'Đang làm việc'
+        )
+            THROW 50340, N'Chỉ Chủ tiệm đang làm việc mới có quyền quản lý chi phí vận hành, cấu hình lương và bảng lương.', 1;
+
+        IF NULLIF(LTRIM(RTRIM(@TenKhoanChi)), N'') IS NULL OR @SoTien IS NULL OR @SoTien <= 0 OR @NgayChi IS NULL
+            THROW 50347, N'Vui lòng nhập tên khoản chi, ngày chi và số tiền lớn hơn 0.', 1;
+
+        DECLARE @MaCP VARCHAR(20) = 'CP' + FORMAT(SYSDATETIME(), 'yyMMddHHmmss') + RIGHT(CAST(ABS(CHECKSUM(NEWID())) AS VARCHAR(10)), 4);
+        DECLARE @KyKeToan CHAR(7) = CONVERT(CHAR(7), @NgayChi, 120);
+
+        INSERT INTO dbo.CHIPHIVANHANH (
+            MaChiPhi, NhomChiPhi, TenKhoanChi, SoTien, NgayChi, KyKeToan,
+            PhuongThucChi, SoChungTu, GhiChu, MaNhanVienGhiNhan
+        )
+        VALUES (
+            @MaCP, @NhomChiPhi, LTRIM(RTRIM(@TenKhoanChi)), @SoTien, @NgayChi, @KyKeToan,
+            ISNULL(NULLIF(LTRIM(RTRIM(@PhuongThucChi)), N''), N'Chuyển khoản'),
+            NULLIF(LTRIM(RTRIM(@SoChungTu)), ''),
+            NULLIF(LTRIM(RTRIM(@GhiChu)), N''),
+            @MaChuTiem
+        );
+
+        INSERT INTO dbo.NHATKYTHAOTAC (HanhDong, DoiTuongTacDong, ChiTietThayDoi, MaNhanVien)
+        VALUES (
+            N'Ghi nhận chi phí vận hành',
+            CONCAT(N'CHIPHIVANHANH:', @MaCP),
+            CONCAT(N'[', @NhomChiPhi, N'] ', LTRIM(RTRIM(@TenKhoanChi)), N' | ', FORMAT(@SoTien, 'N0', 'vi-VN'), N'đ (Kỳ ', @KyKeToan, N')'),
+            @MaChuTiem
+        );
+
+        COMMIT TRANSACTION;
+
+        SELECT cp.*, nv.HoTen AS TenNhanVienGhiNhan
+        FROM dbo.CHIPHIVANHANH cp
+        INNER JOIN dbo.NHANVIEN nv ON cp.MaNhanVienGhiNhan = nv.MaNhanVien
+        WHERE cp.MaChiPhi = @MaCP;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END;
+GO
+
+-- 43. Chủ tiệm xóa khoản chi phí vận hành nhập sai
+CREATE OR ALTER PROCEDURE dbo.sp_XoaChiPhiVanHanh
+    @MaChiPhi  VARCHAR(20),
+    @MaChuTiem VARCHAR(20)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    BEGIN TRY
+        EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = @MaChuTiem;
+        BEGIN TRANSACTION;
+
+        IF NOT EXISTS (
+            SELECT 1 FROM dbo.NHANVIEN
+            WHERE MaNhanVien = @MaChuTiem AND VaiTro = N'Chủ tiệm' AND TrangThaiLamViec = N'Đang làm việc'
+        )
+            THROW 50340, N'Chỉ Chủ tiệm đang làm việc mới có quyền xóa khoản chi phí vận hành.', 1;
+
+        DECLARE @TenKhoanChi NVARCHAR(200), @SoTien DECIMAL(14, 0), @Ky CHAR(7);
+        SELECT @TenKhoanChi = TenKhoanChi, @SoTien = SoTien, @Ky = KyKeToan
+        FROM dbo.CHIPHIVANHANH WITH (UPDLOCK, HOLDLOCK)
+        WHERE MaChiPhi = @MaChiPhi;
+
+        IF @TenKhoanChi IS NULL
+            THROW 50341, N'Không tìm thấy khoản chi phí vận hành cần xóa.', 1;
+
+        DELETE FROM dbo.CHIPHIVANHANH WHERE MaChiPhi = @MaChiPhi;
+
+        INSERT INTO dbo.NHATKYTHAOTAC (HanhDong, DoiTuongTacDong, ChiTietThayDoi, MaNhanVien)
+        VALUES (
+            N'Xóa chi phí vận hành',
+            CONCAT(N'CHIPHIVANHANH:', @MaChiPhi),
+            CONCAT(N'Đã xóa: ', @TenKhoanChi, N' | ', FORMAT(@SoTien, 'N0', 'vi-VN'), N'đ (Kỳ ', @Ky, N')'),
+            @MaChuTiem
+        );
+
+        COMMIT TRANSACTION;
+        SELECT @MaChiPhi AS MaChiPhiDaXoa;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END;
+GO
+
+-- 44. Chủ tiệm cập nhật cấu hình lương & hoa hồng cho từng nhân viên
+CREATE OR ALTER PROCEDURE dbo.sp_CapNhatCauHinhLuong
+    @MaNhanVien         VARCHAR(20),
+    @LuongCoBan         DECIMAL(14, 0),
+    @DonGiaMoiCa        DECIMAL(12, 0),
+    @TyLeHoaHongDon     DECIMAL(5, 2)  = 0,
+    @HoaHongMoiLuotShip DECIMAL(12, 0) = 0,
+    @GhiChu             NVARCHAR(300)  = NULL,
+    @MaChuTiem          VARCHAR(20)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    BEGIN TRY
+        EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = @MaChuTiem;
+        BEGIN TRANSACTION;
+
+        IF NOT EXISTS (
+            SELECT 1 FROM dbo.NHANVIEN
+            WHERE MaNhanVien = @MaChuTiem AND VaiTro = N'Chủ tiệm' AND TrangThaiLamViec = N'Đang làm việc'
+        )
+            THROW 50340, N'Chỉ Chủ tiệm đang làm việc mới có quyền cấu hình lương nhân viên.', 1;
+
+        IF NOT EXISTS (SELECT 1 FROM dbo.NHANVIEN WHERE MaNhanVien = @MaNhanVien)
+            THROW 50155, N'Nhân viên không tồn tại trên hệ thống.', 1;
+
+        IF EXISTS (SELECT 1 FROM dbo.CAUHINHLUONG WHERE MaNhanVien = @MaNhanVien)
+        BEGIN
+            UPDATE dbo.CAUHINHLUONG
+            SET LuongCoBan = @LuongCoBan,
+                DonGiaMoiCa = @DonGiaMoiCa,
+                TyLeHoaHongDon = ISNULL(@TyLeHoaHongDon, 0),
+                HoaHongMoiLuotShip = ISNULL(@HoaHongMoiLuotShip, 0),
+                NgayHieuLuc = CAST(SYSDATETIME() AS DATE),
+                GhiChu = NULLIF(LTRIM(RTRIM(@GhiChu)), N'')
+            WHERE MaNhanVien = @MaNhanVien;
+        END
+        ELSE
+        BEGIN
+            INSERT INTO dbo.CAUHINHLUONG (
+                MaNhanVien, LuongCoBan, DonGiaMoiCa, TyLeHoaHongDon, HoaHongMoiLuotShip, GhiChu
+            )
+            VALUES (
+                @MaNhanVien, @LuongCoBan, @DonGiaMoiCa, ISNULL(@TyLeHoaHongDon, 0),
+                ISNULL(@HoaHongMoiLuotShip, 0), NULLIF(LTRIM(RTRIM(@GhiChu)), N'')
+            );
+        END;
+
+        INSERT INTO dbo.NHATKYTHAOTAC (HanhDong, DoiTuongTacDong, ChiTietThayDoi, MaNhanVien)
+        VALUES (
+            N'Cập nhật cấu hình lương',
+            CONCAT(N'CAUHINHLUONG:', @MaNhanVien),
+            CONCAT(
+                N'LCB: ', FORMAT(@LuongCoBan, 'N0', 'vi-VN'),
+                N'đ | Ca: ', FORMAT(@DonGiaMoiCa, 'N0', 'vi-VN'),
+                N'đ | Ship: ', FORMAT(ISNULL(@HoaHongMoiLuotShip, 0), 'N0', 'vi-VN'),
+                N'đ | %Đơn: ', ISNULL(@TyLeHoaHongDon, 0), N'%'
+            ),
+            @MaChuTiem
+        );
+
+        COMMIT TRANSACTION;
+
+        SELECT nv.MaNhanVien, nv.HoTen, nv.VaiTro, nv.TrangThaiLamViec,
+               c.LuongCoBan, c.DonGiaMoiCa, c.TyLeHoaHongDon, c.HoaHongMoiLuotShip, c.NgayHieuLuc, c.GhiChu
+        FROM dbo.NHANVIEN nv
+        INNER JOIN dbo.CAUHINHLUONG c ON nv.MaNhanVien = c.MaNhanVien
+        WHERE nv.MaNhanVien = @MaNhanVien;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END;
+GO
+
+-- 45. Nhân viên chấm công Vào ca (tự động tính phút đi trễ so với khung giờ CA và liên kết CALAMVIEC nếu có)
+CREATE OR ALTER PROCEDURE dbo.sp_ChamCongVaoCa
+    @MaNhanVien  VARCHAR(20),
+    @MaCa        VARCHAR(10),
+    @NgayLamViec DATE          = NULL,
+    @GioVao      DATETIME2(0)  = NULL,
+    @MaCaLamViec VARCHAR(20)   = NULL,
+    @GhiChu      NVARCHAR(300) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    BEGIN TRY
+        EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = @MaNhanVien;
+        BEGIN TRANSACTION;
+
+        IF NOT EXISTS (
+            SELECT 1 FROM dbo.NHANVIEN
+            WHERE MaNhanVien = @MaNhanVien AND TrangThaiLamViec = N'Đang làm việc'
+        )
+            THROW 50155, N'Nhân viên không tồn tại hoặc đã ngừng làm việc.', 1;
+
+        DECLARE @GioBatDauCa TIME(0);
+        SELECT @GioBatDauCa = GioBatDau FROM dbo.CA WHERE MaCa = @MaCa;
+        IF @GioBatDauCa IS NULL
+            THROW 50154, N'Mã ca làm việc tiêu chuẩn không tồn tại.', 1;
+
+        DECLARE @Now DATETIME2(0) = ISNULL(@GioVao, SYSDATETIME());
+        DECLARE @WorkDate DATE = ISNULL(@NgayLamViec, CAST(@Now AS DATE));
+
+        IF EXISTS (
+            SELECT 1 FROM dbo.CHAMCONGCA WITH (UPDLOCK, HOLDLOCK)
+            WHERE MaNhanVien = @MaNhanVien AND NgayLamViec = @WorkDate AND MaCa = @MaCa
+        )
+            THROW 50342, N'Nhân viên đã chấm công vào ca này trong ngày hôm nay rồi.', 1;
+
+        -- Tự động liên kết CALAMVIEC của nhân viên trong ngày/ca đó nếu chưa truyền vào
+        IF @MaCaLamViec IS NULL
+        BEGIN
+            SELECT TOP (1) @MaCaLamViec = MaCaLamViec
+            FROM dbo.CALAMVIEC
+            WHERE MaNhanVien = @MaNhanVien AND NgayLamViec = @WorkDate AND MaCa = @MaCa
+            ORDER BY MaCaLamViec DESC;
+        END;
+
+        DECLARE @MocBatDau DATETIME2(0) = DATETIME2FROMPARTS(
+            YEAR(@WorkDate), MONTH(@WorkDate), DAY(@WorkDate),
+            DATEPART(HOUR, @GioBatDauCa), DATEPART(MINUTE, @GioBatDauCa), 0, 0, 0
+        );
+        DECLARE @SoPhutTre INT = CASE
+            WHEN DATEDIFF(MINUTE, @MocBatDau, @Now) > 0 THEN DATEDIFF(MINUTE, @MocBatDau, @Now)
+            ELSE 0
+        END;
+        DECLARE @TrangThai NVARCHAR(30) = CASE WHEN @SoPhutTre > 10 THEN N'Đi trễ' ELSE N'Đúng giờ' END;
+
+        DECLARE @MaCC VARCHAR(20) = 'CC' + FORMAT(SYSDATETIME(), 'yyMMddHHmmss') + RIGHT(CAST(ABS(CHECKSUM(NEWID())) AS VARCHAR(10)), 4);
+
+        INSERT INTO dbo.CHAMCONGCA (
+            MaChamCong, MaNhanVien, MaCaLamViec, MaCa, NgayLamViec,
+            GioVao, SoPhutDiTre, TrangThaiCong, GhiChu
+        )
+        VALUES (
+            @MaCC, @MaNhanVien, @MaCaLamViec, @MaCa, @WorkDate,
+            @Now, @SoPhutTre, @TrangThai, NULLIF(LTRIM(RTRIM(@GhiChu)), N'')
+        );
+
+        COMMIT TRANSACTION;
+        SELECT * FROM dbo.vw_ChamCong_ChiTiet WHERE MaChamCong = @MaCC;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END;
+GO
+
+-- 46. Nhân viên (hoặc Chủ tiệm) chấm công Ra ca
+CREATE OR ALTER PROCEDURE dbo.sp_ChamCongRaCa
+    @MaChamCong         VARCHAR(20),
+    @MaNhanVienThucHien VARCHAR(20),
+    @GioRa              DATETIME2(0)  = NULL,
+    @GhiChu             NVARCHAR(300) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    BEGIN TRY
+        EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = @MaNhanVienThucHien;
+        BEGIN TRANSACTION;
+
+        DECLARE @VaiTroNV NVARCHAR(30);
+        SELECT @VaiTroNV = VaiTro FROM dbo.NHANVIEN
+        WHERE MaNhanVien = @MaNhanVienThucHien AND TrangThaiLamViec = N'Đang làm việc';
+        IF @VaiTroNV IS NULL
+            THROW 50155, N'Nhân viên không tồn tại hoặc đã ngừng làm việc.', 1;
+
+        DECLARE @OwnerNV VARCHAR(20), @GioVao DATETIME2(0), @CurrentGioRa DATETIME2(0), @WorkDate DATE, @MaCa VARCHAR(10), @TrangThaiHienTai NVARCHAR(30);
+        SELECT
+            @OwnerNV = MaNhanVien,
+            @GioVao = GioVao,
+            @CurrentGioRa = GioRa,
+            @WorkDate = NgayLamViec,
+            @MaCa = MaCa,
+            @TrangThaiHienTai = TrangThaiCong
+        FROM dbo.CHAMCONGCA WITH (UPDLOCK, HOLDLOCK)
+        WHERE MaChamCong = @MaChamCong;
+
+        IF @OwnerNV IS NULL
+            THROW 50343, N'Không tìm thấy bản ghi chấm công ca cần ra ca.', 1;
+
+        IF @OwnerNV <> @MaNhanVienThucHien AND @VaiTroNV <> N'Chủ tiệm'
+            THROW 50340, N'Bạn không có quyền chấm công ra ca thay cho nhân viên khác.', 1;
+
+        IF @CurrentGioRa IS NOT NULL
+            THROW 50344, N'Bản ghi chấm công này đã hoàn tất giờ ra ca trước đó.', 1;
+
+        DECLARE @OutTime DATETIME2(0) = ISNULL(@GioRa, SYSDATETIME());
+        IF @OutTime < @GioVao
+            SET @OutTime = @GioVao;
+
+        DECLARE @GioKetThucCa TIME(0);
+        SELECT @GioKetThucCa = GioKetThuc FROM dbo.CA WHERE MaCa = @MaCa;
+        DECLARE @MocKetThuc DATETIME2(0) = DATETIME2FROMPARTS(
+            YEAR(@WorkDate), MONTH(@WorkDate), DAY(@WorkDate),
+            DATEPART(HOUR, @GioKetThucCa), DATEPART(MINUTE, @GioKetThucCa), 0, 0, 0
+        );
+
+        DECLARE @NextStatus NVARCHAR(30) = @TrangThaiHienTai;
+        IF @TrangThaiHienTai = N'Đúng giờ' AND DATEDIFF(MINUTE, @OutTime, @MocKetThuc) > 15
+            SET @NextStatus = N'Về sớm';
+
+        UPDATE dbo.CHAMCONGCA
+        SET GioRa = @OutTime,
+            TrangThaiCong = @NextStatus,
+            GhiChu = COALESCE(NULLIF(LTRIM(RTRIM(@GhiChu)), N''), GhiChu)
+        WHERE MaChamCong = @MaChamCong;
+
+        COMMIT TRANSACTION;
+        SELECT * FROM dbo.vw_ChamCong_ChiTiet WHERE MaChamCong = @MaChamCong;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END;
+GO
+
+-- 47. Chủ tiệm tự động tính / đồng bộ Bảng lương tháng từ CALAMVIEC + CHAMCONGCA + YEUCAUGIAONHAN
+CREATE OR ALTER PROCEDURE dbo.sp_TinhBangLuongThang
+    @ThangNam    CHAR(7),
+    @MaChuTiem   VARCHAR(20),
+    @MaNhanVien  VARCHAR(20) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    BEGIN TRY
+        EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = @MaChuTiem;
+        BEGIN TRANSACTION;
+
+        IF NOT EXISTS (
+            SELECT 1 FROM dbo.NHANVIEN
+            WHERE MaNhanVien = @MaChuTiem AND VaiTro = N'Chủ tiệm' AND TrangThaiLamViec = N'Đang làm việc'
+        )
+            THROW 50340, N'Chỉ Chủ tiệm đang làm việc mới có quyền tính bảng lương tháng.', 1;
+
+        IF @ThangNam IS NULL OR @ThangNam NOT LIKE '[2][0][0-9][0-9]-[0-1][0-9]'
+            THROW 50347, N'Định dạng tháng lương phải là YYYY-MM (VD: 2026-12).', 1;
+
+        DECLARE @StartDate DATE = TRY_CONVERT(DATE, @ThangNam + '-01');
+        IF @StartDate IS NULL
+            THROW 50347, N'Tháng lương không hợp lệ.', 1;
+        DECLARE @EndDate DATE = EOMONTH(@StartDate);
+
+        -- Nếu tính riêng 1 nhân viên đã duyệt/thanh toán -> báo lỗi khóa sổ 50345
+        IF @MaNhanVien IS NOT NULL AND EXISTS (
+            SELECT 1 FROM dbo.BANGLUONGTHANG WITH (UPDLOCK, HOLDLOCK)
+            WHERE ThangNam = @ThangNam AND MaNhanVien = @MaNhanVien
+              AND TrangThaiDuyet IN (N'Đã duyệt', N'Đã thanh toán')
+        )
+            THROW 50345, N'Phiếu lương của nhân viên này đã được duyệt hoặc thanh toán, không thể tính đè.', 1;
+
+        DECLARE @Targets TABLE (
+            MaNhanVien         VARCHAR(20) PRIMARY KEY,
+            VaiTro             NVARCHAR(30),
+            LuongCoBan         DECIMAL(14, 0),
+            DonGiaMoiCa        DECIMAL(12, 0),
+            TyLeHoaHongDon     DECIMAL(5, 2),
+            HoaHongMoiLuotShip DECIMAL(12, 0)
+        );
+
+        INSERT INTO @Targets (MaNhanVien, VaiTro, LuongCoBan, DonGiaMoiCa, TyLeHoaHongDon, HoaHongMoiLuotShip)
+        SELECT
+            nv.MaNhanVien,
+            nv.VaiTro,
+            ISNULL(c.LuongCoBan, CASE WHEN nv.VaiTro = N'Chủ tiệm' THEN 0 WHEN nv.VaiTro = N'Nhân viên tại quầy' THEN 1500000 ELSE 1000000 END),
+            ISNULL(c.DonGiaMoiCa, CASE WHEN nv.VaiTro = N'Chủ tiệm' THEN 0 WHEN nv.VaiTro = N'Nhân viên tại quầy' THEN 150000 ELSE 100000 END),
+            ISNULL(c.TyLeHoaHongDon, 0),
+            ISNULL(c.HoaHongMoiLuotShip, CASE WHEN nv.VaiTro = N'Nhân viên giao hàng' THEN 8000 ELSE 0 END)
+        FROM dbo.NHANVIEN nv
+        LEFT JOIN dbo.CAUHINHLUONG c ON nv.MaNhanVien = c.MaNhanVien
+        WHERE (@MaNhanVien IS NULL OR nv.MaNhanVien = @MaNhanVien)
+          AND nv.VaiTro <> N'Chủ tiệm'
+          AND (
+              nv.TrangThaiLamViec = N'Đang làm việc'
+              OR EXISTS (SELECT 1 FROM dbo.CALAMVIEC clv WHERE clv.MaNhanVien = nv.MaNhanVien AND clv.NgayLamViec BETWEEN @StartDate AND @EndDate)
+              OR EXISTS (SELECT 1 FROM dbo.CHAMCONGCA cc WHERE cc.MaNhanVien = nv.MaNhanVien AND cc.NgayLamViec BETWEEN @StartDate AND @EndDate)
+              OR EXISTS (SELECT 1 FROM dbo.YEUCAUGIAONHAN yc WHERE yc.MaNhanVien = nv.MaNhanVien AND CAST(yc.ThoiDiemCapNhat AS DATE) BETWEEN @StartDate AND @EndDate)
+          );
+
+        DECLARE @Calc TABLE (
+            MaNhanVien          VARCHAR(20) PRIMARY KEY,
+            SoCaLam             INT,
+            SoLuotShipHoanThanh INT,
+            LuongCoBan          DECIMAL(14, 0),
+            LuongTheoCa         DECIMAL(14, 0),
+            TienHoaHong         DECIMAL(14, 0),
+            KhauTruChenhLechKet DECIMAL(14, 0)
+        );
+
+        INSERT INTO @Calc (MaNhanVien, SoCaLam, SoLuotShipHoanThanh, LuongCoBan, LuongTheoCa, TienHoaHong, KhauTruChenhLechKet)
+        SELECT
+            t.MaNhanVien,
+            ISNULL(ca.SoCaLam, 0),
+            ISNULL(sh.SoLuotShip, 0),
+            t.LuongCoBan,
+            CAST(ISNULL(ca.SoCaLam, 0) * t.DonGiaMoiCa AS DECIMAL(14, 0)),
+            CAST(
+                ISNULL(sh.SoLuotShip, 0) * t.HoaHongMoiLuotShip
+                + CASE WHEN t.TyLeHoaHongDon > 0 THEN ROUND(ISNULL(ord.DoanhThuDonLap, 0) * t.TyLeHoaHongDon / 100.0, 0) ELSE 0 END
+                AS DECIMAL(14, 0)
+            ),
+            ISNULL(ket.TongThieuKet, 0)
+        FROM @Targets t
+        OUTER APPLY (
+            -- Đếm số ca duy nhất (NgayLamViec, MaCa) hợp nhất giữa CHAMCONGCA và CALAMVIEC (chống đếm trùng)
+            SELECT COUNT(*) AS SoCaLam
+            FROM (
+                SELECT cc.NgayLamViec, cc.MaCa
+                FROM dbo.CHAMCONGCA cc
+                WHERE cc.MaNhanVien = t.MaNhanVien
+                  AND cc.NgayLamViec BETWEEN @StartDate AND @EndDate
+                  AND cc.TrangThaiCong NOT IN (N'Vắng mặt', N'Nghỉ có phép')
+                UNION
+                SELECT clv.NgayLamViec, clv.MaCa
+                FROM dbo.CALAMVIEC clv
+                WHERE clv.MaNhanVien = t.MaNhanVien
+                  AND clv.NgayLamViec BETWEEN @StartDate AND @EndDate
+                  AND clv.TrangThaiChotCa IN (N'Đã chốt ca', N'Đã đối soát')
+            ) u
+        ) ca
+        OUTER APPLY (
+            SELECT COUNT(*) AS SoLuotShip
+            FROM dbo.YEUCAUGIAONHAN yc
+            WHERE yc.MaNhanVien = t.MaNhanVien
+              AND yc.TrangThaiGiaoNhan = N'Giao thành công'
+              AND CAST(yc.ThoiDiemCapNhat AS DATE) BETWEEN @StartDate AND @EndDate
+        ) sh
+        OUTER APPLY (
+            SELECT CAST(ISNULL(SUM(tt.TongTienDichVu), 0) AS DECIMAL(14, 0)) AS DoanhThuDonLap
+            FROM dbo.DONGIATSAY dg
+            OUTER APPLY dbo.fn_TinhTienDonGiat_ITVF(dg.MaDonGiat) tt
+            WHERE dg.MaNhanVien = t.MaNhanVien
+              AND dg.TrangThaiDon <> N'Đã hủy'
+              AND dg.TrangThaiThanhToan = N'Đã thanh toán'
+              AND dg.ThoiDiemThanhToan IS NOT NULL
+              AND CAST(dg.ThoiDiemThanhToan AS DATE) BETWEEN @StartDate AND @EndDate
+        ) ord
+        OUTER APPLY (
+            -- Tổng khoản thiếu két tiền mặt (SoTienThucNhan < SoTienTheoSo) trong các ca đã chốt/đối soát
+            SELECT CAST(ISNULL(SUM(clv.SoTienTheoSo - clv.SoTienThucNhan), 0) AS DECIMAL(14, 0)) AS TongThieuKet
+            FROM dbo.CALAMVIEC clv
+            WHERE clv.MaNhanVien = t.MaNhanVien
+              AND clv.NgayLamViec BETWEEN @StartDate AND @EndDate
+              AND clv.TrangThaiChotCa IN (N'Đã chốt ca', N'Đã đối soát')
+              AND clv.SoTienThucNhan IS NOT NULL
+              AND clv.SoTienThucNhan < clv.SoTienTheoSo
+        ) ket;
+
+        -- Cập nhật các phiếu Nháp đã tồn tại (giữ nguyên phiếu Đã duyệt / Đã thanh toán)
+        UPDATE bl
+        SET bl.SoCaLam = c.SoCaLam,
+            bl.SoLuotShipHoanThanh = c.SoLuotShipHoanThanh,
+            bl.LuongCoBan = c.LuongCoBan,
+            bl.LuongTheoCa = c.LuongTheoCa,
+            bl.TienHoaHong = c.TienHoaHong,
+            bl.KhauTruChenhLechKet = c.KhauTruChenhLechKet,
+            bl.TongThucLinh = CASE
+                WHEN (c.LuongCoBan + c.LuongTheoCa + c.TienHoaHong + bl.ThuongKhac - c.KhauTruChenhLechKet - bl.KhauTruKhac) > 0
+                    THEN (c.LuongCoBan + c.LuongTheoCa + c.TienHoaHong + bl.ThuongKhac - c.KhauTruChenhLechKet - bl.KhauTruKhac)
+                ELSE 0
+            END,
+            bl.MaNhanVienLap = @MaChuTiem,
+            bl.ThoiDiemCapNhat = SYSDATETIME()
+        FROM dbo.BANGLUONGTHANG bl
+        INNER JOIN @Calc c ON bl.MaNhanVien = c.MaNhanVien
+        WHERE bl.ThangNam = @ThangNam
+          AND bl.TrangThaiDuyet = N'Nháp';
+
+        -- Chèn mới phiếu lương cho nhân viên chưa có trong kỳ
+        INSERT INTO dbo.BANGLUONGTHANG (
+            MaBangLuong, ThangNam, MaNhanVien, SoCaLam, SoLuotShipHoanThanh,
+            LuongCoBan, LuongTheoCa, TienHoaHong, ThuongKhac, KhauTruChenhLechKet,
+            KhauTruKhac, TongThucLinh, TrangThaiDuyet, MaNhanVienLap
+        )
+        SELECT
+            'BL' + REPLACE(@ThangNam, '-', '') + '_' + RIGHT(c.MaNhanVien, 6) + RIGHT(CAST(ABS(CHECKSUM(NEWID())) AS VARCHAR(10)), 2),
+            @ThangNam,
+            c.MaNhanVien,
+            c.SoCaLam,
+            c.SoLuotShipHoanThanh,
+            c.LuongCoBan,
+            c.LuongTheoCa,
+            c.TienHoaHong,
+            0,
+            c.KhauTruChenhLechKet,
+            0,
+            CASE
+                WHEN (c.LuongCoBan + c.LuongTheoCa + c.TienHoaHong - c.KhauTruChenhLechKet) > 0
+                    THEN (c.LuongCoBan + c.LuongTheoCa + c.TienHoaHong - c.KhauTruChenhLechKet)
+                ELSE 0
+            END,
+            N'Nháp',
+            @MaChuTiem
+        FROM @Calc c
+        WHERE NOT EXISTS (
+            SELECT 1 FROM dbo.BANGLUONGTHANG bl
+            WHERE bl.ThangNam = @ThangNam AND bl.MaNhanVien = c.MaNhanVien
+        );
+
+        INSERT INTO dbo.NHATKYTHAOTAC (HanhDong, DoiTuongTacDong, ChiTietThayDoi, MaNhanVien)
+        VALUES (
+            N'Tính bảng lương tháng',
+            CONCAT(N'BANGLUONGTHANG:', @ThangNam),
+            CONCAT(N'Đồng bộ bảng lương kỳ ', @ThangNam, N' cho ', (SELECT COUNT(*) FROM @Calc), N' nhân sự'),
+            @MaChuTiem
+        );
+
+        COMMIT TRANSACTION;
+
+        SELECT bl.*, nv.HoTen AS TenNhanVien, nv.VaiTro, nv.SoDienThoai
+        FROM dbo.BANGLUONGTHANG bl
+        INNER JOIN dbo.NHANVIEN nv ON bl.MaNhanVien = nv.MaNhanVien
+        WHERE bl.ThangNam = @ThangNam
+          AND (@MaNhanVien IS NULL OR bl.MaNhanVien = @MaNhanVien)
+        ORDER BY nv.VaiTro, nv.HoTen;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END;
+GO
+
+-- 48. Chủ tiệm điều chỉnh thưởng/khấu trừ, duyệt hoặc chi trả Phiếu lương tháng
+CREATE OR ALTER PROCEDURE dbo.sp_CapNhatVaDuyetBangLuong
+    @MaBangLuong         VARCHAR(20),
+    @ThuongKhac          DECIMAL(14, 0) = NULL,
+    @KhauTruChenhLechKet DECIMAL(14, 0) = NULL,
+    @KhauTruKhac         DECIMAL(14, 0) = NULL,
+    @TrangThaiMoi        NVARCHAR(30)   = NULL,
+    @PhuongThucThanhToan NVARCHAR(30)   = NULL,
+    @GhiChu              NVARCHAR(400)  = NULL,
+    @MaChuTiem           VARCHAR(20)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    BEGIN TRY
+        EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = @MaChuTiem;
+        BEGIN TRANSACTION;
+
+        IF NOT EXISTS (
+            SELECT 1 FROM dbo.NHANVIEN
+            WHERE MaNhanVien = @MaChuTiem AND VaiTro = N'Chủ tiệm' AND TrangThaiLamViec = N'Đang làm việc'
+        )
+            THROW 50340, N'Chỉ Chủ tiệm đang làm việc mới có quyền duyệt hoặc thanh toán bảng lương.', 1;
+
+        DECLARE @CurrentStatus NVARCHAR(30), @LCB DECIMAL(14, 0), @LTC DECIMAL(14, 0), @HH DECIMAL(14, 0);
+        DECLARE @CurThuong DECIMAL(14, 0), @CurKTKet DECIMAL(14, 0), @CurKTKhac DECIMAL(14, 0);
+        SELECT
+            @CurrentStatus = TrangThaiDuyet,
+            @LCB = LuongCoBan,
+            @LTC = LuongTheoCa,
+            @HH = TienHoaHong,
+            @CurThuong = ThuongKhac,
+            @CurKTKet = KhauTruChenhLechKet,
+            @CurKTKhac = KhauTruKhac
+        FROM dbo.BANGLUONGTHANG WITH (UPDLOCK, HOLDLOCK)
+        WHERE MaBangLuong = @MaBangLuong;
+
+        IF @CurrentStatus IS NULL
+            THROW 50346, N'Không tìm thấy phiếu lương tháng cần cập nhật.', 1;
+
+        IF @CurrentStatus = N'Đã thanh toán'
+            THROW 50345, N'Phiếu lương này đã hoàn tất thanh toán, không thể chỉnh sửa thêm.', 1;
+
+        DECLARE @NextThuong DECIMAL(14, 0) = ISNULL(@ThuongKhac, @CurThuong);
+        DECLARE @NextKTKet DECIMAL(14, 0) = ISNULL(@KhauTruChenhLechKet, @CurKTKet);
+        DECLARE @NextKTKhac DECIMAL(14, 0) = ISNULL(@KhauTruKhac, @CurKTKhac);
+        DECLARE @NextStatus NVARCHAR(30) = ISNULL(@TrangThaiMoi, @CurrentStatus);
+
+        IF @NextThuong < 0 OR @NextKTKet < 0 OR @NextKTKhac < 0
+            THROW 50347, N'Thưởng và các khoản khấu trừ phải là số không âm.', 1;
+
+        IF @NextStatus NOT IN (N'Nháp', N'Đã duyệt', N'Đã thanh toán')
+            THROW 50347, N'Trạng thái phiếu lương không hợp lệ.', 1;
+
+        DECLARE @NextTotal DECIMAL(14, 0) = CASE
+            WHEN (@LCB + @LTC + @HH + @NextThuong - @NextKTKet - @NextKTKhac) > 0
+                THEN (@LCB + @LTC + @HH + @NextThuong - @NextKTKet - @NextKTKhac)
+            ELSE 0
+        END;
+
+        UPDATE dbo.BANGLUONGTHANG
+        SET ThuongKhac = @NextThuong,
+            KhauTruChenhLechKet = @NextKTKet,
+            KhauTruKhac = @NextKTKhac,
+            TongThucLinh = @NextTotal,
+            TrangThaiDuyet = @NextStatus,
+            PhuongThucThanhToan = CASE
+                WHEN @NextStatus = N'Đã thanh toán'
+                    THEN ISNULL(NULLIF(LTRIM(RTRIM(@PhuongThucThanhToan)), N''), N'Chuyển khoản')
+                ELSE PhuongThucThanhToan
+            END,
+            ThoiDiemThanhToan = CASE
+                WHEN @NextStatus = N'Đã thanh toán' THEN SYSDATETIME()
+                ELSE ThoiDiemThanhToan
+            END,
+            GhiChu = COALESCE(NULLIF(LTRIM(RTRIM(@GhiChu)), N''), GhiChu),
+            ThoiDiemCapNhat = SYSDATETIME()
+        WHERE MaBangLuong = @MaBangLuong;
+
+        INSERT INTO dbo.NHATKYTHAOTAC (HanhDong, DoiTuongTacDong, ChiTietThayDoi, MaNhanVien)
+        VALUES (
+            N'Cập nhật / duyệt bảng lương',
+            CONCAT(N'BANGLUONGTHANG:', @MaBangLuong),
+            CONCAT(N'Trạng thái: ', @NextStatus, N' | Thực lĩnh: ', FORMAT(@NextTotal, 'N0', 'vi-VN'), N'đ'),
+            @MaChuTiem
+        );
+
+        COMMIT TRANSACTION;
+
+        SELECT bl.*, nv.HoTen AS TenNhanVien, nv.VaiTro, nv.SoDienThoai
+        FROM dbo.BANGLUONGTHANG bl
+        INNER JOIN dbo.NHANVIEN nv ON bl.MaNhanVien = nv.MaNhanVien
+        WHERE bl.MaBangLuong = @MaBangLuong;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END;
+GO
+
+PRINT N'==> [05] Đã tạo thành công toàn bộ Stored Procedures (v1 + v2 Phase 1 + Phase 2 + Phase 3 B2B + Phase 4 P&L/HR).';
 GO

@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "evo-laundry-mcp-chrome-devtools": {
+      "type": "stdio",
+      "command": "cmd",
+      "args": [
+        "/c",
+        "npx",
+        "-y",
+        "chrome-devtools-mcp@latest"
+      ]
+    },
+    "evo-laundry-mcp-context7": {
+      "url": "https://mcp.context7.com/mcp"
+    }
+  }
+}

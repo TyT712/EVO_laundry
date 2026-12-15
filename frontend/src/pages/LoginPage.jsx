@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, Lock, LogIn, Sparkles, User, Zap } from 'lucide-react';
 import { getDefaultRouteByRole, useAuth } from '../context/AuthContext';
 
@@ -163,6 +163,15 @@ export default function LoginPage() {
               {submitting ? 'Đang đăng nhập…' : 'Đăng nhập hệ thống'}
             </button>
           </form>
+
+          <div className="mt-5 pt-4 border-t border-border-soft text-center">
+            <Link
+              to="/portal"
+              className="inline-flex items-center justify-center gap-1.5 text-xs font-bold text-primary hover:underline"
+            >
+              Cổng Khách hàng: Tra cứu đơn QR, Đặt lịch lấy đồ &amp; Góc 2hand →
+            </Link>
+          </div>
 
           {SHOW_DEMO_ACCOUNTS && (
             <div className="mt-6 pt-5 border-t border-border-soft">

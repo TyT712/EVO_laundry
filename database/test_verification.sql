@@ -8,11 +8,30 @@ SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
 GO
 
-PRINT N'--- 1. KIỂM TRA SỐ LƯỢNG BẢNG QUAN HỆ (KỲ VỌNG = 15 BẢNG) ---';
-DECLARE @SoBang INT = (SELECT COUNT(*) FROM sys.tables WHERE is_ms_shipped = 0);
-IF @SoBang <> 15
-    THROW 59001, N'LỖI: Số lượng bảng không đúng 15 bảng như báo cáo!', 1;
-PRINT CONCAT(N'PASS: Có đúng ', @SoBang, N' bảng trong CSDL EVO_Laundry.');
+PRINT N'--- 1. KIỂM TRA ĐỦ 15 BẢNG NGHIỆP VỤ LÕI & 2 BẢNG HẠ TẦNG PHASE 0 ---';
+DECLARE @SoBangLoi INT = (
+    SELECT COUNT(*)
+    FROM sys.tables
+    WHERE is_ms_shipped = 0
+      AND name IN (
+          N'KHACHHANG', N'DONGIATSAY', N'DICHVU', N'YEUCAUGIAONHAN', N'SUCOBOITHUONG',
+          N'VATTU', N'NHACUNGCAP', N'PHIEUNHAPVATTU', N'SUDUNGVATTU', N'NHANVIEN',
+          N'NHATKYTHAOTAC', N'CA', N'CALAMVIEC', N'CHITIETDONGIAT', N'CHITIETPHIEUNHAP'
+      )
+);
+IF @SoBangLoi <> 15
+    THROW 59001, N'LỖI: Thiếu bảng trong bộ 15 bảng nghiệp vụ lõi EVO Laundry!', 1;
+
+DECLARE @SoBangHaTang INT = (
+    SELECT COUNT(*)
+    FROM sys.tables
+    WHERE is_ms_shipped = 0
+      AND name IN (N'LICHSUMIGRATION', N'YEUCAULAPDON_IDEMPOTENCY')
+);
+IF @SoBangHaTang <> 2
+    THROW 59001, N'LỖI: Thiếu bảng hạ tầng Phase 0 (LICHSUMIGRATION / YEUCAULAPDON_IDEMPOTENCY)!', 1;
+
+PRINT CONCAT(N'PASS: Đủ ', @SoBangLoi, N' bảng nghiệp vụ lõi và ', @SoBangHaTang, N' bảng hạ tầng Phase 0.');
 
 PRINT N'--- 2. KIỂM TRA CÔNG THỨC GIÁ SÀN TỐI THIỂU & TỔNG TIỀN ĐƠN DG0001 ---';
 DECLARE @TongDG0001 DECIMAL(14, 0) = dbo.fn_TinhTongThanhToan('DG0001');
@@ -518,20 +537,10 @@ IF @R02RollbackOk = 0 OR EXISTS (SELECT 1 FROM dbo.DONGIATSAY WHERE MaDonGiat = 
     THROW 59105, N'LỖI R02: Lượt giao nhận thứ 2 lỗi nhưng không rollback toàn bộ đơn giặt!', 1;
 
 DECLARE @MaDonR02Ok VARCHAR(20) = 'DG_R02A_' + RIGHT(CAST(ABS(CHECKSUM(NEWID())) AS VARCHAR(10)), 5);
-EXEC dbo.sp_TiepNhanDonGiat
-    @MaDonGiat = @MaDonR02Ok,
-    @HoTenKhach = N'Khách Atomic R02',
-    @SoDienThoaiKhach = '0905666333',
-    @DiaChiKhach = N'22 Phan Chu Trinh, TP. Huế',
-    @ThoiGianHenTra = '2026-12-07T18:00:00',
-    @MaNhanVienLap = 'NV002',
-    @ChiTietDichVuJson = N'[{"MaDichVu":"DV_AQ_GS","SoLuong":0}]',
-    @YeuCauGiaoNhanJson = N'[
+DECLARE @R02DelivJson NVARCHAR(MAX) = N'[
         {"LoaiLuot":"Lấy đồ tận nơi","DiaChiLayGiao":"22 Phan Chu Trinh, TP. Huế","SoDienThoaiNhan":"0905666333","ThoiGianHen":"2026-12-07T09:00:00","MaNhanVienShipper":"NV004","ThuHoTienDon":false},
         {"LoaiLuot":"Giao trả tận nơi","DiaChiLayGiao":"22 Phan Chu Trinh, TP. Huế","SoDienThoaiNhan":"0905666333","ThoiGianHen":"2026-12-07T18:00:00","MaNhanVienShipper":"NV004","ThuHoTienDon":true}
-    ]',
-    @Idempotent = 1;
--- Gọi lại lần 2 với @Idempotent = 1 phải trả cùng đơn mà không sinh thêm lượt hay báo lỗi
+    ]';
 EXEC dbo.sp_TiepNhanDonGiat
     @MaDonGiat = @MaDonR02Ok,
     @HoTenKhach = N'Khách Atomic R02',
@@ -540,7 +549,38 @@ EXEC dbo.sp_TiepNhanDonGiat
     @ThoiGianHenTra = '2026-12-07T18:00:00',
     @MaNhanVienLap = 'NV002',
     @ChiTietDichVuJson = N'[{"MaDichVu":"DV_AQ_GS","SoLuong":0}]',
+    @YeuCauGiaoNhanJson = @R02DelivJson,
     @Idempotent = 1;
+-- Gọi lại lần 2 với @Idempotent = 1 và CÙNG nội dung phải trả cùng đơn mà không sinh thêm lượt hay báo lỗi
+EXEC dbo.sp_TiepNhanDonGiat
+    @MaDonGiat = @MaDonR02Ok,
+    @HoTenKhach = N'Khách Atomic R02',
+    @SoDienThoaiKhach = '0905666333',
+    @DiaChiKhach = N'22 Phan Chu Trinh, TP. Huế',
+    @ThoiGianHenTra = '2026-12-07T18:00:00',
+    @MaNhanVienLap = 'NV002',
+    @ChiTietDichVuJson = N'[{"MaDichVu":"DV_AQ_GS","SoLuong":0}]',
+    @YeuCauGiaoNhanJson = @R02DelivJson,
+    @Idempotent = 1;
+
+-- Phase 0: Gọi lại với CÙNG mã + @Idempotent = 1 nhưng KHÁC nội dung phải bị chặn bằng 50108
+DECLARE @R02ConflictBlocked BIT = 0;
+BEGIN TRY
+    EXEC dbo.sp_TiepNhanDonGiat
+        @MaDonGiat = @MaDonR02Ok,
+        @HoTenKhach = N'Khách Atomic R02',
+        @SoDienThoaiKhach = '0905666333',
+        @DiaChiKhach = N'22 Phan Chu Trinh, TP. Huế',
+        @ThoiGianHenTra = '2026-12-07T18:00:00',
+        @MaNhanVienLap = 'NV002',
+        @ChiTietDichVuJson = N'[{"MaDichVu":"DV_LH_SOMI","SoLuong":3}]',
+        @Idempotent = 1;
+END TRY
+BEGIN CATCH
+    IF ERROR_NUMBER() = 50108 SET @R02ConflictBlocked = 1;
+END CATCH;
+IF @R02ConflictBlocked = 0
+    THROW 59106, N'LỖI Phase 0: Không chặn retry cùng mã đơn nhưng khác nội dung (50108)!', 1;
 
 IF (SELECT COUNT(*) FROM dbo.YEUCAUGIAONHAN WHERE MaDonGiat = @MaDonR02Ok) <> 2
    OR (SELECT SoTienThuHo FROM dbo.YEUCAUGIAONHAN WHERE MaDonGiat = @MaDonR02Ok AND LoaiLuot = N'Giao trả tận nơi') <> 40000

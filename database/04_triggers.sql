@@ -299,5 +299,43 @@ BEGIN
 END;
 GO
 
-PRINT N'==> [04] Đã tạo thành công 6 Trigger tự động quản lý kho, bảo vệ phiếu nhập & ca làm việc, kiểm soát đền bù tích lũy <=10x và lưu vết nhật ký.';
+-- 7. Trigger chặn đưa đơn chưa đủ mốc 365 ngày / đang gia hạn / chưa đủ 3 ngày liên hệ vào xử lý đồ tồn (v2 Phase 1)
+CREATE OR ALTER TRIGGER dbo.trg_SanPhamThanhLy_ChanXuLyKhiChuaDu3LanLienHe
+ON dbo.SANPHAMTHANHLY
+AFTER INSERT
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF EXISTS (
+        SELECT 1
+        FROM inserted i
+        INNER JOIN dbo.DONGIATSAY dg ON i.MaDonGiat = dg.MaDonGiat
+        OUTER APPLY (
+            SELECT
+                COUNT(DISTINCT CAST(l.ThoiDiemLienHe AS DATE)) AS SoNgayLienHe,
+                MAX(CASE WHEN l.KetQuaLienHe = N'Khách xác nhận bỏ đồ' THEN 1 ELSE 0 END) AS DaXacNhanBoDo
+            FROM dbo.LICHSULIENHEQUAHAN l
+            WHERE l.MaDonGiat = dg.MaDonGiat
+        ) lh
+        OUTER APPLY (
+            SELECT MAX(g.DenNgay) AS GiaHanDenNgay
+            FROM dbo.GIAHANLUUKHO g
+            WHERE g.MaDonGiat = dg.MaDonGiat
+              AND g.TrangThaiThanhToan = N'Đã thanh toán'
+        ) gh
+        WHERE dg.ThoiDiemTraDo IS NOT NULL
+           OR dg.TrangThaiDon IN (N'Đã trả hàng', N'Đã hủy')
+           OR DATEDIFF(DAY, dg.ThoiDiemTao, SYSDATETIME()) < 365
+           OR (gh.GiaHanDenNgay IS NOT NULL AND gh.GiaHanDenNgay >= CAST(SYSDATETIME() AS DATE))
+           OR (ISNULL(lh.SoNgayLienHe, 0) < 3 AND ISNULL(lh.DaXacNhanBoDo, 0) = 0)
+    )
+    BEGIN
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW 50281, N'Chỉ được đưa đơn quá 365 ngày (hết hạn gia hạn) và đã có tối thiểu 3 lần liên hệ ở 3 ngày khác nhau (hoặc xác nhận bỏ đồ) vào xử lý đồ tồn.', 1;
+    END;
+END;
+GO
+
+PRINT N'==> [04] Đã tạo thành công 7 Trigger quản lý kho, ca, bồi thường <=10x, khóa xử lý đồ tồn 3 lần liên hệ và lưu vết nhật ký.';
 GO

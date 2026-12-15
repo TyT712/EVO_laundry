@@ -64,6 +64,7 @@ export default function PosCreateOrderPage() {
   const [cart, setCart] = useState([]);
 
   // Thông tin khách hàng & hẹn trả
+  const [phoneBaseline, setPhoneBaseline] = useState(() => initialPhoneParam);
   const [isWalkIn, setIsWalkIn] = useState(false);
   const [soDienThoaiKhach, setSoDienThoaiKhach] = useState(() => initialPhoneParam);
   const [hoTenKhach, setHoTenKhach] = useState('');
@@ -93,32 +94,46 @@ export default function PosCreateOrderPage() {
   const [printOpen, setPrintOpen] = useState(false);
   const [clearCartConfirmOpen, setClearCartConfirmOpen] = useState(false);
 
-  // Gợi ý SĐT khách hàng khi lập đơn (tránh gõ nhầm SĐT khách quen & nhận biết khách mới)
+  // Gợi ý SĐT khách hàng khi lập đơn (tách rõ đang tìm / lỗi mạng / khách mới + hỗ trợ phím mũi tên combobox)
   const [phoneSuggestions, setPhoneSuggestions] = useState([]);
   const [phoneSuggestOpen, setPhoneSuggestOpen] = useState(false);
   const [phoneSearching, setPhoneSearching] = useState(false);
   const [phoneSearchDoneFor, setPhoneSearchDoneFor] = useState('');
+  const [phoneSearchError, setPhoneSearchError] = useState('');
+  const [phoneRetryTick, setPhoneRetryTick] = useState(0);
+  const [phoneActiveIndex, setPhoneActiveIndex] = useState(-1);
 
   useEffect(() => {
     if (isWalkIn) {
       setPhoneSuggestions([]);
       setPhoneSuggestOpen(false);
+      setPhoneSearching(false);
       setPhoneSearchDoneFor('');
+      setPhoneSearchError('');
+      setPhoneActiveIndex(-1);
       return undefined;
     }
     const raw = soDienThoaiKhach.trim();
     if (raw.length < 3) {
       setPhoneSuggestions([]);
       setPhoneSuggestOpen(false);
+      setPhoneSearching(false);
       setPhoneSearchDoneFor('');
+      setPhoneSearchError('');
+      setPhoneActiveIndex(-1);
       return undefined;
     }
     let active = true;
+    const controller = new AbortController();
+    setPhoneSearching(true);
+    setPhoneSearchError('');
+    setPhoneActiveIndex(-1);
+
     const timer = setTimeout(async () => {
-      setPhoneSearching(true);
       try {
         const res = await api.get(
-          `/api/customers?paged=1&search=${encodeURIComponent(raw)}&limit=8`
+          `/api/customers?paged=1&search=${encodeURIComponent(raw)}&limit=8`,
+          { signal: controller.signal }
         );
         if (!active) return;
         const list = Array.isArray(res?.items)
@@ -127,10 +142,12 @@ export default function PosCreateOrderPage() {
           ? res.slice(0, 8)
           : [];
         setPhoneSuggestions(list);
+        setPhoneSearchError('');
         setPhoneSearchDoneFor(raw);
-      } catch {
-        if (!active) return;
+      } catch (err) {
+        if (!active || err?.name === 'AbortError') return;
         setPhoneSuggestions([]);
+        setPhoneSearchError(err?.message || 'Không thể tra cứu số điện thoại lúc này.');
         setPhoneSearchDoneFor(raw);
       } finally {
         if (active) setPhoneSearching(false);
@@ -140,8 +157,9 @@ export default function PosCreateOrderPage() {
     return () => {
       active = false;
       clearTimeout(timer);
+      controller.abort();
     };
-  }, [soDienThoaiKhach, isWalkIn]);
+  }, [soDienThoaiKhach, isWalkIn, phoneRetryTick]);
 
   useEffect(() => {
     const onOutside = (e) => {
@@ -160,6 +178,7 @@ export default function PosCreateOrderPage() {
     if (cust.DiaChi) setDiaChiKhach(cust.DiaChi);
     setFieldErrors((p) => ({ ...p, phone: undefined, name: undefined }));
     setPhoneSuggestOpen(false);
+    setPhoneActiveIndex(-1);
   };
 
   // P2: Một điều kiện thống nhất cho mọi thay đổi nháp (kể cả chỉ nhập địa chỉ hoặc chỉnh giao nhận)
@@ -168,7 +187,7 @@ export default function PosCreateOrderPage() {
     isWalkIn ||
     manualTimeEdited ||
     Boolean(hoTenKhach.trim()) ||
-    soDienThoaiKhach.trim() !== initialPhoneParam.trim() ||
+    soDienThoaiKhach.trim() !== phoneBaseline.trim() ||
     Boolean(diaChiKhach.trim()) ||
     Boolean(ghiChuDon.trim()) ||
     enableDelivery ||
@@ -499,6 +518,7 @@ export default function PosCreateOrderPage() {
       setCreatedOrderDetail(null);
       setPrintDetailError('');
       setCart([]);
+      setPhoneBaseline('');
       setSoDienThoaiKhach('');
       setHoTenKhach('');
       setDiaChiKhach('');
@@ -943,6 +963,17 @@ export default function PosCreateOrderPage() {
                 id="pos-new-phone"
                 name="soDienThoaiKhach"
                 type="tel"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-expanded={Boolean(
+                  phoneSuggestOpen && !isWalkIn && soDienThoaiKhach.trim().length >= 3
+                )}
+                aria-controls="pos-phone-listbox"
+                aria-activedescendant={
+                  phoneSuggestOpen && phoneActiveIndex >= 0 && phoneSuggestions[phoneActiveIndex]
+                    ? `pos-phone-opt-${phoneSuggestions[phoneActiveIndex].MaKhachHang}`
+                    : undefined
+                }
                 autoComplete="off"
                 disabled={isWalkIn}
                 required={!isWalkIn}
@@ -956,7 +987,34 @@ export default function PosCreateOrderPage() {
                   }
                 }}
                 onKeyDown={(e) => {
-                  if (e.key === 'Escape') setPhoneSuggestOpen(false);
+                  if (!phoneSuggestOpen) {
+                    if (e.key === 'ArrowDown' && !isWalkIn && soDienThoaiKhach.trim().length >= 3) {
+                      e.preventDefault();
+                      setPhoneSuggestOpen(true);
+                      if (phoneSuggestions.length > 0) setPhoneActiveIndex(0);
+                    }
+                    return;
+                  }
+                  if (e.key === 'Escape') {
+                    e.preventDefault();
+                    setPhoneSuggestOpen(false);
+                    setPhoneActiveIndex(-1);
+                  } else if (e.key === 'ArrowDown') {
+                    if (phoneSuggestions.length > 0) {
+                      e.preventDefault();
+                      setPhoneActiveIndex((idx) => (idx + 1) % phoneSuggestions.length);
+                    }
+                  } else if (e.key === 'ArrowUp') {
+                    if (phoneSuggestions.length > 0) {
+                      e.preventDefault();
+                      setPhoneActiveIndex((idx) =>
+                        idx <= 0 ? phoneSuggestions.length - 1 : idx - 1
+                      );
+                    }
+                  } else if (e.key === 'Enter' && phoneActiveIndex >= 0 && phoneSuggestions[phoneActiveIndex]) {
+                    e.preventDefault();
+                    handleSelectCustomerSuggestion(phoneSuggestions[phoneActiveIndex]);
+                  }
                 }}
                 onChange={(e) => {
                   const val = e.target.value;
@@ -972,21 +1030,59 @@ export default function PosCreateOrderPage() {
                 className="evo-input disabled:bg-slate-100 disabled:text-slate-500 aria-[invalid=true]:border-danger-ink"
               />
 
+              <span className="sr-only" role="status" aria-live="polite">
+                {phoneSuggestOpen && !isWalkIn && soDienThoaiKhach.trim().length >= 3
+                  ? phoneSearching || phoneSearchDoneFor !== soDienThoaiKhach.trim()
+                    ? 'Đang tra cứu khách hàng'
+                    : phoneSearchError
+                    ? 'Không thể tra cứu số điện thoại'
+                    : phoneSuggestions.length > 0
+                    ? `Tìm thấy ${phoneSuggestions.length} khách hàng phù hợp`
+                    : 'Không tìm thấy khách hàng trùng số điện thoại'
+                  : ''}
+              </span>
+
               {phoneSuggestOpen && !isWalkIn && soDienThoaiKhach.trim().length >= 3 && (
-                <div className="absolute left-0 right-0 z-30 mt-1 max-h-60 overflow-y-auto rounded-xl border border-border-subtle bg-white shadow-lg shadow-sky-900/10 p-1">
-                  {phoneSearching ? (
+                <div
+                  id="pos-phone-listbox"
+                  role="listbox"
+                  aria-label="Gợi ý khách hàng theo số điện thoại"
+                  className="absolute left-0 right-0 z-30 mt-1 max-h-60 overflow-y-auto rounded-xl border border-border-subtle bg-white shadow-lg shadow-sky-900/10 p-1"
+                >
+                  {phoneSearching || phoneSearchDoneFor !== soDienThoaiKhach.trim() ? (
                     <p className="px-3 py-2 text-xs text-slate-500">Đang tìm khách…</p>
+                  ) : phoneSearchError ? (
+                    <div className="flex items-center justify-between gap-2 px-3 py-2 text-xs">
+                      <span className="font-medium text-danger-ink">
+                        Không thể tra cứu SĐT lúc này.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setPhoneRetryTick((t) => t + 1)}
+                        className="shrink-0 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-danger-ink hover:bg-rose-100 cursor-pointer"
+                      >
+                        Thử lại
+                      </button>
+                    </div>
                   ) : phoneSuggestions.length === 0 ? (
                     <p className="px-3 py-2 text-xs font-medium text-sky-700">
-                      Chưa có SĐT trùng — Khách mới
+                      {soDienThoaiKhach.trim().replace(/\D/g, '').length >= 9
+                        ? 'Chưa có SĐT trùng — Khách mới'
+                        : 'Chưa thấy SĐT trùng — tiếp tục nhập đủ số điện thoại'}
                     </p>
                   ) : (
-                    phoneSuggestions.map((cust) => (
+                    phoneSuggestions.map((cust, idx) => (
                       <button
                         key={cust.MaKhachHang}
+                        id={`pos-phone-opt-${cust.MaKhachHang}`}
+                        role="option"
+                        aria-selected={idx === phoneActiveIndex}
                         type="button"
+                        onMouseEnter={() => setPhoneActiveIndex(idx)}
                         onClick={() => handleSelectCustomerSuggestion(cust)}
-                        className="w-full text-left rounded-lg px-2.5 py-2 hover:bg-sky-50 transition-colors cursor-pointer"
+                        className={`w-full text-left rounded-lg px-2.5 py-2 transition-colors cursor-pointer ${
+                          idx === phoneActiveIndex ? 'bg-sky-50 ring-1 ring-primary/30' : 'hover:bg-sky-50'
+                        }`}
                       >
                         <div className="flex items-center justify-between gap-2 text-xs">
                           <span className="font-bold text-primary font-data">

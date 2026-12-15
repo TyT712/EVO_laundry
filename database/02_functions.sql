@@ -32,7 +32,7 @@ BEGIN
 END;
 GO
 
--- 1b. Inline TVF dùng chung làm nguồn tính duy nhất cho các View & Scalar Functions (N5)
+-- 1b. Inline TVF dùng chung làm nguồn tính duy nhất cho các View & Scalar Functions (N5 + v2 Phase 2 gói/voucher)
 CREATE OR ALTER FUNCTION dbo.fn_TinhTienDonGiat_ITVF (
     @MaDonGiat VARCHAR(20)
 )
@@ -42,7 +42,17 @@ RETURN (
     SELECT
         ISNULL(dv.TongTienDichVu, CAST(0 AS DECIMAL(14, 0))) AS TongTienDichVu,
         ISNULL(gn.TongPhiGiaoNhan, CAST(0 AS DECIMAL(14, 0))) AS TongPhiGiaoNhan,
-        CAST(ISNULL(dv.TongTienDichVu, 0) + ISNULL(gn.TongPhiGiaoNhan, 0) AS DECIMAL(14, 0)) AS TongTienThanhToan,
+        ISNULL(sd.SoTienGiamTuGoi, CAST(0 AS DECIMAL(14, 0))) AS SoTienGiamTuGoi,
+        ISNULL(km.SoTienGiamKhuyenMai, CAST(0 AS DECIMAL(14, 0))) AS SoTienGiamKhuyenMai,
+        CAST(
+            CASE
+                WHEN (ISNULL(dv.TongTienDichVu, 0) + ISNULL(gn.TongPhiGiaoNhan, 0)
+                      - ISNULL(sd.SoTienGiamTuGoi, 0) - ISNULL(km.SoTienGiamKhuyenMai, 0)) > 0
+                    THEN (ISNULL(dv.TongTienDichVu, 0) + ISNULL(gn.TongPhiGiaoNhan, 0)
+                          - ISNULL(sd.SoTienGiamTuGoi, 0) - ISNULL(km.SoTienGiamKhuyenMai, 0))
+                ELSE 0
+            END AS DECIMAL(14, 0)
+        ) AS TongTienThanhToan,
         ISNULL(dv.ConChoCanKg, CAST(0 AS BIT)) AS ConChoCanKg
     FROM (SELECT @MaDonGiat AS MaDonGiat) src
     OUTER APPLY (
@@ -50,14 +60,17 @@ RETURN (
             CAST(ISNULL(SUM(
                 CASE
                     WHEN ct.SoLuong IS NULL OR ct.SoLuong <= 0 THEN 0
-                    WHEN d.DonViTinh = N'Kg' AND ROUND(ct.SoLuong * ct.DonGiaApDung, 0) < d.MucGiaToiThieu
-                        THEN d.MucGiaToiThieu
+                    WHEN d.DonViTinh = N'Kg'
+                         AND ROUND(ct.SoLuong * ct.DonGiaApDung, 0) < COALESCE(bg.MucGiaToiThieuHopDong, d.MucGiaToiThieu)
+                        THEN COALESCE(bg.MucGiaToiThieuHopDong, d.MucGiaToiThieu)
                     ELSE ROUND(ct.SoLuong * ct.DonGiaApDung, 0)
                 END
             ), 0) AS DECIMAL(14, 0)) AS TongTienDichVu,
             CAST(ISNULL(MAX(CASE WHEN d.DonViTinh = N'Kg' AND ct.SoLuong = 0 THEN 1 ELSE 0 END), 0) AS BIT) AS ConChoCanKg
         FROM dbo.CHITIETDONGIAT ct
+        INNER JOIN dbo.DONGIATSAY dg ON ct.MaDonGiat = dg.MaDonGiat
         INNER JOIN dbo.DICHVU d ON ct.MaDichVu = d.MaDichVu
+        LEFT JOIN dbo.BANGGIAB2B bg ON bg.MaHopDong = dg.MaHopDong AND bg.MaDichVu = ct.MaDichVu
         WHERE ct.MaDonGiat = src.MaDonGiat
     ) dv
     OUTER APPLY (
@@ -66,6 +79,16 @@ RETURN (
         FROM dbo.YEUCAUGIAONHAN yc
         WHERE yc.MaDonGiat = src.MaDonGiat
     ) gn
+    OUTER APPLY (
+        SELECT CAST(ISNULL(SUM(s.SoTienGiamTuGoi), 0) AS DECIMAL(14, 0)) AS SoTienGiamTuGoi
+        FROM dbo.SUDUNGGOIGIAT s
+        WHERE s.MaDonGiat = src.MaDonGiat
+    ) sd
+    OUTER APPLY (
+        SELECT CAST(ISNULL(SUM(a.SoTienGiam), 0) AS DECIMAL(14, 0)) AS SoTienGiamKhuyenMai
+        FROM dbo.APDUNGKHUYENMAI a
+        WHERE a.MaDonGiat = src.MaDonGiat
+    ) km
 );
 GO
 
@@ -132,5 +155,46 @@ BEGIN
 END;
 GO
 
-PRINT N'==> [02] Đã tạo thành công các Function tính tiền dịch vụ, phí giao nhận và mốc quá hạn.';
+-- 6. Hàm tính Phí lưu kho dự kiến (v2 Phase 1: miễn 30 ngày đầu hoặc đến hạn gia hạn gần nhất, sau đó 5.000đ/tuần)
+CREATE OR ALTER FUNCTION dbo.fn_TinhPhiLuuKho (
+    @MaDonGiat VARCHAR(20),
+    @NgayTinh  DATE = NULL
+)
+RETURNS DECIMAL(12, 0)
+AS
+BEGIN
+    DECLARE @MocTinh DATE = ISNULL(@NgayTinh, CAST(SYSDATETIME() AS DATE));
+    DECLARE @NgayTao DATE, @ThoiDiemTra DATETIME2(0), @TrangThaiDon NVARCHAR(30);
+
+    SELECT
+        @NgayTao = CAST(ThoiDiemTao AS DATE),
+        @ThoiDiemTra = ThoiDiemTraDo,
+        @TrangThaiDon = TrangThaiDon
+    FROM dbo.DONGIATSAY
+    WHERE MaDonGiat = @MaDonGiat;
+
+    IF @NgayTao IS NULL OR @ThoiDiemTra IS NOT NULL OR @TrangThaiDon IN (N'Đã trả hàng', N'Đã hủy')
+        RETURN CAST(0 AS DECIMAL(12, 0));
+
+    -- Mốc miễn phí: tối thiểu 30 ngày kể từ ngày tạo đơn, hoặc DenNgay của lần gia hạn đã thanh toán gần nhất
+    DECLARE @MocMienPhi DATE = DATEADD(DAY, 30, @NgayTao);
+    DECLARE @GiaHanDenNgay DATE;
+    SELECT @GiaHanDenNgay = MAX(DenNgay)
+    FROM dbo.GIAHANLUUKHO
+    WHERE MaDonGiat = @MaDonGiat
+      AND TrangThaiThanhToan = N'Đã thanh toán';
+
+    IF @GiaHanDenNgay IS NOT NULL AND @GiaHanDenNgay > @MocMienPhi
+        SET @MocMienPhi = @GiaHanDenNgay;
+
+    DECLARE @SoNgayTinhPhi INT = DATEDIFF(DAY, @MocMienPhi, @MocTinh);
+    IF @SoNgayTinhPhi <= 0
+        RETURN CAST(0 AS DECIMAL(12, 0));
+
+    DECLARE @SoTuan INT = CEILING(@SoNgayTinhPhi / 7.0);
+    RETURN CAST(@SoTuan * 5000 AS DECIMAL(12, 0));
+END;
+GO
+
+PRINT N'==> [02] Đã tạo thành công các Function tính tiền dịch vụ, phí giao nhận, phí lưu kho và mốc quá hạn.';
 GO

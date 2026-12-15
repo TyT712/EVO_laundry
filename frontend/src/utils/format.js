@@ -58,10 +58,28 @@ export function parseDateYmd(val) {
   return { year: p.year, month: p.month, day: p.day };
 }
 
+function randomBase36Suffix(length = 4) {
+  const alphabet = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  const bytes = new Uint8Array(length);
+  if (typeof globalThis !== 'undefined' && globalThis.crypto?.getRandomValues) {
+    globalThis.crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < length; i += 1) {
+      bytes[i] = Math.floor(Math.random() * 256);
+    }
+  }
+  let out = '';
+  for (let i = 0; i < length; i += 1) {
+    out += alphabet[bytes[i] % alphabet.length];
+  }
+  return out;
+}
+
 export function generateClientOrderCode(prefix = 'DG') {
   const p = getHueParts(new Date());
   const yy = String(p?.year ?? new Date().getFullYear()).slice(-2);
-  const rand = pad2(Math.floor(Math.random() * 100));
+  // 4 ký tự Base36 mật mã (1.679.616 tổ hợp/giây), tổng độ dài 18 <= VARCHAR(20)
+  const rand = randomBase36Suffix(4);
   if (!p) return `${prefix}${Date.now().toString().slice(-12)}${rand}`;
   return `${prefix}${yy}${p.monthStr}${p.dayStr}${p.hourStr}${p.minuteStr}${p.secondStr}${rand}`;
 }
@@ -213,6 +231,9 @@ export function getOrderStatusBadge(status) {
 export function getPaymentStatusBadge(status) {
   if (status === 'Đã thanh toán') {
     return 'bg-emerald-50 text-emerald-ink border-emerald-300';
+  }
+  if (status === 'Ghi nợ B2B') {
+    return 'bg-sky-50 text-sky-800 border-sky-300';
   }
   return 'bg-amber-50 text-amber-ink border-amber-300';
 }

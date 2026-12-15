@@ -33,7 +33,7 @@ Giữ nguyên **chính xác tên 15 bảng và tên các cột** đã chốt tro
 15. `CHITIETPHIEUNHAP (MaVatTu, MaPhieuNhap, SoLuongNhap, DonGiaNhap)`
 
 - **Không thêm cột dư thừa vào bảng gốc** đối với các chỉ tiêu dẫn xuất: Tổng tiền dịch vụ, Tổng phí giao nhận, Tổng thanh toán của đơn giặt, Khoản chênh lệch tiền mặt chốt ca (`SoTienThucNhan - SoTienTheoSo`), và Trạng thái cảnh báo tồn kho thấp bắt buộc phải tính qua **Function / View**.
-- **Ngoài phạm vi lưu trữ:** Danh mục máy giặt/máy sấy/máy hấp và nhật ký chạy máy đã được xác định nằm ngoài phạm vi lưu trữ của CSDL theo khảo sát thực tế — không tự ý tạo thêm bảng máy móc trừ khi người dùng yêu cầu rõ.
+- **Mở rộng phiên bản sản phẩm v2:** Các chức năng mở rộng v2 (Cổng Khách hàng, Thành viên/Gói tháng/Voucher, Hợp đồng B2B, Tài chính P&L & Chấm công/Lương, Xử lý đồ tồn quá hạn có Phí lưu kho + Nhật ký liên hệ 3 lần + Kệ 2hand) được đặc tả tại `docs/V2_EXPANSION_BLUEPRINT.md`. Mọi bảng/cột mới phải triển khai theo hướng **T-SQL-First** thông qua script migration chạy lặp an toàn (`database/migrations/`), giữ nguyên và tương thích ngược với 15 bảng lõi v1.
 
 ---
 
@@ -65,13 +65,33 @@ Giữ nguyên **chính xác tên 15 bảng và tên các cột** đã chốt tro
 
 ---
 
-## 5. Điều Phối AI Skills Trong Dự Án
+## 5. Điều Phối AI Skills & Workspace MCP Cục Bộ Trong Dự Án
 
-Trước khi thực hiện tác vụ chuyên sâu, hãy đọc file `SKILL.md` tương ứng trong `.agents/skills/`:
+Dự án áp dụng chính sách cô lập công cụ cục bộ (**project-local skills & workspace MCP**) nhằm giữ cấu hình global tối giản. Toàn bộ công cụ đang kích hoạt cho `EVO_laundry` nằm trong `.agents/`:
 
-- Thiết kế/sửa file `.sql`, viết SP/Trigger/View/Function hoặc chạy `sqlcmd`: đọc `.agents/skills/sqlserver-schema-and-tsql/SKILL.md`.
-- Kiểm tra công thức tính tiền, bảng giá chuẩn `10/07/2025`, trạng thái đơn/ship/ca hoặc quyền hạn vai trò: đọc `.agents/skills/evo-business-rules/SKILL.md`.
-- Viết API Node.js + Express + `mssql`, Auth JWT, RBAC middleware: đọc `.agents/skills/backend-express-mssql/SKILL.md`.
-- Xây dựng giao diện React + TailwindCSS (POS tại quầy, in phiếu dán giỏ, Dashboard, Shipper UI): đọc `.agents/skills/frontend-pos-ui/SKILL.md`.
-- Tạo mới hoặc cập nhật dữ liệu mẫu hàng ngày/hàng tháng (~100+ khách hàng TP. Huế, SĐT ngẫu nhiên không liên tiếp, đơn biến thiên tự nhiên): đọc `.agents/skills/evo-realistic-seed-generator/SKILL.md`.
-- Chuẩn bị kịch bản kiểm thử CSDL, câu hỏi vấn đáp hoặc slide/demo bảo vệ đồ án: đọc `.agents/skills/db-course-demo-and-grading/SKILL.md`.
+### A. Project-Local Skills (`.agents/skills/` — 14 skills)
+
+**1. Nhóm lõi nghiệp vụ & stack EVO Laundry (6 skills):**
+- `sqlserver-schema-and-tsql`: Thiết kế/sửa file `.sql`, viết SP/Trigger/View/Function hoặc chạy `sqlcmd`.
+- `evo-business-rules`: Công thức tính tiền, bảng giá chuẩn `10/07/2025`, trạng thái đơn/ship/ca và quyền hạn vai trò.
+- `backend-express-mssql`: REST API Node.js + Express + `mssql`, Auth JWT, RBAC middleware.
+- `frontend-pos-ui`: Giao diện React + TailwindCSS cho POS tại quầy, in phiếu dán giỏ, Dashboard Chủ tiệm, Shipper UI.
+- `evo-realistic-seed-generator`: Tạo/cập nhật dữ liệu mẫu TP. Huế thực tế (100+ khách hàng, SĐT không liên tiếp, đơn biến thiên tự nhiên).
+- `db-course-demo-and-grading`: Kịch bản kiểm thử CSDL, giải thích chuẩn hóa và bộ Q&A bảo vệ.
+
+**2. Nhóm kỹ thuật, bảo mật, migration & kiểm thử (4 skills):**
+- `vercel-react-best-practices`: Tối ưu hiệu năng, render và kiến trúc component cho React 19 / Vite.
+- `express-api-security`: Bảo mật API Express + `mssql` cho cả POS nội bộ lẫn Cổng Khách hàng/B2B (anti-IDOR, rate-limit, OTP/JWT, idempotency, audit).
+- `sqlserver-migrations-and-tuning`: Migration idempotent nâng cấp CSDL đang có dữ liệu an toàn, khóa đồng thời (`UPDLOCK, HOLDLOCK`) và tối ưu index cho POS/B2B/P&L.
+- `e2e-testing-patterns`: Thiết kế và kiểm chứng E2E tự động xuyên suốt SQL – API – UI.
+
+**3. Nhóm giao diện & tiêu chuẩn UI code (4 skills):**
+- `ui-ux-pro-max`: Hệ thống trí tuệ thiết kế UI/UX, palette, typography và responsive layout.
+- `ui-styling`: Thành phần giao diện accessible với TailwindCSS & design system nhất quán.
+- `web-design-guidelines`: Rà soát giao diện theo chuẩn Web Interface Guidelines & accessibility.
+- `design-system`: Quản trị design tokens và đặc tả component.
+
+### B. Workspace MCP Plugin (`.agents/plugins/evo-laundry-mcp/`)
+
+- `evo-laundry-mcp-chrome-devtools` (`stdio` — `npx -y chrome-devtools-mcp@latest`): Kiểm thử giao diện thực, đo responsive `375px` / `1280px`, rà lỗi console & network trên trình duyệt.
+- `evo-laundry-mcp-context7` (`Streamable HTTP` — `https://mcp.context7.com/mcp`): Tra cứu tài liệu phiên bản mới nhất cho React 19, Vite, TailwindCSS v4, Express và `mssql`.

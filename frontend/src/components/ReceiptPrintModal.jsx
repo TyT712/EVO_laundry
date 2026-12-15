@@ -133,6 +133,18 @@ export default function ReceiptPrintModal({ open, onClose, order, items = [], de
                 <span>Phí giao nhận:</span>
                 <span>{formatCurrency(order.TongPhiGiaoNhan)}</span>
               </div>
+              {Number(order.SoTienGiamTuGoi) > 0 && (
+                <div className="flex justify-between">
+                  <span>Khấu trừ gói tháng:</span>
+                  <span>-{formatCurrency(order.SoTienGiamTuGoi)}</span>
+                </div>
+              )}
+              {Number(order.SoTienGiamKhuyenMai) > 0 && (
+                <div className="flex justify-between">
+                  <span>Giảm giá Voucher:</span>
+                  <span>-{formatCurrency(order.SoTienGiamKhuyenMai)}</span>
+                </div>
+              )}
               <div className="flex justify-between border-t border-slate-900 pt-1 text-sm font-black">
                 <span>TỔNG CỘNG:</span>
                 <span>
@@ -157,8 +169,20 @@ export default function ReceiptPrintModal({ open, onClose, order, items = [], de
               </div>
             )}
 
+            {order.MaTraCuu && (
+              <div className="mt-2.5 border-t border-dashed border-slate-400 pt-2 text-center text-[10px]">
+                <p className="font-bold uppercase">Tra cứu tiến độ đơn online</p>
+                <p className="font-mono text-xs font-black tracking-wider mt-0.5">
+                  {order.MaTraCuu}
+                </p>
+                <p className="text-[9px] text-slate-700 break-all">
+                  /portal/track/{order.MaTraCuu}
+                </p>
+              </div>
+            )}
+
             <div className="mt-3 border-t border-dashed border-slate-400 pt-2 text-center text-[10px]">
-              <p>Quý khách đọc SĐT khi đến nhận đồ.</p>
+              <p>Quý khách đọc SĐT hoặc quét mã tra cứu khi nhận đồ.</p>
               <p className="font-semibold">Cảm ơn quý khách đã tin dùng EVO Laundry!</p>
             </div>
           </div>

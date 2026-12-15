@@ -36,6 +36,8 @@ export default function ShipperDashboardPage() {
   const [filter, setFilter] = useState('pending'); // 'pending' | 'done' | 'all'
   const [updatingId, setUpdatingId] = useState('');
   const inFlightRef = useRef(new Set());
+  const requestSeqRef = useRef(0);
+  const abortControllerRef = useRef(null);
 
   // Form nhập lý do thất bại/hẹn lại & xác nhận COD trước khi đánh dấu Giao thành công (R14)
   const [failTargetId, setFailTargetId] = useState('');
@@ -43,9 +45,16 @@ export default function ShipperDashboardPage() {
   const [confirmFailItem, setConfirmFailItem] = useState(null);
   const [confirmDeliverItem, setConfirmDeliverItem] = useState(null);
 
-  // P2: Lọc nhóm trạng thái ngay trên server trước khi phân trang, giữ bộ đếm tồn độc lập & hỗ trợ tải tiếp
+  // P2: Lọc nhóm trạng thái ngay trên server trước khi phân trang, hủy request cũ & chặn ghi đè khi đổi tab nhanh
   const loadDeliveries = useCallback(
     async ({ targetPage = 1, append = false, group = filter } = {}) => {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+      const reqSeq = ++requestSeqRef.current;
+
       if (append) {
         setLoadingMore(true);
       } else {
@@ -55,8 +64,9 @@ export default function ShipperDashboardPage() {
       try {
         const res = await api.get(
           `/api/deliveries?paged=1&group=${encodeURIComponent(group)}&page=${targetPage}&limit=${PAGE_LIMIT}`,
-          { skipCache: true }
+          { skipCache: true, signal: controller.signal }
         );
+        if (reqSeq !== requestSeqRef.current) return;
         const items = Array.isArray(res?.items)
           ? res.items
           : Array.isArray(res)
@@ -75,10 +85,13 @@ export default function ShipperDashboardPage() {
         }
         setLastUpdatedAt(new Date());
       } catch (err) {
+        if (err?.name === 'AbortError' || reqSeq !== requestSeqRef.current) return;
         setError(err.message || 'Không thể tải danh sách giao nhận.');
       } finally {
-        setLoading(false);
-        setLoadingMore(false);
+        if (reqSeq === requestSeqRef.current) {
+          setLoading(false);
+          setLoadingMore(false);
+        }
       }
     },
     [filter]
@@ -86,6 +99,11 @@ export default function ShipperDashboardPage() {
 
   useEffect(() => {
     loadDeliveries({ targetPage: 1, append: false, group: filter });
+    return () => {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+    };
   }, [filter, loadDeliveries]);
 
   const updateStatus = async (maYeuCau, trangThaiGiaoNhan, ghiChu) => {
@@ -213,6 +231,9 @@ export default function ShipperDashboardPage() {
             const isCompleted =
               item.TrangThaiGiaoNhan === 'Giao thành công' ||
               (isPickup && item.TrangThaiGiaoNhan === 'Đã lấy đồ');
+            const appointmentTime = item.ThoiGianHen ? new Date(item.ThoiGianHen).getTime() : NaN;
+            const isOverdueAppointment =
+              !isCompleted && Number.isFinite(appointmentTime) && appointmentTime < Date.now();
             const noCod =
               item.TrangThaiThanhToan === 'Đã thanh toán' ||
               Number(item.SoTienCanThuHo) <= 0;
@@ -251,12 +272,21 @@ export default function ShipperDashboardPage() {
                 </div>
 
                 {/* Mã đơn & Giờ hẹn */}
-                <div className="flex items-center justify-between text-xs text-slate-600">
+                <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs text-slate-600">
                   <span>
                     Đơn: <strong className="text-primary">{item.MaDonGiat}</strong> •{' '}
                     {item.MaYeuCauGiaoNhan}
                   </span>
-                  <span className="tabular-nums">Hẹn: {formatDateTime(item.ThoiGianHen)}</span>
+                  <span className="inline-flex items-center gap-1.5 tabular-nums">
+                    {isOverdueAppointment && (
+                      <span className="rounded-full border border-rose-300 bg-rose-50 px-2 py-0.5 text-[11px] font-extrabold text-danger-ink">
+                        Quá hẹn
+                      </span>
+                    )}
+                    <span className={isOverdueAppointment ? 'font-semibold text-danger-ink' : ''}>
+                      Hẹn: {formatDateTime(item.ThoiGianHen)}
+                    </span>
+                  </span>
                 </div>
 
                 {/* Thông tin khách + nút gọi điện */}

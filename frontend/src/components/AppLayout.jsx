@@ -2,7 +2,9 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
+  Award,
   Boxes,
+  Building2,
   Clock,
   ClipboardList,
   LayoutDashboard,
@@ -12,8 +14,10 @@ import {
   PlusCircle,
   Search,
   ShieldCheck,
+  ShoppingBag,
   Sparkles,
   Tags,
+  TrendingUp,
   Truck,
   UserRound,
   Wallet,
@@ -170,7 +174,10 @@ export default function AppLayout() {
     { to: '/owner/services', label: 'Bảng giá', icon: Tags },
     { to: '/owner/inventory', label: 'Kho & NCC', icon: Boxes },
     { to: '/owner/incidents', label: 'Sự cố & Quá hạn', icon: AlertTriangle },
+    { to: '/owner/loyalty', label: 'Thành viên & Ưu đãi', icon: Award },
+    { to: '/owner/b2b', label: 'Hợp đồng B2B', icon: Building2 },
     { to: '/owner/shifts', label: 'Đối soát ca', icon: Wallet },
+    { to: '/owner/finance', label: 'P&L & Lương', icon: TrendingUp },
     { to: '/owner/staff', label: 'Nhân sự & Nhật ký', icon: ShieldCheck },
   ];
 
@@ -180,10 +187,15 @@ export default function AppLayout() {
     { to: '/pos/customers', label: 'Khách hàng', icon: UserRound },
     { to: '/pos/shifts', label: 'Mở & Chốt ca', icon: Clock },
     { to: '/pos/inventory', label: 'Vật tư', icon: PackagePlus },
+    { to: '/pos/clearance', label: 'Kệ 2hand & Tồn', icon: ShoppingBag },
+    { to: '/pos/loyalty', label: 'Gói & Đặt lịch', icon: Award },
+    { to: '/pos/b2b', label: 'Đơn lô B2B', icon: Building2 },
+    { to: '/pos/attendance', label: 'Chấm công', icon: Clock },
   ];
 
   const shipperNav = [
     { to: '/shipper', label: 'Chuyến giao nhận', icon: Truck, end: true },
+    { to: '/shipper/attendance', label: 'Chấm công', icon: Clock },
   ];
 
   const isOwner = user?.VaiTro === 'Chủ tiệm';
