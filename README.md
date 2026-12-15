@@ -62,16 +62,15 @@ erDiagram
 
 ```text
 EVO_laundry/
-├── AGENTS.md                         # Ngữ cảnh & Quy tắc bất biến tự động nạp cho AI Agent
+├── AGENTS.md                         # Ngữ cảnh, quy tắc CSDL & danh sách Skills/MCP cục bộ
 ├── README.md                         # Tài liệu tổng quan & hướng dẫn cài đặt dự án
 ├── .agents/
-│   └── skills/                       # Bộ 5 AI Skills chuyên biệt hỗ trợ phát triển dự án
-│       ├── sqlserver-schema-and-tsql/
-│       ├── evo-business-rules/
-│       ├── backend-express-mssql/
-│       ├── frontend-pos-ui/
-│       └── db-course-demo-and-grading/
-├── database/                         # Toàn bộ mã nguồn SQL Server (DDL, Function, View, Trigger, SP, Seed)
+│   ├── plugins/
+│   │   └── evo-laundry-mcp/          # Workspace MCP plugin cục bộ (Chrome DevTools + Context7)
+│   └── skills/                       # 14 AI Skills cục bộ (6 EVO core + 4 Eng/Security/QA + 4 UI)
+├── docs/
+│   └── V2_EXPANSION_BLUEPRINT.md     # Bản thiết kế mở rộng sản phẩm EVO Laundry v2 (5 trụ cột)
+├── database/                         # Toàn bộ mã nguồn SQL Server (DDL, Migrations, Function, View, Trigger, SP, Seed)
 │   ├── 01_create_database_and_tables.sql
 │   ├── 02_functions.sql
 │   ├── 03_views.sql

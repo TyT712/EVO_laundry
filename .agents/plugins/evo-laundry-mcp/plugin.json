@@ -1,0 +1,11 @@
+{
+  "name": "evo-laundry-mcp",
+  "displayName": "EVO Laundry Workspace MCP",
+  "version": "1.0.0",
+  "description": "Project-local MCP servers for EVO Laundry: Chrome DevTools for live POS/Portal UI & responsive testing, and Context7 for up-to-date React, Tailwind, Express, and mssql documentation.",
+  "suggestedPrompts": [
+    "Kiểm tra giao diện POS và Cổng Khách hàng ở viewport 375px và 1280px qua Chrome DevTools",
+    "Tra cứu tài liệu React 19 / Tailwind CSS v4 / Express mới nhất qua Context7",
+    "Rà lỗi console và phản hồi mạng HTTP trên trang lập đơn POS và lịch shipper"
+  ]
+}
