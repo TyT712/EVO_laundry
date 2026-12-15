@@ -60,14 +60,17 @@ RETURN (
             CAST(ISNULL(SUM(
                 CASE
                     WHEN ct.SoLuong IS NULL OR ct.SoLuong <= 0 THEN 0
-                    WHEN d.DonViTinh = N'Kg' AND ROUND(ct.SoLuong * ct.DonGiaApDung, 0) < d.MucGiaToiThieu
-                        THEN d.MucGiaToiThieu
+                    WHEN d.DonViTinh = N'Kg'
+                         AND ROUND(ct.SoLuong * ct.DonGiaApDung, 0) < COALESCE(bg.MucGiaToiThieuHopDong, d.MucGiaToiThieu)
+                        THEN COALESCE(bg.MucGiaToiThieuHopDong, d.MucGiaToiThieu)
                     ELSE ROUND(ct.SoLuong * ct.DonGiaApDung, 0)
                 END
             ), 0) AS DECIMAL(14, 0)) AS TongTienDichVu,
             CAST(ISNULL(MAX(CASE WHEN d.DonViTinh = N'Kg' AND ct.SoLuong = 0 THEN 1 ELSE 0 END), 0) AS BIT) AS ConChoCanKg
         FROM dbo.CHITIETDONGIAT ct
+        INNER JOIN dbo.DONGIATSAY dg ON ct.MaDonGiat = dg.MaDonGiat
         INNER JOIN dbo.DICHVU d ON ct.MaDichVu = d.MaDichVu
+        LEFT JOIN dbo.BANGGIAB2B bg ON bg.MaHopDong = dg.MaHopDong AND bg.MaDichVu = ct.MaDichVu
         WHERE ct.MaDonGiat = src.MaDonGiat
     ) dv
     OUTER APPLY (

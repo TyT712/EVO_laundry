@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   Award,
   Boxes,
+  Building2,
   Clock,
   ClipboardList,
   LayoutDashboard,
@@ -173,6 +174,7 @@ export default function AppLayout() {
     { to: '/owner/inventory', label: 'Kho & NCC', icon: Boxes },
     { to: '/owner/incidents', label: 'Sự cố & Quá hạn', icon: AlertTriangle },
     { to: '/owner/loyalty', label: 'Thành viên & Ưu đãi', icon: Award },
+    { to: '/owner/b2b', label: 'Hợp đồng B2B', icon: Building2 },
     { to: '/owner/shifts', label: 'Đối soát ca', icon: Wallet },
     { to: '/owner/staff', label: 'Nhân sự & Nhật ký', icon: ShieldCheck },
   ];
@@ -185,6 +187,7 @@ export default function AppLayout() {
     { to: '/pos/inventory', label: 'Vật tư', icon: PackagePlus },
     { to: '/pos/clearance', label: 'Kệ 2hand & Tồn', icon: ShoppingBag },
     { to: '/pos/loyalty', label: 'Gói & Đặt lịch', icon: Award },
+    { to: '/pos/b2b', label: 'Đơn lô B2B', icon: Building2 },
   ];
 
   const shipperNav = [

@@ -128,16 +128,25 @@ const TSQL_ERROR_MESSAGES = {
   50318: 'Không tìm thấy đơn giặt tương ứng với mã tra cứu.',
   50319: 'Không thể đánh giá đơn giặt đã bị hủy.',
   50320: 'Đơn giặt này đã được gửi đánh giá trước đó.',
+  50330: 'Chỉ Chủ tiệm đang làm việc mới có quyền tạo/cập nhật hợp đồng, bảng giá hoặc chốt công nợ B2B.',
+  50331: 'Hợp đồng B2B không tồn tại, đã hết hạn hoặc đang tạm ngưng.',
+  50332: 'Tổng công nợ đối tác B2B sẽ vượt hạn mức hợp đồng cho phép. Vui lòng tất toán kỳ cũ hoặc nhờ Chủ tiệm phê duyệt vượt hạn mức.',
+  50333: 'Còn đơn B2B trong kỳ chưa nhập cân nặng sau giặt. Vui lòng cân đủ trước khi chốt bảng kê.',
+  50334: 'Không có đơn B2B chưa chốt kỳ nào trong khoảng ngày đã chọn.',
+  50335: 'Số tiền thu bảng kê phải lớn hơn 0 và không vượt quá số dư công nợ còn lại.',
+  50336: 'Bảng kê công nợ B2B này đã được thanh toán đủ trước đó.',
+  50337: 'Dữ liệu hợp đồng hoặc bảng giá B2B không hợp lệ.',
+  50338: 'Không tìm thấy bảng kê công nợ B2B.',
 };
 
 const FORBIDDEN_SQL_CODES = new Set([
   50133, 50138, 50152, 50158, 50160, 50165, 50170, 50181, 50190, 50192, 50194, 50195, 50196, 50197,
-  50280, 50285, 50314,
+  50280, 50285, 50314, 50330,
 ]);
 
 const NOT_FOUND_SQL_CODES = new Set([
   50112, 50120, 50140, 50141, 50150, 50154, 50163, 50168, 50171, 50180, 50193, 50199, 50251,
-  50292, 50308, 50315, 50318,
+  50292, 50308, 50315, 50318, 50331, 50338,
 ]);
 
 const CONFLICT_SQL_CODES = new Set([
@@ -150,6 +159,7 @@ const CONFLICT_SQL_CODES = new Set([
   50161, 50166, 50172, 50173, 50175, 50183, 50250, 50260,
   50282, 50283, 50284, 50286, 50290,
   50301, 50304, 50305, 50309, 50311, 50316, 50319, 50320,
+  50332, 50336,
 ]);
 
 export function extractSqlErrorNumber(err) {

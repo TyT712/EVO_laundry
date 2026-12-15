@@ -38,6 +38,9 @@ AS
 SELECT
     dg.MaDonGiat,
     dg.MaTraCuu,
+    dg.MaHopDong,
+    dg.MaBangKe,
+    hd.TenDonVi AS TenDonViB2B,
     dg.ThoiDiemTao,
     dg.ThoiGianHenTra,
     dg.ThoiDiemTraDo,
@@ -62,6 +65,7 @@ SELECT
 FROM dbo.DONGIATSAY dg
 INNER JOIN dbo.KHACHHANG kh ON dg.MaKhachHang = kh.MaKhachHang
 INNER JOIN dbo.NHANVIEN nv ON dg.MaNhanVien = nv.MaNhanVien
+LEFT JOIN dbo.HOPDONGB2B hd ON dg.MaHopDong = hd.MaHopDong
 OUTER APPLY dbo.fn_TinhTienDonGiat_ITVF(dg.MaDonGiat) tt;
 GO
 
@@ -122,12 +126,14 @@ SELECT
         + ISNULL(gh.TienMatGiaHan, CAST(0 AS DECIMAL(14, 0)))
         + ISNULL(tl.TienMatThanhLy, CAST(0 AS DECIMAL(14, 0)))
         + ISNULL(nv_vi.TienMatNapVi, CAST(0 AS DECIMAL(14, 0)))
-        + ISNULL(gt.TienMatGoiThang, CAST(0 AS DECIMAL(14, 0))) AS DoanhThuTienMatTinhToan,
+        + ISNULL(gt.TienMatGoiThang, CAST(0 AS DECIMAL(14, 0)))
+        + ISNULL(b2b.TienMatB2B, CAST(0 AS DECIMAL(14, 0))) AS DoanhThuTienMatTinhToan,
     ISNULL(tk.DoanhThuChuyenKhoan, CAST(0 AS DECIMAL(14, 0)))
         + ISNULL(gh.ChuyenKhoanGiaHan, CAST(0 AS DECIMAL(14, 0)))
         + ISNULL(tl.ChuyenKhoanThanhLy, CAST(0 AS DECIMAL(14, 0)))
         + ISNULL(nv_vi.ChuyenKhoanNapVi, CAST(0 AS DECIMAL(14, 0)))
-        + ISNULL(gt.ChuyenKhoanGoiThang, CAST(0 AS DECIMAL(14, 0))) AS DoanhThuChuyenKhoan,
+        + ISNULL(gt.ChuyenKhoanGoiThang, CAST(0 AS DECIMAL(14, 0)))
+        + ISNULL(b2b.ChuyenKhoanB2B, CAST(0 AS DECIMAL(14, 0))) AS DoanhThuChuyenKhoan,
     clv.SoTienTheoSo,
     clv.SoTienThucNhan,
     CASE
@@ -151,6 +157,7 @@ OUTER APPLY (
     WHERE dg.MaCaLamViec = clv.MaCaLamViec
       AND dg.TrangThaiThanhToan = N'Đã thanh toán'
       AND dg.TrangThaiDon <> N'Đã hủy'
+      AND dg.MaHopDong IS NULL
 ) tk
 OUTER APPLY (
     SELECT
@@ -182,7 +189,14 @@ OUTER APPLY (
     FROM dbo.DANGKYGOIGIAT dk
     WHERE dk.MaCaLamViec = clv.MaCaLamViec
       AND dk.TrangThai <> N'Đã hủy'
-) gt;
+) gt
+OUTER APPLY (
+    SELECT
+        CAST(ISNULL(SUM(CASE WHEN tt.PhuongThucThanhToan = N'Tiền mặt' THEN tt.SoTienThanhToan ELSE 0 END), 0) AS DECIMAL(14, 0)) AS TienMatB2B,
+        CAST(ISNULL(SUM(CASE WHEN tt.PhuongThucThanhToan = N'Chuyển khoản' THEN tt.SoTienThanhToan ELSE 0 END), 0) AS DECIMAL(14, 0)) AS ChuyenKhoanB2B
+    FROM dbo.THANHTOANBANGKEB2B tt
+    WHERE tt.MaCaLamViec = clv.MaCaLamViec
+) b2b;
 GO
 
 -- 6. View Dành riêng cho Nhân viên giao hàng (chỉ hiển thị thông tin cần thiết + chống thu 2 lần + cô lập phạm vi theo Role)
@@ -239,6 +253,7 @@ WITH DongTaiChinh AS (
     FROM dbo.DONGIATSAY dg
     WHERE dg.TrangThaiThanhToan = N'Đã thanh toán'
       AND dg.TrangThaiDon <> N'Đã hủy'
+      AND dg.MaHopDong IS NULL
       AND dg.ThoiDiemThanhToan IS NOT NULL
 
     UNION ALL
@@ -264,6 +279,7 @@ WITH DongTaiChinh AS (
     INNER JOIN dbo.DICHVU dv ON ct.MaDichVu = dv.MaDichVu
     WHERE dg.TrangThaiThanhToan = N'Đã thanh toán'
       AND dg.TrangThaiDon <> N'Đã hủy'
+      AND dg.MaHopDong IS NULL
       AND dg.ThoiDiemThanhToan IS NOT NULL
 
     UNION ALL
@@ -281,6 +297,7 @@ WITH DongTaiChinh AS (
     INNER JOIN dbo.YEUCAUGIAONHAN yc ON dg.MaDonGiat = yc.MaDonGiat
     WHERE dg.TrangThaiThanhToan = N'Đã thanh toán'
       AND dg.TrangThaiDon <> N'Đã hủy'
+      AND dg.MaHopDong IS NULL
       AND dg.ThoiDiemThanhToan IS NOT NULL
 
     UNION ALL
@@ -338,6 +355,19 @@ WITH DongTaiChinh AS (
         CAST(0 AS DECIMAL(14, 0)) AS ChiPhiNhapVatTu,
         CAST(0 AS DECIMAL(14, 0)) AS ChiPhiBoiThuong
     FROM dbo.DONBANTHANHLY b
+
+    UNION ALL
+
+    SELECT
+        CAST(tt.ThoiDiemThu AS DATE) AS NgayBaoCao,
+        0 AS SoDonDaThanhToan,
+        CAST(tt.SoTienThanhToan AS DECIMAL(14, 0)) AS DoanhThuDichVu,
+        CAST(0 AS DECIMAL(14, 0)) AS DoanhThuGiaoNhan,
+        CAST(0 AS DECIMAL(14, 0)) AS DoanhThuLuuKho,
+        CAST(0 AS DECIMAL(14, 0)) AS DoanhThuThanhLy,
+        CAST(0 AS DECIMAL(14, 0)) AS ChiPhiNhapVatTu,
+        CAST(0 AS DECIMAL(14, 0)) AS ChiPhiBoiThuong
+    FROM dbo.THANHTOANBANGKEB2B tt
 )
 SELECT
     NgayBaoCao,
@@ -509,5 +539,57 @@ OUTER APPLY (
 ) don;
 GO
 
-PRINT N'==> [03] Đã tạo thành công 10 View tổng hợp, đối soát ca, đồ tồn v2, kệ 2hand, thành viên và báo cáo tài chính.';
+-- 11. View Tổng hợp Hợp đồng B2B & Công nợ thực tế (v2 Phase 3)
+CREATE OR ALTER VIEW dbo.vw_HopDongB2B_CongNo
+AS
+SELECT
+    hd.MaHopDong,
+    hd.SoHopDong,
+    hd.TenDonVi,
+    hd.LoaiDoiTac,
+    hd.MaKhachHang,
+    kh.HoTen AS TenKhachHang,
+    ISNULL(hd.SoDienThoaiLienHe, kh.SoDienThoai) AS SoDienThoaiLienHe,
+    kh.DiaChi,
+    kh.MaSoThue,
+    kh.Email,
+    hd.NguoiDaiDien,
+    hd.ChuKyDoiSoat,
+    hd.NgayChotSo,
+    hd.HanMucCongNo,
+    hd.NgayBatDau,
+    hd.NgayKetThuc,
+    hd.TrangThaiHopDong,
+    hd.GhiChu,
+    hd.ThoiDiemTao,
+    ISNULL(openOrd.SoDonChuaChotKy, 0) AS SoDonChuaChotKy,
+    ISNULL(openOrd.CongNoChuaChotKy, CAST(0 AS DECIMAL(14, 0))) AS CongNoChuaChotKy,
+    ISNULL(stmt.SoBangKeChuaTatToan, 0) AS SoBangKeChuaTatToan,
+    ISNULL(stmt.CongNoBangKeChuaThu, CAST(0 AS DECIMAL(14, 0))) AS CongNoBangKeChuaThu,
+    CAST(ISNULL(openOrd.CongNoChuaChotKy, 0) + ISNULL(stmt.CongNoBangKeChuaThu, 0) AS DECIMAL(14, 0)) AS TongCongNoHienTai,
+    CAST(hd.HanMucCongNo - (ISNULL(openOrd.CongNoChuaChotKy, 0) + ISNULL(stmt.CongNoBangKeChuaThu, 0)) AS DECIMAL(14, 0)) AS HanMucConLai
+FROM dbo.HOPDONGB2B hd
+INNER JOIN dbo.KHACHHANG kh ON hd.MaKhachHang = kh.MaKhachHang
+OUTER APPLY (
+    SELECT
+        COUNT(*) AS SoDonChuaChotKy,
+        CAST(ISNULL(SUM(tt.TongTienThanhToan), 0) AS DECIMAL(14, 0)) AS CongNoChuaChotKy
+    FROM dbo.DONGIATSAY dg
+    OUTER APPLY dbo.fn_TinhTienDonGiat_ITVF(dg.MaDonGiat) tt
+    WHERE dg.MaHopDong = hd.MaHopDong
+      AND dg.MaBangKe IS NULL
+      AND dg.TrangThaiThanhToan = N'Ghi nợ B2B'
+      AND dg.TrangThaiDon <> N'Đã hủy'
+) openOrd
+OUTER APPLY (
+    SELECT
+        COUNT(*) AS SoBangKeChuaTatToan,
+        CAST(ISNULL(SUM(bk.TongPhaiThu - bk.DaThanhToan), 0) AS DECIMAL(14, 0)) AS CongNoBangKeChuaThu
+    FROM dbo.BANGKECONGNOB2B bk
+    WHERE bk.MaHopDong = hd.MaHopDong
+      AND bk.TrangThaiThanhToan <> N'Đã thanh toán'
+) stmt;
+GO
+
+PRINT N'==> [03] Đã tạo thành công 11 View tổng hợp, đối soát ca, đồ tồn v2, kệ 2hand, thành viên, B2B và tài chính.';
 GO

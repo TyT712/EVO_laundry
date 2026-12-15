@@ -232,6 +232,9 @@ export function getPaymentStatusBadge(status) {
   if (status === 'Đã thanh toán') {
     return 'bg-emerald-50 text-emerald-ink border-emerald-300';
   }
+  if (status === 'Ghi nợ B2B') {
+    return 'bg-sky-50 text-sky-800 border-sky-300';
+  }
   return 'bg-amber-50 text-amber-ink border-amber-300';
 }
 

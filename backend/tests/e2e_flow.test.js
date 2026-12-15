@@ -1326,6 +1326,291 @@ async function runE2E() {
       assert.equal(revDup.json.code, 'SQL_50320');
     });
 
+    await step('5.3 v2 Phase 3: B2B contract, custom pricing, credit limit gate (50332), period statement & partial/full payment without double-counting', async () => {
+      // 1. RBAC: Shipper bị chặn /api/b2b/*; POS bị chặn tạo hợp đồng, cấu hình giá, chốt bảng kê
+      const shipperB2b = await apiRequest('/api/b2b/contracts', { token: shipperToken });
+      assert.equal(shipperB2b.status, 403, 'Shipper must be blocked from /api/b2b/contracts');
+
+      const posCreateContract = await apiRequest('/api/b2b/contracts', {
+        method: 'POST',
+        token: posToken,
+        body: {
+          soHopDong: 'HD-POS-BLOCKED',
+          tenDonVi: 'Test Blocked',
+          soDienThoaiLienHe: '0911000111',
+          ngayBatDau: '2026-01-01',
+          ngayKetThuc: '2027-12-31',
+        },
+      });
+      assert.equal(posCreateContract.status, 403, 'POS staff must not create B2B contracts');
+
+      // 2. Chủ tiệm tạo Hợp đồng B2B cho Khách sạn Sông Hương Riverside (TP. Huế) với hạn mức 500.000đ
+      const todayYmd = new Date().toISOString().slice(0, 10);
+      const createContract = await apiRequest('/api/b2b/contracts', {
+        method: 'POST',
+        token: ownerToken,
+        body: {
+          soHopDong: 'HD-HUE-E2E-01',
+          tenDonVi: 'Khách sạn Sông Hương Riverside',
+          loaiDoiTac: 'Khách sạn',
+          nguoiDaiDien: 'Trần Quang Minh',
+          soDienThoaiLienHe: '0914888999',
+          diaChi: '51 Lê Lợi, phường Phú Hội, TP. Huế',
+          maSoThue: '3301234567',
+          email: 'ketoan@songhuonghotel.vn',
+          chuKyDoiSoat: 'Tháng',
+          ngayChotSo: 28,
+          hanMucCongNo: 500000,
+          ngayBatDau: '2026-01-01',
+          ngayKetThuc: '2027-12-31',
+          ghiChu: 'Giặt ga giường, khăn tắm giao nhận hàng ngày',
+        },
+      });
+      assert.equal(
+        createContract.status,
+        201,
+        `Create B2B contract failed: ${JSON.stringify(createContract.json)}`
+      );
+      const maHopDong = createContract.json.data.MaHopDong;
+      assert.ok(maHopDong);
+      assert.equal(Number(createContract.json.data.HanMucCongNo), 500000);
+
+      // 3. Chủ tiệm cấu hình bảng giá riêng: DV_AQ_GS = 14.000đ/kg (giá niêm yết 17.000đ), giá sàn B2B = 0đ
+      const posPriceBlocked = await apiRequest(
+        `/api/b2b/contracts/${encodeURIComponent(maHopDong)}/prices`,
+        {
+          method: 'PUT',
+          token: posToken,
+          body: { maDichVu: 'DV_AQ_GS', donGiaHopDong: 14000, mucGiaToiThieuHopDong: 0 },
+        }
+      );
+      assert.equal(posPriceBlocked.status, 403, 'POS staff must not edit B2B custom prices');
+
+      const cfgPrice = await apiRequest(
+        `/api/b2b/contracts/${encodeURIComponent(maHopDong)}/prices`,
+        {
+          method: 'PUT',
+          token: ownerToken,
+          body: {
+            items: [{ maDichVu: 'DV_AQ_GS', donGiaHopDong: 14000, mucGiaToiThieuHopDong: 0 }],
+          },
+        }
+      );
+      assert.equal(cfgPrice.status, 200, `Config B2B price failed: ${JSON.stringify(cfgPrice.json)}`);
+
+      // 4. POS lập đơn lô B2B 10kg DV_AQ_GS -> áp giá hợp đồng 14.000đ/kg = 140.000đ, TrangThaiThanhToan = 'Ghi nợ B2B'
+      const dueIso = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+      const b2bOrderRes = await apiRequest('/api/b2b/orders', {
+        method: 'POST',
+        token: posToken,
+        body: {
+          maHopDong,
+          thoiGianHenTra: dueIso,
+          ghiChuDon: 'Lô khăn + ga giường tầng 2 (10kg)',
+          chiTietDichVu: [{ MaDichVu: 'DV_AQ_GS', SoLuong: 10 }],
+        },
+      });
+      assert.equal(
+        b2bOrderRes.status,
+        201,
+        `Create B2B batch order failed: ${JSON.stringify(b2bOrderRes.json)}`
+      );
+      const b2bOrderId = b2bOrderRes.json.data.MaDonGiat;
+      assert.equal(b2bOrderRes.json.data.TrangThaiThanhToan, 'Ghi nợ B2B');
+      assert.equal(Number(b2bOrderRes.json.data.TongTienDichVu), 140000);
+      assert.equal(Number(b2bOrderRes.json.data.TongTienThanhToan), 140000);
+
+      // 5. Đơn B2B ghi nợ ĐƯỢC PHÉP chuyển trạng thái đến Đã trả hàng mà không cần thu tiền ngay
+      for (const nextStatus of ['Thực hiện dịch vụ', 'Chờ trả hàng', 'Đã trả hàng']) {
+        const stRes = await apiRequest(`/api/orders/${encodeURIComponent(b2bOrderId)}/status`, {
+          method: 'PATCH',
+          token: posToken,
+          body: { trangThaiMoi: nextStatus },
+        });
+        assert.equal(
+          stRes.status,
+          200,
+          `B2B order transition to ${nextStatus} failed: ${JSON.stringify(stRes.json)}`
+        );
+      }
+
+      // 6. Cổng hạn mức công nợ: POS lập thêm đơn 40kg (560.000đ -> tổng 700.000đ > 500.000đ) phải bị chặn 409 SQL_50332
+      const overLimitRes = await apiRequest('/api/b2b/orders', {
+        method: 'POST',
+        token: posToken,
+        body: {
+          maHopDong,
+          thoiGianHenTra: dueIso,
+          chiTietDichVu: [{ MaDichVu: 'DV_AQ_GS', SoLuong: 40 }],
+        },
+      });
+      assert.equal(overLimitRes.status, 409);
+      assert.equal(overLimitRes.json.code, 'SQL_50332');
+
+      // 7. Hồi quy B2C: Đơn B2C chưa thanh toán vẫn bị chặn chuyển Đã trả hàng (SQL_50122)
+      const b2cCreate = await apiRequest('/api/orders', {
+        method: 'POST',
+        token: posToken,
+        body: {
+          maDonGiat: `DG_B2C_REG_${Date.now().toString().slice(-6)}`,
+          hoTenKhach: 'Khách Lẻ Hồi Quy Huế',
+          soDienThoaiKhach: '0905777888',
+          thoiGianHenTra: dueIso,
+          chiTietDichVu: [{ MaDichVu: 'DV_LH_SOMI', SoLuong: 1 }],
+        },
+      });
+      assert.equal(b2cCreate.status, 201);
+      const b2cOrderId = b2cCreate.json.data.MaDonGiat;
+      await apiRequest(`/api/orders/${encodeURIComponent(b2cOrderId)}/status`, {
+        method: 'PATCH',
+        token: posToken,
+        body: { trangThaiMoi: 'Thực hiện dịch vụ' },
+      });
+      await apiRequest(`/api/orders/${encodeURIComponent(b2cOrderId)}/status`, {
+        method: 'PATCH',
+        token: posToken,
+        body: { trangThaiMoi: 'Chờ trả hàng' },
+      });
+      const b2cReturnBlocked = await apiRequest(
+        `/api/orders/${encodeURIComponent(b2cOrderId)}/status`,
+        {
+          method: 'PATCH',
+          token: posToken,
+          body: { trangThaiMoi: 'Đã trả hàng' },
+        }
+      );
+      assert.equal(b2cReturnBlocked.status, 400);
+      assert.equal(b2cReturnBlocked.json.code, 'SQL_50122');
+
+      // 8. Chủ tiệm chốt Bảng kê Công nợ kỳ hôm nay -> Tổng phải thu = 140.000đ, khóa đơn vào MaBangKe
+      const posCloseBlocked = await apiRequest(
+        `/api/b2b/contracts/${encodeURIComponent(maHopDong)}/statements`,
+        {
+          method: 'POST',
+          token: posToken,
+          body: { tuNgay: todayYmd, denNgay: todayYmd },
+        }
+      );
+      assert.equal(posCloseBlocked.status, 403, 'POS staff must not close B2B statements');
+
+      const closeStmt = await apiRequest(
+        `/api/b2b/contracts/${encodeURIComponent(maHopDong)}/statements`,
+        {
+          method: 'POST',
+          token: ownerToken,
+          body: {
+            tuNgay: todayYmd,
+            denNgay: todayYmd,
+            ghiChu: 'Đối soát công nợ kỳ E2E',
+          },
+        }
+      );
+      assert.equal(
+        closeStmt.status,
+        201,
+        `Close B2B statement failed: ${JSON.stringify(closeStmt.json)}`
+      );
+      const maBangKe = closeStmt.json.data.MaBangKe;
+      assert.equal(Number(closeStmt.json.data.SoDonTrongKy), 1);
+      assert.equal(Number(closeStmt.json.data.TongPhaiThu), 140000);
+      assert.equal(closeStmt.json.data.TrangThaiThanhToan, 'Chưa thanh toán');
+
+      // 9. Lấy ca đang mở và đối chiếu SoTienTheoSo trước & sau khi thu 2 đợt tiền mặt (40k + 100k = 140k) -> KHÔNG ĐẾM TRÙNG!
+      const curShifts = await apiRequest('/api/shifts/current', { token: posToken });
+      assert.equal(curShifts.status, 200);
+      const openShiftList = Array.isArray(curShifts.json.data)
+        ? curShifts.json.data
+        : curShifts.json.data
+          ? [curShifts.json.data]
+          : [];
+      const activeShift = openShiftList.find((s) => !s.LaCaQuaNgay) || openShiftList[0];
+      assert.ok(activeShift?.MaCaLamViec, 'An open shift must exist for B2B payment');
+
+      const shiftsBefore = await apiRequest('/api/shifts', { token: ownerToken });
+      const shiftRowBefore = shiftsBefore.json.data.find(
+        (s) => s.MaCaLamViec === activeShift.MaCaLamViec
+      );
+      const bookBefore = Number(shiftRowBefore.SoTienTheoSo || 0);
+      const viewCashBefore = Number(shiftRowBefore.DoanhThuTienMatTinhToan || 0);
+
+      // Đợt 1: Thu một phần 40.000đ tiền mặt
+      const pay1 = await apiRequest(
+        `/api/b2b/statements/${encodeURIComponent(maBangKe)}/pay`,
+        {
+          method: 'POST',
+          token: posToken,
+          body: {
+            soTienThanhToan: 40000,
+            phuongThucThanhToan: 'Tiền mặt',
+            maCaLamViec: activeShift.MaCaLamViec,
+            ghiChu: 'Thanh toán đợt 1',
+          },
+        }
+      );
+      assert.equal(pay1.status, 200, `Partial B2B payment failed: ${JSON.stringify(pay1.json)}`);
+      assert.equal(pay1.json.data.TrangThaiThanhToan, 'Thanh toán một phần');
+      assert.equal(Number(pay1.json.data.DaThanhToan), 40000);
+
+      // Cố thu vượt số dư còn lại (110k > 100k) -> bị chặn 400 SQL_50335
+      const overPay = await apiRequest(
+        `/api/b2b/statements/${encodeURIComponent(maBangKe)}/pay`,
+        {
+          method: 'POST',
+          token: posToken,
+          body: {
+            soTienThanhToan: 110000,
+            phuongThucThanhToan: 'Tiền mặt',
+            maCaLamViec: activeShift.MaCaLamViec,
+          },
+        }
+      );
+      assert.equal(overPay.status, 400);
+      assert.equal(overPay.json.code, 'SQL_50335');
+
+      // Đợt 2: Tất toán phần còn lại 100.000đ tiền mặt
+      const pay2 = await apiRequest(
+        `/api/b2b/statements/${encodeURIComponent(maBangKe)}/pay`,
+        {
+          method: 'POST',
+          token: posToken,
+          body: {
+            soTienThanhToan: 100000,
+            phuongThucThanhToan: 'Tiền mặt',
+            maCaLamViec: activeShift.MaCaLamViec,
+            ghiChu: 'Tất toán đợt 2',
+          },
+        }
+      );
+      assert.equal(pay2.status, 200, `Final B2B payment failed: ${JSON.stringify(pay2.json)}`);
+      assert.equal(pay2.json.data.TrangThaiThanhToan, 'Đã thanh toán');
+      assert.equal(Number(pay2.json.data.DaThanhToan), 140000);
+
+      // Kiểm tra chi tiết bảng kê: đơn liên kết đã chuyển sang 'Đã thanh toán', có đủ 2 giao dịch
+      const stmtDetail = await apiRequest(
+        `/api/b2b/statements/${encodeURIComponent(maBangKe)}`,
+        { token: ownerToken }
+      );
+      assert.equal(stmtDetail.status, 200);
+      assert.equal(stmtDetail.json.data.payments.length, 2);
+      assert.equal(stmtDetail.json.data.orders[0].TrangThaiThanhToan, 'Đã thanh toán');
+
+      // Kiểm tra chống đếm trùng két ca: SoTienTheoSo & TongThuTienMat đều tăng đúng +140.000đ (KHÔNG phải +280.000đ!)
+      const shiftsAfter = await apiRequest('/api/shifts', { token: ownerToken });
+      const shiftRowAfter = shiftsAfter.json.data.find(
+        (s) => s.MaCaLamViec === activeShift.MaCaLamViec
+      );
+      assert.equal(
+        Number(shiftRowAfter.SoTienTheoSo) - bookBefore,
+        140000,
+        'CALAMVIEC.SoTienTheoSo must increase by exactly 140,000đ'
+      );
+      assert.equal(
+        Number(shiftRowAfter.DoanhThuTienMatTinhToan) - viewCashBefore,
+        140000,
+        'vw_DoiSoatCaLamViec.DoanhThuTienMatTinhToan must increase by exactly 140,000đ (zero double-counting!)'
+      );
+    });
+
     console.log(`\n[SUCCESS] All ${passedCount}/${passedCount} End-to-End integration steps PASSED 100%!`);
   } catch (err) {
     console.error('\n[FAILED] E2E integration test failed:', err);

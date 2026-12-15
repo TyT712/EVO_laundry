@@ -53,6 +53,11 @@ GRANT SELECT ON dbo.vw_DoiSoatCaLamViec TO [Role_NhanVienQuay];
 GRANT SELECT ON dbo.vw_DoTonQuaHan_ChiTietV2 TO [Role_NhanVienQuay];
 GRANT SELECT ON dbo.vw_KeThanhLy2Hand TO [Role_NhanVienQuay];
 GRANT SELECT ON dbo.vw_KhachHangThanhVien TO [Role_NhanVienQuay];
+GRANT SELECT ON dbo.vw_HopDongB2B_CongNo TO [Role_NhanVienQuay];
+GRANT SELECT ON dbo.HOPDONGB2B TO [Role_NhanVienQuay];
+GRANT SELECT ON dbo.BANGGIAB2B TO [Role_NhanVienQuay];
+GRANT SELECT ON dbo.BANGKECONGNOB2B TO [Role_NhanVienQuay];
+GRANT SELECT ON dbo.THANHTOANBANGKEB2B TO [Role_NhanVienQuay];
 GRANT SELECT ON dbo.GIAHANLUUKHO TO [Role_NhanVienQuay];
 GRANT SELECT ON dbo.LICHSULIENHEQUAHAN TO [Role_NhanVienQuay];
 GRANT SELECT ON dbo.DOTXULYDOTON TO [Role_NhanVienQuay];
@@ -92,6 +97,8 @@ GRANT EXECUTE ON dbo.sp_DangKyGoiGiat TO [Role_NhanVienQuay];
 GRANT EXECUTE ON dbo.sp_KhauTruGoiGiatChoDon TO [Role_NhanVienQuay];
 GRANT EXECUTE ON dbo.sp_ApDungKhuyenMaiChoDon TO [Role_NhanVienQuay];
 GRANT EXECUTE ON dbo.sp_XacNhanDatLichOnline TO [Role_NhanVienQuay];
+GRANT EXECUTE ON dbo.sp_LapDonGiatB2B TO [Role_NhanVienQuay];
+GRANT EXECUTE ON dbo.sp_ThanhToanBangKeB2B TO [Role_NhanVienQuay];
 
 DENY UPDATE, INSERT, DELETE ON dbo.DICHVU TO [Role_NhanVienQuay];
 DENY EXECUTE ON dbo.sp_CapNhatBangGiaDichVu TO [Role_NhanVienQuay];
@@ -110,6 +117,10 @@ DENY EXECUTE ON dbo.sp_DuyetDotXuLyDoTon TO [Role_NhanVienQuay];
 DENY EXECUTE ON dbo.sp_TaoGoiDichVu TO [Role_NhanVienQuay];
 DENY EXECUTE ON dbo.sp_TaoKhuyenMai TO [Role_NhanVienQuay];
 DENY EXECUTE ON dbo.sp_DoiTrangThaiKhuyenMai TO [Role_NhanVienQuay];
+DENY EXECUTE ON dbo.sp_TaoHopDongB2B TO [Role_NhanVienQuay];
+DENY EXECUTE ON dbo.sp_CapNhatHopDongB2B TO [Role_NhanVienQuay];
+DENY EXECUTE ON dbo.sp_CauHinhBangGiaB2B TO [Role_NhanVienQuay];
+DENY EXECUTE ON dbo.sp_ChotBangKeCongNoB2B TO [Role_NhanVienQuay];
 DENY SELECT ON dbo.vw_BaoCaoTaiChinhTheoNgay TO [Role_NhanVienQuay];
 GO
 
@@ -156,6 +167,13 @@ DENY EXECUTE ON dbo.sp_TaoGoiDichVu TO [Role_NhanVienGiaoHang];
 DENY EXECUTE ON dbo.sp_TaoKhuyenMai TO [Role_NhanVienGiaoHang];
 DENY EXECUTE ON dbo.sp_DoiTrangThaiKhuyenMai TO [Role_NhanVienGiaoHang];
 DENY EXECUTE ON dbo.sp_XacNhanDatLichOnline TO [Role_NhanVienGiaoHang];
+DENY SELECT ON dbo.vw_HopDongB2B_CongNo TO [Role_NhanVienGiaoHang];
+DENY EXECUTE ON dbo.sp_TaoHopDongB2B TO [Role_NhanVienGiaoHang];
+DENY EXECUTE ON dbo.sp_CapNhatHopDongB2B TO [Role_NhanVienGiaoHang];
+DENY EXECUTE ON dbo.sp_CauHinhBangGiaB2B TO [Role_NhanVienGiaoHang];
+DENY EXECUTE ON dbo.sp_LapDonGiatB2B TO [Role_NhanVienGiaoHang];
+DENY EXECUTE ON dbo.sp_ChotBangKeCongNoB2B TO [Role_NhanVienGiaoHang];
+DENY EXECUTE ON dbo.sp_ThanhToanBangKeB2B TO [Role_NhanVienGiaoHang];
 GO
 
 PRINT N'==> [06] Đã cấu hình phân quyền 3 Database Roles (Chủ tiệm, Nhân viên quầy, Nhân viên giao hàng).';
