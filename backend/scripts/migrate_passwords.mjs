@@ -3,8 +3,15 @@
  * Chạy khi nâng cấp CSDL v1 cũ chưa băm mật khẩu:
  *   node backend/scripts/migrate_passwords.mjs
  */
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import dotenv from 'dotenv';
 import bcrypt from 'bcryptjs';
-import { getPool, sql } from '../src/config/db.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+dotenv.config({ path: path.resolve(__dirname, '../.env') });
+
+const { getPool, sql } = await import('../src/config/db.js');
 
 const BCRYPT_REGEX = /^\$2[aby]\$\d{2}\$/;
 
