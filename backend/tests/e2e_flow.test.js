@@ -1611,6 +1611,201 @@ async function runE2E() {
       );
     });
 
+    await step('5.4 v2 Phase 4: Operating expenses, live monthly P&L, 3-shift attendance & auto payroll/commission', async () => {
+      const hueNow = new Date(Date.now() + 7 * 60 * 60 * 1000);
+      const currentMonth = `${hueNow.getUTCFullYear()}-${String(hueNow.getUTCMonth() + 1).padStart(2, '0')}`;
+      const todayYmd = `${currentMonth}-${String(hueNow.getUTCDate()).padStart(2, '0')}`;
+
+      // 1. RBAC: POS & Shipper bị chặn /api/finance/pnl, /expenses, /payroll/calculate
+      for (const tok of [posToken, shipperToken]) {
+        const pnlBlock = await apiRequest(`/api/finance/pnl?thangNam=${currentMonth}`, { token: tok });
+        assert.equal(pnlBlock.status, 403, 'Non-owner must be blocked from /api/finance/pnl');
+        const expBlock = await apiRequest('/api/finance/expenses', {
+          method: 'POST',
+          token: tok,
+          body: { nhomChiPhi: 'Điện', tenKhoanChi: 'Test', soTien: 100000, ngayChi: todayYmd },
+        });
+        assert.equal(expBlock.status, 403, 'Non-owner must be blocked from POST /api/finance/expenses');
+      }
+
+      // 2. Lấy P&L tháng hiện tại trước khi ghi chi phí vận hành
+      const pnlBeforeRes = await apiRequest(`/api/finance/pnl?thangNam=${currentMonth}`, {
+        token: ownerToken,
+      });
+      assert.equal(pnlBeforeRes.status, 200);
+      const pnlBefore = pnlBeforeRes.json.data.selected;
+      assert.ok(Number(pnlBefore.TongDoanhThu) > 0, 'Current month P&L revenue should be > 0');
+      assert.ok(Number(pnlBefore.DoanhThuB2B) >= 140000, 'P&L must include B2B collected revenue');
+
+      // 3. Chủ tiệm ghi nhận chi phí vận hành 3.500.000đ -> ChiPhiVanHanh tăng đúng +3.500.000đ, LaiRong giảm -3.500.000đ
+      const createExp = await apiRequest('/api/finance/expenses', {
+        method: 'POST',
+        token: ownerToken,
+        body: {
+          nhomChiPhi: 'Điện',
+          tenKhoanChi: 'Tiền điện 3 pha cơ sở Lê Lợi, TP. Huế',
+          soTien: 3500000,
+          ngayChi: todayYmd,
+          phuongThucChi: 'Chuyển khoản',
+          soChungTu: 'EVN-HUE-E2E',
+        },
+      });
+      assert.equal(createExp.status, 201, `Create expense failed: ${JSON.stringify(createExp.json)}`);
+      const maChiPhi = createExp.json.data.MaChiPhi;
+
+      const pnlAfterExp = (
+        await apiRequest(`/api/finance/pnl?thangNam=${currentMonth}`, { token: ownerToken })
+      ).json.data.selected;
+      assert.equal(
+        Number(pnlAfterExp.ChiPhiVanHanh) - Number(pnlBefore.ChiPhiVanHanh),
+        3500000
+      );
+      assert.equal(Number(pnlBefore.LaiRong) - Number(pnlAfterExp.LaiRong), 3500000);
+
+      // 4. Chấm công 3 ca: POS vào/ra CA_TOI (chặn chấm trùng 409 SQL_50342), Shipper vào/ra CA_SANG và chỉ thấy dữ liệu của mình
+      const posIn = await apiRequest('/api/finance/attendance/check-in', {
+        method: 'POST',
+        token: posToken,
+        body: { maCa: 'CA_TOI', ghiChu: 'Trực quầy ca tối' },
+      });
+      assert.equal(posIn.status, 201, `POS check-in failed: ${JSON.stringify(posIn.json)}`);
+      const posAttId = posIn.json.data.MaChamCong;
+
+      const posDup = await apiRequest('/api/finance/attendance/check-in', {
+        method: 'POST',
+        token: posToken,
+        body: { maCa: 'CA_TOI' },
+      });
+      assert.equal(posDup.status, 409);
+      assert.equal(posDup.json.code, 'SQL_50342');
+
+      const posOut = await apiRequest(`/api/finance/attendance/${encodeURIComponent(posAttId)}/check-out`, {
+        method: 'POST',
+        token: posToken,
+        body: {},
+      });
+      assert.equal(posOut.status, 200);
+      assert.ok(posOut.json.data.GioRa);
+
+      const shipIn = await apiRequest('/api/finance/attendance/check-in', {
+        method: 'POST',
+        token: shipperToken,
+        body: { maCa: 'CA_SANG', ghiChu: 'Giao đồ tuyến Hùng Vương - Lê Lợi' },
+      });
+      assert.equal(shipIn.status, 201);
+      const shipAttId = shipIn.json.data.MaChamCong;
+      const shipOut = await apiRequest(`/api/finance/attendance/${encodeURIComponent(shipAttId)}/check-out`, {
+        method: 'POST',
+        token: shipperToken,
+        body: {},
+      });
+      assert.equal(shipOut.status, 200);
+
+      const shipAttList = await apiRequest(`/api/finance/attendance?thangNam=${currentMonth}`, {
+        token: shipperToken,
+      });
+      assert.equal(shipAttList.status, 200);
+      assert.ok(
+        shipAttList.json.data.every((r) => r.MaNhanVien === 'NV004'),
+        'Shipper must only see their own attendance records'
+      );
+
+      // 5. Cấu hình lương shipper01 (NV004) & tự động tính bảng lương tháng
+      const cfgShip = await apiRequest('/api/finance/salary-configs/NV004', {
+        method: 'PUT',
+        token: ownerToken,
+        body: {
+          luongCoBan: 1000000,
+          donGiaMoiCa: 100000,
+          tyLeHoaHongDon: 0,
+          hoaHongMoiLuotShip: 10000,
+          ghiChu: 'Cấu hình E2E Shipper Huế',
+        },
+      });
+      assert.equal(cfgShip.status, 200);
+
+      const calcRes = await apiRequest('/api/finance/payroll/calculate', {
+        method: 'POST',
+        token: ownerToken,
+        body: { thangNam: currentMonth },
+      });
+      assert.equal(calcRes.status, 200, `Calculate payroll failed: ${JSON.stringify(calcRes.json)}`);
+      const shipSlip = calcRes.json.data.find((s) => s.MaNhanVien === 'NV004');
+      assert.ok(shipSlip, 'NV004 payroll slip must be generated');
+      assert.ok(Number(shipSlip.SoCaLam) >= 1, 'NV004 must have >= 1 worked shift');
+      assert.ok(Number(shipSlip.SoLuotShipHoanThanh) >= 2, 'NV004 must have >= 2 completed deliveries');
+      assert.equal(
+        Number(shipSlip.TienHoaHong),
+        Number(shipSlip.SoLuotShipHoanThanh) * 10000,
+        'Shipper commission must equal completed deliveries * 10,000đ'
+      );
+      assert.equal(shipSlip.TrangThaiDuyet, 'Nháp');
+
+      // Phiếu lương Nháp chưa hiển thị cho Shipper
+      const shipPayslipBefore = await apiRequest(`/api/finance/payroll?thangNam=${currentMonth}`, {
+        token: shipperToken,
+      });
+      assert.equal(shipPayslipBefore.status, 200);
+      assert.equal(shipPayslipBefore.json.data.slips.length, 0);
+
+      // 6. Chủ tiệm thưởng +200.000đ & duyệt thanh toán phiếu lương NV005 -> Shipper xem được, khóa sửa (409 SQL_50345), P&L cộng đúng ChiPhiLuong
+      const paySlip = await apiRequest(
+        `/api/finance/payroll/${encodeURIComponent(shipSlip.MaBangLuong)}`,
+        {
+          method: 'PATCH',
+          token: ownerToken,
+          body: {
+            thuongKhac: 200000,
+            trangThaiMoi: 'Đã thanh toán',
+            phuongThucThanhToan: 'Chuyển khoản',
+            ghiChu: 'Thưởng giao hàng đúng hẹn',
+          },
+        }
+      );
+      assert.equal(paySlip.status, 200);
+      const expectedNet = Number(shipSlip.TongThucLinh) + 200000;
+      assert.equal(Number(paySlip.json.data.TongThucLinh), expectedNet);
+      assert.equal(paySlip.json.data.TrangThaiDuyet, 'Đã thanh toán');
+
+      const editLocked = await apiRequest(
+        `/api/finance/payroll/${encodeURIComponent(shipSlip.MaBangLuong)}`,
+        {
+          method: 'PATCH',
+          token: ownerToken,
+          body: { thuongKhac: 500000 },
+        }
+      );
+      assert.equal(editLocked.status, 409);
+      assert.equal(editLocked.json.code, 'SQL_50345');
+
+      const shipPayslipAfter = await apiRequest(`/api/finance/payroll?thangNam=${currentMonth}`, {
+        token: shipperToken,
+      });
+      assert.equal(shipPayslipAfter.json.data.slips.length, 1);
+      assert.equal(Number(shipPayslipAfter.json.data.slips[0].TongThucLinh), expectedNet);
+
+      const pnlAfterPayroll = (
+        await apiRequest(`/api/finance/pnl?thangNam=${currentMonth}`, { token: ownerToken })
+      ).json.data.selected;
+      assert.equal(
+        Number(pnlAfterPayroll.ChiPhiLuong) - Number(pnlAfterExp.ChiPhiLuong),
+        expectedNet,
+        'Paid payroll must flow directly into vw_BaoCaoPnLThang.ChiPhiLuong'
+      );
+
+      // 7. Xóa khoản chi phí vận hành test -> ChiPhiVanHanh giảm lại đúng 3.500.000đ
+      const delExp = await apiRequest(`/api/finance/expenses/${encodeURIComponent(maChiPhi)}`, {
+        method: 'DELETE',
+        token: ownerToken,
+      });
+      assert.equal(delExp.status, 200);
+
+      const pnlFinal = (
+        await apiRequest(`/api/finance/pnl?thangNam=${currentMonth}`, { token: ownerToken })
+      ).json.data.selected;
+      assert.equal(Number(pnlFinal.ChiPhiVanHanh), Number(pnlBefore.ChiPhiVanHanh));
+    });
+
     console.log(`\n[SUCCESS] All ${passedCount}/${passedCount} End-to-End integration steps PASSED 100%!`);
   } catch (err) {
     console.error('\n[FAILED] E2E integration test failed:', err);

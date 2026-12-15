@@ -567,9 +567,15 @@ SELECT
     ISNULL(stmt.SoBangKeChuaTatToan, 0) AS SoBangKeChuaTatToan,
     ISNULL(stmt.CongNoBangKeChuaThu, CAST(0 AS DECIMAL(14, 0))) AS CongNoBangKeChuaThu,
     CAST(ISNULL(openOrd.CongNoChuaChotKy, 0) + ISNULL(stmt.CongNoBangKeChuaThu, 0) AS DECIMAL(14, 0)) AS TongCongNoHienTai,
-    CAST(hd.HanMucCongNo - (ISNULL(openOrd.CongNoChuaChotKy, 0) + ISNULL(stmt.CongNoBangKeChuaThu, 0)) AS DECIMAL(14, 0)) AS HanMucConLai
+    CAST(hd.HanMucCongNo - (ISNULL(openOrd.CongNoChuaChotKy, 0) + ISNULL(stmt.CongNoBangKeChuaThu, 0)) AS DECIMAL(14, 0)) AS HanMucConLai,
+    ISNULL(gia.SoDichVuGiaRieng, 0) AS SoDichVuGiaRieng
 FROM dbo.HOPDONGB2B hd
 INNER JOIN dbo.KHACHHANG kh ON hd.MaKhachHang = kh.MaKhachHang
+OUTER APPLY (
+    SELECT COUNT(*) AS SoDichVuGiaRieng
+    FROM dbo.BANGGIAB2B bg
+    WHERE bg.MaHopDong = hd.MaHopDong
+) gia
 OUTER APPLY (
     SELECT
         COUNT(*) AS SoDonChuaChotKy,
@@ -591,5 +597,164 @@ OUTER APPLY (
 ) stmt;
 GO
 
-PRINT N'==> [03] Đã tạo thành công 11 View tổng hợp, đối soát ca, đồ tồn v2, kệ 2hand, thành viên, B2B và tài chính.';
+-- 12. View Báo cáo Lãi/Lỗ P&L hàng tháng (v2 Phase 4: Toàn bộ nguồn thu & chi phí thực tế)
+CREATE OR ALTER VIEW dbo.vw_BaoCaoPnLThang
+AS
+WITH DongPnL AS (
+    -- 1. Doanh thu đơn lẻ B2C đã thanh toán (sau khấu trừ gói tháng & mã giảm giá)
+    SELECT
+        CONVERT(CHAR(7), dg.ThoiDiemThanhToan, 120) AS ThangNam,
+        CAST(ISNULL(tt.TongTienThanhToan, 0) AS DECIMAL(14, 0)) AS DoanhThuB2C,
+        CAST(0 AS DECIMAL(14, 0)) AS DoanhThuGoiThang,
+        CAST(0 AS DECIMAL(14, 0)) AS DoanhThuB2B,
+        CAST(0 AS DECIMAL(14, 0)) AS DoanhThuLuuKho,
+        CAST(0 AS DECIMAL(14, 0)) AS DoanhThuThanhLy,
+        CAST(0 AS DECIMAL(14, 0)) AS ChiPhiVatTu,
+        CAST(0 AS DECIMAL(14, 0)) AS ChiPhiVanHanh,
+        CAST(0 AS DECIMAL(14, 0)) AS ChiPhiBoiThuong,
+        CAST(0 AS DECIMAL(14, 0)) AS ChiPhiLuong
+    FROM dbo.DONGIATSAY dg
+    OUTER APPLY dbo.fn_TinhTienDonGiat_ITVF(dg.MaDonGiat) tt
+    WHERE dg.TrangThaiThanhToan = N'Đã thanh toán'
+      AND dg.TrangThaiDon <> N'Đã hủy'
+      AND dg.MaHopDong IS NULL
+      AND dg.ThoiDiemThanhToan IS NOT NULL
+
+    UNION ALL
+
+    -- 2. Doanh thu bán Gói giặt tháng
+    SELECT
+        CONVERT(CHAR(7), dk.ThoiDiemDangKy, 120),
+        0, CAST(dk.GiaMuaThucTe AS DECIMAL(14, 0)), 0, 0, 0, 0, 0, 0, 0
+    FROM dbo.DANGKYGOIGIAT dk
+    WHERE dk.TrangThai <> N'Đã hủy'
+
+    UNION ALL
+
+    -- 3. Doanh thu thực thu Bảng kê công nợ B2B
+    SELECT
+        CONVERT(CHAR(7), ttbk.ThoiDiemThu, 120),
+        0, 0, CAST(ttbk.SoTienThanhToan AS DECIMAL(14, 0)), 0, 0, 0, 0, 0, 0
+    FROM dbo.THANHTOANBANGKEB2B ttbk
+
+    UNION ALL
+
+    -- 4. Doanh thu Phí lưu kho gia hạn
+    SELECT
+        CONVERT(CHAR(7), gh.ThoiDiemTao, 120),
+        0, 0, 0, CAST(gh.PhiLuuKho AS DECIMAL(14, 0)), 0, 0, 0, 0, 0
+    FROM dbo.GIAHANLUUKHO gh
+    WHERE gh.TrangThaiThanhToan = N'Đã thanh toán'
+
+    UNION ALL
+
+    -- 5. Doanh thu Kệ thanh lý 2hand / tái chế vải
+    SELECT
+        CONVERT(CHAR(7), tl.ThoiDiemBan, 120),
+        0, 0, 0, 0, CAST(tl.SoTienThu AS DECIMAL(14, 0)), 0, 0, 0, 0
+    FROM dbo.DONBANTHANHLY tl
+
+    UNION ALL
+
+    -- 6. Chi phí nhập vật tư (Phiếu đã duyệt)
+    SELECT
+        CONVERT(CHAR(7), pn.ThoiDiemNhap, 120),
+        0, 0, 0, 0, 0, CAST(ROUND(ctpn.SoLuongNhap * ctpn.DonGiaNhap, 0) AS DECIMAL(14, 0)), 0, 0, 0
+    FROM dbo.PHIEUNHAPVATTU pn
+    INNER JOIN dbo.CHITIETPHIEUNHAP ctpn ON pn.MaPhieuNhap = ctpn.MaPhieuNhap
+    WHERE pn.TrangThaiDuyet = N'Đã duyệt'
+
+    UNION ALL
+
+    -- 7. Chi phí vận hành (Mặt bằng, Điện, Nước, Bảo trì, Marketing, Khác)
+    SELECT
+        cp.KyKeToan,
+        0, 0, 0, 0, 0, 0, CAST(cp.SoTien AS DECIMAL(14, 0)), 0, 0
+    FROM dbo.CHIPHIVANHANH cp
+
+    UNION ALL
+
+    -- 8. Chi phí bồi thường sự cố (Đã đền bù)
+    SELECT
+        CONVERT(CHAR(7), sc.ThoiDiemGhiNhan, 120),
+        0, 0, 0, 0, 0, 0, 0, CAST(sc.MucTienBoiThuong AS DECIMAL(14, 0)), 0
+    FROM dbo.SUCOBOITHUONG sc
+    WHERE sc.TrangThaiXuLy = N'Đã đền bù'
+
+    UNION ALL
+
+    -- 9. Chi phí lương & hoa hồng nhân sự (Bảng lương Đã duyệt / Đã thanh toán)
+    SELECT
+        bl.ThangNam,
+        0, 0, 0, 0, 0, 0, 0, 0, CAST(bl.TongThucLinh AS DECIMAL(14, 0))
+    FROM dbo.BANGLUONGTHANG bl
+    WHERE bl.TrangThaiDuyet IN (N'Đã duyệt', N'Đã thanh toán')
+),
+TongHop AS (
+    SELECT
+        ThangNam,
+        CAST(SUM(DoanhThuB2C) AS DECIMAL(14, 0)) AS DoanhThuB2C,
+        CAST(SUM(DoanhThuGoiThang) AS DECIMAL(14, 0)) AS DoanhThuGoiThang,
+        CAST(SUM(DoanhThuB2B) AS DECIMAL(14, 0)) AS DoanhThuB2B,
+        CAST(SUM(DoanhThuLuuKho) AS DECIMAL(14, 0)) AS DoanhThuLuuKho,
+        CAST(SUM(DoanhThuThanhLy) AS DECIMAL(14, 0)) AS DoanhThuThanhLy,
+        CAST(SUM(DoanhThuB2C + DoanhThuGoiThang + DoanhThuB2B + DoanhThuLuuKho + DoanhThuThanhLy) AS DECIMAL(14, 0)) AS TongDoanhThu,
+        CAST(SUM(ChiPhiVatTu) AS DECIMAL(14, 0)) AS ChiPhiVatTu,
+        CAST(SUM(ChiPhiVanHanh) AS DECIMAL(14, 0)) AS ChiPhiVanHanh,
+        CAST(SUM(ChiPhiBoiThuong) AS DECIMAL(14, 0)) AS ChiPhiBoiThuong,
+        CAST(SUM(ChiPhiLuong) AS DECIMAL(14, 0)) AS ChiPhiLuong,
+        CAST(SUM(ChiPhiVatTu + ChiPhiVanHanh + ChiPhiBoiThuong + ChiPhiLuong) AS DECIMAL(14, 0)) AS TongChiPhi
+    FROM DongPnL
+    WHERE ThangNam IS NOT NULL
+    GROUP BY ThangNam
+)
+SELECT
+    ThangNam,
+    DoanhThuB2C,
+    DoanhThuGoiThang,
+    DoanhThuB2B,
+    DoanhThuLuuKho,
+    DoanhThuThanhLy,
+    TongDoanhThu,
+    ChiPhiVatTu,
+    ChiPhiVanHanh,
+    ChiPhiBoiThuong,
+    ChiPhiLuong,
+    TongChiPhi,
+    CAST(TongDoanhThu - ChiPhiVatTu - ChiPhiBoiThuong AS DECIMAL(14, 0)) AS LaiGop,
+    CAST(TongDoanhThu - TongChiPhi AS DECIMAL(14, 0)) AS LaiRong,
+    CAST(
+        CASE
+            WHEN TongDoanhThu > 0 THEN ROUND((TongDoanhThu - TongChiPhi) * 100.0 / TongDoanhThu, 2)
+            ELSE 0
+        END AS DECIMAL(7, 2)
+    ) AS BienLoiNhuanPct
+FROM TongHop;
+GO
+
+-- 13. View Chi tiết Chấm công 3 ca (v2 Phase 4)
+CREATE OR ALTER VIEW dbo.vw_ChamCong_ChiTiet
+AS
+SELECT
+    cc.MaChamCong,
+    cc.MaNhanVien,
+    nv.HoTen AS TenNhanVien,
+    nv.VaiTro,
+    cc.MaCa,
+    c.TenCa,
+    c.GioBatDau,
+    c.GioKetThuc,
+    cc.MaCaLamViec,
+    cc.NgayLamViec,
+    cc.GioVao,
+    cc.GioRa,
+    cc.SoPhutDiTre,
+    cc.TrangThaiCong,
+    cc.GhiChu
+FROM dbo.CHAMCONGCA cc
+INNER JOIN dbo.NHANVIEN nv ON cc.MaNhanVien = nv.MaNhanVien
+INNER JOIN dbo.CA c ON cc.MaCa = c.MaCa;
+GO
+
+PRINT N'==> [03] Đã tạo thành công 13 View tổng hợp, đối soát ca, đồ tồn v2, kệ 2hand, thành viên, B2B, P&L tháng và chấm công.';
 GO

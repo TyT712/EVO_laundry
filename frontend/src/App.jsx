@@ -17,6 +17,7 @@ const OwnerServicesPage = lazy(() => import('./pages/owner/OwnerServicesPage'));
 const OwnerInventoryPage = lazy(() => import('./pages/owner/OwnerInventoryPage'));
 const OwnerIncidentsOverduePage = lazy(() => import('./pages/owner/OwnerIncidentsOverduePage'));
 const OwnerShiftsPage = lazy(() => import('./pages/owner/OwnerShiftsPage'));
+const OwnerFinanceHrPage = lazy(() => import('./pages/owner/OwnerFinanceHrPage'));
 const OwnerStaffAuditPage = lazy(() => import('./pages/owner/OwnerStaffAuditPage'));
 const CustomersPage = lazy(() => import('./pages/CustomersPage'));
 const PosOrdersPage = lazy(() => import('./pages/pos/PosOrdersPage'));
@@ -26,6 +27,7 @@ const PosInventoryPage = lazy(() => import('./pages/pos/PosInventoryPage'));
 const PosClearancePage = lazy(() => import('./pages/pos/PosClearancePage'));
 const LoyaltyManagementPage = lazy(() => import('./pages/LoyaltyManagementPage'));
 const B2BManagementPage = lazy(() => import('./pages/B2BManagementPage'));
+const StaffAttendancePage = lazy(() => import('./pages/StaffAttendancePage'));
 const CustomerPortalPage = lazy(() => import('./pages/portal/CustomerPortalPage'));
 const ShipperDashboardPage = lazy(() => import('./pages/shipper/ShipperDashboardPage'));
 
@@ -47,6 +49,7 @@ const ROUTE_TITLES = [
   { prefix: '/owner/inventory', title: 'Kho vật tư & Nhà cung cấp' },
   { prefix: '/owner/incidents', title: 'Sự cố & Đồ quá hạn' },
   { prefix: '/owner/shifts', title: 'Đối soát Ca làm việc' },
+  { prefix: '/owner/finance', title: 'Tài chính P&L, Chấm công & Lương' },
   { prefix: '/owner/staff', title: 'Nhân sự & Nhật ký' },
   { prefix: '/owner', title: 'Tổng quan Chủ tiệm' },
   { prefix: '/pos/new', title: 'Lập đơn giặt mới' },
@@ -56,7 +59,9 @@ const ROUTE_TITLES = [
   { prefix: '/pos/clearance', title: 'Kệ 2hand & Đồ tồn quá hạn' },
   { prefix: '/pos/loyalty', title: 'Gói tháng & Đặt lịch Online' },
   { prefix: '/pos/b2b', title: 'Đơn lô & Công nợ B2B' },
+  { prefix: '/pos/attendance', title: 'Chấm công & Phiếu lương' },
   { prefix: '/pos', title: 'Quản lý Đơn giặt (POS)' },
+  { prefix: '/shipper/attendance', title: 'Chấm công & Phiếu lương' },
   { prefix: '/shipper', title: 'Lịch Giao nhận Shipper' },
 ];
 
@@ -162,6 +167,7 @@ const router = createBrowserRouter([
           { path: 'shifts', element: withSuspense(OwnerShiftsPage, 'Đang tải đối soát ca…') },
           { path: 'loyalty', element: withSuspense(LoyaltyManagementPage, 'Đang tải thành viên & ưu đãi…') },
           { path: 'b2b', element: withSuspense(B2BManagementPage, 'Đang tải hợp đồng & công nợ B2B…') },
+          { path: 'finance', element: withSuspense(OwnerFinanceHrPage, 'Đang tải tài chính P&L & lương…') },
           { path: 'staff', element: withSuspense(OwnerStaffAuditPage, 'Đang tải nhân sự & nhật ký…') },
         ],
       },
@@ -181,6 +187,7 @@ const router = createBrowserRouter([
           { path: 'clearance', element: withSuspense(PosClearancePage, 'Đang tải kệ 2hand & đồ tồn…') },
           { path: 'loyalty', element: withSuspense(LoyaltyManagementPage, 'Đang tải gói tháng & đặt lịch…') },
           { path: 'b2b', element: withSuspense(B2BManagementPage, 'Đang tải đơn lô B2B…') },
+          { path: 'attendance', element: withSuspense(StaffAttendancePage, 'Đang tải chấm công & lương…') },
         ],
       },
       {
@@ -192,6 +199,7 @@ const router = createBrowserRouter([
         ),
         children: [
           { index: true, element: withSuspense(ShipperDashboardPage, 'Đang tải lịch giao nhận…') },
+          { path: 'attendance', element: withSuspense(StaffAttendancePage, 'Đang tải chấm công & lương…') },
         ],
       },
       { path: '*', element: <HomeRedirect /> },

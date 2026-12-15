@@ -137,16 +137,24 @@ const TSQL_ERROR_MESSAGES = {
   50336: 'Bảng kê công nợ B2B này đã được thanh toán đủ trước đó.',
   50337: 'Dữ liệu hợp đồng hoặc bảng giá B2B không hợp lệ.',
   50338: 'Không tìm thấy bảng kê công nợ B2B.',
+  50340: 'Chỉ Chủ tiệm đang làm việc mới có quyền thực hiện thao tác tài chính hoặc lương này.',
+  50341: 'Không tìm thấy khoản chi phí vận hành cần xóa.',
+  50342: 'Nhân viên đã chấm công vào ca này trong ngày hôm nay rồi.',
+  50343: 'Không tìm thấy bản ghi chấm công ca cần ra ca.',
+  50344: 'Bản ghi chấm công này đã hoàn tất giờ ra ca trước đó.',
+  50345: 'Phiếu lương này đã được duyệt hoặc thanh toán, không thể tính đè hoặc chỉnh sửa.',
+  50346: 'Không tìm thấy phiếu lương tháng cần cập nhật.',
+  50347: 'Dữ liệu chi phí vận hành hoặc bảng lương không hợp lệ.',
 };
 
 const FORBIDDEN_SQL_CODES = new Set([
   50133, 50138, 50152, 50158, 50160, 50165, 50170, 50181, 50190, 50192, 50194, 50195, 50196, 50197,
-  50280, 50285, 50314, 50330,
+  50280, 50285, 50314, 50330, 50340,
 ]);
 
 const NOT_FOUND_SQL_CODES = new Set([
   50112, 50120, 50140, 50141, 50150, 50154, 50163, 50168, 50171, 50180, 50193, 50199, 50251,
-  50292, 50308, 50315, 50318, 50331, 50338,
+  50292, 50308, 50315, 50318, 50331, 50338, 50341, 50343, 50346,
 ]);
 
 const CONFLICT_SQL_CODES = new Set([
@@ -159,7 +167,7 @@ const CONFLICT_SQL_CODES = new Set([
   50161, 50166, 50172, 50173, 50175, 50183, 50250, 50260,
   50282, 50283, 50284, 50286, 50290,
   50301, 50304, 50305, 50309, 50311, 50316, 50319, 50320,
-  50332, 50336,
+  50332, 50336, 50342, 50344, 50345,
 ]);
 
 export function extractSqlErrorNumber(err) {

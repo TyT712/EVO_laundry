@@ -99,6 +99,9 @@ GRANT EXECUTE ON dbo.sp_ApDungKhuyenMaiChoDon TO [Role_NhanVienQuay];
 GRANT EXECUTE ON dbo.sp_XacNhanDatLichOnline TO [Role_NhanVienQuay];
 GRANT EXECUTE ON dbo.sp_LapDonGiatB2B TO [Role_NhanVienQuay];
 GRANT EXECUTE ON dbo.sp_ThanhToanBangKeB2B TO [Role_NhanVienQuay];
+GRANT SELECT ON dbo.vw_ChamCong_ChiTiet TO [Role_NhanVienQuay];
+GRANT EXECUTE ON dbo.sp_ChamCongVaoCa TO [Role_NhanVienQuay];
+GRANT EXECUTE ON dbo.sp_ChamCongRaCa TO [Role_NhanVienQuay];
 
 DENY UPDATE, INSERT, DELETE ON dbo.DICHVU TO [Role_NhanVienQuay];
 DENY EXECUTE ON dbo.sp_CapNhatBangGiaDichVu TO [Role_NhanVienQuay];
@@ -122,13 +125,25 @@ DENY EXECUTE ON dbo.sp_CapNhatHopDongB2B TO [Role_NhanVienQuay];
 DENY EXECUTE ON dbo.sp_CauHinhBangGiaB2B TO [Role_NhanVienQuay];
 DENY EXECUTE ON dbo.sp_ChotBangKeCongNoB2B TO [Role_NhanVienQuay];
 DENY SELECT ON dbo.vw_BaoCaoTaiChinhTheoNgay TO [Role_NhanVienQuay];
+DENY SELECT ON dbo.vw_BaoCaoPnLThang TO [Role_NhanVienQuay];
+DENY SELECT ON dbo.CHIPHIVANHANH TO [Role_NhanVienQuay];
+DENY SELECT ON dbo.CAUHINHLUONG TO [Role_NhanVienQuay];
+DENY SELECT ON dbo.BANGLUONGTHANG TO [Role_NhanVienQuay];
+DENY EXECUTE ON dbo.sp_GhiNhanChiPhiVanHanh TO [Role_NhanVienQuay];
+DENY EXECUTE ON dbo.sp_XoaChiPhiVanHanh TO [Role_NhanVienQuay];
+DENY EXECUTE ON dbo.sp_CapNhatCauHinhLuong TO [Role_NhanVienQuay];
+DENY EXECUTE ON dbo.sp_TinhBangLuongThang TO [Role_NhanVienQuay];
+DENY EXECUTE ON dbo.sp_CapNhatVaDuyetBangLuong TO [Role_NhanVienQuay];
 GO
 
 -- 3. Role_NhanVienGiaoHang: Chỉ xem View lịch giao nhận của chính mình (cô lập qua SESSION_CONTEXT) và cập nhật trạng thái duy nhất qua Stored Procedure (R06)
 GRANT SELECT ON dbo.vw_LichGiaoNhanShipper TO [Role_NhanVienGiaoHang];
+GRANT SELECT ON dbo.vw_ChamCong_ChiTiet TO [Role_NhanVienGiaoHang];
 REVOKE SELECT, INSERT, UPDATE, DELETE ON dbo.YEUCAUGIAONHAN FROM [Role_NhanVienGiaoHang];
 DENY INSERT, UPDATE, DELETE ON dbo.YEUCAUGIAONHAN TO [Role_NhanVienGiaoHang];
 GRANT EXECUTE ON dbo.sp_CapNhatTrangThaiGiaoNhan TO [Role_NhanVienGiaoHang];
+GRANT EXECUTE ON dbo.sp_ChamCongVaoCa TO [Role_NhanVienGiaoHang];
+GRANT EXECUTE ON dbo.sp_ChamCongRaCa TO [Role_NhanVienGiaoHang];
 
 DENY SELECT ON dbo.DICHVU TO [Role_NhanVienGiaoHang];
 DENY SELECT ON dbo.DONGIATSAY TO [Role_NhanVienGiaoHang];
@@ -174,6 +189,15 @@ DENY EXECUTE ON dbo.sp_CauHinhBangGiaB2B TO [Role_NhanVienGiaoHang];
 DENY EXECUTE ON dbo.sp_LapDonGiatB2B TO [Role_NhanVienGiaoHang];
 DENY EXECUTE ON dbo.sp_ChotBangKeCongNoB2B TO [Role_NhanVienGiaoHang];
 DENY EXECUTE ON dbo.sp_ThanhToanBangKeB2B TO [Role_NhanVienGiaoHang];
+DENY SELECT ON dbo.vw_BaoCaoPnLThang TO [Role_NhanVienGiaoHang];
+DENY SELECT ON dbo.CHIPHIVANHANH TO [Role_NhanVienGiaoHang];
+DENY SELECT ON dbo.CAUHINHLUONG TO [Role_NhanVienGiaoHang];
+DENY SELECT ON dbo.BANGLUONGTHANG TO [Role_NhanVienGiaoHang];
+DENY EXECUTE ON dbo.sp_GhiNhanChiPhiVanHanh TO [Role_NhanVienGiaoHang];
+DENY EXECUTE ON dbo.sp_XoaChiPhiVanHanh TO [Role_NhanVienGiaoHang];
+DENY EXECUTE ON dbo.sp_CapNhatCauHinhLuong TO [Role_NhanVienGiaoHang];
+DENY EXECUTE ON dbo.sp_TinhBangLuongThang TO [Role_NhanVienGiaoHang];
+DENY EXECUTE ON dbo.sp_CapNhatVaDuyetBangLuong TO [Role_NhanVienGiaoHang];
 GO
 
 PRINT N'==> [06] Đã cấu hình phân quyền 3 Database Roles (Chủ tiệm, Nhân viên quầy, Nhân viên giao hàng).';
