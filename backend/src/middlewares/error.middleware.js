@@ -15,6 +15,7 @@ const TSQL_ERROR_MESSAGES = {
   50103: 'Danh sách dịch vụ chứa mã dịch vụ bị trùng lặp trong cùng một đơn.',
   50105: 'Mã đơn giặt sấy đã tồn tại trên hệ thống.',
   50106: 'Số lượng dịch vụ phải là số hợp lệ lớn hơn hoặc bằng 0.',
+  50108: 'Mã đơn giặt sấy đã tồn tại với nội dung khác. Vui lòng tạo mã đơn mới trước khi gửi lại.',
   50110: 'Khối lượng/số lượng cập nhật sau giặt phải lớn hơn 0.',
   50111: 'Không thể sửa khối lượng của đơn giặt đã hoàn tất thanh toán.',
   50112: 'Không tìm thấy dòng dịch vụ tương ứng trong đơn giặt.',
@@ -107,7 +108,7 @@ const NOT_FOUND_SQL_CODES = new Set([
 const CONFLICT_SQL_CODES = new Set([
   2627, 2601,
   50010, 50012, 50040, 50041, 50042, 50043,
-  50105, 50111, 50113, 50114, 50116,
+  50105, 50108, 50111, 50113, 50114, 50116,
   50123, 50124, 50125, 50126,
   50130, 50132, 50134, 50142, 50144, 50148, 50149,
   50151, 50153, 50156, 50157,

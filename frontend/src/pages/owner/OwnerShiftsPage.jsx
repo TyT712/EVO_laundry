@@ -217,38 +217,46 @@ export default function OwnerShiftsPage() {
       <StatusBanner type="error" message={error} autoFocus />
       <StatusBanner type="success" message={success} />
 
-      {/* Thẻ tổng hợp nhanh */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-2xl border border-sky-200 bg-sky-50/70 p-4">
-          <p className="text-xs font-semibold uppercase text-primary">
-            Chờ Chủ tiệm đối soát
+      {/* Thẻ tổng hợp nhanh (2x2 gọn trên mobile để danh sách chờ đối soát xuất hiện sớm - P2) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+        <button
+          type="button"
+          onClick={() => setStatusFilter('Đã chốt ca')}
+          className="text-left rounded-2xl border border-sky-200 bg-sky-50/70 p-3 sm:p-4 hover:bg-sky-100/70 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        >
+          <p className="text-[11px] sm:text-xs font-semibold uppercase text-primary">
+            Chờ đối soát
           </p>
-          <p className="mt-1 text-2xl font-extrabold text-slate-900 tabular-nums">
+          <p className="mt-1 text-lg sm:text-2xl font-extrabold text-slate-900 tabular-nums">
             {stats.waitingCount} ca
           </p>
-        </div>
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
-          <p className="text-xs font-semibold uppercase text-emerald-ink">
+        </button>
+        <button
+          type="button"
+          onClick={() => setStatusFilter('Đang mở ca')}
+          className="text-left rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3 sm:p-4 hover:bg-emerald-100/70 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-ink"
+        >
+          <p className="text-[11px] sm:text-xs font-semibold uppercase text-emerald-ink">
             Đang mở ca
           </p>
-          <p className="mt-1 text-2xl font-extrabold text-slate-900 tabular-nums">
+          <p className="mt-1 text-lg sm:text-2xl font-extrabold text-slate-900 tabular-nums">
             {stats.openCount} ca
           </p>
-        </div>
-        <div className="evo-card p-4">
-          <p className="text-xs font-semibold uppercase text-slate-600">
-            Đã đối soát hoàn tất
+        </button>
+        <div className="evo-card p-3 sm:p-4">
+          <p className="text-[11px] sm:text-xs font-semibold uppercase text-slate-600">
+            Đã đối soát
           </p>
-          <p className="mt-1 text-2xl font-extrabold text-slate-900 tabular-nums">
+          <p className="mt-1 text-lg sm:text-2xl font-extrabold text-slate-900 tabular-nums">
             {stats.reconciledCount} ca
           </p>
         </div>
-        <div className="evo-card p-4">
-          <p className="text-xs font-semibold uppercase text-slate-600">
-            Tổng chênh lệch két
+        <div className="evo-card p-3 sm:p-4">
+          <p className="text-[11px] sm:text-xs font-semibold uppercase text-slate-600">
+            Chênh lệch két
           </p>
           <p
-            className={`mt-1 text-2xl font-extrabold tabular-nums ${
+            className={`mt-1 text-lg sm:text-2xl font-extrabold tabular-nums ${
               stats.totalDiff === 0
                 ? 'text-emerald-ink'
                 : stats.totalDiff < 0
@@ -388,11 +396,117 @@ export default function OwnerShiftsPage() {
           )}
         </div>
 
+        {/* Danh sách thẻ ưu tiên thao tác trên mobile (< md, nút >= 44px - P2) */}
+        <div className="md:hidden divide-y divide-border-soft">
+          {shifts.length === 0 ? (
+            <div className="px-4 py-8 text-center text-sm text-slate-600">
+              {loading ? 'Đang tải dữ liệu ca…' : 'Không có ca làm việc nào.'}
+            </div>
+          ) : (
+            shifts.map((s) => {
+              const isOpen = s.TrangThaiChotCa === 'Đang mở ca';
+              const canReconcile = s.TrangThaiChotCa === 'Đã chốt ca';
+              const bookCash = isOpen
+                ? s.DoanhThuTienMatTinhToan ?? s.SoTienTheoSo
+                : s.SoTienTheoSo;
+              const diff = s.ChenhLechTienMat;
+              const diffNum = diff === null || diff === undefined ? null : Number(diff);
+
+              return (
+                <div key={s.MaCaLamViec} className="p-4 space-y-3 bg-white">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-mono text-xs font-bold text-primary">
+                        {s.MaCaLamViec}
+                      </p>
+                      <p className="text-sm font-bold text-ink mt-0.5">
+                        {s.TenCa} • {formatDate(s.NgayLamViec)}
+                      </p>
+                      <p className="text-xs text-slate-600">
+                        NV trực: <span className="font-semibold text-slate-800">{s.TenNhanVienTrucCa}</span>
+                      </p>
+                    </div>
+                    <span
+                      className={`shrink-0 inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold ${getShiftStatusBadge(
+                        s.TrangThaiChotCa
+                      )}`}
+                    >
+                      {s.TrangThaiChotCa}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2 rounded-xl border border-border-subtle bg-surface-subtle p-2.5 text-xs">
+                    <div>
+                      <p className="text-[11px] text-slate-500">Tiền mặt sổ</p>
+                      <p className="font-bold text-ink tabular-nums mt-0.5">
+                        {formatCurrency(bookCash ?? 0)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] text-slate-500">Thực nhận</p>
+                      <p className="font-bold text-slate-800 tabular-nums mt-0.5">
+                        {s.SoTienThucNhan !== null && s.SoTienThucNhan !== undefined
+                          ? formatCurrency(s.SoTienThucNhan)
+                          : '—'}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] text-slate-500">Chênh lệch</p>
+                      <p
+                        className={`font-extrabold tabular-nums mt-0.5 ${
+                          diffNum === null
+                            ? 'text-slate-500'
+                            : diffNum === 0
+                            ? 'text-emerald-ink'
+                            : diffNum < 0
+                            ? 'text-danger-ink'
+                            : 'text-amber-ink'
+                        }`}
+                      >
+                        {diffNum === null
+                          ? '—'
+                          : `${diffNum > 0 ? '+' : ''}${formatCurrency(diffNum)}`}
+                      </p>
+                    </div>
+                  </div>
+
+                  {canReconcile && (
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        disabled={reopening}
+                        onClick={() => {
+                          setReopenShiftTarget(s);
+                          setReopenReason('');
+                          setError('');
+                        }}
+                        className="evo-btn-secondary min-h-[44px] px-3 py-2 text-xs"
+                      >
+                        <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                        Mở lại ca
+                      </button>
+                      <button
+                        type="button"
+                        disabled={reconcilingId === s.MaCaLamViec}
+                        onClick={() => setConfirmShift(s)}
+                        className="evo-btn-primary min-h-[44px] px-3 py-2 text-xs"
+                      >
+                        <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
+                        {reconcilingId === s.MaCaLamViec ? 'Đang duyệt…' : 'Đối soát'}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+
         <div
           tabIndex={0}
           role="region"
           aria-label="Bảng chi tiết đối soát ca làm việc"
-          className="evo-table-scroll"
+          className="hidden md:block evo-table-scroll"
         >
           <table className="w-full min-w-[980px] text-left text-sm">
             <caption className="sr-only">Chi tiết đối soát ca làm việc</caption>

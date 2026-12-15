@@ -24,7 +24,8 @@ CREATE OR ALTER PROCEDURE dbo.sp_TiepNhanDonGiat
     @MaNhanVienLap      VARCHAR(20),
     @ChiTietDichVuJson  NVARCHAR(MAX),
     @YeuCauGiaoNhanJson NVARCHAR(MAX) = NULL,
-    @Idempotent         BIT = 0
+    @Idempotent         BIT = 0,
+    @HashYeuCau         CHAR(64) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -46,8 +47,30 @@ BEGIN
         IF @MaDonGiat IS NULL
             THROW 50100, N'Mã đơn giặt sấy không hợp lệ.', 1;
 
-        -- Kiểm tra trùng mã / hỗ trợ gửi lại idempotent khi mất kết nối sau commit (R02)
+        -- Chuẩn hóa dấu vân tay nội dung yêu cầu (chống retry trùng mã nhưng khác khách/dịch vụ - Phase 0)
+        DECLARE @EffectiveHash CHAR(64) = NULLIF(UPPER(LTRIM(RTRIM(@HashYeuCau))), '');
+        IF @EffectiveHash IS NULL
+        BEGIN
+            SET @EffectiveHash = CONVERT(
+                CHAR(64),
+                HASHBYTES(
+                    'SHA2_256',
+                    CONCAT(
+                        ISNULL(LTRIM(RTRIM(@HoTenKhach)), N''), N'|',
+                        ISNULL(LTRIM(RTRIM(@SoDienThoaiKhach)), N''), N'|',
+                        ISNULL(LTRIM(RTRIM(@DiaChiKhach)), N''), N'|',
+                        ISNULL(LTRIM(RTRIM(@GhiChuDon)), N''), N'|',
+                        ISNULL(@ChiTietDichVuJson, N''), N'|',
+                        ISNULL(@YeuCauGiaoNhanJson, N'')
+                    )
+                ),
+                2
+            );
+        END;
+
+        -- Kiểm tra trùng mã / hỗ trợ gửi lại idempotent chỉ khi cùng nhân viên VÀ trùng nội dung nghiệp vụ
         DECLARE @ExistingOrderStaff VARCHAR(20);
+        DECLARE @StoredHash CHAR(64);
         SELECT @ExistingOrderStaff = MaNhanVien
         FROM dbo.DONGIATSAY WITH (UPDLOCK, HOLDLOCK)
         WHERE MaDonGiat = @MaDonGiat;
@@ -56,9 +79,18 @@ BEGIN
         BEGIN
             IF ISNULL(@Idempotent, 0) = 1 AND @ExistingOrderStaff = @MaNhanVienLap
             BEGIN
-                COMMIT TRANSACTION;
-                SELECT * FROM dbo.vw_DonGiatSay_TongHop WHERE MaDonGiat = @MaDonGiat;
-                RETURN;
+                SELECT @StoredHash = HashYeuCau
+                FROM dbo.YEUCAULAPDON_IDEMPOTENCY WITH (UPDLOCK, HOLDLOCK)
+                WHERE MaDonGiat = @MaDonGiat;
+
+                IF @StoredHash IS NOT NULL AND @StoredHash = @EffectiveHash
+                BEGIN
+                    COMMIT TRANSACTION;
+                    SELECT * FROM dbo.vw_DonGiatSay_TongHop WHERE MaDonGiat = @MaDonGiat;
+                    RETURN;
+                END;
+
+                THROW 50108, N'Mã đơn giặt sấy đã tồn tại với nội dung khác. Vui lòng tạo mã đơn mới trước khi gửi lại.', 1;
             END;
             THROW 50105, N'Mã đơn giặt sấy đã tồn tại trên hệ thống.', 1;
         END;
@@ -226,6 +258,10 @@ BEGIN
             @MaDonGiat, SYSDATETIME(), @ThoiGianHenTra, N'Nhận đồ',
             N'Chưa thanh toán', @GhiChuDon, @MaKhachHang, @MaNhanVienLap
         );
+
+        -- Lưu dấu vân tay nội dung yêu cầu để xác thực chính xác khi retry
+        INSERT INTO dbo.YEUCAULAPDON_IDEMPOTENCY (MaDonGiat, MaNhanVien, HashYeuCau)
+        VALUES (@MaDonGiat, @MaNhanVienLap, @EffectiveHash);
 
         -- Lưu chi tiết đơn giặt và sao chép DonGiaNiemYet hiện hành vào DonGiaApDung
         INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung)

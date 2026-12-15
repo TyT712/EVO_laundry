@@ -90,6 +90,7 @@ export default function PosOrdersPage() {
   const [actionError, setActionError] = useState('');
   const [actionSuccess, setActionSuccess] = useState('');
   const modalFeedbackRef = useRef(null);
+  const ordersRequestSeqRef = useRef(0);
 
   // Dữ liệu hỗ trợ modal (ca mở, shipper)
   const [openShifts, setOpenShifts] = useState([]);
@@ -167,6 +168,7 @@ export default function PosOrdersPage() {
 
   const loadOrders = useCallback(
     async ({ targetPage = 1, append = false, signal } = {}) => {
+      const reqSeq = ++ordersRequestSeqRef.current;
       if (append) {
         setLoadingMore(true);
       } else if (orders.length > 0) {
@@ -188,22 +190,25 @@ export default function PosOrdersPage() {
         }
 
         const res = await api.get(`/api/orders?${params.toString()}`, { signal });
+        if (reqSeq !== ordersRequestSeqRef.current) return;
         const items = Array.isArray(res?.items) ? res.items : [];
         setOrders((prev) => (append ? [...prev, ...items] : items));
         setPage(Number(res?.page || targetPage));
-        setTotalOrders(Number(res?.total || items.length));
+        setTotalOrders(Number(res?.total ?? items.length));
         setHasMore(Boolean(res?.hasMore));
         if (res?.counts) {
           setTabCounts(res.counts);
         }
         setLastUpdatedAt(new Date());
       } catch (err) {
-        if (err?.name === 'AbortError') return;
+        if (err?.name === 'AbortError' || reqSeq !== ordersRequestSeqRef.current) return;
         setError(err.message || 'Không thể tải danh sách đơn giặt.');
       } finally {
-        setLoading(false);
-        setRefreshing(false);
-        setLoadingMore(false);
+        if (reqSeq === ordersRequestSeqRef.current) {
+          setLoading(false);
+          setRefreshing(false);
+          setLoadingMore(false);
+        }
       }
     },
     [statusFilter, debouncedKeyword, orders.length]
@@ -806,147 +811,179 @@ export default function PosOrdersPage() {
           ))}
         </div>
       ) : statusFilter === 'Cần xử lý' ? (
-        useStackedKanban ? (
-          <div className="space-y-5">
-            {/* Dải ngang gọn: Chờ nhập cân nặng (khi <= 1 đơn và cột lấy hàng >= 2 đơn) */}
-            <section className="rounded-2xl border border-border-subtle bg-white/80 p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-50 text-amber-ink border border-amber-200/80">
-                    <Scale aria-hidden="true" className="h-4 w-4" />
-                  </span>
-                  <h2 className="text-sm font-extrabold text-ink">
-                    Chờ nhập cân nặng
-                  </h2>
-                  <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-extrabold text-amber-800 font-data">
-                    {kanbanWeightOrders.length}
-                  </span>
-                </div>
-                {kanbanWeightOrders.length === 0 && (
-                  <p className="text-xs font-medium text-slate-600">
-                    Hiện không có đơn nào chờ nhập cân nặng.
-                  </p>
-                )}
-              </div>
-
-              {kanbanWeightOrders.length === 1 && (() => {
-                const wOrder = kanbanWeightOrders[0];
-                return (
-                  <div className="rounded-xl border border-amber-300 bg-amber-50/40 px-4 py-3 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 min-w-0">
-                      <span className="text-sm font-bold text-primary font-data">
-                        {wOrder.MaDonGiat}
-                      </span>
-                      <span className="text-base font-bold text-ink truncate">
-                        {wOrder.TenKhachHang}
-                      </span>
-                      <span className="text-xs font-medium text-slate-600 font-data">
-                        {wOrder.SoDienThoaiKhach
-                          ? `SĐT: ${wOrder.SoDienThoaiKhach}`
-                          : 'Khách vãng lai'}
-                      </span>
-                      <span className="text-xs text-slate-600 font-data">
-                        Hẹn: {formatDateTime(wOrder.ThoiGianHenTra)}
-                      </span>
-                      <span
-                        className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${getOrderStatusBadge(
-                          wOrder.TrangThaiDon
-                        )}`}
-                      >
-                        {wOrder.TrangThaiDon}
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => openOrderDetail(wOrder.MaDonGiat)}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-ink px-4 py-2 text-sm font-bold text-white hover:bg-amber-800 transition-colors shrink-0 cursor-pointer"
-                    >
+        <div className="space-y-4">
+          {useStackedKanban ? (
+            <div className="space-y-5">
+              {/* Dải ngang gọn: Chờ nhập cân nặng (khi <= 1 đơn và cột lấy hàng >= 2 đơn) */}
+              <section className="rounded-2xl border border-border-subtle bg-white/80 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-50 text-amber-ink border border-amber-200/80">
                       <Scale aria-hidden="true" className="h-4 w-4" />
-                      Nhập cân nặng
-                    </button>
+                    </span>
+                    <h2 className="text-sm font-extrabold text-ink">
+                      Chờ nhập cân nặng
+                    </h2>
+                    <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-extrabold text-amber-800 font-data">
+                      {!debouncedKeyword && Number(tabCounts['Chờ cân Kg'] || 0) > kanbanWeightOrders.length
+                        ? `Đang xem ${kanbanWeightOrders.length}/${tabCounts['Chờ cân Kg']}`
+                        : kanbanWeightOrders.length}
+                    </span>
                   </div>
-                );
-              })()}
-            </section>
+                  {kanbanWeightOrders.length === 0 && (
+                    <p className="text-xs font-medium text-slate-600">
+                      Hiện không có đơn nào chờ nhập cân nặng.
+                    </p>
+                  )}
+                </div>
 
-            {/* Mở rộng toàn chiều ngang: Chờ khách lấy hàng */}
-            <section className="rounded-2xl border border-border-subtle bg-white/70 p-4 space-y-3.5">
-              <div className="flex items-center justify-between gap-2 pb-2 border-b border-border-subtle">
-                <div className="flex items-center gap-2.5">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-emerald-ink border border-emerald-200/80">
-                    <CheckCircle2 aria-hidden="true" className="h-4 w-4" />
+                {kanbanWeightOrders.length === 1 && (() => {
+                  const wOrder = kanbanWeightOrders[0];
+                  return (
+                    <div className="rounded-xl border border-amber-300 bg-amber-50/40 px-4 py-3 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 min-w-0">
+                        <span className="text-sm font-bold text-primary font-data">
+                          {wOrder.MaDonGiat}
+                        </span>
+                        <span className="text-base font-bold text-ink truncate">
+                          {wOrder.TenKhachHang}
+                        </span>
+                        <span className="text-xs font-medium text-slate-600 font-data">
+                          {wOrder.SoDienThoaiKhach
+                            ? `SĐT: ${wOrder.SoDienThoaiKhach}`
+                            : 'Khách vãng lai'}
+                        </span>
+                        <span className="text-xs text-slate-600 font-data">
+                          Hẹn: {formatDateTime(wOrder.ThoiGianHenTra)}
+                        </span>
+                        <span
+                          className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${getOrderStatusBadge(
+                            wOrder.TrangThaiDon
+                          )}`}
+                        >
+                          {wOrder.TrangThaiDon}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => openOrderDetail(wOrder.MaDonGiat)}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-ink px-4 py-2 text-sm font-bold text-white hover:bg-amber-800 transition-colors shrink-0 cursor-pointer"
+                      >
+                        <Scale aria-hidden="true" className="h-4 w-4" />
+                        Nhập cân nặng
+                      </button>
+                    </div>
+                  );
+                })()}
+              </section>
+
+              {/* Mở rộng toàn chiều ngang: Chờ khách lấy hàng */}
+              <section className="rounded-2xl border border-border-subtle bg-white/70 p-4 space-y-3.5">
+                <div className="flex items-center justify-between gap-2 pb-2 border-b border-border-subtle">
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-emerald-ink border border-emerald-200/80">
+                      <CheckCircle2 aria-hidden="true" className="h-4 w-4" />
+                    </span>
+                    <h2 className="text-sm font-extrabold text-ink">
+                      Chờ khách lấy hàng
+                    </h2>
+                  </div>
+                  <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-extrabold text-emerald-800 font-data">
+                    {!debouncedKeyword && Number(tabCounts['Chờ trả hàng'] || 0) > kanbanPickupOrders.length
+                      ? `Đang hiển thị ${kanbanPickupOrders.length}/${tabCounts['Chờ trả hàng']}`
+                      : kanbanPickupOrders.length}
                   </span>
-                  <h2 className="text-sm font-extrabold text-ink">
-                    Chờ khách lấy hàng
-                  </h2>
                 </div>
-                <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-extrabold text-emerald-800 font-data">
-                  {kanbanPickupOrders.length}
-                </span>
-              </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
-                {kanbanPickupOrders.map(renderOrderCard)}
-              </div>
-            </section>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-            {/* Cột 1: Chờ nhập cân nặng */}
-            <section className="rounded-2xl border border-border-subtle bg-white/70 p-4 space-y-3.5">
-              <div className="flex items-center justify-between gap-2 pb-2 border-b border-border-subtle">
-                <div className="flex items-center gap-2.5">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-50 text-amber-ink border border-amber-200/80">
-                    <Scale aria-hidden="true" className="h-4 w-4" />
-                  </span>
-                  <h2 className="text-sm font-extrabold text-ink">
-                    Chờ nhập cân nặng
-                  </h2>
-                </div>
-                <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-extrabold text-amber-800 font-data">
-                  {kanbanWeightOrders.length}
-                </span>
-              </div>
-
-              {kanbanWeightOrders.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-border-subtle bg-white/80 py-10 text-center text-sm text-slate-600">
-                  Hiện không có đơn nào chờ nhập cân nặng.
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-3.5">
-                  {kanbanWeightOrders.map(renderOrderCard)}
-                </div>
-              )}
-            </section>
-
-            {/* Cột 2: Chờ khách lấy hàng */}
-            <section className="rounded-2xl border border-border-subtle bg-white/70 p-4 space-y-3.5">
-              <div className="flex items-center justify-between gap-2 pb-2 border-b border-border-subtle">
-                <div className="flex items-center gap-2.5">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-emerald-ink border border-emerald-200/80">
-                    <CheckCircle2 aria-hidden="true" className="h-4 w-4" />
-                  </span>
-                  <h2 className="text-sm font-extrabold text-ink">
-                    Chờ khách lấy hàng
-                  </h2>
-                </div>
-                <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-extrabold text-emerald-800 font-data">
-                  {kanbanPickupOrders.length}
-                </span>
-              </div>
-
-              {kanbanPickupOrders.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-border-subtle bg-white/80 py-10 text-center text-sm text-slate-600">
-                  Hiện không có đơn nào đang chờ khách lấy hàng.
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-3.5">
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
                   {kanbanPickupOrders.map(renderOrderCard)}
                 </div>
+              </section>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+              {/* Cột 1: Chờ nhập cân nặng */}
+              <section className="rounded-2xl border border-border-subtle bg-white/70 p-4 space-y-3.5">
+                <div className="flex items-center justify-between gap-2 pb-2 border-b border-border-subtle">
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-50 text-amber-ink border border-amber-200/80">
+                      <Scale aria-hidden="true" className="h-4 w-4" />
+                    </span>
+                    <h2 className="text-sm font-extrabold text-ink">
+                      Chờ nhập cân nặng
+                    </h2>
+                  </div>
+                  <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-extrabold text-amber-800 font-data">
+                    {!debouncedKeyword && Number(tabCounts['Chờ cân Kg'] || 0) > kanbanWeightOrders.length
+                      ? `Đang xem ${kanbanWeightOrders.length}/${tabCounts['Chờ cân Kg']}`
+                      : kanbanWeightOrders.length}
+                  </span>
+                </div>
+
+                {kanbanWeightOrders.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-border-subtle bg-white/80 py-10 text-center text-sm text-slate-600">
+                    Hiện không có đơn nào chờ nhập cân nặng.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-3.5">
+                    {kanbanWeightOrders.map(renderOrderCard)}
+                  </div>
+                )}
+              </section>
+
+              {/* Cột 2: Chờ khách lấy hàng */}
+              <section className="rounded-2xl border border-border-subtle bg-white/70 p-4 space-y-3.5">
+                <div className="flex items-center justify-between gap-2 pb-2 border-b border-border-subtle">
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-emerald-ink border border-emerald-200/80">
+                      <CheckCircle2 aria-hidden="true" className="h-4 w-4" />
+                    </span>
+                    <h2 className="text-sm font-extrabold text-ink">
+                      Chờ khách lấy hàng
+                    </h2>
+                  </div>
+                  <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-extrabold text-emerald-800 font-data">
+                    {!debouncedKeyword && Number(tabCounts['Chờ trả hàng'] || 0) > kanbanPickupOrders.length
+                      ? `Đang hiển thị ${kanbanPickupOrders.length}/${tabCounts['Chờ trả hàng']}`
+                      : kanbanPickupOrders.length}
+                  </span>
+                </div>
+
+                {kanbanPickupOrders.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-border-subtle bg-white/80 py-10 text-center text-sm text-slate-600">
+                    {hasMore
+                      ? 'Trang hiện tại đang ưu tiên đơn chờ cân. Bấm "Xem thêm đơn" bên dưới để tải tiếp đơn chờ trả.'
+                      : 'Hiện không có đơn nào đang chờ khách lấy hàng.'}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-3.5">
+                    {kanbanPickupOrders.map(renderOrderCard)}
+                  </div>
+                )}
+              </section>
+            </div>
+          )}
+
+          {totalOrders > 0 && (
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-2 pt-1">
+              <p className="text-xs font-medium text-slate-600 font-data">
+                Đang hiển thị {orders.length} / {totalOrders} đơn thuộc nhóm “Cần xử lý”
+              </p>
+              {hasMore && (
+                <button
+                  type="button"
+                  disabled={loadingMore}
+                  onClick={() => loadOrders({ targetPage: page + 1, append: true })}
+                  className="inline-flex items-center justify-center gap-2 min-h-[40px] rounded-full border border-border-subtle bg-white px-5 py-2 text-xs font-bold text-primary hover:bg-sky-50 disabled:opacity-60 shadow-xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  {loadingMore
+                    ? 'Đang tải thêm…'
+                    : `Xem thêm đơn (${orders.length} / ${totalOrders})`}
+                </button>
               )}
-            </section>
-          </div>
-        )
+            </div>
+          )}
+        </div>
       ) : filteredOrders.length === 0 ? (
         <div className="rounded-2xl border border-border-subtle bg-white p-10 text-center text-sm text-slate-600">
           Không có đơn giặt nào phù hợp bộ lọc hiện tại.

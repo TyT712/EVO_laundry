@@ -62,7 +62,7 @@ export async function listDeliveries(req, res, next) {
       listWhereClauses.length > 0 ? `WHERE ${listWhereClauses.join(' AND ')} ` : '';
     const orderBySql =
       groupFilter === 'pending'
-        ? 'ORDER BY ThoiGianHen ASC, ThoiDiemCapNhat ASC'
+        ? 'ORDER BY ThoiGianHen ASC, ThoiDiemCapNhat ASC, MaYeuCauGiaoNhan ASC'
         : 'ORDER BY ThoiDiemCapNhat DESC, MaYeuCauGiaoNhan DESC';
 
     // P2: Lọc theo nhóm trạng thái trên server + trả bộ đếm tồn độc lập + phân trang tải tiếp lịch sử

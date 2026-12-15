@@ -399,5 +399,32 @@ CREATE UNIQUE NONCLUSTERED INDEX UX_YEUCAUGIAONHAN_MotLuotMoiLoai
 ON dbo.YEUCAUGIAONHAN (MaDonGiat, LoaiLuot);
 GO
 
+CREATE NONCLUSTERED INDEX IX_YEUCAUGIAONHAN_Shipper_Queue
+ON dbo.YEUCAUGIAONHAN (MaNhanVien, TrangThaiGiaoNhan, ThoiGianHen, ThoiDiemCapNhat, MaYeuCauGiaoNhan);
+GO
+
+-- Bảng hạ tầng theo dõi phiên bản migration & chống retry nhận nhầm đơn khác nội dung (Phase 0)
+CREATE TABLE dbo.LICHSUMIGRATION (
+    PhienBan        VARCHAR(30)     NOT NULL,
+    TenFile         NVARCHAR(200)   NOT NULL,
+    ThoiDiemApDung  DATETIME2(0)    NOT NULL CONSTRAINT DF_LICHSUMIGRATION_ThoiDiem DEFAULT (SYSDATETIME()),
+    CONSTRAINT PK_LICHSUMIGRATION PRIMARY KEY (PhienBan)
+);
+GO
+
+CREATE TABLE dbo.YEUCAULAPDON_IDEMPOTENCY (
+    MaDonGiat       VARCHAR(20)     NOT NULL,
+    MaNhanVien      VARCHAR(20)     NOT NULL,
+    HashYeuCau      CHAR(64)        NOT NULL,
+    ThoiDiemTao     DATETIME2(0)    NOT NULL CONSTRAINT DF_IDEMP_ThoiDiem DEFAULT (SYSDATETIME()),
+    CONSTRAINT PK_YEUCAULAPDON_IDEMPOTENCY PRIMARY KEY (MaDonGiat),
+    CONSTRAINT FK_IDEMP_DONGIATSAY FOREIGN KEY (MaDonGiat) REFERENCES dbo.DONGIATSAY (MaDonGiat) ON DELETE CASCADE
+);
+GO
+
+INSERT INTO dbo.LICHSUMIGRATION (PhienBan, TenFile)
+VALUES ('V001', N'V001__baseline_constraints_and_idempotency.sql');
+GO
+
 PRINT N'==> [01] Đã khởi tạo thành công CSDL EVO_Laundry và 15 bảng chuẩn hóa.';
 GO

@@ -709,6 +709,22 @@ async function runE2E() {
       const idempDetail = await apiRequest(`/api/orders/${idempCode}`, { token: posToken });
       assert.equal(idempDetail.json.data.deliveries.length, 2);
       assert.equal(Number(idempDetail.json.data.order.TongPhiGiaoNhan), 40000);
+
+      // Same maDonGiat + idempotent: true but DIFFERENT payload must fail with 409 Conflict (SQL_50108)
+      const conflictCreate = await apiRequest('/api/orders', {
+        method: 'POST',
+        token: posToken,
+        body: {
+          ...idempBody,
+          chiTietDichVu: [{ MaDichVu: 'DV_LH_SOMI', SoLuong: 5 }],
+        },
+      });
+      assert.equal(
+        conflictCreate.status,
+        409,
+        `Reusing maDonGiat with different payload must return 409, got ${conflictCreate.status}: ${JSON.stringify(conflictCreate.json)}`
+      );
+      assert.equal(conflictCreate.json.code, 'SQL_50108');
     });
 
     await step('4.3 R04 & R12: Parallel cancel vs pay race yields exactly 1 winner & "false" boolean is respected', async () => {

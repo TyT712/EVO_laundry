@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { getPool, sql } from '../config/db.js';
 import { handleControllerError } from '../middlewares/error.middleware.js';
 import {
@@ -468,6 +469,7 @@ export async function createOrder(req, res, next) {
       null;
 
     let yeuCauGiaoNhanJson = null;
+    const deliveryFingerprintList = [];
     if (rawDeliveryInput !== null && rawDeliveryInput !== undefined) {
       const rawDeliveryList = Array.isArray(rawDeliveryInput)
         ? rawDeliveryInput
@@ -552,10 +554,39 @@ export async function createOrder(req, res, next) {
             ThuHoTienDon: parsedCod.value,
             GhiChu: ghiChu,
           });
+          deliveryFingerprintList.push({
+            LoaiLuot: loaiLuot,
+            DiaChiLayGiao: diaChiLayGiao,
+            SoDienThoaiNhan: soDienThoaiNhan,
+            ThoiGianHen: parsedHen.provided ? formatSqlWallClockIso(thoiGianHen) : null,
+            MaNhanVienShipper: maNhanVienShipper,
+            ThuHoTienDon: Boolean(parsedCod.value),
+            GhiChu: ghiChu,
+          });
         }
         yeuCauGiaoNhanJson = JSON.stringify(normalizedDeliveries);
       }
     }
+
+    // Dấu vân tay nghiệp vụ bất biến: cùng mã + cùng nội dung -> idempotent; cùng mã + khác nội dung -> 409 Conflict
+    const canonicalPayload = {
+      hoTenKhach: hoTenKhach.toLowerCase(),
+      soDienThoaiKhach: soDienThoaiKhach || null,
+      diaChiKhach: diaChiKhach || null,
+      ghiChuDon: ghiChuDon || null,
+      thoiGianHenTra: parsedDue.provided ? formatSqlWallClockIso(thoiGianHenTra) : null,
+      items: [...normalizedItems]
+        .sort((a, b) => a.MaDichVu.localeCompare(b.MaDichVu))
+        .map((it) => ({ MaDichVu: it.MaDichVu, SoLuong: Number(it.SoLuong) })),
+      deliveries: [...deliveryFingerprintList].sort((a, b) =>
+        a.LoaiLuot.localeCompare(b.LoaiLuot)
+      ),
+    };
+    const hashYeuCau = crypto
+      .createHash('sha256')
+      .update(JSON.stringify(canonicalPayload))
+      .digest('hex')
+      .toUpperCase();
 
     const pool = await getPool();
     const createRes = await pool
@@ -570,6 +601,7 @@ export async function createOrder(req, res, next) {
       .input('ChiTietDichVuJson', sql.NVarChar(sql.MAX), chiTietDichVuJson)
       .input('YeuCauGiaoNhanJson', sql.NVarChar(sql.MAX), yeuCauGiaoNhanJson)
       .input('Idempotent', sql.Bit, idempParsed.value ? 1 : 0)
+      .input('HashYeuCau', sql.Char(64), hashYeuCau)
       .execute('dbo.sp_TiepNhanDonGiat');
 
     const order = createRes.recordset?.[0] ?? null;
