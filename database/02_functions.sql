@@ -32,7 +32,7 @@ BEGIN
 END;
 GO
 
--- 1b. Inline TVF dùng chung làm nguồn tính duy nhất cho các View & Scalar Functions (N5)
+-- 1b. Inline TVF dùng chung làm nguồn tính duy nhất cho các View & Scalar Functions (N5 + v2 Phase 2 gói/voucher)
 CREATE OR ALTER FUNCTION dbo.fn_TinhTienDonGiat_ITVF (
     @MaDonGiat VARCHAR(20)
 )
@@ -42,7 +42,17 @@ RETURN (
     SELECT
         ISNULL(dv.TongTienDichVu, CAST(0 AS DECIMAL(14, 0))) AS TongTienDichVu,
         ISNULL(gn.TongPhiGiaoNhan, CAST(0 AS DECIMAL(14, 0))) AS TongPhiGiaoNhan,
-        CAST(ISNULL(dv.TongTienDichVu, 0) + ISNULL(gn.TongPhiGiaoNhan, 0) AS DECIMAL(14, 0)) AS TongTienThanhToan,
+        ISNULL(sd.SoTienGiamTuGoi, CAST(0 AS DECIMAL(14, 0))) AS SoTienGiamTuGoi,
+        ISNULL(km.SoTienGiamKhuyenMai, CAST(0 AS DECIMAL(14, 0))) AS SoTienGiamKhuyenMai,
+        CAST(
+            CASE
+                WHEN (ISNULL(dv.TongTienDichVu, 0) + ISNULL(gn.TongPhiGiaoNhan, 0)
+                      - ISNULL(sd.SoTienGiamTuGoi, 0) - ISNULL(km.SoTienGiamKhuyenMai, 0)) > 0
+                    THEN (ISNULL(dv.TongTienDichVu, 0) + ISNULL(gn.TongPhiGiaoNhan, 0)
+                          - ISNULL(sd.SoTienGiamTuGoi, 0) - ISNULL(km.SoTienGiamKhuyenMai, 0))
+                ELSE 0
+            END AS DECIMAL(14, 0)
+        ) AS TongTienThanhToan,
         ISNULL(dv.ConChoCanKg, CAST(0 AS BIT)) AS ConChoCanKg
     FROM (SELECT @MaDonGiat AS MaDonGiat) src
     OUTER APPLY (
@@ -66,6 +76,16 @@ RETURN (
         FROM dbo.YEUCAUGIAONHAN yc
         WHERE yc.MaDonGiat = src.MaDonGiat
     ) gn
+    OUTER APPLY (
+        SELECT CAST(ISNULL(SUM(s.SoTienGiamTuGoi), 0) AS DECIMAL(14, 0)) AS SoTienGiamTuGoi
+        FROM dbo.SUDUNGGOIGIAT s
+        WHERE s.MaDonGiat = src.MaDonGiat
+    ) sd
+    OUTER APPLY (
+        SELECT CAST(ISNULL(SUM(a.SoTienGiam), 0) AS DECIMAL(14, 0)) AS SoTienGiamKhuyenMai
+        FROM dbo.APDUNGKHUYENMAI a
+        WHERE a.MaDonGiat = src.MaDonGiat
+    ) km
 );
 GO
 

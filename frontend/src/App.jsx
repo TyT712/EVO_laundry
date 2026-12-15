@@ -24,6 +24,8 @@ const PosCreateOrderPage = lazy(() => import('./pages/pos/PosCreateOrderPage'));
 const PosShiftsPage = lazy(() => import('./pages/pos/PosShiftsPage'));
 const PosInventoryPage = lazy(() => import('./pages/pos/PosInventoryPage'));
 const PosClearancePage = lazy(() => import('./pages/pos/PosClearancePage'));
+const LoyaltyManagementPage = lazy(() => import('./pages/LoyaltyManagementPage'));
+const CustomerPortalPage = lazy(() => import('./pages/portal/CustomerPortalPage'));
 const ShipperDashboardPage = lazy(() => import('./pages/shipper/ShipperDashboardPage'));
 
 function withSuspense(Component, label) {
@@ -35,7 +37,9 @@ function withSuspense(Component, label) {
 }
 
 const ROUTE_TITLES = [
+  { prefix: '/portal', title: 'Cổng Khách hàng EVO Laundry' },
   { prefix: '/login', title: 'Đăng nhập' },
+  { prefix: '/owner/loyalty', title: 'Thành viên, Gói tháng & Đặt lịch' },
   { prefix: '/owner/customers', title: 'Khách hàng (Quản trị)' },
   { prefix: '/owner/services', title: 'Bảng giá Dịch vụ' },
   { prefix: '/owner/inventory', title: 'Kho vật tư & Nhà cung cấp' },
@@ -48,6 +52,7 @@ const ROUTE_TITLES = [
   { prefix: '/pos/shifts', title: 'Mở & Chốt ca' },
   { prefix: '/pos/inventory', title: 'Xuất & Nhập vật tư' },
   { prefix: '/pos/clearance', title: 'Kệ 2hand & Đồ tồn quá hạn' },
+  { prefix: '/pos/loyalty', title: 'Gói tháng & Đặt lịch Online' },
   { prefix: '/pos', title: 'Quản lý Đơn giặt (POS)' },
   { prefix: '/shipper', title: 'Lịch Giao nhận Shipper' },
 ];
@@ -129,6 +134,14 @@ const router = createBrowserRouter([
     element: <RootShell />,
     children: [
       { path: '/login', element: <LoginPage /> },
+      {
+        path: '/portal',
+        element: withSuspense(CustomerPortalPage, 'Đang tải Cổng Khách hàng…'),
+      },
+      {
+        path: '/portal/track/:maTraCuu',
+        element: withSuspense(CustomerPortalPage, 'Đang tải thông tin đơn giặt…'),
+      },
       { path: '/', element: <HomeRedirect /> },
       {
         path: '/owner',
@@ -144,6 +157,7 @@ const router = createBrowserRouter([
           { path: 'inventory', element: withSuspense(OwnerInventoryPage, 'Đang tải kho vật tư…') },
           { path: 'incidents', element: withSuspense(OwnerIncidentsOverduePage, 'Đang tải sự cố & đồ quá hạn…') },
           { path: 'shifts', element: withSuspense(OwnerShiftsPage, 'Đang tải đối soát ca…') },
+          { path: 'loyalty', element: withSuspense(LoyaltyManagementPage, 'Đang tải thành viên & ưu đãi…') },
           { path: 'staff', element: withSuspense(OwnerStaffAuditPage, 'Đang tải nhân sự & nhật ký…') },
         ],
       },
@@ -161,6 +175,7 @@ const router = createBrowserRouter([
           { path: 'shifts', element: withSuspense(PosShiftsPage, 'Đang tải quản lý ca…') },
           { path: 'inventory', element: withSuspense(PosInventoryPage, 'Đang tải kho vật tư…') },
           { path: 'clearance', element: withSuspense(PosClearancePage, 'Đang tải kệ 2hand & đồ tồn…') },
+          { path: 'loyalty', element: withSuspense(LoyaltyManagementPage, 'Đang tải gói tháng & đặt lịch…') },
         ],
       },
       {

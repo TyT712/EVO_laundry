@@ -1162,6 +1162,170 @@ async function runE2E() {
       );
     });
 
+    await step('5.2 v2 Phase 2: Public Portal QR/OTP/Booking/Review + Wallet, Monthly Kg Package, Voucher & Auto Points', async () => {
+      // 1. Public Portal: Đặt lịch lấy đồ online (không cần token nhân viên)
+      const bookRes = await apiRequest('/api/portal/bookings', {
+        method: 'POST',
+        body: {
+          hoTenKhach: 'Nguyễn Thảo Vy (Portal Hue)',
+          soDienThoai: '0905777888',
+          diaChiLayDo: '30 Bà Triệu, TP. Huế',
+          nhomDichVuDuKien: 'Giặt sấy áo quần',
+          ghiChu: 'Lấy giúp 1 túi đồ mùa đông',
+        },
+      });
+      assert.equal(bookRes.status, 201, `Online booking failed: ${JSON.stringify(bookRes.json)}`);
+      const maDatLich = bookRes.json.data.MaDatLich;
+
+      // 2. POS xác nhận đặt lịch online -> tự tạo DONGIATSAY + YEUCAUGIAONHAN + MaTraCuu
+      const confirmBook = await apiRequest(
+        `/api/loyalty/bookings/${encodeURIComponent(maDatLich)}/process`,
+        {
+          method: 'POST',
+          token: posToken,
+          body: { hanhDong: 'Xác nhận', maNhanVienShipper: 'NV004' },
+        }
+      );
+      assert.equal(confirmBook.status, 200, `Confirm booking failed: ${JSON.stringify(confirmBook.json)}`);
+      const portalOrderId = confirmBook.json.data.MaDonGiat;
+      const maTraCuu = confirmBook.json.data.MaTraCuu;
+      assert.ok(portalOrderId && maTraCuu, 'Confirmed booking must return MaDonGiat and MaTraCuu');
+
+      // 3. Public QR tracking: trả tiến độ đơn & ẨN SĐT gốc (masked)
+      const trackRes = await apiRequest(`/api/portal/track/${encodeURIComponent(maTraCuu)}`);
+      assert.equal(trackRes.status, 200);
+      assert.equal(trackRes.json.data.order.MaDonGiat, portalOrderId);
+      assert.ok(
+        trackRes.json.data.order.SoDienThoaiChe.includes('***'),
+        'Public QR tracking must mask customer phone'
+      );
+      assert.equal(trackRes.json.data.order.SoDienThoaiKhach, undefined);
+
+      // 4. Customer OTP flow & anti-IDOR /api/portal/me
+      const unauthMe = await apiRequest('/api/portal/me');
+      assert.equal(unauthMe.status, 401);
+
+      const otpReq = await apiRequest('/api/portal/otp/request', {
+        method: 'POST',
+        body: { soDienThoai: '0905777888' },
+      });
+      assert.equal(otpReq.status, 200);
+      const demoOtp = otpReq.json.data.demoOtp;
+      assert.match(demoOtp, /^\d{6}$/, 'Dev/test OTP request must return 6-digit demoOtp');
+
+      const otpVerify = await apiRequest('/api/portal/otp/verify', {
+        method: 'POST',
+        body: { soDienThoai: '0905777888', otp: demoOtp },
+      });
+      assert.equal(otpVerify.status, 200);
+      const custToken = otpVerify.json.data.token;
+      const custId = otpVerify.json.data.customer.MaKhachHang;
+
+      const meRes = await apiRequest('/api/portal/me', { token: custToken });
+      assert.equal(meRes.status, 200);
+      assert.equal(meRes.json.data.profile.MaKhachHang, custId);
+
+      // 5. Nạp ví 400.000đ (Tiền mặt vào ca mở) + mua gói GOI_SV_25 (320.000đ) từ Ví thành viên -> còn 80.000đ ví & 25kg gói
+      const shiftNowRes = await apiRequest('/api/shifts/current', { token: posToken });
+      const openShift = Array.isArray(shiftNowRes.json.data)
+        ? shiftNowRes.json.data[0]
+        : shiftNowRes.json.data;
+
+      const topUpRes = await apiRequest(`/api/loyalty/customers/${encodeURIComponent(custId)}/topup`, {
+        method: 'POST',
+        token: posToken,
+        body: {
+          soTienNap: 400000,
+          phuongThucThanhToan: 'Tiền mặt',
+          maCaLamViec: openShift.MaCaLamViec,
+        },
+      });
+      assert.equal(topUpRes.status, 201);
+      assert.equal(Number(topUpRes.json.data.SoDuVi), 400000);
+
+      const subRes = await apiRequest(`/api/loyalty/customers/${encodeURIComponent(custId)}/subscribe`, {
+        method: 'POST',
+        token: posToken,
+        body: {
+          maGoi: 'GOI_SV_25',
+          phuongThucThanhToan: 'Ví thành viên',
+        },
+      });
+      assert.equal(subRes.status, 201);
+      assert.equal(Number(subRes.json.data.SoKgConLai), 25);
+
+      // 6. Cân đơn 5kg (DV_AQ_GS = 17.000đ/kg = 85.000đ + 20.000đ ship = 105.000đ), áp Voucher EVOCHAO15K (-15.000đ) + Khấu trừ Gói tháng (-85.000đ, 5kg) -> còn 5.000đ thanh toán bằng Ví thành viên!
+      const weighRes = await apiRequest(`/api/orders/${encodeURIComponent(portalOrderId)}/weight`, {
+        method: 'PATCH',
+        token: posToken,
+        body: { maDichVu: 'DV_AQ_GS', soLuong: 5 },
+      });
+      assert.equal(weighRes.status, 200);
+
+      const voucherRes = await apiRequest(
+        `/api/loyalty/orders/${encodeURIComponent(portalOrderId)}/apply-voucher`,
+        {
+          method: 'POST',
+          token: posToken,
+          body: { maCode: 'EVOCHAO15K' },
+        }
+      );
+      assert.equal(voucherRes.status, 200, `Voucher failed: ${JSON.stringify(voucherRes.json)}`);
+      assert.equal(Number(voucherRes.json.data.SoTienGiamKhuyenMai), 15000);
+
+      const pkgDeductRes = await apiRequest(
+        `/api/loyalty/orders/${encodeURIComponent(portalOrderId)}/apply-package`,
+        {
+          method: 'POST',
+          token: posToken,
+          body: {},
+        }
+      );
+      assert.equal(pkgDeductRes.status, 200, `Package deduct failed: ${JSON.stringify(pkgDeductRes.json)}`);
+      assert.equal(Number(pkgDeductRes.json.data.SoTienGiamTuGoi), 85000);
+      assert.equal(Number(pkgDeductRes.json.data.TongTienThanhToan), 5000);
+
+      // Thanh toán phần còn lại (5.000đ) bằng Ví thành viên (80.000đ -> 75.000đ)
+      const walletPay = await apiRequest(`/api/orders/${encodeURIComponent(portalOrderId)}/pay`, {
+        method: 'POST',
+        token: posToken,
+        body: {
+          phuongThucThanhToan: 'Ví thành viên',
+          maCaLamViec: openShift.MaCaLamViec,
+          traDoNgay: true,
+        },
+      });
+      assert.equal(walletPay.status, 200, `Wallet pay failed: ${JSON.stringify(walletPay.json)}`);
+      assert.equal(walletPay.json.data.PhuongThucThanhToan, 'Ví thành viên');
+
+      const custDetailAfter = await apiRequest(
+        `/api/loyalty/customers/${encodeURIComponent(custId)}`,
+        { token: posToken }
+      );
+      assert.equal(Number(custDetailAfter.json.data.profile.SoDuVi), 75000);
+      assert.equal(Number(custDetailAfter.json.data.profile.TongKgConLai), 20);
+
+      // 7. Khách hàng gửi đánh giá 5 sao qua MaTraCuu (lần 2 phải bị chặn 409 SQL_50320)
+      const rev1 = await apiRequest(
+        `/api/portal/track/${encodeURIComponent(maTraCuu)}/review`,
+        {
+          method: 'POST',
+          body: { soSao: 5, theNhanXet: 'Thơm sạch, Giao đúng hẹn', nhanXet: 'Dịch vụ Huế rất chu đáo!' },
+        }
+      );
+      assert.equal(rev1.status, 201);
+
+      const revDup = await apiRequest(
+        `/api/portal/track/${encodeURIComponent(maTraCuu)}/review`,
+        {
+          method: 'POST',
+          body: { soSao: 4 },
+        }
+      );
+      assert.equal(revDup.status, 409);
+      assert.equal(revDup.json.code, 'SQL_50320');
+    });
+
     console.log(`\n[SUCCESS] All ${passedCount}/${passedCount} End-to-End integration steps PASSED 100%!`);
   } catch (err) {
     console.error('\n[FAILED] E2E integration test failed:', err);

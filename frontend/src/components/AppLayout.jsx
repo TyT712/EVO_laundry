@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
+  Award,
   Boxes,
   Clock,
   ClipboardList,
@@ -171,6 +172,7 @@ export default function AppLayout() {
     { to: '/owner/services', label: 'Bảng giá', icon: Tags },
     { to: '/owner/inventory', label: 'Kho & NCC', icon: Boxes },
     { to: '/owner/incidents', label: 'Sự cố & Quá hạn', icon: AlertTriangle },
+    { to: '/owner/loyalty', label: 'Thành viên & Ưu đãi', icon: Award },
     { to: '/owner/shifts', label: 'Đối soát ca', icon: Wallet },
     { to: '/owner/staff', label: 'Nhân sự & Nhật ký', icon: ShieldCheck },
   ];
@@ -182,6 +184,7 @@ export default function AppLayout() {
     { to: '/pos/shifts', label: 'Mở & Chốt ca', icon: Clock },
     { to: '/pos/inventory', label: 'Vật tư', icon: PackagePlus },
     { to: '/pos/clearance', label: 'Kệ 2hand & Tồn', icon: ShoppingBag },
+    { to: '/pos/loyalty', label: 'Gói & Đặt lịch', icon: Award },
   ];
 
   const shipperNav = [

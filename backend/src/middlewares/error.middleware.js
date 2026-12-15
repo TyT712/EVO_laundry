@@ -108,16 +108,36 @@ const TSQL_ERROR_MESSAGES = {
   50290: 'Đợt xử lý đồ tồn không tồn tại hoặc đã được duyệt/hủy trước đó.',
   50291: 'Trạng thái duyệt đợt xử lý không hợp lệ (chỉ chấp nhận Đã duyệt hoặc Đã hủy).',
   50292: 'Không tìm thấy sản phẩm thanh lý trên hệ thống.',
+  50301: 'Số dư ví thành viên không đủ để thực hiện giao dịch này.',
+  50302: 'Số tiền nạp vào ví thành viên phải lớn hơn 0.',
+  50303: 'Gói giặt tháng không tồn tại hoặc đã ngừng áp dụng.',
+  50304: 'Chỉ áp dụng ưu đãi hoặc khấu trừ gói cho đơn chưa thanh toán và chưa hủy/trả.',
+  50305: 'Đơn giặt này đã được khấu trừ gói giặt tháng trước đó.',
+  50306: 'Đơn giặt không có dịch vụ tính theo Kg để khấu trừ gói tháng.',
+  50307: 'Khách hàng không có gói giặt tháng còn hiệu lực và còn số Kg khả dụng.',
+  50308: 'Mã khuyến mãi không tồn tại trên hệ thống.',
+  50309: 'Đơn giặt này đã áp dụng một mã khuyến mãi trước đó.',
+  50310: 'Mã khuyến mãi đã hết hạn hoặc đang tạm ngừng áp dụng.',
+  50311: 'Mã khuyến mãi đã hết lượt sử dụng.',
+  50312: 'Đơn giặt không nằm trong khung giờ thấp điểm áp dụng của mã khuyến mãi này.',
+  50313: 'Giá trị dịch vụ của đơn chưa đạt điều kiện áp dụng mã khuyến mãi này.',
+  50314: 'Chỉ Chủ tiệm đang làm việc mới có quyền quản lý gói giặt tháng và khuyến mãi.',
+  50315: 'Không tìm thấy yêu cầu đặt lịch online.',
+  50316: 'Yêu cầu đặt lịch online này đã được xử lý trước đó.',
+  50317: 'Số sao đánh giá phải nằm từ 1 đến 5.',
+  50318: 'Không tìm thấy đơn giặt tương ứng với mã tra cứu.',
+  50319: 'Không thể đánh giá đơn giặt đã bị hủy.',
+  50320: 'Đơn giặt này đã được gửi đánh giá trước đó.',
 };
 
 const FORBIDDEN_SQL_CODES = new Set([
   50133, 50138, 50152, 50158, 50160, 50165, 50170, 50181, 50190, 50192, 50194, 50195, 50196, 50197,
-  50280, 50285,
+  50280, 50285, 50314,
 ]);
 
 const NOT_FOUND_SQL_CODES = new Set([
   50112, 50120, 50140, 50141, 50150, 50154, 50163, 50168, 50171, 50180, 50193, 50199, 50251,
-  50292,
+  50292, 50308, 50315, 50318,
 ]);
 
 const CONFLICT_SQL_CODES = new Set([
@@ -129,6 +149,7 @@ const CONFLICT_SQL_CODES = new Set([
   50151, 50153, 50156, 50157,
   50161, 50166, 50172, 50173, 50175, 50183, 50250, 50260,
   50282, 50283, 50284, 50286, 50290,
+  50301, 50304, 50305, 50309, 50311, 50316, 50319, 50320,
 ]);
 
 export function extractSqlErrorNumber(err) {

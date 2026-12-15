@@ -101,11 +101,13 @@ export default function PosOrdersPage() {
   const [weightInputs, setWeightInputs] = useState({});
   const [savingWeight, setSavingWeight] = useState('');
 
-  // Thu tiền & Trả đồ
+  // Thu tiền & Trả đồ + áp Voucher / Gói tháng (v2 Phase 2)
   const [paymentMethod, setPaymentMethod] = useState('Tiền mặt');
   const [selectedShiftId, setSelectedShiftId] = useState('');
   const [traDoNgay, setTraDoNgay] = useState(false);
   const [paying, setPaying] = useState(false);
+  const [voucherCodeInput, setVoucherCodeInput] = useState('');
+  const [applyingPromo, setApplyingPromo] = useState(false);
 
   // Giao nhận thêm
   const [showDeliveryForm, setShowDeliveryForm] = useState(false);
@@ -413,6 +415,45 @@ export default function PosOrdersPage() {
       setConfirmState(null);
     } finally {
       setPaying(false);
+    }
+  };
+
+  const handleApplyVoucher = async () => {
+    if (!detail?.order || !voucherCodeInput.trim()) return;
+    setApplyingPromo(true);
+    setActionError('');
+    setActionSuccess('');
+    try {
+      await api.post(
+        `/api/loyalty/orders/${encodeURIComponent(detail.order.MaDonGiat)}/apply-voucher`,
+        { maCode: voucherCodeInput.trim().toUpperCase() }
+      );
+      setVoucherCodeInput('');
+      setActionSuccess('Đã áp dụng mã khuyến mãi thành công!');
+      await Promise.all([openOrderDetail(detail.order.MaDonGiat), loadOrders()]);
+    } catch (err) {
+      setActionError(err.message);
+    } finally {
+      setApplyingPromo(false);
+    }
+  };
+
+  const handleApplyPackage = async () => {
+    if (!detail?.order) return;
+    setApplyingPromo(true);
+    setActionError('');
+    setActionSuccess('');
+    try {
+      await api.post(
+        `/api/loyalty/orders/${encodeURIComponent(detail.order.MaDonGiat)}/apply-package`,
+        {}
+      );
+      setActionSuccess('Đã khấu trừ Kg từ Gói giặt tháng của khách hàng!');
+      await Promise.all([openOrderDetail(detail.order.MaDonGiat), loadOrders()]);
+    } catch (err) {
+      setActionError(err.message);
+    } finally {
+      setApplyingPromo(false);
     }
   };
 
@@ -1505,6 +1546,52 @@ export default function PosOrdersPage() {
                       </h3>
                     </div>
 
+                    {/* Khấu trừ Gói tháng & Áp mã Voucher trước khi thanh toán (v2 Phase 2) */}
+                    <div className="rounded-lg border border-sky-200 bg-white/90 p-3 space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="font-bold text-primary">
+                          Ưu đãi Thành viên &amp; Gói giặt tháng
+                        </span>
+                        <div className="flex flex-wrap gap-2 font-data">
+                          {Number(detail.order.SoTienGiamTuGoi || 0) > 0 && (
+                            <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 font-bold text-emerald-ink">
+                              Gói tháng: -{formatCurrency(detail.order.SoTienGiamTuGoi)}
+                            </span>
+                          )}
+                          {Number(detail.order.SoTienGiamKhuyenMai || 0) > 0 && (
+                            <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 font-bold text-emerald-ink">
+                              Voucher: -{formatCurrency(detail.order.SoTienGiamKhuyenMai)}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <input
+                          type="text"
+                          value={voucherCodeInput}
+                          onChange={(e) => setVoucherCodeInput(e.target.value.toUpperCase())}
+                          placeholder="Nhập mã Voucher (VD: EVOCHAO15K)…"
+                          className="evo-input min-h-[36px] flex-1 min-w-[160px] font-mono text-xs uppercase"
+                        />
+                        <button
+                          type="button"
+                          disabled={applyingPromo || !voucherCodeInput.trim()}
+                          onClick={handleApplyVoucher}
+                          className="evo-btn-secondary min-h-[36px] px-3 py-1 text-xs"
+                        >
+                          Áp mã
+                        </button>
+                        <button
+                          type="button"
+                          disabled={applyingPromo}
+                          onClick={handleApplyPackage}
+                          className="evo-btn-secondary min-h-[36px] px-3 py-1 text-xs"
+                        >
+                          Khấu trừ Gói kg
+                        </button>
+                      </div>
+                    </div>
+
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
                         <label
@@ -1523,6 +1610,9 @@ export default function PosOrdersPage() {
                           <option value="Tiền mặt">Tiền mặt (vào két ca)</option>
                           <option value="Chuyển khoản">
                             Chuyển khoản (tài khoản Chủ tiệm)
+                          </option>
+                          <option value="Ví thành viên">
+                            Ví thành viên (khấu trừ số dư ví khách)
                           </option>
                         </select>
                       </div>
