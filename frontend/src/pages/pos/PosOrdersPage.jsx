@@ -324,7 +324,7 @@ export default function PosOrdersPage() {
       setWeightInputs(weights);
       setDelivAddress(data?.order?.DiaChiKhach || '');
       setDelivPhone(data?.order?.SoDienThoaiKhach || '');
-      setDelivCod(data?.order?.TrangThaiThanhToan !== 'Đã thanh toán');
+      setDelivCod(!data?.order?.MaHopDong && data?.order?.TrangThaiThanhToan !== 'Đã thanh toán');
     } catch (err) {
       setError(err.message || 'Không thể tải chi tiết đơn giặt.');
     } finally {
@@ -359,6 +359,10 @@ export default function PosOrdersPage() {
   const filteredOrders = orders;
 
   const handleSaveWeight = async (maDonGiat, item) => {
+    if (detail?.order?.MaBangKe) {
+      setActionError('Đơn đã chốt bảng kê B2B, không thể sửa cân nặng.');
+      return;
+    }
     const val = Number(weightInputs[item.MaDichVu]);
     if (!val || val <= 0) {
       setActionError('Vui lòng nhập số Kg / số lượng > 0.');
@@ -397,6 +401,11 @@ export default function PosOrdersPage() {
 
   const executePayOrder = async () => {
     if (!detail?.order) return;
+    if (detail.order.MaHopDong) {
+      setActionError('Vui lòng thu tiền đơn B2B qua bảng kê công nợ.');
+      setConfirmState(null);
+      return;
+    }
     setPaying(true);
     setActionError('');
     setActionSuccess('');
@@ -506,7 +515,7 @@ export default function PosOrdersPage() {
         thoiGianHen: delivTime,
         maNhanVienShipper: delivShipper || null,
         thuHoTienDon:
-          detail.order.TrangThaiThanhToan === 'Đã thanh toán' || delivLoaiLuot !== 'Giao trả tận nơi'
+          detail.order.MaHopDong || detail.order.TrangThaiThanhToan === 'Đã thanh toán' || delivLoaiLuot !== 'Giao trả tận nơi'
             ? false
             : delivCod,
         ghiChu: delivNote.trim() || null,
@@ -664,7 +673,7 @@ export default function PosOrdersPage() {
         </div>
 
         <div className="mt-4 pt-3 pl-1.5 border-t border-border-soft flex items-center gap-2">
-          {order.ConChoCanKg ? (
+          {order.ConChoCanKg && !order.MaBangKe ? (
             <button
               type="button"
               onClick={() => openOrderDetail(order.MaDonGiat)}
@@ -679,7 +688,7 @@ export default function PosOrdersPage() {
               onClick={() => openOrderDetail(order.MaDonGiat)}
               className="evo-btn-primary flex-1 px-3 py-2"
             >
-              Chi tiết &amp; Thu tiền
+              {order.MaHopDong ? 'Chi tiết đơn B2B' : 'Chi tiết & Thu tiền'}
             </button>
           ) : order.TrangThaiDon === 'Chờ trả hàng' ? (
             <button
@@ -1163,7 +1172,8 @@ export default function PosOrdersPage() {
                       : '',
                   };
                 } else if (stNow === 'Chờ trả hàng') {
-                  const notPaid = detail.order.TrangThaiThanhToan !== 'Đã thanh toán';
+                  const notPaid = detail.order.TrangThaiThanhToan !== 'Đã thanh toán'
+                    && !(detail.order.MaHopDong && detail.order.TrangThaiThanhToan === 'Ghi nợ B2B');
                   nextStep = {
                     status: 'Đã trả hàng',
                     label: 'Bước tiếp theo: Đã trả hàng',
@@ -1185,13 +1195,14 @@ export default function PosOrdersPage() {
                     otherSteps.push('Chờ trả hàng');
                   }
                   if (
-                    detail.order.TrangThaiThanhToan === 'Đã thanh toán' &&
+                    (detail.order.TrangThaiThanhToan === 'Đã thanh toán'
+                      || (detail.order.MaHopDong && detail.order.TrangThaiThanhToan === 'Ghi nợ B2B')) &&
                     !detail.order.ConChoCanKg &&
                     nextStep?.status !== 'Đã trả hàng'
                   ) {
                     otherSteps.push('Đã trả hàng');
                   }
-                  if (detail.order.TrangThaiThanhToan !== 'Đã thanh toán' && !hasDeliveredDropoff) {
+                  if (detail.order.TrangThaiThanhToan !== 'Đã thanh toán' && !hasDeliveredDropoff && !detail.order.MaBangKe) {
                     otherSteps.push('Đã hủy');
                   }
                 }
@@ -1365,7 +1376,7 @@ export default function PosOrdersPage() {
                     const previewTotal = calcLineAmount(
                       inputVal,
                       item.DonGiaApDung,
-                      item.MucGiaToiThieu,
+                      item.MucGiaToiThieuApDung ?? item.MucGiaToiThieu,
                       item.DonViTinh
                     );
                     const hasDeliveredDropoff = (detail.deliveries || []).some(
@@ -1375,6 +1386,7 @@ export default function PosOrdersPage() {
                     );
                     const canEditWeight =
                       isKg &&
+                      !detail.order.MaBangKe &&
                       detail.order.TrangThaiThanhToan !== 'Đã thanh toán' &&
                       detail.order.TrangThaiDon !== 'Đã hủy' &&
                       detail.order.TrangThaiDon !== 'Đã trả hàng' &&
@@ -1400,8 +1412,8 @@ export default function PosOrdersPage() {
                           </div>
                           <p className="text-xs text-slate-600 mt-0.5 font-data">
                             {formatCurrency(item.DonGiaApDung)}/{item.DonViTinh}
-                            {item.MucGiaToiThieu > 0 &&
-                              ` • Tối thiểu ${formatCurrency(item.MucGiaToiThieu)}`}
+                            {(item.MucGiaToiThieuApDung ?? item.MucGiaToiThieu) > 0 &&
+                              ` • Giá sàn đã chốt ${formatCurrency(item.MucGiaToiThieuApDung ?? item.MucGiaToiThieu)}`}
                           </p>
                         </div>
 
@@ -1457,7 +1469,7 @@ export default function PosOrdersPage() {
                             </p>
                             {canEditWeight &&
                               inputVal > 0 &&
-                              inputVal * item.DonGiaApDung < item.MucGiaToiThieu && (
+                              inputVal * item.DonGiaApDung < (item.MucGiaToiThieuApDung ?? item.MucGiaToiThieu) && (
                                 <p className="text-xs font-semibold text-amber-ink">
                                   Áp giá sàn
                                 </p>
@@ -1486,7 +1498,17 @@ export default function PosOrdersPage() {
               </div>
 
               {/* Thu tiền & Trả đồ */}
+              {detail.order.MaHopDong && (
+                <div className="rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950">
+                  <p className="font-bold">Đơn hợp đồng B2B · {detail.order.MaHopDong}</p>
+                  <p>{detail.order.MaBangKe
+                    ? `Đã chốt bảng kê ${detail.order.MaBangKe}. Chi tiết và cân nặng đã khóa.`
+                    : 'Thu tiền qua bảng kê công nợ, không thu riêng tại đơn giặt.'}</p>
+                  <Link to="../b2b" className="mt-2 inline-block font-semibold underline">Mở hợp đồng và công nợ B2B</Link>
+                </div>
+              )}
               {detail.order.TrangThaiThanhToan !== 'Đã thanh toán' &&
+                !detail.order.MaHopDong &&
                 detail.order.TrangThaiDon !== 'Đã hủy' && (() => {
                   const deliveredCodItem = (detail.deliveries || []).find(
                     (d) =>
@@ -1699,9 +1721,10 @@ export default function PosOrdersPage() {
                       Giao nhận tận nơi ({(detail.deliveries || []).length})
                     </h3>
                     {detail.order.TrangThaiThanhToan === 'Đã thanh toán' ||
+                    detail.order.MaBangKe ||
                     detail.order.TrangThaiDon === 'Đã hủy' ? (
                       <span className="text-xs font-semibold text-emerald-ink">
-                        {detail.order.TrangThaiDon === 'Đã hủy'
+                        {detail.order.MaBangKe ? 'Đã chốt bảng kê' : detail.order.TrangThaiDon === 'Đã hủy'
                           ? 'Đơn đã hủy'
                           : 'Đã thanh toán'}
                       </span>
@@ -1717,6 +1740,7 @@ export default function PosOrdersPage() {
                   </div>
 
                   {showDeliveryForm &&
+                    !detail.order.MaBangKe &&
                     detail.order.TrangThaiThanhToan !== 'Đã thanh toán' &&
                     detail.order.TrangThaiDon !== 'Đã hủy' && (
                     <form
@@ -1812,6 +1836,7 @@ export default function PosOrdersPage() {
                         );
                         const isPickupLeg = delivLoaiLuot !== 'Giao trả tận nơi';
                         const codDisabled =
+                          Boolean(detail.order.MaHopDong) ||
                           isPickupLeg ||
                           detail.order.TrangThaiThanhToan === 'Đã thanh toán' ||
                           hasExistingCod;
@@ -1827,6 +1852,8 @@ export default function PosOrdersPage() {
                             />
                             {isPickupLeg
                               ? 'Lượt lấy đồ tận nơi không bật thu hộ COD'
+                              : detail.order.MaHopDong
+                              ? 'Đơn B2B thu qua bảng kê công nợ, không thu COD riêng'
                               : detail.order.TrangThaiThanhToan === 'Đã thanh toán'
                               ? 'Đơn đã thanh toán → COD tự động = 0đ'
                               : hasExistingCod

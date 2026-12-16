@@ -86,7 +86,7 @@ export async function trackOrderByToken(req, res, next) {
       .query(
         `SELECT v.*,
                 dbo.fn_TinhPhiLuuKho(v.MaDonGiat, CAST(SYSDATETIME() AS DATE)) AS PhiLuuKhoDuKien,
-                (SELECT MAX(g.DenNgay) FROM dbo.GIAHANLUUKHO g WHERE g.MaDonGiat = v.MaDonGiat AND g.TrangThaiThanhToan = N'Đã thanh toán') AS GiaHanDenNgay
+                (SELECT MAX(g.DenNgay) FROM dbo.vw_GiaHanLuuKho g WHERE g.MaDonGiat = v.MaDonGiat AND g.TrangThaiThanhToan = N'Đã thanh toán') AS GiaHanDenNgay
          FROM dbo.vw_DonGiatSay_TongHop v
          WHERE v.MaTraCuu = @MaTraCuu`
       );

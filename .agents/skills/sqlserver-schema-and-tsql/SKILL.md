@@ -13,8 +13,11 @@ Sử dụng kỹ năng này mỗi khi viết hoặc chỉnh sửa mã T-SQL tron
 
 ## 1. Nguồn Tham Chiếu Lược Đồ Chuẩn
 
-- Trước khi viết bất kỳ câu lệnh T-SQL nào chạm tới bảng hoặc cột trạng thái, hãy tra cứu từ điển chi tiết 15 bảng tại [schema-dictionary.md](./references/schema-dictionary.md).
-- Tuyệt đối không đổi tên bảng, không đổi tên cột gốc của 15 bảng trong Mục IV.4 báo cáo và không thêm cột lưu trữ dư thừa cho tổng tiền hóa đơn hay chênh lệch tiền chốt ca.
+- Tra cứu [schema-dictionary.md](./references/schema-dictionary.md) và [đủ 42 bảng/cột vật lý](../../../docs/BCNF_SCHEMA.md): 39 bảng sau V005 cộng NHOMDICHVU, DONGIATB2B, CHITIETBANGKEB2B. Không đóng băng tên/cột 15 bảng v1.
+- 01 và V001–V005 là bootstrap lịch sử; V006 xác lập schema cuối. Runner bỏ qua mọi migration đã áp dụng trước khi gửi SQL để tránh tham chiếu cột đã xóa.
+- Chỉ tiêu dẫn xuất chỉ đọc qua Views; Functions cung cấp công thức. Không ghi cột chỉ có trong view vào bảng nguồn. Giữ snapshot chứng từ và cả DonGiaApDung/MucGiaToiThieuApDung trên CHITIETDONGIAT.
+- V006 backfill giá sàn từ giá hợp đồng/dịch vụ hiện có, không khôi phục lịch sử sàn B2B đã mất. Preflight từ chối dòng dẫn xuất/quan hệ không nhất quán để đối soát trước khi nâng cấp.
+- Không khẳng định toàn bộ 42 bảng đạt BCNF: GIAODICHVI còn phụ thuộc chủ sở hữu có điều kiện theo đơn và snapshot chứng từ có ngữ nghĩa lịch sử riêng.
 
 ## 2. Quy Ước Viết T-SQL Chuẩn Đồ Án Hệ CSDL
 

@@ -98,7 +98,7 @@ export async function recordMaterialUsage(req, res, next) {
     const pool = await getPool();
     const result = await pool
       .request()
-      .input('MaLanSuDung', sql.VarChar(20), null)
+      .input('MaLanSuDung', sql.VarChar(20), generateCode('SD'))
       .input('MaVatTu', sql.VarChar(20), maVatTu)
       .input('SoLuongXuatDung', sql.Decimal(10, 2), soLuongXuatDung)
       .input('MaNhanVien', sql.VarChar(20), req.user.MaNhanVien)

@@ -97,7 +97,7 @@ export async function getB2BContractDetail(req, res, next) {
              bg.NgayHieuLuc AS NgayHieuLucGiaB2B,
              COALESCE(bg.DonGiaHopDong, dv.DonGiaNiemYet) AS DonGiaApDungThucTe,
              COALESCE(bg.MucGiaToiThieuHopDong, dv.MucGiaToiThieu) AS MucGiaToiThieuThucTe
-           FROM dbo.DICHVU dv
+           FROM dbo.vw_DichVu dv
            LEFT JOIN dbo.BANGGIAB2B bg ON bg.MaDichVu = dv.MaDichVu AND bg.MaHopDong = @MaHD
            WHERE dv.TrangThaiApDung = N'Đang áp dụng' OR bg.MaDichVu IS NOT NULL
            ORDER BY dv.NhomDichVu, dv.TenDichVu`
@@ -116,7 +116,7 @@ export async function getB2BContractDetail(req, res, next) {
         .input('MaHD', sql.VarChar(20), maHopDong)
         .query(
           `SELECT bk.*, nv.HoTen AS TenNhanVienChot
-           FROM dbo.BANGKECONGNOB2B bk
+           FROM dbo.vw_BangKeCongNoB2B bk
            LEFT JOIN dbo.NHANVIEN nv ON bk.MaNhanVienChot = nv.MaNhanVien
            WHERE bk.MaHopDong = @MaHD
            ORDER BY bk.ThoiDiemChot DESC`
@@ -461,7 +461,7 @@ export async function listB2BStatements(req, res, next) {
          kh.MaSoThue,
          kh.DiaChi AS DiaChiDoiTac,
          nv.HoTen AS TenNhanVienChot
-       FROM dbo.BANGKECONGNOB2B bk
+       FROM dbo.vw_BangKeCongNoB2B bk
        INNER JOIN dbo.HOPDONGB2B hd ON bk.MaHopDong = hd.MaHopDong
        INNER JOIN dbo.KHACHHANG kh ON hd.MaKhachHang = kh.MaKhachHang
        LEFT JOIN dbo.NHANVIEN nv ON bk.MaNhanVienChot = nv.MaNhanVien
@@ -501,7 +501,7 @@ export async function getB2BStatementDetail(req, res, next) {
              kh.Email,
              kh.DiaChi AS DiaChiDoiTac,
              nv.HoTen AS TenNhanVienChot
-           FROM dbo.BANGKECONGNOB2B bk
+           FROM dbo.vw_BangKeCongNoB2B bk
            INNER JOIN dbo.HOPDONGB2B hd ON bk.MaHopDong = hd.MaHopDong
            INNER JOIN dbo.KHACHHANG kh ON hd.MaKhachHang = kh.MaKhachHang
            LEFT JOIN dbo.NHANVIEN nv ON bk.MaNhanVienChot = nv.MaNhanVien
@@ -530,13 +530,12 @@ export async function getB2BStatementDetail(req, res, next) {
              dbo.fn_TinhThanhTienDong(
                ct.SoLuong,
                ct.DonGiaApDung,
-               COALESCE(bg.MucGiaToiThieuHopDong, dv.MucGiaToiThieu),
+               ct.MucGiaToiThieuApDung,
                dv.DonViTinh
              ) AS ThanhTien
            FROM dbo.CHITIETDONGIAT ct
-           INNER JOIN dbo.DONGIATSAY dg ON ct.MaDonGiat = dg.MaDonGiat
-           INNER JOIN dbo.DICHVU dv ON ct.MaDichVu = dv.MaDichVu
-           LEFT JOIN dbo.BANGGIAB2B bg ON bg.MaHopDong = dg.MaHopDong AND bg.MaDichVu = ct.MaDichVu
+           INNER JOIN dbo.vw_DonGiatSay_Nguon dg ON ct.MaDonGiat = dg.MaDonGiat
+           INNER JOIN dbo.vw_DichVu dv ON ct.MaDichVu = dv.MaDichVu
            WHERE dg.MaBangKe = @MaBK
            ORDER BY dg.ThoiDiemTao ASC, ct.MaDichVu ASC`
         ),

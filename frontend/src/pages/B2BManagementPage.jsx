@@ -349,7 +349,7 @@ export default function B2BManagementPage() {
         items: changedItems,
       });
       setSuccess(
-        `Đã cập nhật ${changedItems.length} dòng bảng giá riêng cho ${priceTarget.TenDonVi}.`
+        `Đã cập nhật ${changedItems.length} dòng bảng giá riêng cho ${priceTarget.TenDonVi}. Đơn cũ giữ nguyên đơn giá và giá sàn đã chốt.`
       );
       setPriceTarget(null);
       if (selectedContractId === priceTarget.MaHopDong && activeTab === 'batchOrder') {

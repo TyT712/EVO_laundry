@@ -21,15 +21,16 @@ SELECT
     dv.DonViTinh,
     ct.SoLuong,
     ct.DonGiaApDung,
-    dv.MucGiaToiThieu,
-    dbo.fn_TinhThanhTienDong(ct.SoLuong, ct.DonGiaApDung, dv.MucGiaToiThieu, dv.DonViTinh) AS ThanhTien,
+    ct.MucGiaToiThieuApDung AS MucGiaToiThieu,
+    ct.MucGiaToiThieuApDung,
+    dbo.fn_TinhThanhTienDong(ct.SoLuong, ct.DonGiaApDung, ct.MucGiaToiThieuApDung, dv.DonViTinh) AS ThanhTien,
     CASE
         WHEN dv.DonViTinh = N'Kg' AND ct.SoLuong = 0 THEN N'Chờ cân sau giặt'
-        WHEN dv.DonViTinh = N'Kg' AND ROUND(ct.SoLuong * ct.DonGiaApDung, 0) < dv.MucGiaToiThieu THEN N'Áp mức giá tối thiểu'
+        WHEN dv.DonViTinh = N'Kg' AND ROUND(ct.SoLuong * ct.DonGiaApDung, 0) < ct.MucGiaToiThieuApDung THEN N'Áp mức giá tối thiểu'
         ELSE N'Tính theo khối lượng/số lượng'
     END AS GhiChuTinhGia
 FROM dbo.CHITIETDONGIAT ct
-INNER JOIN dbo.DICHVU dv ON ct.MaDichVu = dv.MaDichVu;
+INNER JOIN dbo.vw_DichVu dv ON ct.MaDichVu = dv.MaDichVu;
 GO
 
 -- 2. View Tổng hợp Đơn giặt sấy (phục vụ màn hình POS, tra cứu SĐT & in hóa đơn)
@@ -62,7 +63,7 @@ SELECT
     ISNULL(tt.SoTienGiamKhuyenMai, CAST(0 AS DECIMAL(14, 0))) AS SoTienGiamKhuyenMai,
     ISNULL(tt.TongTienThanhToan, CAST(0 AS DECIMAL(14, 0))) AS TongTienThanhToan,
     ISNULL(tt.ConChoCanKg, CAST(0 AS BIT)) AS ConChoCanKg
-FROM dbo.DONGIATSAY dg
+FROM dbo.vw_DonGiatSay_Nguon dg
 INNER JOIN dbo.KHACHHANG kh ON dg.MaKhachHang = kh.MaKhachHang
 INNER JOIN dbo.NHANVIEN nv ON dg.MaNhanVien = nv.MaNhanVien
 LEFT JOIN dbo.HOPDONGB2B hd ON dg.MaHopDong = hd.MaHopDong
@@ -102,7 +103,7 @@ SELECT
     dbo.fn_TinhTongThanhToan(dg.MaDonGiat) AS TongTienDon,
     DATEDIFF(DAY, dg.ThoiDiemTao, SYSDATETIME()) AS SoNgayLuuTiem,
     dbo.fn_PhanLoaiMocQuaHan(DATEDIFF(DAY, dg.ThoiDiemTao, SYSDATETIME())) AS MocCanhBao
-FROM dbo.DONGIATSAY dg
+FROM dbo.vw_DonGiatSay_Nguon dg
 INNER JOIN dbo.KHACHHANG kh ON dg.MaKhachHang = kh.MaKhachHang
 WHERE dg.ThoiDiemTraDo IS NULL
   AND dg.TrangThaiDon NOT IN (N'Đã trả hàng', N'Đã hủy')
@@ -152,7 +153,7 @@ OUTER APPLY (
                  THEN ISNULL(tt.TongTienThanhToan, 0) ELSE 0 END), 0) AS DECIMAL(14, 0)) AS DoanhThuTienMatThucTinh,
         CAST(ISNULL(SUM(CASE WHEN dg.PhuongThucThanhToan = N'Chuyển khoản'
                  THEN ISNULL(tt.TongTienThanhToan, 0) ELSE 0 END), 0) AS DECIMAL(14, 0)) AS DoanhThuChuyenKhoan
-    FROM dbo.DONGIATSAY dg
+    FROM dbo.vw_DonGiatSay_Nguon dg
     OUTER APPLY dbo.fn_TinhTienDonGiat_ITVF(dg.MaDonGiat) tt
     WHERE dg.MaCaLamViec = clv.MaCaLamViec
       AND dg.TrangThaiThanhToan = N'Đã thanh toán'
@@ -163,7 +164,7 @@ OUTER APPLY (
     SELECT
         CAST(ISNULL(SUM(CASE WHEN g.PhuongThucThanhToan = N'Tiền mặt' THEN g.PhiLuuKho ELSE 0 END), 0) AS DECIMAL(14, 0)) AS TienMatGiaHan,
         CAST(ISNULL(SUM(CASE WHEN g.PhuongThucThanhToan = N'Chuyển khoản' THEN g.PhiLuuKho ELSE 0 END), 0) AS DECIMAL(14, 0)) AS ChuyenKhoanGiaHan
-    FROM dbo.GIAHANLUUKHO g
+    FROM dbo.vw_GiaHanLuuKho g
     WHERE g.MaCaLamViec = clv.MaCaLamViec
       AND g.TrangThaiThanhToan = N'Đã thanh toán'
 ) gh
@@ -171,7 +172,7 @@ OUTER APPLY (
     SELECT
         CAST(ISNULL(SUM(CASE WHEN b.PhuongThucThanhToan = N'Tiền mặt' THEN b.SoTienThu ELSE 0 END), 0) AS DECIMAL(14, 0)) AS TienMatThanhLy,
         CAST(ISNULL(SUM(CASE WHEN b.PhuongThucThanhToan = N'Chuyển khoản' THEN b.SoTienThu ELSE 0 END), 0) AS DECIMAL(14, 0)) AS ChuyenKhoanThanhLy
-    FROM dbo.DONBANTHANHLY b
+    FROM dbo.vw_DonBanThanhLy b
     WHERE b.MaCaLamViec = clv.MaCaLamViec
 ) tl
 OUTER APPLY (
@@ -223,7 +224,7 @@ SELECT
     yc.MaNhanVien AS MaNhanVienGiaoHang,
     nv.HoTen AS TenNhanVienGiaoHang
 FROM dbo.YEUCAUGIAONHAN yc
-INNER JOIN dbo.DONGIATSAY dg ON yc.MaDonGiat = dg.MaDonGiat
+INNER JOIN dbo.vw_DonGiatSay_Nguon dg ON yc.MaDonGiat = dg.MaDonGiat
 INNER JOIN dbo.KHACHHANG kh ON dg.MaKhachHang = kh.MaKhachHang
 LEFT JOIN dbo.NHANVIEN nv ON yc.MaNhanVien = nv.MaNhanVien
 WHERE (
@@ -250,7 +251,7 @@ WITH DongTaiChinh AS (
         CAST(0 AS DECIMAL(14, 0)) AS DoanhThuThanhLy,
         CAST(0 AS DECIMAL(14, 0)) AS ChiPhiNhapVatTu,
         CAST(0 AS DECIMAL(14, 0)) AS ChiPhiBoiThuong
-    FROM dbo.DONGIATSAY dg
+    FROM dbo.vw_DonGiatSay_Nguon dg
     WHERE dg.TrangThaiThanhToan = N'Đã thanh toán'
       AND dg.TrangThaiDon <> N'Đã hủy'
       AND dg.MaHopDong IS NULL
@@ -264,8 +265,8 @@ WITH DongTaiChinh AS (
         CAST(
             CASE
                 WHEN ct.SoLuong IS NULL OR ct.SoLuong <= 0 THEN 0
-                WHEN dv.DonViTinh = N'Kg' AND ROUND(ct.SoLuong * ct.DonGiaApDung, 0) < dv.MucGiaToiThieu
-                    THEN dv.MucGiaToiThieu
+                WHEN dv.DonViTinh = N'Kg' AND ROUND(ct.SoLuong * ct.DonGiaApDung, 0) < ct.MucGiaToiThieuApDung
+                    THEN ct.MucGiaToiThieuApDung
                 ELSE ROUND(ct.SoLuong * ct.DonGiaApDung, 0)
             END AS DECIMAL(14, 0)
         ) AS DoanhThuDichVu,
@@ -274,9 +275,9 @@ WITH DongTaiChinh AS (
         CAST(0 AS DECIMAL(14, 0)) AS DoanhThuThanhLy,
         CAST(0 AS DECIMAL(14, 0)) AS ChiPhiNhapVatTu,
         CAST(0 AS DECIMAL(14, 0)) AS ChiPhiBoiThuong
-    FROM dbo.DONGIATSAY dg
+    FROM dbo.vw_DonGiatSay_Nguon dg
     INNER JOIN dbo.CHITIETDONGIAT ct ON dg.MaDonGiat = ct.MaDonGiat
-    INNER JOIN dbo.DICHVU dv ON ct.MaDichVu = dv.MaDichVu
+    INNER JOIN dbo.vw_DichVu dv ON ct.MaDichVu = dv.MaDichVu
     WHERE dg.TrangThaiThanhToan = N'Đã thanh toán'
       AND dg.TrangThaiDon <> N'Đã hủy'
       AND dg.MaHopDong IS NULL
@@ -293,7 +294,7 @@ WITH DongTaiChinh AS (
         CAST(0 AS DECIMAL(14, 0)) AS DoanhThuThanhLy,
         CAST(0 AS DECIMAL(14, 0)) AS ChiPhiNhapVatTu,
         CAST(0 AS DECIMAL(14, 0)) AS ChiPhiBoiThuong
-    FROM dbo.DONGIATSAY dg
+    FROM dbo.vw_DonGiatSay_Nguon dg
     INNER JOIN dbo.YEUCAUGIAONHAN yc ON dg.MaDonGiat = yc.MaDonGiat
     WHERE dg.TrangThaiThanhToan = N'Đã thanh toán'
       AND dg.TrangThaiDon <> N'Đã hủy'
@@ -340,7 +341,7 @@ WITH DongTaiChinh AS (
         CAST(0 AS DECIMAL(14, 0)) AS DoanhThuThanhLy,
         CAST(0 AS DECIMAL(14, 0)) AS ChiPhiNhapVatTu,
         CAST(0 AS DECIMAL(14, 0)) AS ChiPhiBoiThuong
-    FROM dbo.GIAHANLUUKHO g
+    FROM dbo.vw_GiaHanLuuKho g
     WHERE g.TrangThaiThanhToan = N'Đã thanh toán' AND g.PhiLuuKho > 0
 
     UNION ALL
@@ -354,7 +355,7 @@ WITH DongTaiChinh AS (
         CAST(b.SoTienThu AS DECIMAL(14, 0)) AS DoanhThuThanhLy,
         CAST(0 AS DECIMAL(14, 0)) AS ChiPhiNhapVatTu,
         CAST(0 AS DECIMAL(14, 0)) AS ChiPhiBoiThuong
-    FROM dbo.DONBANTHANHLY b
+    FROM dbo.vw_DonBanThanhLy b
 
     UNION ALL
 
@@ -420,13 +421,13 @@ SELECT
             ELSE 0
         END AS BIT
     ) AS DuDieuKienXuLy
-FROM dbo.DONGIATSAY dg
+FROM dbo.vw_DonGiatSay_Nguon dg
 INNER JOIN dbo.KHACHHANG kh ON dg.MaKhachHang = kh.MaKhachHang
 OUTER APPLY (
     SELECT
         MAX(g.DenNgay) AS GiaHanDenNgay,
         CAST(ISNULL(SUM(g.PhiLuuKho), 0) AS DECIMAL(14, 0)) AS TongPhiGiaHanDaThu
-    FROM dbo.GIAHANLUUKHO g
+    FROM dbo.vw_GiaHanLuuKho g
     WHERE g.MaDonGiat = dg.MaDonGiat
       AND g.TrangThaiThanhToan = N'Đã thanh toán'
 ) gh
@@ -494,11 +495,11 @@ SELECT
     nvBan.HoTen AS TenNhanVienBan
 FROM dbo.SANPHAMTHANHLY s
 INNER JOIN dbo.DOTXULYDOTON d ON s.MaDotXuLy = d.MaDotXuLy
-INNER JOIN dbo.DONGIATSAY dg ON s.MaDonGiat = dg.MaDonGiat
+INNER JOIN dbo.vw_DonGiatSay_Nguon dg ON s.MaDonGiat = dg.MaDonGiat
 INNER JOIN dbo.KHACHHANG kh ON dg.MaKhachHang = kh.MaKhachHang
 INNER JOIN dbo.NHANVIEN nvLap ON d.MaNhanVienLap = nvLap.MaNhanVien
 LEFT JOIN dbo.NHANVIEN nvDuyet ON d.MaChuTiemDuyet = nvDuyet.MaNhanVien
-LEFT JOIN dbo.DONBANTHANHLY b ON s.MaSanPhamTL = b.MaSanPhamTL
+LEFT JOIN dbo.vw_DonBanThanhLy b ON s.MaSanPhamTL = b.MaSanPhamTL
 LEFT JOIN dbo.NHANVIEN nvBan ON b.MaNhanVienBan = nvBan.MaNhanVien;
 GO
 
@@ -519,7 +520,7 @@ SELECT
     goi.HanGoiXaNhat,
     ISNULL(don.TongSoDon, 0) AS TongSoDon
 FROM dbo.KHACHHANG kh
-LEFT JOIN dbo.TAIKHOANTHANHVIEN tk ON kh.MaKhachHang = tk.MaKhachHang
+LEFT JOIN dbo.vw_TaiKhoanThanhVien tk ON kh.MaKhachHang = tk.MaKhachHang
 OUTER APPLY (
     SELECT
         COUNT(*) AS SoGoiHieuLuc,
@@ -533,7 +534,7 @@ OUTER APPLY (
 ) goi
 OUTER APPLY (
     SELECT COUNT(*) AS TongSoDon
-    FROM dbo.DONGIATSAY dg
+    FROM dbo.vw_DonGiatSay_Nguon dg
     WHERE dg.MaKhachHang = kh.MaKhachHang
       AND dg.TrangThaiDon <> N'Đã hủy'
 ) don;
@@ -580,7 +581,7 @@ OUTER APPLY (
     SELECT
         COUNT(*) AS SoDonChuaChotKy,
         CAST(ISNULL(SUM(tt.TongTienThanhToan), 0) AS DECIMAL(14, 0)) AS CongNoChuaChotKy
-    FROM dbo.DONGIATSAY dg
+    FROM dbo.vw_DonGiatSay_Nguon dg
     OUTER APPLY dbo.fn_TinhTienDonGiat_ITVF(dg.MaDonGiat) tt
     WHERE dg.MaHopDong = hd.MaHopDong
       AND dg.MaBangKe IS NULL
@@ -591,7 +592,7 @@ OUTER APPLY (
     SELECT
         COUNT(*) AS SoBangKeChuaTatToan,
         CAST(ISNULL(SUM(bk.TongPhaiThu - bk.DaThanhToan), 0) AS DECIMAL(14, 0)) AS CongNoBangKeChuaThu
-    FROM dbo.BANGKECONGNOB2B bk
+    FROM dbo.vw_BangKeCongNoB2B bk
     WHERE bk.MaHopDong = hd.MaHopDong
       AND bk.TrangThaiThanhToan <> N'Đã thanh toán'
 ) stmt;
@@ -613,7 +614,7 @@ WITH DongPnL AS (
         CAST(0 AS DECIMAL(14, 0)) AS ChiPhiVanHanh,
         CAST(0 AS DECIMAL(14, 0)) AS ChiPhiBoiThuong,
         CAST(0 AS DECIMAL(14, 0)) AS ChiPhiLuong
-    FROM dbo.DONGIATSAY dg
+    FROM dbo.vw_DonGiatSay_Nguon dg
     OUTER APPLY dbo.fn_TinhTienDonGiat_ITVF(dg.MaDonGiat) tt
     WHERE dg.TrangThaiThanhToan = N'Đã thanh toán'
       AND dg.TrangThaiDon <> N'Đã hủy'
@@ -643,7 +644,7 @@ WITH DongPnL AS (
     SELECT
         CONVERT(CHAR(7), gh.ThoiDiemTao, 120),
         0, 0, 0, CAST(gh.PhiLuuKho AS DECIMAL(14, 0)), 0, 0, 0, 0, 0
-    FROM dbo.GIAHANLUUKHO gh
+    FROM dbo.vw_GiaHanLuuKho gh
     WHERE gh.TrangThaiThanhToan = N'Đã thanh toán'
 
     UNION ALL
@@ -652,7 +653,7 @@ WITH DongPnL AS (
     SELECT
         CONVERT(CHAR(7), tl.ThoiDiemBan, 120),
         0, 0, 0, 0, CAST(tl.SoTienThu AS DECIMAL(14, 0)), 0, 0, 0, 0
-    FROM dbo.DONBANTHANHLY tl
+    FROM dbo.vw_DonBanThanhLy tl
 
     UNION ALL
 
@@ -670,7 +671,7 @@ WITH DongPnL AS (
     SELECT
         cp.KyKeToan,
         0, 0, 0, 0, 0, 0, CAST(cp.SoTien AS DECIMAL(14, 0)), 0, 0
-    FROM dbo.CHIPHIVANHANH cp
+    FROM dbo.vw_ChiPhiVanHanh cp
 
     UNION ALL
 
@@ -687,7 +688,7 @@ WITH DongPnL AS (
     SELECT
         bl.ThangNam,
         0, 0, 0, 0, 0, 0, 0, 0, CAST(bl.TongThucLinh AS DECIMAL(14, 0))
-    FROM dbo.BANGLUONGTHANG bl
+    FROM dbo.vw_BangLuongThang bl
     WHERE bl.TrangThaiDuyet IN (N'Đã duyệt', N'Đã thanh toán')
 ),
 TongHop AS (
@@ -751,7 +752,7 @@ SELECT
     cc.SoPhutDiTre,
     cc.TrangThaiCong,
     cc.GhiChu
-FROM dbo.CHAMCONGCA cc
+FROM dbo.vw_ChamCongCa cc
 INNER JOIN dbo.NHANVIEN nv ON cc.MaNhanVien = nv.MaNhanVien
 INNER JOIN dbo.CA c ON cc.MaCa = c.MaCa;
 GO

@@ -23,6 +23,7 @@ GO
 -- 2. Role_NhanVienQuay: Thao tác đơn giặt, khách hàng, ca làm việc, kho & sự cố hoàn toàn qua Stored Procedures (SP-only writes - R09)
 GRANT SELECT ON dbo.KHACHHANG TO [Role_NhanVienQuay];
 GRANT SELECT ON dbo.DICHVU TO [Role_NhanVienQuay];
+GRANT SELECT ON dbo.NHOMDICHVU TO [Role_NhanVienQuay];
 GRANT SELECT ON dbo.DONGIATSAY TO [Role_NhanVienQuay];
 GRANT SELECT ON dbo.CHITIETDONGIAT TO [Role_NhanVienQuay];
 GRANT SELECT ON dbo.YEUCAUGIAONHAN TO [Role_NhanVienQuay];
@@ -46,6 +47,15 @@ REVOKE INSERT, UPDATE, DELETE ON dbo.PHIEUNHAPVATTU FROM [Role_NhanVienQuay];
 REVOKE INSERT, UPDATE, DELETE ON dbo.CHITIETPHIEUNHAP FROM [Role_NhanVienQuay];
 
 GRANT SELECT ON dbo.vw_DonGiatSay_TongHop TO [Role_NhanVienQuay];
+GRANT SELECT ON dbo.vw_DichVu TO [Role_NhanVienQuay];
+GRANT SELECT ON dbo.vw_DonGiatSay_Nguon TO [Role_NhanVienQuay];
+GRANT SELECT ON dbo.vw_TaiKhoanThanhVien TO [Role_NhanVienQuay];
+GRANT SELECT ON dbo.vw_GiaHanLuuKho TO [Role_NhanVienQuay];
+GRANT SELECT ON dbo.vw_DonBanThanhLy TO [Role_NhanVienQuay];
+GRANT SELECT ON dbo.vw_BangKeCongNoB2B TO [Role_NhanVienQuay];
+DENY SELECT ON dbo.vw_ChamCongCa TO [Role_NhanVienQuay];
+DENY SELECT ON dbo.vw_ChiPhiVanHanh TO [Role_NhanVienQuay];
+DENY SELECT ON dbo.vw_BangLuongThang TO [Role_NhanVienQuay];
 GRANT SELECT ON dbo.vw_ChiTietDonGiat_ThanhTien TO [Role_NhanVienQuay];
 GRANT SELECT ON dbo.vw_CanhBaoTonKhoVatTu TO [Role_NhanVienQuay];
 GRANT SELECT ON dbo.vw_LichGiaoNhanShipper TO [Role_NhanVienQuay];
@@ -137,6 +147,15 @@ DENY EXECUTE ON dbo.sp_CapNhatVaDuyetBangLuong TO [Role_NhanVienQuay];
 GO
 
 -- 3. Role_NhanVienGiaoHang: Chỉ xem View lịch giao nhận của chính mình (cô lập qua SESSION_CONTEXT) và cập nhật trạng thái duy nhất qua Stored Procedure (R06)
+DENY SELECT ON dbo.vw_DichVu TO [Role_NhanVienGiaoHang];
+DENY SELECT ON dbo.vw_DonGiatSay_Nguon TO [Role_NhanVienGiaoHang];
+DENY SELECT ON dbo.vw_TaiKhoanThanhVien TO [Role_NhanVienGiaoHang];
+DENY SELECT ON dbo.vw_GiaHanLuuKho TO [Role_NhanVienGiaoHang];
+DENY SELECT ON dbo.vw_DonBanThanhLy TO [Role_NhanVienGiaoHang];
+DENY SELECT ON dbo.vw_BangKeCongNoB2B TO [Role_NhanVienGiaoHang];
+DENY SELECT ON dbo.vw_ChamCongCa TO [Role_NhanVienGiaoHang];
+DENY SELECT ON dbo.vw_ChiPhiVanHanh TO [Role_NhanVienGiaoHang];
+DENY SELECT ON dbo.vw_BangLuongThang TO [Role_NhanVienGiaoHang];
 GRANT SELECT ON dbo.vw_LichGiaoNhanShipper TO [Role_NhanVienGiaoHang];
 GRANT SELECT ON dbo.vw_ChamCong_ChiTiet TO [Role_NhanVienGiaoHang];
 REVOKE SELECT, INSERT, UPDATE, DELETE ON dbo.YEUCAUGIAONHAN FROM [Role_NhanVienGiaoHang];

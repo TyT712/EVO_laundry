@@ -2,17 +2,30 @@ import { getPool, sql } from '../config/db.js';
 import { handleControllerError } from '../middlewares/error.middleware.js';
 import { generateCode, parseStrictNumber } from '../utils/helpers.js';
 
+export async function listServiceGroups(req, res, next) {
+  try {
+    const pool = await getPool();
+    const result = await pool.request().query(
+      'SELECT NhomDichVu, DonViTinh FROM dbo.NHOMDICHVU ORDER BY NhomDichVu'
+    );
+    return res.json({ success: true, data: result.recordset ?? [] });
+  } catch (err) {
+    return handleControllerError(err, res, next);
+  }
+}
+
 export async function listServices(req, res, next) {
   try {
-    const includeAll = req.query.all === '1' || req.query.all === 'true';
+    const allValue = req.query.all ?? req.query.includeAll;
+    const includeAll = allValue === '1' || allValue === 'true';
     const pool = await getPool();
 
     const queryText = includeAll
       ? `SELECT MaDichVu, NhomDichVu, TenDichVu, DonViTinh, DonGiaNiemYet, MucGiaToiThieu, NgayHieuLuc, TrangThaiApDung
-         FROM dbo.DICHVU
+         FROM dbo.vw_DichVu
          ORDER BY NhomDichVu, MaDichVu`
       : `SELECT MaDichVu, NhomDichVu, TenDichVu, DonViTinh, DonGiaNiemYet, MucGiaToiThieu, NgayHieuLuc, TrangThaiApDung
-         FROM dbo.DICHVU
+         FROM dbo.vw_DichVu
          WHERE TrangThaiApDung = N'Đang áp dụng'
          ORDER BY NhomDichVu, MaDichVu`;
 
@@ -31,7 +44,7 @@ export async function createService(req, res, next) {
     const maDichVu = (req.body.maDichVu ?? req.body.MaDichVu ?? '').trim() || generateCode('DV');
     const nhomDichVu = req.body.nhomDichVu ?? req.body.NhomDichVu;
     const tenDichVu = req.body.tenDichVu ?? req.body.TenDichVu;
-    const donViTinh = req.body.donViTinh ?? req.body.DonViTinh;
+    const requestedUnit = req.body.donViTinh ?? req.body.DonViTinh;
     const donGiaParsed = parseStrictNumber(req.body.donGiaNiemYet ?? req.body.DonGiaNiemYet);
     const minRaw = req.body.mucGiaToiThieu ?? req.body.MucGiaToiThieu;
     const minParsed =
@@ -39,7 +52,7 @@ export async function createService(req, res, next) {
         ? { valid: true, value: 0 }
         : parseStrictNumber(minRaw);
 
-    if (!nhomDichVu || !tenDichVu || !donViTinh || !donGiaParsed.valid || !minParsed.valid) {
+    if (!nhomDichVu || !tenDichVu || !donGiaParsed.valid || !minParsed.valid) {
       return res.status(400).json({
         success: false,
         code: 'VALIDATION_ERROR',
@@ -50,6 +63,14 @@ export async function createService(req, res, next) {
     const mucGiaToiThieu = minParsed.value;
 
     const pool = await getPool();
+    const groupResult = await pool.request()
+      .input('NhomDichVu', sql.NVarChar(30), nhomDichVu)
+      .query('SELECT DonViTinh FROM dbo.NHOMDICHVU WHERE NhomDichVu = @NhomDichVu');
+    const donViTinh = groupResult.recordset?.[0]?.DonViTinh;
+    if (!donViTinh || (requestedUnit != null && requestedUnit !== donViTinh)) {
+      return res.status(400).json({ success: false, code: 'INVALID_SERVICE_GROUP', field: 'nhomDichVu',
+        message: 'Nhóm dịch vụ hoặc đơn vị tính không khớp danh mục.' });
+    }
     const result = await pool
       .request()
       .input('MaDichVu', sql.VarChar(20), maDichVu)
@@ -66,7 +87,7 @@ export async function createService(req, res, next) {
       const check = await pool
         .request()
         .input('MaDichVu', sql.VarChar(20), maDichVu)
-        .query('SELECT * FROM dbo.DICHVU WHERE MaDichVu = @MaDichVu');
+        .query('SELECT * FROM dbo.vw_DichVu WHERE MaDichVu = @MaDichVu');
       service = check.recordset?.[0] ?? null;
     }
 
@@ -113,7 +134,7 @@ export async function updateServicePrice(req, res, next) {
       const check = await pool
         .request()
         .input('MaDichVu', sql.VarChar(20), maDichVu)
-        .query('SELECT * FROM dbo.DICHVU WHERE MaDichVu = @MaDichVu');
+        .query('SELECT * FROM dbo.vw_DichVu WHERE MaDichVu = @MaDichVu');
       service = check.recordset?.[0] ?? null;
     }
 
@@ -151,7 +172,7 @@ export async function updateServiceStatus(req, res, next) {
       const check = await pool
         .request()
         .input('MaDichVu', sql.VarChar(20), maDichVu)
-        .query('SELECT * FROM dbo.DICHVU WHERE MaDichVu = @MaDichVu');
+        .query('SELECT * FROM dbo.vw_DichVu WHERE MaDichVu = @MaDichVu');
       service = check.recordset?.[0] ?? null;
     }
 

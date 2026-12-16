@@ -32,7 +32,7 @@ export async function getMonthlyPnL(req, res, next) {
              NhomChiPhi,
              COUNT(*) AS SoKhoanChi,
              CAST(SUM(SoTien) AS DECIMAL(14, 0)) AS TongSoTien
-           FROM dbo.CHIPHIVANHANH
+           FROM dbo.vw_ChiPhiVanHanh
            WHERE KyKeToan = @Ky
            GROUP BY NhomChiPhi
            ORDER BY TongSoTien DESC`
@@ -94,7 +94,7 @@ export async function listOperatingExpenses(req, res, next) {
     const whereSql = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
     const result = await request.query(
       `SELECT TOP (200) cp.*, nv.HoTen AS TenNhanVienGhiNhan
-       FROM dbo.CHIPHIVANHANH cp
+       FROM dbo.vw_ChiPhiVanHanh cp
        INNER JOIN dbo.NHANVIEN nv ON cp.MaNhanVienGhiNhan = nv.MaNhanVien
        ${whereSql}
        ORDER BY cp.NgayChi DESC, cp.ThoiDiemTao DESC`
@@ -422,7 +422,7 @@ export async function listPayroll(req, res, next) {
 
     const result = await request.query(
       `SELECT bl.*, nv.HoTen AS TenNhanVien, nv.VaiTro, nv.SoDienThoai
-       FROM dbo.BANGLUONGTHANG bl
+       FROM dbo.vw_BangLuongThang bl
        INNER JOIN dbo.NHANVIEN nv ON bl.MaNhanVien = nv.MaNhanVien
        WHERE ${conditions.join(' AND ')}
        ORDER BY nv.VaiTro, nv.HoTen`

@@ -382,7 +382,7 @@ export async function listOnlineBookings(req, res, next) {
       `SELECT d.*, nv.HoTen AS TenNhanVienXuLy, dg.MaTraCuu
        FROM dbo.DATLICHONLINE d
        LEFT JOIN dbo.NHANVIEN nv ON d.MaNhanVienXuLy = nv.MaNhanVien
-       LEFT JOIN dbo.DONGIATSAY dg ON d.MaDonGiat = dg.MaDonGiat
+       LEFT JOIN dbo.vw_DonGiatSay_Nguon dg ON d.MaDonGiat = dg.MaDonGiat
        ${whereSql}
        ORDER BY
          CASE d.TrangThaiDatLich WHEN N'Chờ xác nhận' THEN 0 ELSE 1 END,

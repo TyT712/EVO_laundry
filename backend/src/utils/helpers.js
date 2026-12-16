@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 // Quy ước múi giờ cửa hàng EVO Laundry: Thành phố Huế (Asia/Ho_Chi_Minh, UTC+7)
 export const STORE_TIMEZONE = 'Asia/Ho_Chi_Minh';
 export const STORE_UTC_OFFSET_MS = 7 * 60 * 60 * 1000;
@@ -44,10 +46,7 @@ function buildSqlWallClockDate(year, month, day, hour = 0, minute = 0, second = 
 }
 
 export function generateCode(prefix) {
-  const parts = getHueWallClockParts(Date.now());
-  const yy = String(parts.year).slice(-2);
-  const rand = pad2(Math.floor(Math.random() * 100));
-  return `${prefix}${yy}${pad2(parts.month)}${pad2(parts.day)}${pad2(parts.hour)}${pad2(parts.minute)}${pad2(parts.second)}${rand}`;
+  return `${prefix}${randomUUID().replaceAll('-', '').slice(0, 20 - prefix.length)}`;
 }
 
 export function nowHueSqlDate(offsetMs = 0) {

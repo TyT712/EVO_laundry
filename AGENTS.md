@@ -12,28 +12,20 @@ Tài liệu này cung cấp ngữ cảnh miền nghiệp vụ và các ràng bu�
 
 ---
 
-## 2. Quy Tắc Bất Biến Về Lược Đồ CSDL (15 Bảng Chuẩn Báo Cáo)
+## 2. Lược Đồ Hiện Hành Sau V006 (42 Bảng)
 
-Giữ nguyên **chính xác tên 15 bảng và tên các cột** đã chốt trong Mục IV.4 Báo cáo khảo sát để khớp 100% với tài liệu nộp giảng viên:
+CSDL hiện hành có **42 bảng: 39 bảng sau V005 + `NHOMDICHVU`, `DONGIATB2B`, `CHITIETBANGKEB2B`**. Không áp dụng quy tắc bất biến tên/cột của 15 bảng báo cáo v1. Mọi thay đổi cấu trúc phải có migration T-SQL và cập nhật đối tượng phụ thuộc.
 
-1. `KHACHHANG (MaKhachHang, HoTen, SoDienThoai, DiaChi, GhiChu)`
-2. `DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraDo, TrangThaiDon, TrangThaiThanhToan, PhuongThucThanhToan, ThoiDiemThanhToan, GhiChu, MaKhachHang, MaNhanVien, MaCaLamViec)`
-3. `DICHVU (MaDichVu, NhomDichVu, TenDichVu, DonViTinh, DonGiaNiemYet, MucGiaToiThieu, NgayHieuLuc, TrangThaiApDung)`
-4. `YEUCAUGIAONHAN (MaYeuCauGiaoNhan, LoaiLuot, DiaChiLayGiao, SoDienThoaiNhan, ThoiGianHen, PhiGiaoNhan, SoTienThuHo, TrangThaiGiaoNhan, ThoiDiemCapNhat, GhiChu, MaDonGiat, MaNhanVien)`
-5. `SUCOBOITHUONG (MaSuCo, HangMucHuHong, MoTaNguyenNhan, MucTienBoiThuong, ThoiDiemGhiNhan, TrangThaiXuLy, MaDonGiat)`
-6. `VATTU (MaVatTu, TenVatTu, DonViTinh, SoLuongTon, MucTonToiThieu)`
-7. `NHACUNGCAP (MaNhaCungCap, TenNhaCungCap, SoDienThoai, DiaChi, GhiChu)`
-8. `PHIEUNHAPVATTU (MaPhieuNhap, ThoiDiemNhap, TrangThaiDuyet, MaNhaCungCap)`
-9. `SUDUNGVATTU (MaLanSuDung, SoLuongXuatDung, ThoiDiemCapNhat, MaVatTu, MaNhanVien)`
-10. `NHANVIEN (MaNhanVien, HoTen, SoDienThoai, SoCCCD, TenDangNhap, MatKhau, VaiTro, TrangThaiLamViec)`
-11. `NHATKYTHAOTAC (MaNhatKy, ThoiDiemThaoTac, HanhDong, DoiTuongTacDong, ChiTietThayDoi, MaNhanVien)`
-12. `CA (MaCa, TenCa, GioBatDau, GioKetThuc)`
-13. `CALAMVIEC (MaCaLamViec, NgayLamViec, SoTienTheoSo, SoTienThucNhan, ThoiGianBanGiao, TrangThaiChotCa, MaNhanVien, MaCa)`
-14. `CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung)`
-15. `CHITIETPHIEUNHAP (MaVatTu, MaPhieuNhap, SoLuongNhap, DonGiaNhap)`
-
-- **Không thêm cột dư thừa vào bảng gốc** đối với các chỉ tiêu dẫn xuất: Tổng tiền dịch vụ, Tổng phí giao nhận, Tổng thanh toán của đơn giặt, Khoản chênh lệch tiền mặt chốt ca (`SoTienThucNhan - SoTienTheoSo`), và Trạng thái cảnh báo tồn kho thấp bắt buộc phải tính qua **Function / View**.
-- **Mở rộng phiên bản sản phẩm v2:** Các chức năng mở rộng v2 (Cổng Khách hàng, Thành viên/Gói tháng/Voucher, Hợp đồng B2B, Tài chính P&L & Chấm công/Lương, Xử lý đồ tồn quá hạn có Phí lưu kho + Nhật ký liên hệ 3 lần + Kệ 2hand) được đặc tả tại `docs/V2_EXPANSION_BLUEPRINT.md`. Mọi bảng/cột mới phải triển khai theo hướng **T-SQL-First** thông qua script migration chạy lặp an toàn (`database/migrations/`), giữ nguyên và tương thích ngược với 15 bảng lõi v1.
+- **Nguồn chuẩn:** `database/01_create_database_and_tables.sql` và V001–V005 là bootstrap lịch sử; `database/migrations/V006__bcnf_normalization.sql` xác lập schema cuối. Khởi tạo mới chạy 01 → V001…V006 → 02…06 → seed. Nâng cấp bỏ qua phiên bản đã ghi trong `LICHSUMIGRATION` trước khi gửi SQL, tránh biên dịch tham chiếu cột đã bị xóa.
+- **Đơn vị dịch vụ:** `NHOMDICHVU (NhomDichVu PK, DonViTinh)` chứa phụ thuộc `NhomDichVu → DonViTinh`. `DICHVU` giữ FK `NhomDichVu`, không còn `DonViTinh`; đọc đơn vị qua `vw_DichVu`.
+- **Quan hệ B2B:** `DONGIATB2B (MaDonGiat PK/FK, MaHopDong FK)` và `CHITIETBANGKEB2B (MaDonGiat PK/FK, MaBangKe FK)` thay `DONGIATSAY.MaHopDong/MaBangKe`. Đọc mô hình ghép qua `vw_DonGiatSay_Nguon`.
+- **Snapshot giá lịch sử:** `CHITIETDONGIAT` lưu cả `DonGiaApDung` và `MucGiaToiThieuApDung`. Đây là điều kiện giao dịch tại thời điểm lập đơn; thay đổi bảng giá không làm đổi tiền đơn cũ. V006 backfill giá sàn từ bảng giá hợp đồng nếu có, nếu không dùng giá dịch vụ.
+- **Chỉ tiêu dẫn xuất chỉ đọc qua Views:** Không lưu thêm cột tổng tiền đơn, chênh lệch ca, cảnh báo tồn kho. Các trường đã bỏ ở V006 được cung cấp bởi `vw_TaiKhoanThanhVien` (hạng), `vw_GiaHanLuuKho` (số tuần), `vw_DonBanThanhLy` (doanh thu phụ), `vw_ChiPhiVanHanh` (kỳ kế toán), `vw_BangLuongThang` (thực lĩnh), `vw_BangKeCongNoB2B` (tổng thu/trạng thái/lần thu cuối), `vw_ChamCongCa` (ca làm việc/phút đi trễ). Functions dùng chung công thức phía dưới Views.
+- **Snapshot chứng từ:** Tổng chốt bảng kê, thành phần lương, phí lưu kho thỏa thuận và số tiền theo sổ chốt ca vẫn được lưu theo schema; phân biệt với các trường tính lại đã chuyển sang Views.
+- **Phân quyền đọc:** Chủ tiệm đọc toàn bộ; quầy đọc view nghiệp vụ, không đọc chi phí/lương hoặc nguồn chấm công mới; shipper giữ quyền trên view giao nhận/chấm công hiện hành, không được đọc chín view nguồn mới.
+- **Mô hình vật lý đầy đủ:** [BCNF_SCHEMA.md](docs/BCNF_SCHEMA.md) liệt kê đủ 42 bảng và tất cả cột vật lý. Không khẳng định cả 42 bảng đạt BCNF: `GIAODICHVI` còn phụ thuộc chủ sở hữu có điều kiện khi gắn đơn; snapshot chứng từ cần giải thích theo ngữ nghĩa lịch sử.
+- **Giới hạn nâng cấp:** V006 backfill giá sàn từ giá hợp đồng/dịch vụ hiện có, không khôi phục được lịch sử sàn B2B đã mất. Preflight từ chối các dòng dẫn xuất/quan hệ không nhất quán để đối soát trước khi nâng cấp.
+- **Đặc tả v2:** Xem `docs/V2_EXPANSION_BLUEPRINT.md` và từ điển schema trong skill SQL. Bảo toàn dữ liệu bằng migration có transaction và đối soát, cập nhật API/SP/View theo schema hiện hành.
 
 ---
 
@@ -43,9 +35,9 @@ Giữ nguyên **chính xác tên 15 bảng và tên các cột** đã chốt tro
 - **Cân khối lượng sau giặt & Giá sàn tối thiểu:**
   - Dịch vụ tính theo `Chiếc` (`NhomDichVu = N'Là hơi'`): Ghi nhận số chiếc ngay lúc nhận đồ.
   - Dịch vụ tính theo `Kg` (`Áo quần`, `Chăn ga`): Lúc mới nhận đồ có thể lưu `SoLuong = 0` (chờ cân sau khi giặt xong). Chỉ được chuyển sang `Chờ trả hàng` hoặc `Đã thanh toán` khi mọi dòng chi tiết đều có `SoLuong > 0`.
-  - Thành tiền dòng dịch vụ `Kg` (khi `SoLuong > 0`) = `MAX(SoLuong * DonGiaApDung, MucGiaToiThieu)`.
-- **Bảo toàn đơn giá lịch sử:** Khi lập đơn, sao chép `DICHVU.DonGiaNiemYet` vào `CHITIETDONGIAT.DonGiaApDung`. Khi Chủ tiệm đổi bảng giá, tuyệt đối không cập nhật ngược lại `DonGiaApDung` của các đơn cũ.
-- **Thanh toán & Ca làm việc:** Không cho khách ghi nợ (`Chưa thanh toán` hoặc `Đã thanh toán`). Khi thanh toán (`Tiền mặt` hoặc `Chuyển khoản`), bắt buộc gắn `MaCaLamViec` đang mở. Cửa hàng có 3 ca cố định: Ca sáng (`07:00–12:00`), Ca chiều (`12:00–17:00`), Ca tối (`17:00–22:00`). `SoTienTheoSo` khi chốt ca chỉ cộng các đơn thanh toán bằng **`Tiền mặt`** trong ca đó.
+  - Thành tiền dòng dịch vụ `Kg` (khi `SoLuong > 0`) = `MAX(ROUND(SoLuong * DonGiaApDung, 0), MucGiaToiThieuApDung)`; chưa cân thì bằng 0.
+- **Bảo toàn giá lịch sử:** Snapshot đơn giá và giá sàn từ giá hợp đồng B2B hoặc giá dịch vụ vào `CHITIETDONGIAT.DonGiaApDung/MucGiaToiThieuApDung`. Đổi bảng giá không cập nhật hai snapshot của đơn cũ.
+- **Thanh toán & Ca làm việc:** B2C không được ghi nợ; B2B được `Ghi nợ B2B` khi có hợp đồng hợp lệ qua `DONGIATB2B`. Thu tiền phải gắn `MaCaLamViec` đang mở; phương thức gồm `Tiền mặt`, `Chuyển khoản`, và `Ví thành viên` theo nghiệp vụ. Cửa hàng có 3 ca: sáng (`07:00–12:00`), chiều (`12:00–17:00`), tối (`17:00–22:00`). `SoTienTheoSo` tổng hợp mọi nguồn thu **tiền mặt** trong ca: đơn giặt, nạp ví, bán gói, phí lưu kho, bán thanh lý, thu bảng kê B2B; không đếm lại thanh toán bằng ví/gói.
 - **Giao nhận tận nơi:** Phí mặc định **20.000đ/lượt** (`Lấy đồ tận nơi` hoặc `Giao trả tận nơi`), tách riêng khỏi tiền dịch vụ. Kiểm tra trạng thái thanh toán của đơn trước khi thu hộ COD để tránh thu tiền 2 lần.
 - **Sự cố bồi thường:** Mức tiền bồi thường tối đa bằng **10 lần tổng phí dịch vụ** của đơn giặt đó (`MucTienBoiThuong <= 10 * TongTienDichVu`).
 - **Cảnh báo đồ tồn quá hạn:** Dựa trên các đơn chưa trả đồ (`ThoiDiemTraDo IS NULL`), phân mốc nhắc khách ở **10 ngày, 1 tháng, 3 tháng, 5 tháng, 6 tháng**, và **quá 1 năm (365 ngày)** chuyển xử lý từ thiện.

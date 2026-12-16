@@ -145,6 +145,15 @@ const TSQL_ERROR_MESSAGES = {
   50345: 'Phiếu lương này đã được duyệt hoặc thanh toán, không thể tính đè hoặc chỉnh sửa.',
   50346: 'Không tìm thấy phiếu lương tháng cần cập nhật.',
   50347: 'Dữ liệu chi phí vận hành hoặc bảng lương không hợp lệ.',
+  50970: 'Đơn giá và giá sàn đã chốt khi lập đơn, không thể sửa lại.',
+  50971: 'Khách hàng của đơn không khớp hợp đồng B2B.',
+  50972: 'Hợp đồng phải được chọn trước khi lập chi tiết đơn giặt.',
+  50973: 'Đơn giặt và bảng kê phải thuộc cùng hợp đồng B2B.',
+  50974: 'Đơn đã chốt bảng kê, không thể đổi liên kết bảng kê.',
+  50975: 'Giao dịch thu công nợ đã ghi nhận, không thể sửa hoặc xóa.',
+  50976: 'Số tiền thu không được vượt số còn nợ của bảng kê.',
+  50977: 'Dịch vụ đã có đơn lịch sử, không thể đổi nhóm hoặc đơn vị tính.',
+  50978: 'Đơn đã chốt bảng kê B2B, không thể thay đổi chi tiết.',
 };
 
 const FORBIDDEN_SQL_CODES = new Set([
@@ -168,6 +177,7 @@ const CONFLICT_SQL_CODES = new Set([
   50282, 50283, 50284, 50286, 50290,
   50301, 50304, 50305, 50309, 50311, 50316, 50319, 50320,
   50332, 50336, 50342, 50344, 50345,
+  50970, 50971, 50972, 50973, 50974, 50975, 50976, 50977, 50978,
 ]);
 
 export function extractSqlErrorNumber(err) {

@@ -60,7 +60,7 @@ export async function listCustomers(req, res, next) {
           kh.GhiChu,
           COUNT(dg.MaDonGiat) AS SoDonDaGui
        FROM dbo.KHACHHANG kh
-       LEFT JOIN dbo.DONGIATSAY dg ON kh.MaKhachHang = dg.MaKhachHang
+       LEFT JOIN dbo.vw_DonGiatSay_Nguon dg ON kh.MaKhachHang = dg.MaKhachHang
        GROUP BY kh.MaKhachHang, kh.HoTen, kh.SoDienThoai, kh.DiaChi, kh.GhiChu
        ORDER BY kh.MaKhachHang DESC`
     );
@@ -82,7 +82,7 @@ export async function getDashboard(req, res, next) {
         `SELECT
             ISNULL((
               SELECT SUM(ISNULL(tt.TongTienThanhToan, 0))
-              FROM dbo.DONGIATSAY dg
+              FROM dbo.vw_DonGiatSay_Nguon dg
               OUTER APPLY dbo.fn_TinhTienDonGiat_ITVF(dg.MaDonGiat) tt
               WHERE dg.TrangThaiThanhToan = N'Đã thanh toán'
                 AND dg.ThoiDiemThanhToan >= CAST(SYSDATETIME() AS DATE)
@@ -90,7 +90,7 @@ export async function getDashboard(req, res, next) {
             ), 0) AS DoanhThuHomNay,
             (
               SELECT COUNT(*)
-              FROM dbo.DONGIATSAY
+              FROM dbo.vw_DonGiatSay_Nguon
               WHERE TrangThaiDon IN (N'Nhận đồ', N'Thực hiện dịch vụ', N'Chờ trả hàng')
             ) AS SoDonDangXuLy,
             (
@@ -100,7 +100,7 @@ export async function getDashboard(req, res, next) {
             ) AS SoVatTuCanhBao,
             (
               SELECT COUNT(*)
-              FROM dbo.DONGIATSAY
+              FROM dbo.vw_DonGiatSay_Nguon
               WHERE ThoiDiemTraDo IS NULL
                 AND TrangThaiDon NOT IN (N'Đã trả hàng', N'Đã hủy')
                 AND DATEDIFF(DAY, ThoiDiemTao, SYSDATETIME()) >= 10

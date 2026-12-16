@@ -26,21 +26,21 @@ INSERT INTO dbo.NHANVIEN (MaNhanVien, HoTen, SoDienThoai, SoCCCD, TenDangNhap, M
 ('NV006', N'Phan Thị Thùy Linh', '0368491725', '046103016284', 'shipper02', '$2b$10$dKnysuNkae.Z/05jnojTjO9NJkEQ9AbrCVlZ8jIop1vNLVenoDSa.', N'Nhân viên giao hàng', N'Đang làm việc');
 
 -- 3. Danh mục Dịch vụ chuẩn Bảng giá EVO Laundry ngày 10/07/2025
-INSERT INTO dbo.DICHVU (MaDichVu, NhomDichVu, TenDichVu, DonViTinh, DonGiaNiemYet, MucGiaToiThieu, NgayHieuLuc, TrangThaiApDung) VALUES
-('DV_AQ_GIAT',    N'Áo quần', N'Giặt áo quần',                     N'Kg',    7000,  25000, '2025-07-10', N'Đang áp dụng'),
-('DV_AQ_SAY',     N'Áo quần', N'Sấy áo quần',                      N'Kg',    12000, 30000, '2025-07-10', N'Đang áp dụng'),
-('DV_AQ_GS',      N'Áo quần', N'Giặt và Sấy áo quần',              N'Kg',    17000, 50000, '2025-07-10', N'Đang áp dụng'),
-('DV_AQ_NHANH',   N'Áo quần', N'Giặt Sấy NHANH < 4H (Áo quần)',    N'Kg',    25000, 60000, '2025-07-10', N'Đang áp dụng'),
-('DV_CG_GIAT',    N'Chăn ga', N'Giặt chăn ga',                     N'Kg',    10000, 30000, '2025-07-10', N'Đang áp dụng'),
-('DV_CG_SAY',     N'Chăn ga', N'Sấy chăn ga',                      N'Kg',    15000, 35000, '2025-07-10', N'Đang áp dụng'),
-('DV_CG_GS_MONG', N'Chăn ga', N'Giặt và Sấy chăn ga mỏng',         N'Kg',    20000, 50000, '2025-07-10', N'Đang áp dụng'),
-('DV_CG_GS_DAY',  N'Chăn ga', N'Giặt và Sấy chăn ga dày/ruột bông',N'Kg',    25000, 50000, '2025-07-10', N'Đang áp dụng'),
-('DV_CG_NHANH',   N'Chăn ga', N'Giặt Sấy NHANH < 4H (Chăn ga)',    N'Kg',    30000, 60000, '2025-07-10', N'Đang áp dụng'),
-('DV_LH_SOMI',    N'Là hơi',  N'Là hơi Áo sơ mi',                  N'Chiếc', 15000, 0,     '2025-07-10', N'Đang áp dụng'),
-('DV_LH_PHONG',   N'Là hơi',  N'Là hơi Áo phông',                  N'Chiếc', 15000, 0,     '2025-07-10', N'Đang áp dụng'),
-('DV_LH_VEST',    N'Là hơi',  N'Là hơi Áo vest / Áo khoác',        N'Chiếc', 30000, 0,     '2025-07-10', N'Đang áp dụng'),
-('DV_LH_QUAN',    N'Là hơi',  N'Là hơi Quần vest / kaki / jeans',  N'Chiếc', 25000, 0,     '2025-07-10', N'Đang áp dụng'),
-('DV_LH_SHORT',   N'Là hơi',  N'Là hơi Quần short',                N'Chiếc', 20000, 0,     '2025-07-10', N'Đang áp dụng');
+INSERT INTO dbo.DICHVU (MaDichVu, NhomDichVu, TenDichVu, DonGiaNiemYet, MucGiaToiThieu, NgayHieuLuc, TrangThaiApDung) VALUES
+('DV_AQ_GIAT',    N'Áo quần', N'Giặt áo quần',                     7000,  25000, '2025-07-10', N'Đang áp dụng'),
+('DV_AQ_SAY',     N'Áo quần', N'Sấy áo quần',                      12000, 30000, '2025-07-10', N'Đang áp dụng'),
+('DV_AQ_GS',      N'Áo quần', N'Giặt và Sấy áo quần',              17000, 50000, '2025-07-10', N'Đang áp dụng'),
+('DV_AQ_NHANH',   N'Áo quần', N'Giặt Sấy NHANH < 4H (Áo quần)',    25000, 60000, '2025-07-10', N'Đang áp dụng'),
+('DV_CG_GIAT',    N'Chăn ga', N'Giặt chăn ga',                     10000, 30000, '2025-07-10', N'Đang áp dụng'),
+('DV_CG_SAY',     N'Chăn ga', N'Sấy chăn ga',                      15000, 35000, '2025-07-10', N'Đang áp dụng'),
+('DV_CG_GS_MONG', N'Chăn ga', N'Giặt và Sấy chăn ga mỏng',         20000, 50000, '2025-07-10', N'Đang áp dụng'),
+('DV_CG_GS_DAY',  N'Chăn ga', N'Giặt và Sấy chăn ga dày/ruột bông',25000, 50000, '2025-07-10', N'Đang áp dụng'),
+('DV_CG_NHANH',   N'Chăn ga', N'Giặt Sấy NHANH < 4H (Chăn ga)',    30000, 60000, '2025-07-10', N'Đang áp dụng'),
+('DV_LH_SOMI',    N'Là hơi',  N'Là hơi Áo sơ mi',                  15000, 0,     '2025-07-10', N'Đang áp dụng'),
+('DV_LH_PHONG',   N'Là hơi',  N'Là hơi Áo phông',                  15000, 0,     '2025-07-10', N'Đang áp dụng'),
+('DV_LH_VEST',    N'Là hơi',  N'Là hơi Áo vest / Áo khoác',        30000, 0,     '2025-07-10', N'Đang áp dụng'),
+('DV_LH_QUAN',    N'Là hơi',  N'Là hơi Quần vest / kaki / jeans',  25000, 0,     '2025-07-10', N'Đang áp dụng'),
+('DV_LH_SHORT',   N'Là hơi',  N'Là hơi Quần short',                20000, 0,     '2025-07-10', N'Đang áp dụng');
 
 -- 4. Danh mục 7 Vật tư tiêu hao thiết yếu
 INSERT INTO dbo.VATTU (MaVatTu, TenVatTu, DonViTinh, SoLuongTon, MucTonToiThieu) VALUES

@@ -116,7 +116,7 @@ export async function getOverdueOrderHistory(req, res, next) {
         .input('MaDonGiat', sql.VarChar(20), maDonGiat)
         .query(
           `SELECT g.*, nv.HoTen AS TenNhanVienThucHien
-           FROM dbo.GIAHANLUUKHO g
+           FROM dbo.vw_GiaHanLuuKho g
            LEFT JOIN dbo.NHANVIEN nv ON g.MaNhanVien = nv.MaNhanVien
            WHERE g.MaDonGiat = @MaDonGiat
            ORDER BY g.ThoiDiemTao DESC`
@@ -273,7 +273,7 @@ export async function listDisposalBatches(req, res, next) {
        INNER JOIN dbo.NHANVIEN nvLap ON d.MaNhanVienLap = nvLap.MaNhanVien
        LEFT JOIN dbo.NHANVIEN nvDuyet ON d.MaChuTiemDuyet = nvDuyet.MaNhanVien
        LEFT JOIN dbo.SANPHAMTHANHLY s ON d.MaDotXuLy = s.MaDotXuLy
-       LEFT JOIN dbo.DONBANTHANHLY b ON s.MaSanPhamTL = b.MaSanPhamTL
+       LEFT JOIN dbo.vw_DonBanThanhLy b ON s.MaSanPhamTL = b.MaSanPhamTL
        GROUP BY
           d.MaDotXuLy, d.NgayLap, d.TrangThaiDuyet, d.ThoiDiemDuyet, d.GhiChu,
           nvLap.HoTen, nvDuyet.HoTen

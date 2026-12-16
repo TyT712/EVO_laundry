@@ -208,6 +208,18 @@ export async function createDelivery(req, res, next) {
     }
 
     const pool = await getPool();
+    const orderResult = await pool.request()
+      .input('MaDonGiat', sql.VarChar(20), maDonGiat)
+      .query('SELECT MaHopDong, MaBangKe FROM dbo.vw_DonGiatSay_Nguon WHERE MaDonGiat = @MaDonGiat');
+    const order = orderResult.recordset?.[0];
+    if (order?.MaBangKe) {
+      return res.status(409).json({ success: false, code: 'SQL_50978',
+        message: 'Đơn đã chốt bảng kê B2B, không thể phát sinh thêm phí giao nhận.' });
+    }
+    if (order?.MaHopDong && parsedCod.value) {
+      return res.status(409).json({ success: false, code: 'B2B_STATEMENT_REQUIRED',
+        message: 'Đơn hợp đồng B2B thu tiền qua bảng kê, không thu hộ COD riêng.' });
+    }
     const result = await pool
       .request()
       .input('MaYeuCauGiaoNhan', sql.VarChar(20), maYeuCauGiaoNhan)

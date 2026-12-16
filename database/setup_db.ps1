@@ -66,6 +66,7 @@ $sqlFiles = if ($isInPlaceUpgrade) {
 
 if ($RunVerification) {
     $sqlFiles += "test_verification.sql"
+    $sqlFiles += "test_bcnf.sql"
 }
 
 $tempDir = $null
@@ -94,6 +95,22 @@ try {
     Write-Host "==========================================================" -ForegroundColor Cyan
 
     foreach ($fileName in $sqlFiles) {
+        if ($fileName -match '^migrations[\\/](V[0-9]+)__') {
+            $migrationVersion = $Matches[1]
+            $migrationQuery = "SET NOCOUNT ON; IF OBJECT_ID(N'dbo.LICHSUMIGRATION', N'U') IS NULL SELECT 0; ELSE EXEC sys.sp_executesql N'SELECT COUNT(*) FROM dbo.LICHSUMIGRATION WHERE PhienBan = @version', N'@version varchar(20)', @version = '$migrationVersion';"
+            $migrationResult = & sqlcmd -S $ServerInstance -E -C -I -b -t 0 -f 65001 -d $DatabaseName -h -1 -W -Q $migrationQuery
+            if ($LASTEXITCODE -ne 0) {
+                throw "Khong doc duoc lich su migration $migrationVersion (Exit code: $LASTEXITCODE)"
+            }
+            $appliedCount = 0
+            if (-not [int]::TryParse(($migrationResult -join '').Trim(), [ref]$appliedCount)) {
+                throw "Ket qua lich su migration $migrationVersion khong hop le."
+            }
+            if ($appliedCount -gt 0) {
+                Write-Host "-> Bo qua $fileName (da ap dung)." -ForegroundColor Gray
+                continue
+            }
+        }
         $sourcePath = Join-Path $scriptDir $fileName
         $execPath = Resolve-SqlFile -sourcePath $sourcePath -fileName $fileName
         Write-Host "-> Dang chay $fileName tren [$DatabaseName] ..." -ForegroundColor Yellow
@@ -112,7 +129,13 @@ try {
 
     Write-Host "`n[HOAN TAT] CSDL [$DatabaseName] da san sang tren $ServerInstance!" -ForegroundColor Green
 } finally {
-    if ($tempDir -and (Test-Path $tempDir)) {
-        Remove-Item -Path $tempDir -Recurse -Force -ErrorAction SilentlyContinue
+    if ($tempDir -and (Test-Path -LiteralPath $tempDir)) {
+        $tempRootPath = [System.IO.Path]::GetFullPath([System.IO.Path]::GetTempPath()).TrimEnd('\', '/')
+        $resolvedTempPath = (Resolve-Path -LiteralPath $tempDir).ProviderPath
+        $resolvedTempPath = [System.IO.Path]::GetFullPath($resolvedTempPath)
+        if (-not $resolvedTempPath.StartsWith($tempRootPath + [System.IO.Path]::DirectorySeparatorChar, [System.StringComparison]::OrdinalIgnoreCase)) {
+            throw "Tu choi xoa thu muc nam ngoai thu muc tam: $resolvedTempPath"
+        }
+        Remove-Item -LiteralPath $resolvedTempPath -Recurse -Force -ErrorAction SilentlyContinue
     }
 }

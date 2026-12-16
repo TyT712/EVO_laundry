@@ -130,7 +130,7 @@ BEGIN
         DECLARE @InvalidMaDV VARCHAR(20);
         SELECT TOP (1) @InvalidMaDV = p.MaDichVu
         FROM @ParsedItems p
-        LEFT JOIN dbo.DICHVU dv ON p.MaDichVu = dv.MaDichVu
+        LEFT JOIN dbo.vw_DichVu dv ON p.MaDichVu = dv.MaDichVu
         WHERE dv.MaDichVu IS NULL OR dv.TrangThaiApDung <> N'Đang áp dụng'
         ORDER BY p.RowId;
 
@@ -146,7 +146,7 @@ BEGIN
         IF EXISTS (
             SELECT 1
             FROM @ParsedItems p
-            INNER JOIN dbo.DICHVU dv ON p.MaDichVu = dv.MaDichVu
+            INNER JOIN dbo.vw_DichVu dv ON p.MaDichVu = dv.MaDichVu
             WHERE dv.DonViTinh = N'Chiếc'
               AND (p.SoLuong < 1 OR p.SoLuong <> FLOOR(p.SoLuong))
         )
@@ -244,7 +244,7 @@ BEGIN
 
         IF @MaKhachHang IS NULL
         BEGIN
-            SET @MaKhachHang = 'KH' + FORMAT(SYSDATETIME(), 'yyMMddHHmmss') + RIGHT(CAST(ABS(CHECKSUM(NEWID())) AS VARCHAR(10)), 2);
+            SET @MaKhachHang = 'KH' + LEFT(REPLACE(CONVERT(VARCHAR(36), NEWID()), '-', ''), 18);
             INSERT INTO dbo.KHACHHANG (MaKhachHang, HoTen, SoDienThoai, DiaChi)
             VALUES (@MaKhachHang, @HoTenKhach, @SoDienThoaiKhach, @DiaChiKhach);
         END;
@@ -272,7 +272,7 @@ BEGIN
             p.SoLuong,
             dv.DonGiaNiemYet
         FROM @ParsedItems p
-        INNER JOIN dbo.DICHVU dv ON p.MaDichVu = dv.MaDichVu;
+        INNER JOIN dbo.vw_DichVu dv ON p.MaDichVu = dv.MaDichVu;
 
         -- Lưu toàn bộ lượt giao nhận trong cùng 1 transaction (nếu có)
         IF EXISTS (SELECT 1 FROM @ParsedDeliveries)
@@ -373,7 +373,7 @@ BEGIN
         DECLARE @DonViTinhLine NVARCHAR(20);
         SELECT @DonViTinhLine = dv.DonViTinh
         FROM dbo.CHITIETDONGIAT ct
-        INNER JOIN dbo.DICHVU dv ON ct.MaDichVu = dv.MaDichVu
+        INNER JOIN dbo.vw_DichVu dv ON ct.MaDichVu = dv.MaDichVu
         WHERE ct.MaDonGiat = @MaDonGiat AND ct.MaDichVu = @MaDichVu;
 
         IF @DonViTinhLine IS NULL
@@ -448,7 +448,7 @@ BEGIN
         -- R04: Khóa dòng đơn giặt để đồng bộ tuyệt đối với sp_ThanhToanDonGiat & sp_QuyTienThuHoVaoCa
         DECLARE @TrangThaiCu NVARCHAR(30), @TrangThaiTT NVARCHAR(30), @DonMaHopDong VARCHAR(20), @DonMaBangKe VARCHAR(20);
         SELECT @TrangThaiCu = TrangThaiDon, @TrangThaiTT = TrangThaiThanhToan, @DonMaHopDong = MaHopDong, @DonMaBangKe = MaBangKe
-        FROM dbo.DONGIATSAY WITH (UPDLOCK, HOLDLOCK)
+        FROM dbo.vw_DonGiatSay_Nguon WITH (UPDLOCK, HOLDLOCK)
         WHERE MaDonGiat = @MaDonGiat;
 
         IF @TrangThaiCu IS NULL
@@ -666,8 +666,8 @@ BEGIN
         BEGIN
             IF NOT EXISTS (SELECT 1 FROM dbo.TAIKHOANTHANHVIEN WITH (UPDLOCK, HOLDLOCK) WHERE MaKhachHang = @DonMaKhach)
             BEGIN
-                INSERT INTO dbo.TAIKHOANTHANHVIEN (MaKhachHang, HangThanhVien, DiemTichLuy, SoDuVi)
-                VALUES (@DonMaKhach, N'Đồng', 0, 0);
+                INSERT INTO dbo.TAIKHOANTHANHVIEN (MaKhachHang, DiemTichLuy, SoDuVi)
+                VALUES (@DonMaKhach, 0, 0);
             END;
 
             DECLARE @DiemMoi INT, @SoDuHienTai2 DECIMAL(14, 0), @HangMoi NVARCHAR(20);
@@ -683,7 +683,6 @@ BEGIN
 
             UPDATE dbo.TAIKHOANTHANHVIEN
             SET DiemTichLuy = @DiemMoi,
-                HangThanhVien = @HangMoi,
                 NgayCapNhat = SYSDATETIME()
             WHERE MaKhachHang = @DonMaKhach;
 
@@ -1029,7 +1028,7 @@ BEGIN
             @DonViTinh  = DonViTinh,
             @GiaCu      = DonGiaNiemYet,
             @GiaSanCu   = MucGiaToiThieu
-        FROM dbo.DICHVU WITH (UPDLOCK, HOLDLOCK)
+        FROM dbo.vw_DichVu WITH (UPDLOCK, HOLDLOCK)
         WHERE MaDichVu = @MaDichVu;
 
         IF @GiaCu IS NULL
@@ -1059,7 +1058,7 @@ BEGIN
             BEGIN
                 DECLARE @Suffix VARCHAR(6) = '_V' + CAST(@VerNum AS VARCHAR(4));
                 SET @MaDichVuMoi = LEFT(@BaseCode, 20 - LEN(@Suffix)) + @Suffix;
-                IF NOT EXISTS (SELECT 1 FROM dbo.DICHVU WHERE MaDichVu = @MaDichVuMoi)
+                IF NOT EXISTS (SELECT 1 FROM dbo.vw_DichVu WHERE MaDichVu = @MaDichVuMoi)
                     BREAK;
                 SET @VerNum += 1;
             END;
@@ -1069,11 +1068,11 @@ BEGIN
             WHERE MaDichVu = @MaDichVu;
 
             INSERT INTO dbo.DICHVU (
-                MaDichVu, NhomDichVu, TenDichVu, DonViTinh,
+                MaDichVu, NhomDichVu, TenDichVu,
                 DonGiaNiemYet, MucGiaToiThieu, NgayHieuLuc, TrangThaiApDung
             )
             VALUES (
-                @MaDichVuMoi, @NhomDichVu, @TenDichVu, @DonViTinh,
+                @MaDichVuMoi, @NhomDichVu, @TenDichVu,
                 @DonGiaMoi, @MucGiaToiThieuMoi, CAST(SYSDATETIME() AS DATE), N'Đang áp dụng'
             );
 
@@ -1095,7 +1094,7 @@ BEGIN
                 d.*,
                 @MaDichVu AS MaDichVuCu,
                 CAST(1 AS BIT) AS DaTaoPhienBanMoi
-            FROM dbo.DICHVU d
+            FROM dbo.vw_DichVu d
             WHERE d.MaDichVu = @MaDichVuMoi;
             RETURN;
         END;
@@ -1124,7 +1123,7 @@ BEGIN
             d.*,
             @MaDichVu AS MaDichVuCu,
             CAST(0 AS BIT) AS DaTaoPhienBanMoi
-        FROM dbo.DICHVU d
+        FROM dbo.vw_DichVu d
         WHERE d.MaDichVu = @MaDichVu;
     END TRY
     BEGIN CATCH
@@ -2052,18 +2051,18 @@ BEGIN
             THROW 50191, N'Đơn giá niêm yết phải > 0 và mức giá tối thiểu phải >= 0.', 1;
 
         -- R07: Ràng buộc tương quan NhomDichVu <-> DonViTinh và giá sàn = 0 cho dịch vụ Chiếc
-        IF NOT (
+        IF @NhomDichVu IS NULL OR @DonViTinh IS NULL OR NOT (
             (@NhomDichVu = N'Là hơi' AND @DonViTinh = N'Chiếc' AND @MucGiaToiThieu = 0)
             OR (@NhomDichVu IN (N'Áo quần', N'Chăn ga') AND @DonViTinh = N'Kg')
         )
             THROW 50191, N'Tương quan nhóm dịch vụ, đơn vị tính hoặc giá sàn không hợp lệ (Là hơi dùng Chiếc với giá sàn = 0; Áo quần/Chăn ga dùng Kg).', 1;
 
         INSERT INTO dbo.DICHVU (
-            MaDichVu, NhomDichVu, TenDichVu, DonViTinh,
+            MaDichVu, NhomDichVu, TenDichVu,
             DonGiaNiemYet, MucGiaToiThieu, NgayHieuLuc, TrangThaiApDung
         )
         VALUES (
-            @MaDichVu, @NhomDichVu, @TenDichVu, @DonViTinh,
+            @MaDichVu, @NhomDichVu, @TenDichVu,
             @DonGiaNiemYet, ISNULL(@MucGiaToiThieu, 0), CAST(SYSDATETIME() AS DATE), N'Đang áp dụng'
         );
 
@@ -2077,7 +2076,7 @@ BEGIN
 
         COMMIT TRANSACTION;
 
-        SELECT * FROM dbo.DICHVU WHERE MaDichVu = @MaDichVu;
+        SELECT * FROM dbo.vw_DichVu WHERE MaDichVu = @MaDichVu;
     END TRY
     BEGIN CATCH
         IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
@@ -2127,7 +2126,7 @@ BEGIN
 
         COMMIT TRANSACTION;
 
-        SELECT * FROM dbo.DICHVU WHERE MaDichVu = @MaDichVu;
+        SELECT * FROM dbo.vw_DichVu WHERE MaDichVu = @MaDichVu;
     END TRY
     BEGIN CATCH
         IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
@@ -2632,11 +2631,11 @@ BEGIN
         DECLARE @MaGiaHan VARCHAR(20) = 'GH' + FORMAT(SYSDATETIME(), 'yyMMddHHmmss') + RIGHT(CAST(ABS(CHECKSUM(NEWID())) AS VARCHAR(10)), 4);
 
         INSERT INTO dbo.GIAHANLUUKHO (
-            MaGiaHan, MaDonGiat, TuNgay, DenNgay, SoTuanTinhPhi, PhiLuuKho,
+            MaGiaHan, MaDonGiat, TuNgay, DenNgay, PhiLuuKho,
             PhuongThucThanhToan, TrangThaiThanhToan, KenhYeuCau, MaCaLamViec, MaNhanVien, GhiChu
         )
         VALUES (
-            @MaGiaHan, @MaDonGiat, @TuNgay, @DenNgay, @SoTuan, @FinalPhi,
+            @MaGiaHan, @MaDonGiat, @TuNgay, @DenNgay, @FinalPhi,
             @PhuongThucThanhToan, N'Đã thanh toán', ISNULL(NULLIF(LTRIM(RTRIM(@KenhYeuCau)), N''), N'Tại quầy'),
             @MaCaLamViec, @MaNhanVienThucHien, NULLIF(LTRIM(RTRIM(@GhiChu)), N'')
         );
@@ -2659,7 +2658,7 @@ BEGIN
         COMMIT TRANSACTION;
 
         SELECT g.*, nv.HoTen AS TenNhanVienThucHien
-        FROM dbo.GIAHANLUUKHO g
+        FROM dbo.vw_GiaHanLuuKho g
         LEFT JOIN dbo.NHANVIEN nv ON g.MaNhanVien = nv.MaNhanVien
         WHERE g.MaGiaHan = @MaGiaHan;
     END TRY
@@ -3030,12 +3029,12 @@ BEGIN
 
         INSERT INTO dbo.DONBANTHANHLY (
             MaDonTL, MaSanPhamTL, SoTienThu, PhuongThucThanhToan,
-            MaKhachMua, TenKhachMua, SoTienBuPhiGiatCu, SoTienDoanhThuPhu,
+            MaKhachMua, TenKhachMua, SoTienBuPhiGiatCu,
             MaCaLamViec, MaNhanVienBan, GhiChu
         )
         VALUES (
             @MaDonTL, @MaSanPhamTL, @FinalAmount, @PhuongThucThanhToan,
-            NULLIF(LTRIM(RTRIM(@MaKhachMua)), ''), @TenKhachMua, @SoTienBuPhi, @SoTienDTPhu,
+            NULLIF(LTRIM(RTRIM(@MaKhachMua)), ''), @TenKhachMua, @SoTienBuPhi,
             @MaCaLamViec, @MaNhanVienBan, NULLIF(LTRIM(RTRIM(@GhiChu)), N'')
         );
 
@@ -3128,8 +3127,8 @@ BEGIN
 
         IF NOT EXISTS (SELECT 1 FROM dbo.TAIKHOANTHANHVIEN WITH (UPDLOCK, HOLDLOCK) WHERE MaKhachHang = @MaKhachHang)
         BEGIN
-            INSERT INTO dbo.TAIKHOANTHANHVIEN (MaKhachHang, HangThanhVien, DiemTichLuy, SoDuVi)
-            VALUES (@MaKhachHang, N'Đồng', 0, 0);
+            INSERT INTO dbo.TAIKHOANTHANHVIEN (MaKhachHang, DiemTichLuy, SoDuVi)
+            VALUES (@MaKhachHang, 0, 0);
         END;
 
         DECLARE @SoDuMoi DECIMAL(14, 0);
@@ -3347,7 +3346,7 @@ BEGIN
 
         IF EXISTS (
             SELECT 1 FROM dbo.CHITIETDONGIAT ct
-            INNER JOIN dbo.DICHVU dv ON ct.MaDichVu = dv.MaDichVu
+            INNER JOIN dbo.vw_DichVu dv ON ct.MaDichVu = dv.MaDichVu
             WHERE ct.MaDonGiat = @MaDonGiat AND dv.DonViTinh = N'Kg' AND ct.SoLuong <= 0
         )
             THROW 50131, N'Vui lòng cập nhật cân nặng sau giặt trước khi khấu trừ gói tháng.', 1;
@@ -3355,9 +3354,9 @@ BEGIN
         DECLARE @TongKgDon DECIMAL(10, 2) = 0, @TongTienKgDon DECIMAL(14, 0) = 0;
         SELECT
             @TongKgDon = ISNULL(SUM(ct.SoLuong), 0),
-            @TongTienKgDon = ISNULL(SUM(dbo.fn_TinhThanhTienDong(ct.SoLuong, ct.DonGiaApDung, dv.MucGiaToiThieu, dv.DonViTinh)), 0)
+            @TongTienKgDon = ISNULL(SUM(dbo.fn_TinhThanhTienDong(ct.SoLuong, ct.DonGiaApDung, ct.MucGiaToiThieuApDung, dv.DonViTinh)), 0)
         FROM dbo.CHITIETDONGIAT ct
-        INNER JOIN dbo.DICHVU dv ON ct.MaDichVu = dv.MaDichVu
+        INNER JOIN dbo.vw_DichVu dv ON ct.MaDichVu = dv.MaDichVu
         WHERE ct.MaDonGiat = @MaDonGiat
           AND dv.DonViTinh = N'Kg';
 
@@ -3780,13 +3779,13 @@ BEGIN
         DECLARE @DVUse VARCHAR(20) = @MaDichVuMacDinh;
         DECLARE @DonGia DECIMAL(12, 0), @DVT NVARCHAR(20);
         SELECT @DonGia = DonGiaNiemYet, @DVT = DonViTinh
-        FROM dbo.DICHVU
+        FROM dbo.vw_DichVu
         WHERE MaDichVu = @DVUse AND TrangThaiApDung = N'Đang áp dụng';
 
         IF @DonGia IS NULL
         BEGIN
             SELECT TOP (1) @DVUse = MaDichVu, @DonGia = DonGiaNiemYet, @DVT = DonViTinh
-            FROM dbo.DICHVU
+            FROM dbo.vw_DichVu
             WHERE TrangThaiApDung = N'Đang áp dụng' AND DonViTinh = N'Kg'
             ORDER BY MaDichVu;
         END;
@@ -4057,10 +4056,10 @@ BEGIN
         )
             THROW 50330, N'Chỉ Chủ tiệm đang làm việc mới có quyền cấu hình bảng giá B2B.', 1;
 
-        IF NOT EXISTS (SELECT 1 FROM dbo.HOPDONGB2B WHERE MaHopDong = @MaHopDong)
+        IF NOT EXISTS (SELECT 1 FROM dbo.HOPDONGB2B WITH (UPDLOCK, HOLDLOCK) WHERE MaHopDong = @MaHopDong)
             THROW 50331, N'Không tìm thấy hợp đồng B2B.', 1;
 
-        IF NOT EXISTS (SELECT 1 FROM dbo.DICHVU WHERE MaDichVu = @MaDichVu)
+        IF NOT EXISTS (SELECT 1 FROM dbo.vw_DichVu WHERE MaDichVu = @MaDichVu)
             THROW 50171, N'Không tìm thấy mã dịch vụ.', 1;
 
         IF @DonGiaHopDong IS NULL OR @DonGiaHopDong <= 0
@@ -4092,7 +4091,7 @@ BEGIN
 
         SELECT bg.*, dv.TenDichVu, dv.NhomDichVu, dv.DonViTinh, dv.DonGiaNiemYet
         FROM dbo.BANGGIAB2B bg
-        INNER JOIN dbo.DICHVU dv ON bg.MaDichVu = dv.MaDichVu
+        INNER JOIN dbo.vw_DichVu dv ON bg.MaDichVu = dv.MaDichVu
         WHERE bg.MaHopDong = @MaHopDong
         ORDER BY dv.NhomDichVu, dv.TenDichVu;
     END TRY
@@ -4171,7 +4170,7 @@ BEGIN
 
         IF EXISTS (
             SELECT 1 FROM @Items i
-            LEFT JOIN dbo.DICHVU dv ON i.MaDichVu = dv.MaDichVu
+            LEFT JOIN dbo.vw_DichVu dv ON i.MaDichVu = dv.MaDichVu
             WHERE dv.MaDichVu IS NULL OR dv.TrangThaiApDung <> N'Đang áp dụng'
         )
             THROW 50104, N'Có dịch vụ không tồn tại hoặc đã ngừng áp dụng trong đơn B2B.', 1;
@@ -4187,7 +4186,7 @@ BEGIN
             END
         ), 0) AS DECIMAL(14, 0))
         FROM @Items i
-        INNER JOIN dbo.DICHVU dv ON i.MaDichVu = dv.MaDichVu
+        INNER JOIN dbo.vw_DichVu dv ON i.MaDichVu = dv.MaDichVu
         LEFT JOIN dbo.BANGGIAB2B bg ON bg.MaHopDong = @MaHopDong AND bg.MaDichVu = i.MaDichVu;
 
         DECLARE @CongNoHienTai DECIMAL(14, 0) = 0;
@@ -4203,13 +4202,20 @@ BEGIN
         DECLARE @MaTraCuuMoi VARCHAR(32) = UPPER(LEFT(REPLACE(CONVERT(VARCHAR(36), NEWID()), '-', ''), 16));
 
         INSERT INTO dbo.DONGIATSAY (
-            MaDonGiat, MaTraCuu, MaHopDong, ThoiDiemTao, ThoiGianHenTra,
+            MaDonGiat, MaTraCuu, ThoiDiemTao, ThoiGianHenTra,
             TrangThaiDon, TrangThaiThanhToan, GhiChu, MaKhachHang, MaNhanVien
         )
         VALUES (
-            @MaDonMoi, @MaTraCuuMoi, @MaHopDong, SYSDATETIME(), @ThoiGianHenTra,
-            N'Nhận đồ', N'Ghi nợ B2B', NULLIF(LTRIM(RTRIM(@GhiChuDon)), N''), @MaKH, @MaNhanVienLap
+            @MaDonMoi, @MaTraCuuMoi, SYSDATETIME(), @ThoiGianHenTra,
+            N'Nhận đồ', N'Chưa thanh toán', NULLIF(LTRIM(RTRIM(@GhiChuDon)), N''), @MaKH, @MaNhanVienLap
         );
+
+        INSERT INTO dbo.DONGIATB2B (MaDonGiat, MaHopDong)
+        VALUES (@MaDonMoi, @MaHopDong);
+
+        UPDATE dbo.DONGIATSAY
+        SET TrangThaiThanhToan = N'Ghi nợ B2B'
+        WHERE MaDonGiat = @MaDonMoi;
 
         -- Sao chép đơn giá B2B (ưu tiên BANGGIAB2B) vào CHITIETDONGIAT để bảo toàn lịch sử
         INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung)
@@ -4219,7 +4225,7 @@ BEGIN
             i.SoLuong,
             COALESCE(bg.DonGiaHopDong, dv.DonGiaNiemYet)
         FROM @Items i
-        INNER JOIN dbo.DICHVU dv ON i.MaDichVu = dv.MaDichVu
+        INNER JOIN dbo.vw_DichVu dv ON i.MaDichVu = dv.MaDichVu
         LEFT JOIN dbo.BANGGIAB2B bg ON bg.MaHopDong = @MaHopDong AND bg.MaDichVu = i.MaDichVu;
 
         INSERT INTO dbo.NHATKYTHAOTAC (HanhDong, DoiTuongTacDong, ChiTietThayDoi, MaNhanVien)
@@ -4281,7 +4287,7 @@ BEGIN
             ISNULL(tt.TongPhiGiaoNhan, 0),
             ISNULL(tt.TongTienThanhToan, 0),
             ISNULL(tt.ConChoCanKg, 0)
-        FROM dbo.DONGIATSAY dg WITH (UPDLOCK, HOLDLOCK)
+        FROM dbo.vw_DonGiatSay_Nguon dg WITH (UPDLOCK, HOLDLOCK)
         OUTER APPLY dbo.fn_TinhTienDonGiat_ITVF(dg.MaDonGiat) tt
         WHERE dg.MaHopDong = @MaHopDong
           AND dg.MaBangKe IS NULL
@@ -4308,19 +4314,18 @@ BEGIN
 
         INSERT INTO dbo.BANGKECONGNOB2B (
             MaBangKe, MaHopDong, TuNgay, DenNgay, SoDonTrongKy,
-            TongTienDichVu, TongPhiGiaoNhan, TongPhaiThu, DaThanhToan,
-            HanThanhToan, TrangThaiThanhToan, MaNhanVienChot, GhiChu
+            TongTienDichVu, TongPhiGiaoNhan, TongPhaiThu,
+            HanThanhToan, MaNhanVienChot, GhiChu
         )
         VALUES (
             @MaBK, @MaHopDong, @TuNgay, @DenNgay, @SoDon,
-            @TongDV, @TongShip, @TongThu, 0,
-            @HanTT, N'Chưa thanh toán', @MaChuTiem, NULLIF(LTRIM(RTRIM(@GhiChu)), N'')
+            @TongDV, @TongShip, @TongThu,
+            @HanTT, @MaChuTiem, NULLIF(LTRIM(RTRIM(@GhiChu)), N'')
         );
 
-        UPDATE dg
-        SET dg.MaBangKe = @MaBK
-        FROM dbo.DONGIATSAY dg
-        INNER JOIN @EligibleOrders e ON dg.MaDonGiat = e.MaDonGiat;
+        INSERT INTO dbo.CHITIETBANGKEB2B (MaDonGiat, MaBangKe)
+        SELECT e.MaDonGiat, @MaBK
+        FROM @EligibleOrders e;
 
         INSERT INTO dbo.NHATKYTHAOTAC (HanhDong, DoiTuongTacDong, ChiTietThayDoi, MaNhanVien)
         VALUES (
@@ -4333,7 +4338,7 @@ BEGIN
         COMMIT TRANSACTION;
 
         SELECT bk.*, hd.SoHopDong, hd.TenDonVi
-        FROM dbo.BANGKECONGNOB2B bk
+        FROM dbo.vw_BangKeCongNoB2B bk
         INNER JOIN dbo.HOPDONGB2B hd ON bk.MaHopDong = hd.MaHopDong
         WHERE bk.MaBangKe = @MaBK;
     END TRY
@@ -4387,12 +4392,16 @@ BEGIN
             THROW 50133, N'Chỉ nhân viên trực ca hoặc Chủ tiệm mới được ghi nhận thu tiền vào ca làm việc này.', 1;
 
         DECLARE @TongPhaiThu DECIMAL(14, 0), @DaTT DECIMAL(14, 0), @TrangThaiBK NVARCHAR(30);
-        SELECT @TongPhaiThu = TongPhaiThu, @DaTT = DaThanhToan, @TrangThaiBK = TrangThaiThanhToan
+        SELECT @TongPhaiThu = TongPhaiThu
         FROM dbo.BANGKECONGNOB2B WITH (UPDLOCK, HOLDLOCK)
         WHERE MaBangKe = @MaBangKe;
 
-        IF @TrangThaiBK IS NULL
+        IF @TongPhaiThu IS NULL
             THROW 50338, N'Không tìm thấy bảng kê công nợ B2B.', 1;
+
+        SELECT @DaTT = DaThanhToan, @TrangThaiBK = TrangThaiThanhToan
+        FROM dbo.vw_BangKeCongNoB2B
+        WHERE MaBangKe = @MaBangKe;
 
         IF @TrangThaiBK = N'Đã thanh toán'
             THROW 50336, N'Bảng kê công nợ B2B này đã được thanh toán đủ trước đó.', 1;
@@ -4417,24 +4426,18 @@ BEGIN
             ELSE N'Thanh toán một phần'
         END;
 
-        UPDATE dbo.BANGKECONGNOB2B
-        SET DaThanhToan = @DaTTMoi,
-            TrangThaiThanhToan = @TrangThaiMoi,
-            PhuongThucThanhToan = @PhuongThucThanhToan,
-            MaCaLamViec = @MaCaLamViec,
-            ThoiDiemThanhToan = CASE WHEN @TrangThaiMoi = N'Đã thanh toán' THEN SYSDATETIME() ELSE ThoiDiemThanhToan END
-        WHERE MaBangKe = @MaBangKe;
-
         -- Khi bảng kê tất toán đủ: đồng bộ trạng thái 'Đã thanh toán' cho toàn bộ đơn thuộc bảng kê
         IF @TrangThaiMoi = N'Đã thanh toán'
         BEGIN
-            UPDATE dbo.DONGIATSAY
+            UPDATE dg
             SET TrangThaiThanhToan = N'Đã thanh toán',
                 PhuongThucThanhToan = @PhuongThucThanhToan,
                 ThoiDiemThanhToan = SYSDATETIME(),
                 MaCaLamViec = @MaCaLamViec
-            WHERE MaBangKe = @MaBangKe
-              AND TrangThaiThanhToan = N'Ghi nợ B2B';
+            FROM dbo.DONGIATSAY dg
+            INNER JOIN dbo.CHITIETBANGKEB2B ct ON ct.MaDonGiat = dg.MaDonGiat
+            WHERE ct.MaBangKe = @MaBangKe
+              AND dg.TrangThaiThanhToan = N'Ghi nợ B2B';
         END;
 
         IF @PhuongThucThanhToan = N'Tiền mặt'
@@ -4455,7 +4458,7 @@ BEGIN
         COMMIT TRANSACTION;
 
         SELECT bk.*, hd.SoHopDong, hd.TenDonVi
-        FROM dbo.BANGKECONGNOB2B bk
+        FROM dbo.vw_BangKeCongNoB2B bk
         INNER JOIN dbo.HOPDONGB2B hd ON bk.MaHopDong = hd.MaHopDong
         WHERE bk.MaBangKe = @MaBangKe;
     END TRY
@@ -4502,11 +4505,11 @@ BEGIN
         DECLARE @KyKeToan CHAR(7) = CONVERT(CHAR(7), @NgayChi, 120);
 
         INSERT INTO dbo.CHIPHIVANHANH (
-            MaChiPhi, NhomChiPhi, TenKhoanChi, SoTien, NgayChi, KyKeToan,
+            MaChiPhi, NhomChiPhi, TenKhoanChi, SoTien, NgayChi,
             PhuongThucChi, SoChungTu, GhiChu, MaNhanVienGhiNhan
         )
         VALUES (
-            @MaCP, @NhomChiPhi, LTRIM(RTRIM(@TenKhoanChi)), @SoTien, @NgayChi, @KyKeToan,
+            @MaCP, @NhomChiPhi, LTRIM(RTRIM(@TenKhoanChi)), @SoTien, @NgayChi,
             ISNULL(NULLIF(LTRIM(RTRIM(@PhuongThucChi)), N''), N'Chuyển khoản'),
             NULLIF(LTRIM(RTRIM(@SoChungTu)), ''),
             NULLIF(LTRIM(RTRIM(@GhiChu)), N''),
@@ -4524,7 +4527,7 @@ BEGIN
         COMMIT TRANSACTION;
 
         SELECT cp.*, nv.HoTen AS TenNhanVienGhiNhan
-        FROM dbo.CHIPHIVANHANH cp
+        FROM dbo.vw_ChiPhiVanHanh cp
         INNER JOIN dbo.NHANVIEN nv ON cp.MaNhanVienGhiNhan = nv.MaNhanVien
         WHERE cp.MaChiPhi = @MaCP;
     END TRY
@@ -4556,7 +4559,7 @@ BEGIN
 
         DECLARE @TenKhoanChi NVARCHAR(200), @SoTien DECIMAL(14, 0), @Ky CHAR(7);
         SELECT @TenKhoanChi = TenKhoanChi, @SoTien = SoTien, @Ky = KyKeToan
-        FROM dbo.CHIPHIVANHANH WITH (UPDLOCK, HOLDLOCK)
+        FROM dbo.vw_ChiPhiVanHanh WITH (UPDLOCK, HOLDLOCK)
         WHERE MaChiPhi = @MaChiPhi;
 
         IF @TenKhoanChi IS NULL
@@ -4705,6 +4708,13 @@ BEGIN
             ORDER BY MaCaLamViec DESC;
         END;
 
+        IF @MaCaLamViec IS NOT NULL AND NOT EXISTS (
+            SELECT 1 FROM dbo.CALAMVIEC WITH (HOLDLOCK)
+            WHERE MaCaLamViec = @MaCaLamViec AND MaNhanVien = @MaNhanVien
+              AND NgayLamViec = @WorkDate AND MaCa = @MaCa
+        )
+            THROW 50347, N'Ca làm việc không khớp nhân viên, ngày hoặc ca chấm công.', 1;
+
         DECLARE @MocBatDau DATETIME2(0) = DATETIME2FROMPARTS(
             YEAR(@WorkDate), MONTH(@WorkDate), DAY(@WorkDate),
             DATEPART(HOUR, @GioBatDauCa), DATEPART(MINUTE, @GioBatDauCa), 0, 0, 0
@@ -4718,12 +4728,12 @@ BEGIN
         DECLARE @MaCC VARCHAR(20) = 'CC' + FORMAT(SYSDATETIME(), 'yyMMddHHmmss') + RIGHT(CAST(ABS(CHECKSUM(NEWID())) AS VARCHAR(10)), 4);
 
         INSERT INTO dbo.CHAMCONGCA (
-            MaChamCong, MaNhanVien, MaCaLamViec, MaCa, NgayLamViec,
-            GioVao, SoPhutDiTre, TrangThaiCong, GhiChu
+            MaChamCong, MaNhanVien, MaCa, NgayLamViec,
+            GioVao, TrangThaiCong, GhiChu
         )
         VALUES (
-            @MaCC, @MaNhanVien, @MaCaLamViec, @MaCa, @WorkDate,
-            @Now, @SoPhutTre, @TrangThai, NULLIF(LTRIM(RTRIM(@GhiChu)), N'')
+            @MaCC, @MaNhanVien, @MaCa, @WorkDate,
+            @Now, @TrangThai, NULLIF(LTRIM(RTRIM(@GhiChu)), N'')
         );
 
         COMMIT TRANSACTION;
@@ -4949,11 +4959,6 @@ BEGIN
             bl.LuongTheoCa = c.LuongTheoCa,
             bl.TienHoaHong = c.TienHoaHong,
             bl.KhauTruChenhLechKet = c.KhauTruChenhLechKet,
-            bl.TongThucLinh = CASE
-                WHEN (c.LuongCoBan + c.LuongTheoCa + c.TienHoaHong + bl.ThuongKhac - c.KhauTruChenhLechKet - bl.KhauTruKhac) > 0
-                    THEN (c.LuongCoBan + c.LuongTheoCa + c.TienHoaHong + bl.ThuongKhac - c.KhauTruChenhLechKet - bl.KhauTruKhac)
-                ELSE 0
-            END,
             bl.MaNhanVienLap = @MaChuTiem,
             bl.ThoiDiemCapNhat = SYSDATETIME()
         FROM dbo.BANGLUONGTHANG bl
@@ -4965,7 +4970,7 @@ BEGIN
         INSERT INTO dbo.BANGLUONGTHANG (
             MaBangLuong, ThangNam, MaNhanVien, SoCaLam, SoLuotShipHoanThanh,
             LuongCoBan, LuongTheoCa, TienHoaHong, ThuongKhac, KhauTruChenhLechKet,
-            KhauTruKhac, TongThucLinh, TrangThaiDuyet, MaNhanVienLap
+            KhauTruKhac, TrangThaiDuyet, MaNhanVienLap
         )
         SELECT
             'BL' + REPLACE(@ThangNam, '-', '') + '_' + RIGHT(c.MaNhanVien, 6) + RIGHT(CAST(ABS(CHECKSUM(NEWID())) AS VARCHAR(10)), 2),
@@ -4979,11 +4984,6 @@ BEGIN
             0,
             c.KhauTruChenhLechKet,
             0,
-            CASE
-                WHEN (c.LuongCoBan + c.LuongTheoCa + c.TienHoaHong - c.KhauTruChenhLechKet) > 0
-                    THEN (c.LuongCoBan + c.LuongTheoCa + c.TienHoaHong - c.KhauTruChenhLechKet)
-                ELSE 0
-            END,
             N'Nháp',
             @MaChuTiem
         FROM @Calc c
@@ -5003,7 +5003,7 @@ BEGIN
         COMMIT TRANSACTION;
 
         SELECT bl.*, nv.HoTen AS TenNhanVien, nv.VaiTro, nv.SoDienThoai
-        FROM dbo.BANGLUONGTHANG bl
+        FROM dbo.vw_BangLuongThang bl
         INNER JOIN dbo.NHANVIEN nv ON bl.MaNhanVien = nv.MaNhanVien
         WHERE bl.ThangNam = @ThangNam
           AND (@MaNhanVien IS NULL OR bl.MaNhanVien = @MaNhanVien)
@@ -5081,7 +5081,6 @@ BEGIN
         SET ThuongKhac = @NextThuong,
             KhauTruChenhLechKet = @NextKTKet,
             KhauTruKhac = @NextKTKhac,
-            TongThucLinh = @NextTotal,
             TrangThaiDuyet = @NextStatus,
             PhuongThucThanhToan = CASE
                 WHEN @NextStatus = N'Đã thanh toán'
@@ -5107,7 +5106,7 @@ BEGIN
         COMMIT TRANSACTION;
 
         SELECT bl.*, nv.HoTen AS TenNhanVien, nv.VaiTro, nv.SoDienThoai
-        FROM dbo.BANGLUONGTHANG bl
+        FROM dbo.vw_BangLuongThang bl
         INNER JOIN dbo.NHANVIEN nv ON bl.MaNhanVien = nv.MaNhanVien
         WHERE bl.MaBangLuong = @MaBangLuong;
     END TRY

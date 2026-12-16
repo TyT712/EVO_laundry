@@ -337,5 +337,192 @@ BEGIN
 END;
 GO
 
-PRINT N'==> [04] Đã tạo thành công 7 Trigger quản lý kho, ca, bồi thường <=10x, khóa xử lý đồ tồn 3 lần liên hệ và lưu vết nhật ký.';
+CREATE OR ALTER TRIGGER dbo.trg_ChiTietDonGiat_ChotGiaSan
+ON dbo.CHITIETDONGIAT
+AFTER INSERT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF EXISTS (
+        SELECT 1 FROM inserted moi JOIN dbo.CHITIETBANGKEB2B bk ON bk.MaDonGiat = moi.MaDonGiat
+    ) THROW 50978, N'Không được thêm chi tiết vào đơn đã chốt bảng kê B2B.', 1;
+    UPDATE ct SET MucGiaToiThieuApDung = COALESCE(bg.MucGiaToiThieuHopDong, dv.MucGiaToiThieu)
+    FROM dbo.CHITIETDONGIAT ct
+    JOIN inserted moi ON moi.MaDonGiat = ct.MaDonGiat AND moi.MaDichVu = ct.MaDichVu
+    JOIN dbo.DICHVU dv ON dv.MaDichVu = ct.MaDichVu
+    LEFT JOIN dbo.DONGIATB2B don ON don.MaDonGiat = ct.MaDonGiat
+    LEFT JOIN dbo.BANGGIAB2B bg ON bg.MaHopDong = don.MaHopDong AND bg.MaDichVu = ct.MaDichVu;
+END;
+GO
+
+CREATE OR ALTER TRIGGER dbo.trg_ChiTietDonGiat_BaoVeGiaLichSu
+ON dbo.CHITIETDONGIAT
+AFTER UPDATE, DELETE
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF TRIGGER_NESTLEVEL(OBJECT_ID(N'dbo.trg_ChiTietDonGiat_ChotGiaSan')) > 0 RETURN;
+    IF EXISTS (
+        SELECT MaDonGiat, MaDichVu, DonGiaApDung, MucGiaToiThieuApDung FROM inserted
+        EXCEPT
+        SELECT MaDonGiat, MaDichVu, DonGiaApDung, MucGiaToiThieuApDung FROM deleted
+    ) THROW 50970, N'Không được sửa đơn giá hoặc giá sàn lịch sử của dòng đơn giặt.', 1;
+    IF EXISTS (
+        SELECT 1 FROM deleted cu
+        JOIN dbo.CHITIETBANGKEB2B bk ON bk.MaDonGiat = cu.MaDonGiat
+        LEFT JOIN inserted moi ON moi.MaDonGiat = cu.MaDonGiat AND moi.MaDichVu = cu.MaDichVu
+        WHERE moi.MaDonGiat IS NULL OR moi.SoLuong <> cu.SoLuong
+    ) THROW 50978, N'Không được thay đổi chi tiết đơn đã chốt bảng kê B2B.', 1;
+END;
+GO
+
+CREATE OR ALTER TRIGGER dbo.trg_DonGiat_KiemTraB2B
+ON dbo.DONGIATSAY
+AFTER INSERT, UPDATE
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF EXISTS (
+        SELECT 1 FROM inserted moi
+        LEFT JOIN dbo.DONGIATB2B b2b ON b2b.MaDonGiat = moi.MaDonGiat
+        LEFT JOIN dbo.HOPDONGB2B hd ON hd.MaHopDong = b2b.MaHopDong
+        WHERE (moi.TrangThaiThanhToan = N'Ghi nợ B2B' AND b2b.MaDonGiat IS NULL)
+           OR (b2b.MaDonGiat IS NOT NULL AND hd.MaKhachHang <> moi.MaKhachHang)
+    ) THROW 50971, N'Khách hàng hoặc trạng thái ghi nợ không khớp hợp đồng B2B.', 1;
+END;
+GO
+
+CREATE OR ALTER TRIGGER dbo.trg_DichVu_BaoVeNhomLichSu
+ON dbo.DICHVU
+AFTER UPDATE
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF EXISTS (
+        SELECT 1 FROM inserted moi JOIN deleted cu ON cu.MaDichVu = moi.MaDichVu
+        WHERE moi.NhomDichVu <> cu.NhomDichVu
+            AND EXISTS (SELECT 1 FROM dbo.CHITIETDONGIAT ct WHERE ct.MaDichVu = moi.MaDichVu)
+    ) THROW 50977, N'Không được đổi nhóm hoặc đơn vị của dịch vụ đã có đơn lịch sử.', 1;
+END;
+GO
+
+CREATE OR ALTER TRIGGER dbo.trg_DonGiatB2B_ToanVen
+ON dbo.DONGIATB2B
+AFTER INSERT, UPDATE, DELETE
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF EXISTS (
+        SELECT 1 FROM inserted moi
+        JOIN dbo.DONGIATSAY dg ON dg.MaDonGiat = moi.MaDonGiat
+        JOIN dbo.HOPDONGB2B hd ON hd.MaHopDong = moi.MaHopDong
+        WHERE dg.MaKhachHang <> hd.MaKhachHang
+    ) THROW 50971, N'Khách hàng của đơn không thuộc hợp đồng B2B.', 1;
+    IF EXISTS (
+        SELECT 1 FROM inserted moi
+        WHERE NOT EXISTS (SELECT 1 FROM deleted cu WHERE cu.MaDonGiat = moi.MaDonGiat)
+            AND EXISTS (SELECT 1 FROM dbo.CHITIETDONGIAT ct WHERE ct.MaDonGiat = moi.MaDonGiat)
+    ) THROW 50972, N'Phải gắn hợp đồng B2B trước khi lập chi tiết và chốt giá sàn.', 1;
+    IF EXISTS (
+        SELECT 1 FROM deleted cu
+        LEFT JOIN inserted moi ON moi.MaDonGiat = cu.MaDonGiat
+        JOIN dbo.DONGIATSAY dg ON dg.MaDonGiat = cu.MaDonGiat
+        WHERE (moi.MaDonGiat IS NULL OR moi.MaHopDong <> cu.MaHopDong)
+            AND (dg.TrangThaiThanhToan = N'Ghi nợ B2B'
+                 OR EXISTS (SELECT 1 FROM dbo.CHITIETDONGIAT ct WHERE ct.MaDonGiat = cu.MaDonGiat))
+    ) THROW 50972, N'Không được thay đổi hợp đồng của đơn đã có chi tiết hoặc đang ghi nợ.', 1;
+END;
+GO
+
+CREATE OR ALTER TRIGGER dbo.trg_ChiTietBangKeB2B_ToanVen
+ON dbo.CHITIETBANGKEB2B
+AFTER INSERT, UPDATE, DELETE
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF EXISTS (
+        SELECT 1 FROM inserted moi
+        JOIN dbo.DONGIATB2B don ON don.MaDonGiat = moi.MaDonGiat
+        JOIN dbo.BANGKECONGNOB2B bk ON bk.MaBangKe = moi.MaBangKe
+        WHERE don.MaHopDong <> bk.MaHopDong
+    ) THROW 50973, N'Đơn và bảng kê phải thuộc cùng hợp đồng B2B.', 1;
+    IF EXISTS (SELECT 1 FROM deleted)
+        THROW 50974, N'Không được sửa hoặc xóa liên kết đơn đã chốt bảng kê.', 1;
+END;
+GO
+
+CREATE OR ALTER TRIGGER dbo.trg_HopDongB2B_BaoVeKhachHang
+ON dbo.HOPDONGB2B
+AFTER UPDATE
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF EXISTS (
+        SELECT 1 FROM inserted moi JOIN dbo.DONGIATB2B don ON don.MaHopDong = moi.MaHopDong
+        JOIN dbo.DONGIATSAY dg ON dg.MaDonGiat = don.MaDonGiat
+        WHERE dg.MaKhachHang <> moi.MaKhachHang
+    ) THROW 50971, N'Không được đổi chủ hợp đồng làm sai khách hàng của đơn B2B.', 1;
+END;
+GO
+
+CREATE OR ALTER TRIGGER dbo.trg_BangKeB2B_BaoVeHopDong
+ON dbo.BANGKECONGNOB2B
+AFTER UPDATE
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF EXISTS (
+        SELECT 1 FROM inserted moi JOIN dbo.CHITIETBANGKEB2B ct ON ct.MaBangKe = moi.MaBangKe
+        JOIN dbo.DONGIATB2B don ON don.MaDonGiat = ct.MaDonGiat
+        WHERE don.MaHopDong <> moi.MaHopDong
+    ) THROW 50973, N'Không được đổi hợp đồng làm sai các đơn trong bảng kê.', 1;
+    IF EXISTS (
+        SELECT 1 FROM inserted moi
+        CROSS APPLY (SELECT SUM(tt.SoTienThanhToan) AS DaThu FROM dbo.THANHTOANBANGKEB2B tt WHERE tt.MaBangKe = moi.MaBangKe) thu
+        WHERE thu.DaThu > moi.TongPhaiThu
+    ) THROW 50976, N'Số phải thu không được thấp hơn tổng tiền đã thu của bảng kê.', 1;
+END;
+GO
+
+CREATE OR ALTER TRIGGER dbo.trg_ThanhToanBangKeB2B_KhoaTruocKhiThu
+ON dbo.THANHTOANBANGKEB2B
+INSTEAD OF INSERT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF EXISTS (
+        SELECT 1 FROM dbo.BANGKECONGNOB2B bk WITH (UPDLOCK, HOLDLOCK)
+        JOIN (SELECT MaBangKe, SUM(SoTienThanhToan) AS ThuMoi FROM inserted GROUP BY MaBangKe) moi
+            ON moi.MaBangKe = bk.MaBangKe
+        CROSS APPLY (SELECT ISNULL(SUM(tt.SoTienThanhToan), 0) AS DaThu FROM dbo.THANHTOANBANGKEB2B tt WHERE tt.MaBangKe = bk.MaBangKe) thu
+        WHERE thu.DaThu + moi.ThuMoi > bk.TongPhaiThu
+    ) THROW 50976, N'Tổng tiền thu vượt quá số phải thu của bảng kê.', 1;
+    INSERT INTO dbo.THANHTOANBANGKEB2B (
+        MaThanhToanBK, MaBangKe, SoTienThanhToan, PhuongThucThanhToan,
+        MaCaLamViec, MaNhanVienThu, ThoiDiemThu, GhiChu
+    )
+    SELECT MaThanhToanBK, MaBangKe, SoTienThanhToan, PhuongThucThanhToan,
+        MaCaLamViec, MaNhanVienThu, ThoiDiemThu, GhiChu
+    FROM inserted;
+END;
+GO
+
+CREATE OR ALTER TRIGGER dbo.trg_ThanhToanBangKeB2B_SoCai
+ON dbo.THANHTOANBANGKEB2B
+AFTER INSERT, UPDATE, DELETE
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF EXISTS (SELECT 1 FROM deleted)
+        THROW 50975, N'Sổ thu công nợ B2B không cho phép sửa hoặc xóa giao dịch.', 1;
+    IF EXISTS (
+        SELECT 1 FROM dbo.BANGKECONGNOB2B bk WITH (UPDLOCK, HOLDLOCK)
+        JOIN (SELECT DISTINCT MaBangKe FROM inserted) moi ON moi.MaBangKe = bk.MaBangKe
+        CROSS APPLY (SELECT SUM(tt.SoTienThanhToan) AS DaThu FROM dbo.THANHTOANBANGKEB2B tt WHERE tt.MaBangKe = bk.MaBangKe) thu
+        WHERE thu.DaThu > bk.TongPhaiThu
+    ) THROW 50976, N'Tổng tiền thu vượt quá số phải thu của bảng kê.', 1;
+END;
+GO
+
+PRINT N'==> [04] Đã tạo các trigger nghiệp vụ, bảo toàn giá lịch sử và toàn vẹn mô hình BCNF.';
 GO

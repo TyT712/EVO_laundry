@@ -51,7 +51,7 @@ export async function listCustomers(req, res, next) {
             SELECT
                 dg.MaKhachHang,
                 COUNT(*) AS SoDonDaGui
-            FROM dbo.DONGIATSAY dg
+            FROM dbo.vw_DonGiatSay_Nguon dg
             GROUP BY dg.MaKhachHang
          )
          SELECT
@@ -77,7 +77,7 @@ export async function listCustomers(req, res, next) {
               SELECT
                   dg.MaKhachHang,
                   COUNT(*) AS SoDonDaGui
-              FROM dbo.DONGIATSAY dg
+              FROM dbo.vw_DonGiatSay_Nguon dg
               GROUP BY dg.MaKhachHang
            )
            SELECT COUNT(*) AS TotalFiltered
@@ -100,7 +100,7 @@ export async function listCustomers(req, res, next) {
                   dg.MaKhachHang,
                   COUNT(*) AS SoDonDaGui,
                   MAX(dg.ThoiDiemTao) AS LanGuiGanNhat
-              FROM dbo.DONGIATSAY dg
+              FROM dbo.vw_DonGiatSay_Nguon dg
               GROUP BY dg.MaKhachHang
            ),
            PagedKeys AS (
@@ -124,15 +124,15 @@ export async function listCustomers(req, res, next) {
                       CAST(
                           CASE
                               WHEN ct.SoLuong IS NULL OR ct.SoLuong <= 0 THEN 0
-                              WHEN dv.DonViTinh = N'Kg' AND ROUND(ct.SoLuong * ct.DonGiaApDung, 0) < dv.MucGiaToiThieu
-                                  THEN dv.MucGiaToiThieu
+                              WHEN dv.DonViTinh = N'Kg' AND ROUND(ct.SoLuong * ct.DonGiaApDung, 0) < ct.MucGiaToiThieuApDung
+                                  THEN ct.MucGiaToiThieuApDung
                               ELSE ROUND(ct.SoLuong * ct.DonGiaApDung, 0)
                           END AS DECIMAL(14, 0)
                       ) AS SoTien
                   FROM PagedKeys pk
-                  INNER JOIN dbo.DONGIATSAY dg ON pk.MaKhachHang = dg.MaKhachHang
+                  INNER JOIN dbo.vw_DonGiatSay_Nguon dg ON pk.MaKhachHang = dg.MaKhachHang
                   INNER JOIN dbo.CHITIETDONGIAT ct ON dg.MaDonGiat = ct.MaDonGiat
-                  INNER JOIN dbo.DICHVU dv ON ct.MaDichVu = dv.MaDichVu
+                  INNER JOIN dbo.vw_DichVu dv ON ct.MaDichVu = dv.MaDichVu
                   WHERE dg.TrangThaiThanhToan = N'Đã thanh toán'
 
                   UNION ALL
@@ -141,7 +141,7 @@ export async function listCustomers(req, res, next) {
                       dg.MaKhachHang,
                       CAST(ISNULL(yc.PhiGiaoNhan, 0) AS DECIMAL(14, 0)) AS SoTien
                   FROM PagedKeys pk
-                  INNER JOIN dbo.DONGIATSAY dg ON pk.MaKhachHang = dg.MaKhachHang
+                  INNER JOIN dbo.vw_DonGiatSay_Nguon dg ON pk.MaKhachHang = dg.MaKhachHang
                   INNER JOIN dbo.YEUCAUGIAONHAN yc ON dg.MaDonGiat = yc.MaDonGiat
                   WHERE dg.TrangThaiThanhToan = N'Đã thanh toán'
               ) t
@@ -183,7 +183,7 @@ export async function listCustomers(req, res, next) {
               dg.MaKhachHang,
               COUNT(*) AS SoDonDaGui,
               MAX(dg.ThoiDiemTao) AS LanGuiGanNhat
-          FROM dbo.DONGIATSAY dg
+          FROM dbo.vw_DonGiatSay_Nguon dg
           GROUP BY dg.MaKhachHang
        ),
        ChiTieuKhach AS (
@@ -196,14 +196,14 @@ export async function listCustomers(req, res, next) {
                   CAST(
                       CASE
                           WHEN ct.SoLuong IS NULL OR ct.SoLuong <= 0 THEN 0
-                          WHEN dv.DonViTinh = N'Kg' AND ROUND(ct.SoLuong * ct.DonGiaApDung, 0) < dv.MucGiaToiThieu
-                              THEN dv.MucGiaToiThieu
+                          WHEN dv.DonViTinh = N'Kg' AND ROUND(ct.SoLuong * ct.DonGiaApDung, 0) < ct.MucGiaToiThieuApDung
+                              THEN ct.MucGiaToiThieuApDung
                           ELSE ROUND(ct.SoLuong * ct.DonGiaApDung, 0)
                       END AS DECIMAL(14, 0)
                   ) AS SoTien
-              FROM dbo.DONGIATSAY dg
+              FROM dbo.vw_DonGiatSay_Nguon dg
               INNER JOIN dbo.CHITIETDONGIAT ct ON dg.MaDonGiat = ct.MaDonGiat
-              INNER JOIN dbo.DICHVU dv ON ct.MaDichVu = dv.MaDichVu
+              INNER JOIN dbo.vw_DichVu dv ON ct.MaDichVu = dv.MaDichVu
               WHERE dg.TrangThaiThanhToan = N'Đã thanh toán'
 
               UNION ALL
@@ -211,7 +211,7 @@ export async function listCustomers(req, res, next) {
               SELECT
                   dg.MaKhachHang,
                   CAST(ISNULL(yc.PhiGiaoNhan, 0) AS DECIMAL(14, 0)) AS SoTien
-              FROM dbo.DONGIATSAY dg
+              FROM dbo.vw_DonGiatSay_Nguon dg
               INNER JOIN dbo.YEUCAUGIAONHAN yc ON dg.MaDonGiat = yc.MaDonGiat
               WHERE dg.TrangThaiThanhToan = N'Đã thanh toán'
           ) t

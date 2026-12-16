@@ -102,8 +102,8 @@ export default function ReceiptPrintModal({ open, onClose, order, items = [], de
                                 item.DonGiaApDung
                               )}`}
                         </span>
-                        {!waitingWeight && item.MucGiaToiThieu > 0 && (
-                          <span>Min {formatCurrency(item.MucGiaToiThieu)}</span>
+                        {!waitingWeight && (item.MucGiaToiThieuApDung ?? item.MucGiaToiThieu) > 0 && (
+                          <span>Giá sàn {formatCurrency(item.MucGiaToiThieuApDung ?? item.MucGiaToiThieu)}</span>
                         )}
                       </div>
                     </div>

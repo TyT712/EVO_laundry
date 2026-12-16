@@ -467,6 +467,24 @@ async function runE2E() {
       ownerToken = res.json.data.token;
     });
 
+    await step('V006 service groups determine unit when creating a service', async () => {
+      const groups = await apiRequest('/api/services/groups', { token: ownerToken });
+      assert.equal(groups.status, 200);
+      assert.equal(groups.json.data.length, 3);
+      const created = await apiRequest('/api/services', {
+        method: 'POST', token: ownerToken,
+        body: { nhomDichVu: 'Áo quần', tenDichVu: 'Giặt kiểm thử danh mục Huế', donGiaNiemYet: 7000, mucGiaToiThieu: 25000 },
+      });
+      assert.equal(created.status, 201, JSON.stringify(created.json));
+      assert.equal(created.json.data.DonViTinh, 'Kg');
+      const mismatch = await apiRequest('/api/services', {
+        method: 'POST', token: ownerToken,
+        body: { nhomDichVu: 'Áo quần', donViTinh: 'Chiếc', tenDichVu: 'Sai đơn vị', donGiaNiemYet: 7000 },
+      });
+      assert.equal(mismatch.status, 400);
+      assert.equal(mismatch.json.code, 'INVALID_SERVICE_GROUP');
+    });
+
     await step('3.2 Owner GET /api/admin/dashboard returns valid KPIs', async () => {
       const res = await apiRequest('/api/admin/dashboard', { token: ownerToken });
       assert.equal(res.status, 200);
@@ -1514,6 +1532,25 @@ async function runE2E() {
       assert.equal(Number(closeStmt.json.data.SoDonTrongKy), 1);
       assert.equal(Number(closeStmt.json.data.TongPhaiThu), 140000);
       assert.equal(closeStmt.json.data.TrangThaiThanhToan, 'Chưa thanh toán');
+
+      const lockedWeight = await apiRequest(`/api/orders/${encodeURIComponent(b2bOrderId)}/weight`, {
+        method: 'PATCH', token: posToken, body: { maDichVu: 'DV_AQ_GS', soLuong: 12 },
+      });
+      assert.equal(lockedWeight.status, 409);
+      assert.equal(lockedWeight.json.code, 'SQL_50978');
+      const directPayment = await apiRequest(`/api/orders/${encodeURIComponent(b2bOrderId)}/pay`, {
+        method: 'POST', token: posToken,
+        body: { phuongThucThanhToan: 'Tiền mặt', maCaLamViec: activeShiftId },
+      });
+      assert.equal(directPayment.status, 409);
+      assert.equal(directPayment.json.code, 'B2B_STATEMENT_REQUIRED');
+      const extraDelivery = await apiRequest('/api/deliveries', {
+        method: 'POST', token: posToken,
+        body: { maDonGiat: b2bOrderId, loaiLuot: 'Giao trả tận nơi',
+          diaChiLayGiao: '25 Bà Triệu, TP. Huế', soDienThoaiNhan: '0905777888' },
+      });
+      assert.equal(extraDelivery.status, 409);
+      assert.equal(extraDelivery.json.code, 'SQL_50978');
 
       // 9. Lấy ca đang mở và đối chiếu SoTienTheoSo trước & sau khi thu 2 đợt tiền mặt (40k + 100k = 140k) -> KHÔNG ĐẾM TRÙNG!
       const curShifts = await apiRequest('/api/shifts/current', { token: posToken });

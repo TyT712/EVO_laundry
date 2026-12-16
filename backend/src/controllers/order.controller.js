@@ -30,7 +30,7 @@ export async function listOrders(req, res, next) {
       const offset = (page - 1) * limit;
 
       const choCanExists =
-        "EXISTS (SELECT 1 FROM dbo.CHITIETDONGIAT ct INNER JOIN dbo.DICHVU dv ON ct.MaDichVu = dv.MaDichVu WHERE ct.MaDonGiat = dg.MaDonGiat AND dv.DonViTinh = N'Kg' AND ct.SoLuong = 0)";
+        "EXISTS (SELECT 1 FROM dbo.CHITIETDONGIAT ct INNER JOIN dbo.vw_DichVu dv ON ct.MaDichVu = dv.MaDichVu WHERE ct.MaDonGiat = dg.MaDonGiat AND dv.DonViTinh = N'Kg' AND ct.SoLuong = 0)";
 
       const narrowConditions = [];
       const bindings = [];
@@ -94,7 +94,7 @@ export async function listOrders(req, res, next) {
 
       const totalRes = await bindParams(pool.request()).query(
         `SELECT COUNT(*) AS TotalFiltered
-         FROM dbo.DONGIATSAY dg
+         FROM dbo.vw_DonGiatSay_Nguon dg
          ${searchJoin}
          ${narrowWhere}`
       );
@@ -108,7 +108,7 @@ export async function listOrders(req, res, next) {
         const itemsRes = await itemsReq.query(
           `WITH PagedKeys AS (
               SELECT dg.MaDonGiat
-              FROM dbo.DONGIATSAY dg
+              FROM dbo.vw_DonGiatSay_Nguon dg
               ${searchJoin}
               ${narrowWhere}
               ${narrowOrderBy}
@@ -131,11 +131,11 @@ export async function listOrders(req, res, next) {
             SUM(CASE WHEN dg.TrangThaiDon = N'Nhận đồ' THEN 1 ELSE 0 END) AS received,
             SUM(CASE WHEN dg.TrangThaiDon = N'Thực hiện dịch vụ' THEN 1 ELSE 0 END) AS processing,
             SUM(CASE WHEN dg.TrangThaiDon = N'Đã trả hàng' THEN 1 ELSE 0 END) AS returned
-         FROM dbo.DONGIATSAY dg
+         FROM dbo.vw_DonGiatSay_Nguon dg
          OUTER APPLY (
             SELECT TOP (1) 1 AS ConChoCanKg
             FROM dbo.CHITIETDONGIAT ct
-            INNER JOIN dbo.DICHVU dv ON ct.MaDichVu = dv.MaDichVu
+            INNER JOIN dbo.vw_DichVu dv ON ct.MaDichVu = dv.MaDichVu
             WHERE ct.MaDonGiat = dg.MaDonGiat
               AND dv.DonViTinh = N'Kg'
               AND ct.SoLuong = 0
@@ -630,6 +630,13 @@ export async function updateOrderWeight(req, res, next) {
     }
 
     const pool = await getPool();
+    const statementResult = await pool.request()
+      .input('MaDonGiat', sql.VarChar(20), maDonGiat)
+      .query('SELECT MaBangKe FROM dbo.CHITIETBANGKEB2B WHERE MaDonGiat = @MaDonGiat');
+    if (statementResult.recordset?.length) {
+      return res.status(409).json({ success: false, code: 'SQL_50978',
+        message: 'Đơn đã chốt bảng kê B2B, không thể thay đổi chi tiết.' });
+    }
     const result = await pool
       .request()
       .input('MaDonGiat', sql.VarChar(20), maDonGiat)
@@ -713,6 +720,13 @@ export async function payOrder(req, res, next) {
     }
 
     const pool = await getPool();
+    const orderResult = await pool.request()
+      .input('MaDonGiat', sql.VarChar(20), maDonGiat)
+      .query('SELECT MaHopDong FROM dbo.vw_DonGiatSay_Nguon WHERE MaDonGiat = @MaDonGiat');
+    if (orderResult.recordset?.[0]?.MaHopDong) {
+      return res.status(409).json({ success: false, code: 'B2B_STATEMENT_REQUIRED',
+        message: 'Đơn hợp đồng B2B phải được thu tiền qua bảng kê công nợ.' });
+    }
     const result = await pool
       .request()
       .input('MaDonGiat', sql.VarChar(20), maDonGiat)

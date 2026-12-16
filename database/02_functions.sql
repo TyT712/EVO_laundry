@@ -9,6 +9,90 @@ SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
 GO
 
+CREATE OR ALTER VIEW dbo.vw_DichVu
+AS
+SELECT dv.*, nhom.DonViTinh
+FROM dbo.DICHVU dv
+JOIN dbo.NHOMDICHVU nhom ON nhom.NhomDichVu = dv.NhomDichVu;
+GO
+
+CREATE OR ALTER VIEW dbo.vw_DonGiatSay_Nguon
+AS
+SELECT dg.*, b2b.MaHopDong, ct.MaBangKe
+FROM dbo.DONGIATSAY dg
+LEFT JOIN dbo.DONGIATB2B b2b ON b2b.MaDonGiat = dg.MaDonGiat
+LEFT JOIN dbo.CHITIETBANGKEB2B ct ON ct.MaDonGiat = dg.MaDonGiat;
+GO
+
+CREATE OR ALTER VIEW dbo.vw_TaiKhoanThanhVien
+AS
+SELECT tk.*, CASE WHEN tk.DiemTichLuy >= 150 THEN N'Vàng'
+    WHEN tk.DiemTichLuy >= 50 THEN N'Bạc' ELSE N'Đồng' END AS HangThanhVien
+FROM dbo.TAIKHOANTHANHVIEN tk;
+GO
+
+CREATE OR ALTER VIEW dbo.vw_GiaHanLuuKho
+AS
+SELECT gh.*, CAST(CEILING(DATEDIFF(DAY, gh.TuNgay, gh.DenNgay) / 7.0) AS INT) AS SoTuanTinhPhi
+FROM dbo.GIAHANLUUKHO gh;
+GO
+
+CREATE OR ALTER VIEW dbo.vw_DonBanThanhLy
+AS
+SELECT tl.*, CAST(tl.SoTienThu - tl.SoTienBuPhiGiatCu AS DECIMAL(14, 0)) AS SoTienDoanhThuPhu
+FROM dbo.DONBANTHANHLY tl;
+GO
+
+CREATE OR ALTER VIEW dbo.vw_ChiPhiVanHanh
+AS
+SELECT cp.*, CONVERT(CHAR(7), cp.NgayChi, 120) AS KyKeToan
+FROM dbo.CHIPHIVANHANH cp;
+GO
+
+CREATE OR ALTER VIEW dbo.vw_BangLuongThang
+AS
+SELECT bl.*, CAST(CASE
+    WHEN bl.LuongCoBan + bl.LuongTheoCa + bl.TienHoaHong + bl.ThuongKhac - bl.KhauTruChenhLechKet - bl.KhauTruKhac > 0
+    THEN bl.LuongCoBan + bl.LuongTheoCa + bl.TienHoaHong + bl.ThuongKhac - bl.KhauTruChenhLechKet - bl.KhauTruKhac
+    ELSE 0 END AS DECIMAL(14, 0)) AS TongThucLinh
+FROM dbo.BANGLUONGTHANG bl;
+GO
+
+CREATE OR ALTER VIEW dbo.vw_BangKeCongNoB2B
+AS
+SELECT bk.*, CAST(ISNULL(thu.DaThanhToan, 0) AS DECIMAL(14, 0)) AS DaThanhToan,
+    CAST(CASE WHEN ISNULL(thu.DaThanhToan, 0) >= bk.TongPhaiThu THEN N'Đã thanh toán'
+        WHEN ISNULL(thu.DaThanhToan, 0) > 0 THEN N'Thanh toán một phần'
+        ELSE N'Chưa thanh toán' END AS NVARCHAR(30)) AS TrangThaiThanhToan,
+    lanCuoi.PhuongThucThanhToan, lanCuoi.MaCaLamViec,
+    CASE WHEN ISNULL(thu.DaThanhToan, 0) >= bk.TongPhaiThu THEN lanCuoi.ThoiDiemThu END AS ThoiDiemThanhToan
+FROM dbo.BANGKECONGNOB2B bk
+OUTER APPLY (
+    SELECT SUM(tt.SoTienThanhToan) AS DaThanhToan
+    FROM dbo.THANHTOANBANGKEB2B tt WHERE tt.MaBangKe = bk.MaBangKe
+) thu
+OUTER APPLY (
+    SELECT TOP (1) tt.PhuongThucThanhToan, tt.MaCaLamViec, tt.ThoiDiemThu
+    FROM dbo.THANHTOANBANGKEB2B tt WHERE tt.MaBangKe = bk.MaBangKe
+    ORDER BY tt.ThoiDiemThu DESC, tt.MaThanhToanBK DESC
+) lanCuoi;
+GO
+
+CREATE OR ALTER VIEW dbo.vw_ChamCongCa
+AS
+SELECT cc.*, clv.MaCaLamViec,
+    CASE WHEN DATEDIFF(MINUTE, moc.GioBatDau, cc.GioVao) > 0
+        THEN DATEDIFF(MINUTE, moc.GioBatDau, cc.GioVao) ELSE 0 END AS SoPhutDiTre
+FROM dbo.CHAMCONGCA cc
+JOIN dbo.CA ca ON ca.MaCa = cc.MaCa
+LEFT JOIN dbo.CALAMVIEC clv ON clv.NgayLamViec = cc.NgayLamViec AND clv.MaCa = cc.MaCa
+    AND clv.MaNhanVien = cc.MaNhanVien
+CROSS APPLY (
+    SELECT DATETIME2FROMPARTS(YEAR(cc.NgayLamViec), MONTH(cc.NgayLamViec), DAY(cc.NgayLamViec),
+        DATEPART(HOUR, ca.GioBatDau), DATEPART(MINUTE, ca.GioBatDau), 0, 0, 0) AS GioBatDau
+) moc;
+GO
+
 -- 1. Hàm tính thành tiền của 1 dòng chi tiết dịch vụ (có áp mức giá sàn tối thiểu cho đồ tính theo Kg)
 CREATE OR ALTER FUNCTION dbo.fn_TinhThanhTienDong (
     @SoLuong        DECIMAL(10, 2),
@@ -61,16 +145,14 @@ RETURN (
                 CASE
                     WHEN ct.SoLuong IS NULL OR ct.SoLuong <= 0 THEN 0
                     WHEN d.DonViTinh = N'Kg'
-                         AND ROUND(ct.SoLuong * ct.DonGiaApDung, 0) < COALESCE(bg.MucGiaToiThieuHopDong, d.MucGiaToiThieu)
-                        THEN COALESCE(bg.MucGiaToiThieuHopDong, d.MucGiaToiThieu)
+                         AND ROUND(ct.SoLuong * ct.DonGiaApDung, 0) < ct.MucGiaToiThieuApDung
+                        THEN ct.MucGiaToiThieuApDung
                     ELSE ROUND(ct.SoLuong * ct.DonGiaApDung, 0)
                 END
             ), 0) AS DECIMAL(14, 0)) AS TongTienDichVu,
             CAST(ISNULL(MAX(CASE WHEN d.DonViTinh = N'Kg' AND ct.SoLuong = 0 THEN 1 ELSE 0 END), 0) AS BIT) AS ConChoCanKg
         FROM dbo.CHITIETDONGIAT ct
-        INNER JOIN dbo.DONGIATSAY dg ON ct.MaDonGiat = dg.MaDonGiat
-        INNER JOIN dbo.DICHVU d ON ct.MaDichVu = d.MaDichVu
-        LEFT JOIN dbo.BANGGIAB2B bg ON bg.MaHopDong = dg.MaHopDong AND bg.MaDichVu = ct.MaDichVu
+        INNER JOIN dbo.vw_DichVu d ON ct.MaDichVu = d.MaDichVu
         WHERE ct.MaDonGiat = src.MaDonGiat
     ) dv
     OUTER APPLY (

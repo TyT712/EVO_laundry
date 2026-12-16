@@ -13,10 +13,9 @@ import MoneyInput from '../../components/MoneyInput';
 import StatusBanner from '../../components/StatusBanner';
 import { formatCurrency, formatDate } from '../../utils/format';
 
-const GROUPS = ['Tất cả', 'Áo quần', 'Chăn ga', 'Là hơi'];
-
 export default function OwnerServicesPage() {
   const [services, setServices] = useState([]);
+  const [serviceGroups, setServiceGroups] = useState([]);
   const [selectedGroup, setSelectedGroup] = useState('Tất cả');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -34,11 +33,11 @@ export default function OwnerServicesPage() {
     maDichVu: '',
     nhomDichVu: 'Áo quần',
     tenDichVu: '',
-    donViTinh: 'Kg',
     donGiaNiemYet: '',
     mucGiaToiThieu: '25000',
   });
   const [creating, setCreating] = useState(false);
+  const newUnit = serviceGroups.find((group) => group.NhomDichVu === newForm.nhomDichVu)?.DonViTinh ?? '';
   const [togglingId, setTogglingId] = useState('');
   const [confirmToggle, setConfirmToggle] = useState(null);
 
@@ -46,8 +45,11 @@ export default function OwnerServicesPage() {
     setLoading(true);
     setError('');
     try {
-      const list = await api.get('/api/services?all=1');
+      const [list, groups] = await Promise.all([
+        api.get('/api/services?all=1'), api.get('/api/services/groups'),
+      ]);
       setServices(Array.isArray(list) ? list : []);
+      setServiceGroups(Array.isArray(groups) ? groups : []);
     } catch (err) {
       setError(err.message || 'Không thể tải danh sách dịch vụ.');
     } finally {
@@ -99,7 +101,7 @@ export default function OwnerServicesPage() {
         );
       } else {
         setSuccess(
-          `Đã cập nhật đơn giá niêm yết mới cho "${editingService.TenDichVu}". Các đơn cũ vẫn giữ nguyên DonGiaApDung.`
+          `Đã cập nhật bảng giá cho "${editingService.TenDichVu}". Đơn cũ giữ nguyên đơn giá và giá sàn khi tiếp nhận.`
         );
       }
       setEditingService(null);
@@ -142,7 +144,7 @@ export default function OwnerServicesPage() {
     e.preventDefault();
     const priceNum = Number(newForm.donGiaNiemYet);
     const minNum = Number(newForm.mucGiaToiThieu || 0);
-    if (!newForm.tenDichVu.trim() || !priceNum || priceNum <= 0 || minNum < 0) {
+    if (!newUnit || !newForm.tenDichVu.trim() || !Number.isFinite(priceNum) || priceNum <= 0 || !Number.isFinite(minNum) || minNum < 0) {
       setError('Vui lòng nhập tên dịch vụ, đơn giá > 0 và mức tối thiểu >= 0.');
       return;
     }
@@ -155,7 +157,6 @@ export default function OwnerServicesPage() {
         maDichVu: newForm.maDichVu.trim() || undefined,
         nhomDichVu: newForm.nhomDichVu,
         tenDichVu: newForm.tenDichVu.trim(),
-        donViTinh: newForm.donViTinh,
         donGiaNiemYet: priceNum,
         mucGiaToiThieu: minNum,
       });
@@ -165,7 +166,6 @@ export default function OwnerServicesPage() {
         maDichVu: '',
         nhomDichVu: 'Áo quần',
         tenDichVu: '',
-        donViTinh: 'Kg',
         donGiaNiemYet: '',
         mucGiaToiThieu: '25000',
       });
@@ -213,7 +213,7 @@ export default function OwnerServicesPage() {
 
       {/* Bộ lọc theo nhóm dịch vụ */}
       <div className="flex flex-wrap items-center gap-2">
-        {GROUPS.map((group) => {
+        {['Tất cả', ...serviceGroups.map((group) => group.NhomDichVu)].map((group) => {
           const active = selectedGroup === group;
           const count =
             group === 'Tất cả'
@@ -464,7 +464,6 @@ export default function OwnerServicesPage() {
                   setNewForm((p) => ({
                     ...p,
                     nhomDichVu: nhom,
-                    donViTinh: nhom === 'Là hơi' ? 'Chiếc' : 'Kg',
                     mucGiaToiThieu:
                       nhom === 'Là hơi'
                         ? '0'
@@ -475,9 +474,9 @@ export default function OwnerServicesPage() {
                 }}
                 className="evo-input font-medium"
               >
-                <option value="Áo quần">Áo quần</option>
-                <option value="Chăn ga">Chăn ga</option>
-                <option value="Là hơi">Là hơi</option>
+                {serviceGroups.map((group) => (
+                  <option key={group.NhomDichVu} value={group.NhomDichVu}>{group.NhomDichVu}</option>
+                ))}
               </select>
             </div>
           </div>
@@ -516,7 +515,7 @@ export default function OwnerServicesPage() {
                 id="svc-new-unit"
                 name="donViTinh"
                 disabled
-                value={newForm.donViTinh}
+                value={newUnit}
                 className="evo-input font-medium disabled:bg-slate-100 disabled:text-slate-600"
               >
                 <option value="Kg">Kg</option>
@@ -556,8 +555,8 @@ export default function OwnerServicesPage() {
                 id="svc-new-min"
                 name="mucGiaToiThieu"
                 required
-                disabled={newForm.donViTinh === 'Chiếc'}
-                value={newForm.donViTinh === 'Chiếc' ? '0' : newForm.mucGiaToiThieu}
+                disabled={newUnit === 'Chiếc'}
+                value={newUnit === 'Chiếc' ? '0' : newForm.mucGiaToiThieu}
                 onChange={(val) =>
                   setNewForm((p) => ({
                     ...p,

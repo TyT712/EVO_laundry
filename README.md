@@ -23,8 +23,8 @@ Hệ thống giải quyết triệt để các bất cập của phương thức
 Dự án áp dụng kiến trúc **T-SQL-First** nhằm phát huy tối đa sức mạnh xử lý dữ liệu và đảm bảo tính toàn vẹn trực tiếp tại tầng Hệ quản trị CSDL SQL Server:
 
 - **Hệ Quản trị CSDL:** Microsoft SQL Server (`.\SQLEXPRESS` — SQL Server Express 64-bit)
-  - **15 Bảng quan hệ chuẩn hóa (3NF)** khớp tuyệt đối với báo cáo khảo sát.
-  - **Functions:** Tính tiền từng dòng dịch vụ có xét mức giá sàn tối thiểu (`MucGiaToiThieu`), tổng tiền dịch vụ, tổng phí giao nhận.
+  - **42 bảng sau V006:** 39 bảng sau V005 cộng `NHOMDICHVU`, `DONGIATB2B`, `CHITIETBANGKEB2B`; chuẩn hóa phụ thuộc nhóm dịch vụ và quan hệ B2B.
+  - **Functions:** Tính tiền theo snapshot `DonGiaApDung` và `MucGiaToiThieuApDung` trên chi tiết đơn, tổng tiền dịch vụ, tổng phí giao nhận.
   - **Views:** Tổng hợp thông tin đơn giặt, đối soát chênh lệch ca làm việc, cảnh báo tồn kho vật tư, cảnh báo đồ quá hạn 6 mốc, báo cáo doanh thu – chi phí theo ngày/tháng.
   - **Triggers:** Tự động cộng/trừ `SoLuongTon` vật tư, kiểm tra trần bồi thường $\le 10\times$ phí dịch vụ, tự động ghi vết `NHATKYTHAOTAC`.
   - **Stored Procedures:** Xử lý nghiệp vụ đa bảng an toàn với `BEGIN TRAN ... COMMIT / ROLLBACK` và `XACT_ABORT ON`.
@@ -34,10 +34,17 @@ Dự án áp dụng kiến trúc **T-SQL-First** nhằm phát huy tối đa sứ
 
 ---
 
-## 3. Sơ đồ Lược đồ Quan hệ (15 Bảng)
+## 3. Sơ đồ Quan hệ Chính Sau V006 (trích từ 42 bảng)
+
+`01_create_database_and_tables.sql` cùng V001–V005 là bootstrap lịch sử; V006 xác lập schema cuối. `DICHVU` không còn `DonViTinh`, đơn giặt không còn `MaHopDong/MaBangKe`: đọc qua `vw_DichVu` và `vw_DonGiatSay_Nguon`. Các chỉ tiêu dẫn xuất chỉ đọc qua Views (Functions cung cấp công thức), không ghi lại vào bảng. Snapshot giá/sàn, tổng chốt bảng kê và các thành phần chứng từ vẫn được lưu theo schema. Xem [từ điển schema](.agents/skills/sqlserver-schema-and-tsql/references/schema-dictionary.md) để biết danh sách đầy đủ và các cột đã chuyển sang view.
 
 ```mermaid
 erDiagram
+    NHOMDICHVU ||--o{ DICHVU : "NhomDichVu"
+    DONGIATSAY ||--o| DONGIATB2B : "MaDonGiat"
+    HOPDONGB2B ||--o{ DONGIATB2B : "MaHopDong"
+    DONGIATB2B ||--o| CHITIETBANGKEB2B : "MaDonGiat"
+    BANGKECONGNOB2B ||--o{ CHITIETBANGKEB2B : "MaBangKe"
     KHACHHANG ||--o{ DONGIATSAY : "MaKhachHang"
     NHANVIEN ||--o{ DONGIATSAY : "MaNhanVien (Lập)"
     CALAMVIEC ||--o{ DONGIATSAY : "MaCaLamViec (Thu tiền)"
@@ -95,18 +102,39 @@ EVO_laundry/
 - **PowerShell** trên Windows.
 
 ### Bước 1: Khởi tạo Cơ sở dữ liệu SQL Server (`EVO_Laundry`)
-Chạy lệnh sau tại thư mục gốc dự án để tự động tạo Database, 15 bảng, Functions, Views, Triggers, Stored Procedures, Roles và nạp dữ liệu mẫu chuẩn bảng giá `10/07/2025`:
+Khởi tạo mới chạy 01 → V001…V006 → 02…06 → seed, tạo 42 bảng cùng Functions, Views, Triggers, Stored Procedures và Roles. Seed giữ bảng giá `10/07/2025`; đơn vị dịch vụ lấy từ `NHOMDICHVU` do V006 tạo. Lệnh sau xóa/tạo lại CSDL chính nên cần `-Force`:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\database\setup_db.ps1
+powershell -ExecutionPolicy Bypass -File .\database\setup_db.ps1 -Force
 ```
 
 > Nếu máy bạn dùng tên SQL Server instance khác (ví dụ `localhost` hoặc `.\MSSQLSERVER`), truyền thêm tham số `-ServerInstance`:
 > ```powershell
-> powershell -ExecutionPolicy Bypass -File .\database\setup_db.ps1 -ServerInstance "localhost"
+> powershell -ExecutionPolicy Bypass -File .\database\setup_db.ps1 -ServerInstance "localhost" -Force
 > ```
 
+Nâng cấp CSDL đang có dữ liệu dùng `-Migrate`; cập nhật đối tượng dùng `-ApplyObjectsOnly`. Cả hai chế độ chạy migration chưa áp dụng rồi nạp lại 02…06, không nạp seed. Runner kiểm tra `LICHSUMIGRATION` và bỏ qua mọi phiên bản đã áp dụng **trước khi gửi file SQL**, đặc biệt V001–V005 có tham chiếu cột bị V006 xóa.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\database\setup_db.ps1 -Migrate
+```
+
 ### Bước 2: Chạy Kiểm thử Nghiệp vụ CSDL
+
+`setup_db.ps1 -RunVerification` chạy `test_verification.sql` rồi `test_bcnf.sql`. Có thể kết hợp với `-Migrate -DatabaseName <clone>` để kiểm chứng trên clone. Bộ kiểm thử API nhắm riêng V006 dùng cấu hình CSDL clone của bộ test backend tương ứng; xem hướng dẫn/script trong backend để chọn biến môi trường và lệnh chạy.
+
+API `GET /api/services/groups` cung cấp nhóm và đơn vị từ `NHOMDICHVU`; khi tạo dịch vụ chỉ cần gửi nhóm, backend lấy đơn vị tương ứng. Chi tiết đơn trả `MucGiaToiThieuApDung` là giá sàn lịch sử. Đơn đã chốt bảng kê khóa sửa cân nặng/phát sinh phí; đơn B2B thu tiền qua bảng kê thay vì thu riêng hoặc COD.
+
+Kiểm thử ứng dụng trên CSDL thử nghiệm có dữ liệu seed mới (chọn tên riêng; không dùng CSDL chính):
+
+```powershell
+$env:E2E_DB_NAME = 'EVO_BCNF_App_Test'
+powershell -ExecutionPolicy Bypass -File .\database\setup_db.ps1 -DatabaseName $env:E2E_DB_NAME
+node backend/tests/e2e_flow.test.js
+node backend/tests/bcnf_api.test.js
+node --test backend/tests/bcnf_contract.test.js
+```
+
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\.agents\skills\sqlserver-schema-and-tsql\scripts\run-sql.ps1 -File .\database\test_verification.sql
 ```

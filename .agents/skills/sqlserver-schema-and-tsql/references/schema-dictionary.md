@@ -1,6 +1,8 @@
-# Từ Điển Lược Đồ Quan Hệ EVO Laundry (15 Bảng Chuẩn)
+# Từ Điển Lược Đồ Quan Hệ EVO Laundry (42 Bảng Sau V006)
 
-Tài liệu tham chiếu chi tiết kiểu dữ liệu, khóa và miền giá trị ràng buộc (`CHECK`) cho 15 bảng của CSDL `EVO_Laundry`.
+Danh sách đầy đủ 42 bảng và cột vật lý: [BCNF_SCHEMA.md](../../../../docs/BCNF_SCHEMA.md). Các mục dưới giải thích bảng lõi và thay đổi V006; không phải toàn bộ mô hình v1 bất biến.
+
+01 và V001–V005 là bootstrap lịch sử; V006 xác lập schema cuối. 42 = 39 sau V005 + NHOMDICHVU, DONGIATB2B, CHITIETBANGKEB2B. Không khẳng định tất cả bảng đạt BCNF: GIAODICHVI còn phụ thuộc chủ sở hữu có điều kiện và các snapshot chứng từ cần giả định lịch sử riêng.
 
 ---
 
@@ -42,7 +44,7 @@ Tài liệu tham chiếu chi tiết kiểu dữ liệu, khóa và miền giá tr
 - `MaDichVu` `VARCHAR(20)` PK — Mã gói dịch vụ (VD: `DV_AQ_GS`).
 - `NhomDichVu` `NVARCHAR(30)` NOT NULL — `CHECK IN (N'Áo quần', N'Chăn ga', N'Là hơi')`.
 - `TenDichVu` `NVARCHAR(100)` NOT NULL.
-- `DonViTinh` `NVARCHAR(20)` NOT NULL — `CHECK IN (N'Kg', N'Chiếc')`.
+- Không có cột `DonViTinh` trên DICHVU sau V006; đọc `vw_DichVu` ghép NHOMDICHVU. `NhomDichVu` là FK tới NHOMDICHVU.
 - `DonGiaNiemYet` `DECIMAL(12,0)` NOT NULL (`> 0`).
 - `MucGiaToiThieu` `DECIMAL(12,0)` NOT NULL DEFAULT `0` (`>= 0`).
 - `NgayHieuLuc` `DATE` NOT NULL DEFAULT `'2025-07-10'`.
@@ -54,7 +56,7 @@ Tài liệu tham chiếu chi tiết kiểu dữ liệu, khóa và miền giá tr
 - `ThoiGianHenTra` `DATETIME2(0)` NOT NULL.
 - `ThoiDiemTraDo` `DATETIME2(0)` NULL.
 - `TrangThaiDon` `NVARCHAR(30)` NOT NULL DEFAULT `N'Nhận đồ'` — `CHECK IN (N'Nhận đồ', N'Thực hiện dịch vụ', N'Chờ trả hàng', N'Đã trả hàng', N'Đã hủy')`.
-- `TrangThaiThanhToan` `NVARCHAR(30)` NOT NULL DEFAULT `N'Chưa thanh toán'` — `CHECK IN (N'Chưa thanh toán', N'Đã thanh toán')`.
+- `TrangThaiThanhToan` `NVARCHAR(30)` NOT NULL DEFAULT `N'Chưa thanh toán'` — `CHECK IN (N'Chưa thanh toán', N'Đã thanh toán', N'Ghi nợ B2B')`; B2C không ghi nợ.
 - `PhuongThucThanhToan` `NVARCHAR(30)` NULL — `CHECK (PhuongThucThanhToan IS NULL OR PhuongThucThanhToan IN (N'Tiền mặt', N'Chuyển khoản'))`.
 - `ThoiDiemThanhToan` `DATETIME2(0)` NULL.
 - `GhiChu` `NVARCHAR(500)` NULL.
@@ -66,7 +68,8 @@ Tài liệu tham chiếu chi tiết kiểu dữ liệu, khóa và miền giá tr
 ## 7. `CHITIETDONGIAT`
 - `(MaDonGiat, MaDichVu)` PK, FK -> `DONGIATSAY`, `DICHVU`.
 - `SoLuong` `DECIMAL(10,2)` NOT NULL DEFAULT `0` (`>= 0` — cho phép `0` khi mới nhận đồ tính Kg chờ giặt xong mới cân).
-- `DonGiaApDung` `DECIMAL(12,0)` NOT NULL (`> 0` — bảo toàn đơn giá tại thời điểm lập đơn).
+- `DonGiaApDung` `DECIMAL(12,0)` NOT NULL (`> 0` — snapshot đơn giá).
+- `MucGiaToiThieuApDung` `DECIMAL(12,0)` NOT NULL DEFAULT `0`, CHECK >= 0 — snapshot giá sàn. Không thay đổi hai snapshot khi sửa giá hiện hành. V006 backfill từ giá hợp đồng/dịch vụ hiện có, không khôi phục lịch sử sàn B2B đã mất.
 
 ## 8. `YEUCAUGIAONHAN`
 - `MaYeuCauGiaoNhan` `VARCHAR(20)` PK.
@@ -117,7 +120,7 @@ Tài liệu tham chiếu chi tiết kiểu dữ liệu, khóa và miền giá tr
 - `DonGiaNhap` `DECIMAL(12,0)` NOT NULL (`>= 0`).
 
 ## 14. `SUDUNGVATTU`
-- `MaLanSuDung` `INT IDENTITY(1,1)` hoặc `VARCHAR(20)` PK (dùng `VARCHAR(20)` đồng bộ định dạng mã thực thể toàn hệ thống).
+- `MaLanSuDung` `VARCHAR(20)` PK.
 - `SoLuongXuatDung` `DECIMAL(10,2)` NOT NULL (`> 0`).
 - `ThoiDiemCapNhat` `DATETIME2(0)` NOT NULL DEFAULT `SYSDATETIME()`.
 - `MaVatTu` `VARCHAR(20)` NOT NULL FK -> `VATTU(MaVatTu)`.
@@ -130,3 +133,11 @@ Tài liệu tham chiếu chi tiết kiểu dữ liệu, khóa và miền giá tr
 - `DoiTuongTacDong` `NVARCHAR(100)` NOT NULL.
 - `ChiTietThayDoi` `NVARCHAR(1000)` NULL.
 - `MaNhanVien` `VARCHAR(20)` NOT NULL FK -> `NHANVIEN(MaNhanVien)`.
+
+## Các thay đổi vật lý và read models V006
+
+- `KHACHHANG` có thêm `LoaiKhachHang`, `MaSoThue`, `Email`; `DONGIATSAY` có thêm `MaTraCuu`. Hash nằm ở `YEUCAULAPDON_IDEMPOTENCY`.
+- `NHOMDICHVU (NhomDichVu NVARCHAR(30) PK, DonViTinh NVARCHAR(20) NOT NULL)`: Là hơi → Chiếc, Áo quần/Chăn ga → Kg.
+- `DONGIATB2B (MaDonGiat VARCHAR(20) PK/FK DONGIATSAY, MaHopDong VARCHAR(20) FK HOPDONGB2B)`; `CHITIETBANGKEB2B (MaDonGiat VARCHAR(20) PK/FK DONGIATB2B, MaBangKe VARCHAR(20) FK BANGKECONGNOB2B)`. Thay hai cột MaHopDong/MaBangKe của DONGIATSAY; đọc qua `vw_DonGiatSay_Nguon`.
+- Chỉ tiêu dẫn xuất chỉ đọc qua Views, Functions dùng chung công thức. Bảng ánh xạ đủ chín view mới nằm trong BCNF_SCHEMA.md. Không ghi các cột chỉ có trong view vào bảng nguồn.
+- Preflight V006 từ chối dòng dẫn xuất hoặc quan hệ không nhất quán; đối soát trước khi nâng cấp. Runner bỏ qua phiên bản đã ghi lịch sử trước khi gửi SQL.
