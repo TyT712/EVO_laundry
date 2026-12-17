@@ -40,6 +40,12 @@ Khi demo (trên Web hoặc trên SSMS), trình diễn lần lượt 5 tình hu�
 4. **Demo Transaction Thanh toán & Đối soát Ca làm việc:**
    - Thử thanh toán một đơn giặt `Kg` chưa cập nhật cân nặng (`SoLuong = 0`) $\rightarrow$ Stored Procedure chặn giao dịch.
    - Cập nhật cân nặng $\rightarrow$ Thanh toán bằng `Tiền mặt` trong ca sáng $\rightarrow$ Gọi `sp_ChotVaBanGiaoCa` thấy `SoTienTheoSo` tự động khớp với tổng thu tiền mặt trong ca từ đơn giặt, nạp ví, bán gói, lưu kho, thanh lý và thu bảng kê B2B; không đếm lại thanh toán bằng ví.
-5. **Demo Truy vết tự động `NHATKYTHAOTAC` & Cảnh báo đồ quá hạn:**
-   - Mở `NHATKYTHAOTAC` cho giảng viên thấy mọi thao tác đổi trạng thái đơn / thanh toán đều tự động lưu vết thời gian và mã nhân viên.
-   - Mở `vw_CanhBaoDoTonQuaHan` hiển thị các đơn mẫu quá hạn 15 ngày, 2 tháng và >1 năm (đề xuất chuyển từ thiện).
+5. **Demo Truy vết tự động `NHATKYTHAOTAC` & Xử lý Đồ tồn quá hạn 3 lớp (v2):**
+   - Mở `NHATKYTHAOTAC` cho giảng viên thấy mọi thao tác đổi trạng thái đơn / thanh toán đều tự động lưu vết thời gian và mã nhân viên qua `SESSION_CONTEXT`.
+   - Mở `vw_DoTonQuaHan_ChiTietV2` hiển thị các mốc quá hạn + phí lưu kho dự kiến (`fn_TinhPhiLuuKho`). Thử đưa đơn `>= 365 ngày` vào `sp_TaoDotXuLyDoTon` khi chưa đủ 3 lần liên hệ ở 3 ngày khác nhau → SP + Trigger chặn ngay (`SQL_50281`); sau khi đủ 3 ngày liên hệ thì mở khóa 4 đầu ra (`Bán thanh lý 2hand`, `Bán tái chế vải`, `Từ thiện`, `Tiêu hủy`) và bán 2hand đồng thời có khóa `UPDLOCK, HOLDLOCK` chống bán trùng (`SQL_50286`).
+6. **Demo Chuẩn hóa V006 (42 bảng) — `NHOMDICHVU`, `DONGIATB2B` & Read Models:**
+   - Giải thích tách `NhomDichVu → DonViTinh` sang `NHOMDICHVU` (đọc qua `vw_DichVu`) và tách quan hệ B2B thưa khỏi `DONGIATSAY` sang `DONGIATB2B` + `CHITIETBANGKEB2B` (đọc qua `vw_DonGiatSay_Nguon`).
+   - Trình bày thẳng thắn giới hạn BCNF trên `GIAODICHVI` và ngữ nghĩa snapshot chứng từ ([BCNF_SCHEMA.md](../../../docs/BCNF_SCHEMA.md)) — đây là điểm cộng lớn về chiều sâu học thuật.
+7. **Demo Hợp đồng B2B, Hạn mức Công nợ & P&L Tháng không đếm trùng:**
+   - Lập đơn lô B2B áp giá riêng `BANGGIAB2B`, vượt `HanMucCongNo` bị chặn (`SQL_50332`); đơn B2C chưa trả tiền vẫn bị chặn trả hàng (`SQL_50122`).
+   - Chốt bảng kê và thu tiền mặt 2 đợt → chứng minh `SoTienTheoSo` và `vw_DoiSoatCaLamViec` tăng đúng số thực thu (không đếm trùng), đồng thời mở `vw_BaoCaoPnLThang` thấy doanh thu B2C/Gói/B2B/Lưu kho/2hand trừ vật tư/vận hành/bồi thường/lương ra **Lãi ròng** thực tế.

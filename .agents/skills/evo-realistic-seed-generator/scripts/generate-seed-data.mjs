@@ -25,11 +25,11 @@ const REPO_ROOT = path.resolve(__dirname, '../../../..');
 function parseArgs(argv) {
   const opts = {
     mode: 'full', // 'full' | 'daily'
-    customers: 100,
-    startDate: '2026-11-01',
-    endDate: '2026-11-30',
+    customers: 120,
+    startDate: '2026-01-01',
+    endDate: '2026-12-16',
     date: new Date().toISOString().slice(0, 10),
-    targetProfit: 50000000,
+    targetProfit: 600000000,
     orders: null,
     seed: null,
     out: null,
@@ -822,35 +822,36 @@ function buildFullSeedSql(opts, rng) {
   lines.push("('CA_CHIEU', N'Ca chiều', '12:00:00', '17:00:00'),");
   lines.push("('CA_TOI',   N'Ca tối',   '17:00:00', '22:00:00');\n");
 
-  // 2. NHANVIEN
-  lines.push('-- 2. Nhân sự cửa hàng (SĐT thực tế miền Trung/Huế & CCCD mã tỉnh 046)');
+  // 2. NHANVIEN (mật khẩu bcrypt của '123456' - R05)
+  const BCRYPT_123456 = '$2b$10$dKnysuNkae.Z/05jnojTjO9NJkEQ9AbrCVlZ8jIop1vNLVenoDSa.';
+  lines.push("-- 2. Nhân sự cửa hàng (SĐT thực tế miền Trung/Huế, CCCD mã tỉnh 046, mật khẩu bcrypt của '123456' - R05)");
   lines.push('INSERT INTO dbo.NHANVIEN (MaNhanVien, HoTen, SoDienThoai, SoCCCD, TenDangNhap, MatKhau, VaiTro, TrangThaiLamViec) VALUES');
   lines.push(
     staff
       .map(
         (s) =>
-          `(${sqlVar(s.id)}, ${sqlStr(s.name)}, ${sqlVar(s.phone)}, ${sqlVar(s.cccd)}, ${sqlVar(s.user)}, '123456', ${sqlStr(s.role)}, N'Đang làm việc')`
+          `(${sqlVar(s.id)}, ${sqlStr(s.name)}, ${sqlVar(s.phone)}, ${sqlVar(s.cccd)}, ${sqlVar(s.user)}, '${BCRYPT_123456}', ${sqlStr(s.role)}, N'Đang làm việc')`
       )
       .join(',\n') + ';\n'
   );
 
-  // 3. DICHVU
-  lines.push('-- 3. Danh mục Dịch vụ chuẩn Bảng giá EVO Laundry ngày 10/07/2025');
-  lines.push('INSERT INTO dbo.DICHVU (MaDichVu, NhomDichVu, TenDichVu, DonViTinh, DonGiaNiemYet, MucGiaToiThieu, NgayHieuLuc, TrangThaiApDung) VALUES');
-  lines.push("('DV_AQ_GIAT',    N'Áo quần', N'Giặt áo quần',                     N'Kg',    7000,  25000, '2025-07-10', N'Đang áp dụng'),");
-  lines.push("('DV_AQ_SAY',     N'Áo quần', N'Sấy áo quần',                      N'Kg',    12000, 30000, '2025-07-10', N'Đang áp dụng'),");
-  lines.push("('DV_AQ_GS',      N'Áo quần', N'Giặt và Sấy áo quần',              N'Kg',    17000, 50000, '2025-07-10', N'Đang áp dụng'),");
-  lines.push("('DV_AQ_NHANH',   N'Áo quần', N'Giặt Sấy NHANH < 4H (Áo quần)',    N'Kg',    25000, 60000, '2025-07-10', N'Đang áp dụng'),");
-  lines.push("('DV_CG_GIAT',    N'Chăn ga', N'Giặt chăn ga',                     N'Kg',    10000, 30000, '2025-07-10', N'Đang áp dụng'),");
-  lines.push("('DV_CG_SAY',     N'Chăn ga', N'Sấy chăn ga',                      N'Kg',    15000, 35000, '2025-07-10', N'Đang áp dụng'),");
-  lines.push("('DV_CG_GS_MONG', N'Chăn ga', N'Giặt và Sấy chăn ga mỏng',         N'Kg',    20000, 50000, '2025-07-10', N'Đang áp dụng'),");
-  lines.push("('DV_CG_GS_DAY',  N'Chăn ga', N'Giặt và Sấy chăn ga dày/ruột bông',N'Kg',    25000, 50000, '2025-07-10', N'Đang áp dụng'),");
-  lines.push("('DV_CG_NHANH',   N'Chăn ga', N'Giặt Sấy NHANH < 4H (Chăn ga)',    N'Kg',    30000, 60000, '2025-07-10', N'Đang áp dụng'),");
-  lines.push("('DV_LH_SOMI',    N'Là hơi',  N'Là hơi Áo sơ mi',                  N'Chiếc', 15000, 0,     '2025-07-10', N'Đang áp dụng'),");
-  lines.push("('DV_LH_PHONG',   N'Là hơi',  N'Là hơi Áo phông',                  N'Chiếc', 15000, 0,     '2025-07-10', N'Đang áp dụng'),");
-  lines.push("('DV_LH_VEST',    N'Là hơi',  N'Là hơi Áo vest / Áo khoác',        N'Chiếc', 30000, 0,     '2025-07-10', N'Đang áp dụng'),");
-  lines.push("('DV_LH_QUAN',    N'Là hơi',  N'Là hơi Quần vest / kaki / jeans',  N'Chiếc', 25000, 0,     '2025-07-10', N'Đang áp dụng'),");
-  lines.push("('DV_LH_SHORT',   N'Là hơi',  N'Là hơi Quần short',                N'Chiếc', 20000, 0,     '2025-07-10', N'Đang áp dụng');\n");
+  // 3. DICHVU (sau V006: DonViTinh thuộc bảng NHOMDICHVU, không còn cột DonViTinh trên DICHVU)
+  lines.push('-- 3. Danh mục Dịch vụ chuẩn Bảng giá EVO Laundry ngày 10/07/2025 (schema V006)');
+  lines.push('INSERT INTO dbo.DICHVU (MaDichVu, NhomDichVu, TenDichVu, DonGiaNiemYet, MucGiaToiThieu, NgayHieuLuc, TrangThaiApDung) VALUES');
+  lines.push("('DV_AQ_GIAT',    N'Áo quần', N'Giặt áo quần',                     7000,  25000, '2025-07-10', N'Đang áp dụng'),");
+  lines.push("('DV_AQ_SAY',     N'Áo quần', N'Sấy áo quần',                      12000, 30000, '2025-07-10', N'Đang áp dụng'),");
+  lines.push("('DV_AQ_GS',      N'Áo quần', N'Giặt và Sấy áo quần',              17000, 50000, '2025-07-10', N'Đang áp dụng'),");
+  lines.push("('DV_AQ_NHANH',   N'Áo quần', N'Giặt Sấy NHANH < 4H (Áo quần)',    25000, 60000, '2025-07-10', N'Đang áp dụng'),");
+  lines.push("('DV_CG_GIAT',    N'Chăn ga', N'Giặt chăn ga',                     10000, 30000, '2025-07-10', N'Đang áp dụng'),");
+  lines.push("('DV_CG_SAY',     N'Chăn ga', N'Sấy chăn ga',                      15000, 35000, '2025-07-10', N'Đang áp dụng'),");
+  lines.push("('DV_CG_GS_MONG', N'Chăn ga', N'Giặt và Sấy chăn ga mỏng',         20000, 50000, '2025-07-10', N'Đang áp dụng'),");
+  lines.push("('DV_CG_GS_DAY',  N'Chăn ga', N'Giặt và Sấy chăn ga dày/ruột bông',25000, 50000, '2025-07-10', N'Đang áp dụng'),");
+  lines.push("('DV_CG_NHANH',   N'Chăn ga', N'Giặt Sấy NHANH < 4H (Chăn ga)',    30000, 60000, '2025-07-10', N'Đang áp dụng'),");
+  lines.push("('DV_LH_SOMI',    N'Là hơi',  N'Là hơi Áo sơ mi',                  15000, 0,     '2025-07-10', N'Đang áp dụng'),");
+  lines.push("('DV_LH_PHONG',   N'Là hơi',  N'Là hơi Áo phông',                  15000, 0,     '2025-07-10', N'Đang áp dụng'),");
+  lines.push("('DV_LH_VEST',    N'Là hơi',  N'Là hơi Áo vest / Áo khoác',        30000, 0,     '2025-07-10', N'Đang áp dụng'),");
+  lines.push("('DV_LH_QUAN',    N'Là hơi',  N'Là hơi Quần vest / kaki / jeans',  25000, 0,     '2025-07-10', N'Đang áp dụng'),");
+  lines.push("('DV_LH_SHORT',   N'Là hơi',  N'Là hơi Quần short',                20000, 0,     '2025-07-10', N'Đang áp dụng');\n");
 
   // 4. VATTU
   lines.push('-- 4. Danh mục 7 Vật tư tiêu hao thiết yếu');
@@ -929,11 +930,12 @@ function buildFullSeedSql(opts, rng) {
     );
   }
 
-  // 7. Today's Anchor Shifts + Historical Shifts
-  lines.push('-- 7. Ca làm việc hôm nay & Lịch sử các ca trực');
+  // 7. Today's Anchor Shifts (duy nhất 1 ca đang mở: CLV_HOMNAY_C của NV002) + Historical Shifts
+  lines.push('-- 7. Ca làm việc hôm nay (chỉ mở duy nhất 1 ca đang trực) & Lịch sử các ca trực');
+  lines.push('INSERT INTO dbo.CALAMVIEC (MaCaLamViec, NgayLamViec, SoTienTheoSo, SoTienThucNhan, ThoiGianBanGiao, TrangThaiChotCa, MaNhanVien, MaCa) VALUES');
+  lines.push("('CLV_HOMNAY_S', CAST(SYSDATETIME() AS DATE), 0, 0, DATEADD(MINUTE, 725, CAST(CAST(SYSDATETIME() AS DATE) AS DATETIME2(0))), N'Đã chốt ca', 'NV003', 'CA_SANG');\n");
   lines.push('INSERT INTO dbo.CALAMVIEC (MaCaLamViec, NgayLamViec, SoTienTheoSo, TrangThaiChotCa, MaNhanVien, MaCa) VALUES');
-  lines.push("('CLV_HOMNAY_S', CAST(SYSDATETIME() AS DATE), 0, N'Đang mở ca', 'NV002', 'CA_SANG'),");
-  lines.push("('CLV_HOMNAY_C', CAST(SYSDATETIME() AS DATE), 0, N'Đang mở ca', 'NV003', 'CA_CHIEU');\n");
+  lines.push("('CLV_HOMNAY_C', CAST(SYSDATETIME() AS DATE), 0, N'Đang mở ca', 'NV002', 'CA_CHIEU');\n");
 
   for (let i = 0; i < shifts.length; i += 50) {
     const chunk = shifts.slice(i, i + 50);
@@ -950,19 +952,19 @@ function buildFullSeedSql(opts, rng) {
 
   // 8. Anchor Orders & Overdue Milestones
   lines.push("-- 8. Các đơn giặt neo kiểm thử hôm nay & đủ các mốc cảnh báo đồ tồn quá hạn");
-  lines.push("EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = 'NV002';\n");
+  lines.push("EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = 'NV003';\n");
 
-  lines.push("INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, TrangThaiDon, TrangThaiThanhToan, MaKhachHang, MaNhanVien)");
-  lines.push("VALUES ('DG0001', DATEADD(MINUTE, -347, SYSDATETIME()), DATEADD(MINUTE, -52, SYSDATETIME()), N'Chờ trả hàng', N'Chưa thanh toán', 'KH0001', 'NV002');");
-  lines.push("INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALUES");
-  lines.push("('DG0001', 'DV_AQ_GIAT', 2.0, 7000),");
-  lines.push("('DG0001', 'DV_LH_SOMI', 2.0, 15000);");
-  lines.push("EXEC dbo.sp_ThanhToanDonGiat @MaDonGiat = 'DG0001', @PhuongThucThanhToan = N'Tiền mặt', @MaCaLamViec = 'CLV_HOMNAY_S', @MaNhanVienThucHien = 'NV002', @TraDoNgay = 1;");
-  lines.push("EXEC dbo.sp_ChotVaBanGiaoCa @MaCaLamViec = 'CLV_HOMNAY_S', @SoTienThucNhan = 55000, @MaNhanVienThucHien = 'NV002';\n");
+  lines.push("-- R1: Khởi tạo trực tiếp DG0001 đã thanh toán tiền mặt thuộc ca sáng CLV_HOMNAY_S (NV003)");
+  lines.push("DECLARE @HomNay0H_Anchor DATETIME2(0) = CAST(CAST(SYSDATETIME() AS DATE) AS DATETIME2(0));");
+  lines.push("INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraDo, TrangThaiDon, TrangThaiThanhToan, PhuongThucThanhToan, ThoiDiemThanhToan, MaKhachHang, MaNhanVien, MaCaLamViec)");
+  lines.push("VALUES ('DG0001', DATEADD(MINUTE, 460, @HomNay0H_Anchor), DATEADD(MINUTE, 660, @HomNay0H_Anchor), DATEADD(MINUTE, 645, @HomNay0H_Anchor), N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', DATEADD(MINUTE, 645, @HomNay0H_Anchor), 'KH0001', 'NV003', 'CLV_HOMNAY_S');");
+  lines.push("INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung, MucGiaToiThieuApDung) VALUES");
+  lines.push("('DG0001', 'DV_AQ_GIAT', 2.0, 7000, 25000),");
+  lines.push("('DG0001', 'DV_LH_SOMI', 2.0, 15000, 0);\n");
 
   lines.push("INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, TrangThaiDon, TrangThaiThanhToan, GhiChu, MaKhachHang, MaNhanVien)");
   lines.push("VALUES ('DG0002', DATEADD(MINUTE, -118, SYSDATETIME()), DATEADD(MINUTE, 240, SYSDATETIME()), N'Thực hiện dịch vụ', N'Chưa thanh toán', N'Chăn lông cừu giặt riêng túi lưới', 'KH0002', 'NV003');");
-  lines.push("INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALUES ('DG0002', 'DV_CG_GS_DAY', 0, 25000);");
+  lines.push("INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung, MucGiaToiThieuApDung) VALUES ('DG0002', 'DV_CG_GS_DAY', 0, 25000, 50000);");
   lines.push("INSERT INTO dbo.YEUCAUGIAONHAN (MaYeuCauGiaoNhan, LoaiLuot, DiaChiLayGiao, SoDienThoaiNhan, ThoiGianHen, PhiGiaoNhan, SoTienThuHo, TrangThaiGiaoNhan, MaDonGiat, MaNhanVien)");
   lines.push(`VALUES ('YC0001', N'Lấy đồ tận nơi', N'P502 Chung cư Aranya, Xuân Phú, TP. Huế', ${sqlVar(customers[1].phone)}, DATEADD(MINUTE, -118, SYSDATETIME()), 20000, 0, N'Đã lấy đồ', 'DG0002', 'NV004');\n`);
 
@@ -973,12 +975,12 @@ function buildFullSeedSql(opts, rng) {
   lines.push("('DG0005', DATEADD(DAY, -38,  SYSDATETIME()), DATEADD(DAY, -37,  SYSDATETIME()), N'Chờ trả hàng', N'Chưa thanh toán', N'Khách về quê chưa lên Huế nhận', 'KH0008', 'NV003'),");
   lines.push("('DG0006', DATEADD(DAY, -98,  SYSDATETIME()), DATEADD(DAY, -97,  SYSDATETIME()), N'Chờ trả hàng', N'Chưa thanh toán', N'Chăn mỏng mùa hè để quên', 'KH0012', 'NV005'),");
   lines.push("('DG0007', DATEADD(DAY, -192, SYSDATETIME()), DATEADD(DAY, -191, SYSDATETIME()), N'Chờ trả hàng', N'Chưa thanh toán', N'Đã nhắn Zalo nhắc lần cuối', 'KH0015', 'NV002');");
-  lines.push("INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALUES");
-  lines.push("('DG0003', 'DV_AQ_GS',      4.2, 17000),");
-  lines.push("('DG0004', 'DV_AQ_GS',      3.1, 17000),");
-  lines.push("('DG0005', 'DV_CG_GS_MONG', 3.4, 20000),");
-  lines.push("('DG0006', 'DV_AQ_GIAT',    4.8, 7000),");
-  lines.push("('DG0007', 'DV_CG_GS_DAY',  3.6, 25000);\n");
+  lines.push("INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung, MucGiaToiThieuApDung) VALUES");
+  lines.push("('DG0003', 'DV_AQ_GS',      4.2, 17000, 50000),");
+  lines.push("('DG0004', 'DV_AQ_GS',      3.1, 17000, 50000),");
+  lines.push("('DG0005', 'DV_CG_GS_MONG', 3.4, 20000, 50000),");
+  lines.push("('DG0006', 'DV_AQ_GIAT',    4.8, 7000,  25000),");
+  lines.push("('DG0007', 'DV_CG_GS_DAY',  3.6, 25000, 50000);\n");
 
   // 9. Historical Fluctuating Orders, Items & Deliveries
   lines.push(`-- 9. Dữ liệu ${rawOrders.length} Đơn giặt biến thiên tự nhiên theo ngày (${opts.startDate} -> ${opts.endDate})`);
@@ -1001,7 +1003,7 @@ function buildFullSeedSql(opts, rng) {
     const svcTotal = o.items.reduce((s, it) => s + calcLineTotal(it.svc, it.qty), 0);
     for (const it of o.items) {
       allOrderItems.push(
-        `(${sqlVar(o.id)}, ${sqlVar(it.svc.code)}, ${it.qty.toFixed(2)}, ${it.svc.price})`
+        `(${sqlVar(o.id)}, ${sqlVar(it.svc.code)}, ${it.qty.toFixed(2)}, ${it.svc.price}, ${it.svc.minFee})`
       );
     }
     for (const d of o.deliveries) {
@@ -1017,7 +1019,7 @@ function buildFullSeedSql(opts, rng) {
 
   for (let i = 0; i < allOrderItems.length; i += 80) {
     const chunk = allOrderItems.slice(i, i + 80);
-    lines.push('INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) VALUES');
+    lines.push('INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung, MucGiaToiThieuApDung) VALUES');
     lines.push(chunk.join(',\n') + ';\n');
   }
 
@@ -1031,6 +1033,7 @@ function buildFullSeedSql(opts, rng) {
 
   // Reconcile historical shifts cash totals + realistic minor cash discrepancies on a few shifts
   lines.push('-- 10. Tổng hợp tự động SoTienTheoSo & đối soát tiền mặt thực nhận cho các ca lịch sử');
+  lines.push("EXEC sys.sp_set_session_context @key = N'AllowSeedBackfill', @value = 1;");
   lines.push(';WITH TienMatTheoCa AS (');
   lines.push('    SELECT dg.MaCaLamViec, ISNULL(SUM(dbo.fn_TinhTongThanhToan(dg.MaDonGiat)), 0) AS TongTienMat');
   lines.push('    FROM dbo.DONGIATSAY dg');
@@ -1046,7 +1049,8 @@ function buildFullSeedSql(opts, rng) {
   lines.push('    END');
   lines.push('FROM dbo.CALAMVIEC clv');
   lines.push('LEFT JOIN TienMatTheoCa tm ON clv.MaCaLamViec = tm.MaCaLamViec');
-  lines.push("WHERE clv.MaCaLamViec NOT LIKE 'CLV_HOMNAY%';\n");
+  lines.push("WHERE clv.MaCaLamViec NOT LIKE 'CLV_HOMNAY%';");
+  lines.push("EXEC sys.sp_set_session_context @key = N'AllowSeedBackfill', @value = 0;\n");
 
   // 11. Incidents
   if (incOrd1 && incOrd2 && incOrd3) {
@@ -1054,8 +1058,139 @@ function buildFullSeedSql(opts, rng) {
     lines.push('INSERT INTO dbo.SUCOBOITHUONG (MaSuCo, HangMucHuHong, MoTaNguyenNhan, MucTienBoiThuong, ThoiDiemGhiNhan, TrangThaiXuLy, MaDonGiat) VALUES');
     lines.push(`('SC1101', N'Áo sơ mi trắng bị lem màu nhẹ ở cổ tay', N'Phai màu từ khuy kim loại của quần đi kèm', 160000, ${sqlVar(incOrd1.createdAt)}, N'Đã đền bù', ${sqlVar(incOrd1.id)}),`);
     lines.push(`('SC1102', N'Vỏ chăn cotton sứt đường chỉ viền',    N'Móc vào khóa kéo áo khoác khi quay sấy',     130000, ${sqlVar(incOrd2.createdAt)}, N'Đã đền bù', ${sqlVar(incOrd2.id)}),`);
-    lines.push(`('SC1103', N'Áo khoác gió xước nhẹ lớp lót trong',   N'Ma sát lồng vắt tốc độ cao, chờ thương lượng',180000, ${sqlVar(incOrd3.createdAt)}, N'Chờ duyệt', ${sqlVar(incOrd3.id)});\n`);
+    lines.push(`('SC1103', N'Áo khoác gió xước nhẹ lớp lót trong',   N'Ma sát lồng vắt tốc độ cao, chờ thương lượng',180000, ${sqlVar(incOrd3.createdAt)}, N'Chờ duyệt', ${sqlVar(incOrd3.id)});`);
+    lines.push('GO\n');
   }
+
+  // 12. Today's 8 paid orders + today shift cash reconciliation + v2 MaTraCuu & CAUHINHLUONG backfill
+  lines.push('-- 12. Bổ sung 8 đơn giặt đã thanh toán trong ngày hôm nay & đồng bộ v2 (MaTraCuu, CAUHINHLUONG)');
+  lines.push('SET NOCOUNT ON;');
+  lines.push('SET ANSI_NULLS ON;');
+  lines.push('SET QUOTED_IDENTIFIER ON;');
+  lines.push('GO');
+  lines.push("EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = NULL;");
+  lines.push('DECLARE @HomNay0H DATETIME2(0) = CAST(CAST(SYSDATETIME() AS DATE) AS DATETIME2(0));');
+  lines.push(`
+IF NOT EXISTS (SELECT 1 FROM dbo.DONGIATSAY WHERE MaDonGiat = 'DG_TODAY_01')
+BEGIN
+    INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraDo, TrangThaiDon, TrangThaiThanhToan, PhuongThucThanhToan, ThoiDiemThanhToan, GhiChu, MaKhachHang, MaNhanVien, MaCaLamViec)
+    VALUES ('DG_TODAY_01', DATEADD(MINUTE, 495, @HomNay0H), DATEADD(MINUTE, 690, @HomNay0H), DATEADD(MINUTE, 670, @HomNay0H), N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', DATEADD(MINUTE, 670, @HomNay0H), N'Khách quen đường Kim Long chuyển khoản QR', 'KH0006', 'NV002', 'CLV_HOMNAY_S');
+    INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung, MucGiaToiThieuApDung) VALUES
+    ('DG_TODAY_01', 'DV_AQ_GS',   6.0, 17000, 50000),
+    ('DG_TODAY_01', 'DV_LH_SOMI', 3.0, 15000, 0),
+    ('DG_TODAY_01', 'DV_LH_QUAN', 2.0, 25000, 0);
+END;
+
+IF NOT EXISTS (SELECT 1 FROM dbo.DONGIATSAY WHERE MaDonGiat = 'DG_TODAY_02')
+BEGIN
+    INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraDo, TrangThaiDon, TrangThaiThanhToan, PhuongThucThanhToan, ThoiDiemThanhToan, GhiChu, MaKhachHang, MaNhanVien, MaCaLamViec)
+    VALUES ('DG_TODAY_02', DATEADD(MINUTE, 550, @HomNay0H), DATEADD(MINUTE, 780, @HomNay0H), DATEADD(MINUTE, 705, @HomNay0H), N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', DATEADD(MINUTE, 705, @HomNay0H), N'Ga giường homestay Thuận Hòa giặt riêng mùi dịu', 'KH0014', 'NV002', 'CLV_HOMNAY_S');
+    INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung, MucGiaToiThieuApDung) VALUES
+    ('DG_TODAY_02', 'DV_CG_GS_MONG', 14.5, 20000, 50000),
+    ('DG_TODAY_02', 'DV_CG_GS_DAY',   6.0, 25000, 50000);
+END;
+
+IF NOT EXISTS (SELECT 1 FROM dbo.DONGIATSAY WHERE MaDonGiat = 'DG_TODAY_03')
+BEGIN
+    INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraDo, TrangThaiDon, TrangThaiThanhToan, PhuongThucThanhToan, ThoiDiemThanhToan, GhiChu, MaKhachHang, MaNhanVien, MaCaLamViec)
+    VALUES ('DG_TODAY_03', DATEADD(MINUTE, 605, @HomNay0H), DATEADD(MINUTE, 720, @HomNay0H), DATEADD(MINUTE, 710, @HomNay0H), N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', DATEADD(MINUTE, 710, @HomNay0H), N'Là hơi đồ vest công sở treo móc riêng', 'KH0020', 'NV002', 'CLV_HOMNAY_S');
+    INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung, MucGiaToiThieuApDung) VALUES
+    ('DG_TODAY_03', 'DV_LH_VEST',  3.0, 30000, 0),
+    ('DG_TODAY_03', 'DV_LH_SOMI',  4.0, 15000, 0),
+    ('DG_TODAY_03', 'DV_AQ_NHANH', 3.0, 25000, 60000);
+END;
+
+IF NOT EXISTS (SELECT 1 FROM dbo.DONGIATSAY WHERE MaDonGiat = 'DG_TODAY_04')
+BEGIN
+    INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraDo, TrangThaiDon, TrangThaiThanhToan, PhuongThucThanhToan, ThoiDiemThanhToan, GhiChu, MaKhachHang, MaNhanVien, MaCaLamViec)
+    VALUES ('DG_TODAY_04', DATEADD(MINUTE, 680, @HomNay0H), DATEADD(MINUTE, 930, @HomNay0H), NULL, N'Chờ trả hàng', N'Đã thanh toán', N'Tiền mặt', DATEADD(MINUTE, 715, @HomNay0H), N'Khách đã thanh toán tại quầy, chiều ghé lấy', 'KH0018', 'NV002', 'CLV_HOMNAY_S');
+    INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung, MucGiaToiThieuApDung) VALUES
+    ('DG_TODAY_04', 'DV_CG_NHANH', 8.0, 30000, 60000),
+    ('DG_TODAY_04', 'DV_AQ_GS',    5.0, 17000, 50000);
+END;
+
+IF NOT EXISTS (SELECT 1 FROM dbo.DONGIATSAY WHERE MaDonGiat = 'DG_TODAY_05')
+BEGIN
+    INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraDo, TrangThaiDon, TrangThaiThanhToan, PhuongThucThanhToan, ThoiDiemThanhToan, GhiChu, MaKhachHang, MaNhanVien, MaCaLamViec)
+    VALUES ('DG_TODAY_05', DATEADD(MINUTE, 795, @HomNay0H), DATEADD(MINUTE, 990, @HomNay0H), DATEADD(MINUTE, 920, @HomNay0H), N'Đã trả hàng', N'Đã thanh toán', N'Tiền mặt', DATEADD(MINUTE, 920, @HomNay0H), N'Gấp gọn bỏ túi riêng từng bộ', 'KH0009', 'NV003', 'CLV_HOMNAY_C');
+    INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung, MucGiaToiThieuApDung) VALUES
+    ('DG_TODAY_05', 'DV_AQ_GIAT',  8.0,  7000, 25000),
+    ('DG_TODAY_05', 'DV_AQ_SAY',   4.0, 12000, 30000),
+    ('DG_TODAY_05', 'DV_LH_PHONG', 3.0, 15000, 0);
+END;
+
+IF NOT EXISTS (SELECT 1 FROM dbo.DONGIATSAY WHERE MaDonGiat = 'DG_TODAY_06')
+BEGIN
+    INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraDo, TrangThaiDon, TrangThaiThanhToan, PhuongThucThanhToan, ThoiDiemThanhToan, GhiChu, MaKhachHang, MaNhanVien, MaCaLamViec)
+    VALUES ('DG_TODAY_06', DATEADD(MINUTE, 845, @HomNay0H), DATEADD(MINUTE, 1050, @HomNay0H), DATEADD(MINUTE, 975, @HomNay0H), N'Đã trả hàng', N'Đã thanh toán', N'Chuyển khoản', DATEADD(MINUTE, 975, @HomNay0H), N'Chăn dày & vỏ ga homestay Phan Bội Châu', 'KH0011', 'NV003', 'CLV_HOMNAY_C');
+    INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung, MucGiaToiThieuApDung) VALUES
+    ('DG_TODAY_06', 'DV_CG_GS_DAY', 9.0, 25000, 50000),
+    ('DG_TODAY_06', 'DV_CG_GIAT',   6.5, 10000, 30000);
+END;
+
+IF NOT EXISTS (SELECT 1 FROM dbo.DONGIATSAY WHERE MaDonGiat = 'DG_TODAY_07')
+BEGIN
+    INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraDo, TrangThaiDon, TrangThaiThanhToan, PhuongThucThanhToan, ThoiDiemThanhToan, GhiChu, MaKhachHang, MaNhanVien, MaCaLamViec)
+    VALUES ('DG_TODAY_07', DATEADD(MINUTE, 870, @HomNay0H), DATEADD(MINUTE, 1020, @HomNay0H), NULL, N'Chờ trả hàng', N'Đã thanh toán', N'Tiền mặt', DATEADD(MINUTE, 1000, @HomNay0H), N'Đồ âu là hơi xong, chờ khách tan làm ghé nhận', 'KH0016', 'NV003', 'CLV_HOMNAY_C');
+    INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung, MucGiaToiThieuApDung) VALUES
+    ('DG_TODAY_07', 'DV_LH_VEST', 2.0, 30000, 0),
+    ('DG_TODAY_07', 'DV_LH_QUAN', 3.0, 25000, 0),
+    ('DG_TODAY_07', 'DV_AQ_GS',   4.0, 17000, 50000);
+END;
+
+IF NOT EXISTS (SELECT 1 FROM dbo.DONGIATSAY WHERE MaDonGiat = 'DG_TODAY_08')
+BEGIN
+    INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraDo, TrangThaiDon, TrangThaiThanhToan, PhuongThucThanhToan, ThoiDiemThanhToan, GhiChu, MaKhachHang, MaNhanVien, MaCaLamViec)
+    VALUES ('DG_TODAY_08', DATEADD(MINUTE, 940, @HomNay0H), DATEADD(MINUTE, 1110, @HomNay0H), NULL, N'Chờ trả hàng', N'Đã thanh toán', N'Chuyển khoản', DATEADD(MINUTE, 1015, @HomNay0H), N'Giặt nhanh áo quần & chăn mỏng KTX Đống Đa', 'KH0019', 'NV003', 'CLV_HOMNAY_C');
+    INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung, MucGiaToiThieuApDung) VALUES
+    ('DG_TODAY_08', 'DV_AQ_NHANH',   4.0, 25000, 60000),
+    ('DG_TODAY_08', 'DV_CG_GS_MONG', 4.5, 20000, 50000);
+END;
+
+EXEC sys.sp_set_session_context @key = N'AllowSeedBackfill', @value = 1;
+;WITH TienMatHomNay AS (
+    SELECT dg.MaCaLamViec, ISNULL(SUM(dbo.fn_TinhTongThanhToan(dg.MaDonGiat)), 0) AS TongTienMat
+    FROM dbo.DONGIATSAY dg
+    WHERE dg.TrangThaiThanhToan = N'Đã thanh toán'
+      AND dg.PhuongThucThanhToan = N'Tiền mặt'
+      AND dg.MaCaLamViec IN ('CLV_HOMNAY_S', 'CLV_HOMNAY_C')
+    GROUP BY dg.MaCaLamViec
+)
+UPDATE clv
+SET clv.SoTienTheoSo = CASE WHEN clv.TrangThaiChotCa IN (N'Đã chốt ca', N'Đã đối soát') THEN ISNULL(tm.TongTienMat, 0) ELSE 0 END,
+    clv.SoTienThucNhan = CASE WHEN clv.TrangThaiChotCa IN (N'Đã chốt ca', N'Đã đối soát') THEN ISNULL(tm.TongTienMat, 0) ELSE clv.SoTienThucNhan END,
+    clv.ThoiGianBanGiao = CASE
+        WHEN clv.TrangThaiChotCa IN (N'Đã chốt ca', N'Đã đối soát') AND clv.ThoiGianBanGiao IS NULL
+            THEN DATEADD(MINUTE, 725, CAST(clv.NgayLamViec AS DATETIME2(0)))
+        ELSE clv.ThoiGianBanGiao
+    END
+FROM dbo.CALAMVIEC clv
+LEFT JOIN TienMatHomNay tm ON clv.MaCaLamViec = tm.MaCaLamViec
+WHERE clv.MaCaLamViec IN ('CLV_HOMNAY_S', 'CLV_HOMNAY_C');
+EXEC sys.sp_set_session_context @key = N'AllowSeedBackfill', @value = 0;
+
+IF COL_LENGTH(N'dbo.DONGIATSAY', N'MaTraCuu') IS NOT NULL
+BEGIN
+    UPDATE dbo.DONGIATSAY
+    SET MaTraCuu = UPPER(LEFT(REPLACE(CONVERT(VARCHAR(36), NEWID()), '-', ''), 16))
+    WHERE MaTraCuu IS NULL;
+END;
+
+IF OBJECT_ID(N'dbo.CAUHINHLUONG', N'U') IS NOT NULL
+BEGIN
+    INSERT INTO dbo.CAUHINHLUONG (MaNhanVien, LuongCoBan, DonGiaMoiCa, TyLeHoaHongDon, HoaHongMoiLuotShip, GhiChu)
+    SELECT
+        nv.MaNhanVien,
+        CASE WHEN nv.VaiTro = N'Chủ tiệm' THEN 0 WHEN nv.VaiTro = N'Nhân viên tại quầy' THEN 1500000 ELSE 1000000 END,
+        CASE WHEN nv.VaiTro = N'Chủ tiệm' THEN 0 WHEN nv.VaiTro = N'Nhân viên tại quầy' THEN 150000 ELSE 100000 END,
+        CASE WHEN nv.VaiTro = N'Nhân viên tại quầy' THEN 1.00 ELSE 0 END,
+        CASE WHEN nv.VaiTro = N'Nhân viên giao hàng' THEN 8000 ELSE 0 END,
+        N'Cấu hình mặc định EVO Laundry Huế'
+    FROM dbo.NHANVIEN nv
+    WHERE NOT EXISTS (SELECT 1 FROM dbo.CAUHINHLUONG c WHERE c.MaNhanVien = nv.MaNhanVien);
+END;
+GO
+`);
 
   lines.push("PRINT N'==> [07] Đã nạp thành công dữ liệu mẫu thực tế EVO Laundry (TP. Huế).';");
   lines.push('GO\n');
@@ -1171,12 +1306,13 @@ function buildDailyIncrementalSql(opts, rng) {
     const picked = rng.shuffle(SERVICES).slice(0, numSvc);
     for (const s of picked) {
       const qty = s.unit === 'Kg' ? rng.float(1.8, 8.6, 1) : rng.int(1, 4);
-      lines.push(`INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung) SELECT '${ordId}', MaDichVu, ${qty.toFixed(2)}, DonGiaNiemYet FROM dbo.DICHVU WHERE MaDichVu = '${s.code}';`);
+      lines.push(`INSERT INTO dbo.CHITIETDONGIAT (MaDonGiat, MaDichVu, SoLuong, DonGiaApDung, MucGiaToiThieuApDung) SELECT '${ordId}', MaDichVu, ${qty.toFixed(2)}, DonGiaNiemYet, MucGiaToiThieu FROM dbo.DICHVU WHERE MaDichVu = '${s.code}';`);
     }
     lines.push('');
   }
 
   // Update SoTienTheoSo & SoTienThucNhan for this date's shifts
+  lines.push("EXEC sys.sp_set_session_context @key = N'AllowSeedBackfill', @value = 1;");
   lines.push(';WITH TmNgay AS (');
   lines.push('    SELECT dg.MaCaLamViec, ISNULL(SUM(dbo.fn_TinhTongThanhToan(dg.MaDonGiat)), 0) AS TienMat');
   lines.push('    FROM dbo.DONGIATSAY dg');
@@ -1189,7 +1325,8 @@ function buildDailyIncrementalSql(opts, rng) {
   lines.push('    clv.SoTienThucNhan = ISNULL(tm.TienMat, 0)');
   lines.push('FROM dbo.CALAMVIEC clv');
   lines.push('LEFT JOIN TmNgay tm ON clv.MaCaLamViec = tm.MaCaLamViec');
-  lines.push(`WHERE clv.NgayLamViec = '${dateStr}' AND clv.TrangThaiChotCa <> N'Đang mở ca';\n`);
+  lines.push(`WHERE clv.NgayLamViec = '${dateStr}' AND clv.TrangThaiChotCa <> N'Đang mở ca';`);
+  lines.push("EXEC sys.sp_set_session_context @key = N'AllowSeedBackfill', @value = 0;\n");
 
   lines.push('COMMIT TRANSACTION;');
   lines.push(`PRINT N'==> [Daily Seed] Đã nạp bổ sung ${orderCount} đơn giặt ngẫu nhiên cho ngày ${dateStr}.';`);

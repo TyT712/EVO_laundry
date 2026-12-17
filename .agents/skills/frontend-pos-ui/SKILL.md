@@ -1,49 +1,53 @@
 ---
 name: frontend-pos-ui
 description: >-
-  Guides designing and building the React + Vite + TailwindCSS web interface for
-  EVO Laundry across all 3 internal user roles (Counter POS Staff, Store Owner,
-  and Delivery Shipper), including basket receipt printing. Activate whenever
-  creating or modifying UI components, pages, layouts, or styles inside frontend/.
+  Guides designing and building the React 19 + Vite + TailwindCSS v4 web interface
+  for EVO Laundry across all 3 internal user roles (Counter POS Staff, Store Owner,
+  and Delivery Shipper) plus the public Customer Portal, K80 QR receipts, and A4
+  B2B statements. Activate whenever creating or modifying UI components, pages,
+  layouts, or styles inside frontend/.
 ---
 
-# Kỹ năng Thiết kế Giao diện Web POS & Quản trị — EVO Laundry
+# Kỹ năng Thiết kế Giao diện Web POS, Quản trị & Cổng Khách hàng — EVO Laundry
 
-Sử dụng kỹ năng này khi phát triển giao diện `frontend/` (React + Vite + TailwindCSS + Lucide Icons) phục vụ vận hành trực tiếp tại quầy giặt sấy.
+Sử dụng kỹ năng này khi phát triển hoặc chỉnh sửa giao diện `frontend/` (**React 19 + Vite + TailwindCSS v4 + Lucide Icons + Data Router**) cho EVO Laundry.
 
-## 1. Triết Lý Thiết Kế Giao Diện Thực Chiến Tại Tiệm Giặt
+## 1. Hệ Thống Thiết Kế & Triết Lý Thực Chiến
 
-Nhân viên tại quầy thường vừa nhận đồ, phân loại giỏ, cân quần áo vừa thao tác máy tính nên giao diện phải **nhanh, chữ rõ, ít bước nhấp chuột, phản hồi lỗi tức thì**:
-- **Bảng màu thương hiệu EVO Laundry:** Tông Xanh Dương Sạch Sẽ (`sky-600` / `blue-700`) kết hợp nền sáng (`slate-50`), nhãn trạng thái phân màu rõ rệt:
-  - `Nhận đồ`: `bg-amber-100 text-amber-800`
-  - `Thực hiện dịch vụ`: `bg-blue-100 text-blue-800`
-  - `Chờ trả hàng`: `bg-emerald-100 text-emerald-800`
-  - `Đã trả hàng`: `bg-slate-100 text-slate-700`
-  - Cảnh báo *"Chờ cân Kg"* hoặc *"Tồn kho thấp"*: `bg-rose-100 text-rose-700`
+- **Nguồn chuẩn Design Tokens:** Luôn tuân thủ [MASTER.md](../../../design-system/evo-laundry/MASTER.md) (`bg-canvas`, `text-ink`, `bg-primary`, `border-border-subtle`, `tabular-nums` cho mọi số tiền/khối lượng, định dạng tiền tệ qua `formatCurrency` trong `frontend/src/utils/format.js`).
+- **Tác vụ tại quầy phải nhanh, rõ, ít bước nhấp chuột:**
+  - Dùng các helper chuẩn từ `frontend/src/utils/format.js`: `getOrderStatusBadge`, `getPaymentStatusBadge` (hỗ trợ cả `Đã thanh toán`, `Chưa thanh toán`, `Ghi nợ B2B`), `getDeliveryStatusBadge`, `getShiftStatusBadge`, `calcLineAmount`, `formatDate`, `formatDateTime`.
+  - Dùng lại các component dùng chung: `Modal`, `ConfirmDialog`, `MoneyInput`, `StatusBanner`, `PageLoader`, `VnDateTimeInput`, `ReceiptPrintModal`, `OverdueClearanceWorkspace`.
 
-## 2. Thiết Kế Đặc Thù Cho Từng Phân Hệ Vai Trò
+## 2. Bản Đồ Phân Hệ & Routes Hiện Hành (`frontend/src/App.jsx`)
 
-### 2.1. Phân hệ Nhân viên tại quầy (POS Counter)
-1. **Thanh tra cứu SĐT tức thì (Global Quick Search):** Luôn cố định ở đầu trang để khi khách đến lấy đồ (không mang phiếu giấy), chỉ cần gõ 4–10 số điện thoại là hiện ngay các đơn `Chờ trả hàng` kèm số tiền cần thu.
-2. **Màn hình Lập đơn mới (2 cột):**
-   - *Cột trái:* Chọn nhanh dịch vụ theo 3 Tab (`Áo quần (Kg)`, `Chăn ga (Kg)`, `Là hơi (Chiếc)`), hiển thị rõ `DonGiaNiemYet` và nhãn `Tối thiểu: 25.000đ / 50.000đ`.
-   - *Cột phải:* Thông tin khách (tích chọn *"Khách vãng lai không SĐT"* nếu khách không đọc số), tùy chọn bật *"Yêu cầu lấy/giao tận nơi (+20.000đ/lượt)"*, ghi chú tình trạng đồ, chọn giờ hẹn trả (tự động cộng +4 tiếng nếu có gói `NHANH < 4H`).
-3. ** Luồng "Cập nhật cân nặng sau giặt":** Các đơn có dòng dịch vụ `Kg` đang `SoLuong = 0` phải có nút nổi bật **"Nhập số Kg sau giặt"** ngay trên thẻ đơn; khi gõ số Kg, hiển thị trực tiếp thành tiền áp mức giá sàn tối thiểu.
-4. **Mẫu In Phiếu Dán Giỏ & Biên Nhận (`@media print`):** Thiết kế component khổ K80 (80mm) hiển thị chữ to **Mã Đơn Giặt**, Tên khách, SĐT, Danh sách dịch vụ, Giờ hẹn trả để dán thẳng lên giỏ nhựa riêng của khách.
-5. **Modal Chốt & Bàn giao ca:** Hiển thị ca hiện tại, `SoTienTheoSo` hệ thống tự tính, ô nhập `SoTienThucNhan` đếm tại két và tự động báo màu xanh/đỏ khoản `ChenhLech`.
+### 2.1. Phân hệ Quầy POS (`/pos/*` — Chủ tiệm & Nhân viên tại quầy)
+1. **Global Quick Search SĐT (`AppLayout.jsx`):** Cố định trên thanh tiêu đề để tra nhanh đơn bằng 4–10 số điện thoại và hiển thị trạng thái ca đang mở theo giờ Huế (`getRealtimeShift`).
+2. **Quản lý Đơn giặt (`/pos` — `PosOrdersPage.jsx`):** Cập nhật cân nặng sau giặt cho dòng `Kg` đang `SoLuong = 0`, áp gói giặt tháng / voucher, thu tiền (`Tiền mặt`, `Chuyển khoản`, `Ví thành viên`), quy tiền COD shipper, in phiếu K80 + mã QR tra cứu (`ReceiptPrintModal.jsx`).
+3. **Lập đơn mới (`/pos/new` — `PosCreateOrderPage.jsx`):** Chọn dịch vụ theo 3 nhóm (`Áo quần`, `Chăn ga`, `Là hơi`) kèm giá niêm yết & giá sàn tối thiểu, hỗ trợ khách vãng lai (`SoDienThoai = NULL`), tùy chọn giao nhận `+20.000đ/lượt` và tự sinh mã idempotent (`generateClientOrderCode`).
+4. **Mở & Chốt ca (`/pos/shifts`), Khách hàng (`/pos/customers`), Vật tư (`/pos/inventory`).**
+5. **Kệ 2hand & Đồ tồn quá hạn (`/pos/clearance` — `PosClearancePage.jsx`):** Ghi nhận liên hệ quá hạn, gia hạn lưu kho và bán sản phẩm trên Kệ 2hand.
+6. **Gói tháng, Ví & Đặt lịch Online (`/pos/loyalty` — `LoyaltyManagementPage.jsx`):** Nạp ví thành viên, đăng ký gói tháng Kg, xử lý yêu cầu đặt lịch lấy đồ từ `/portal` và xem đánh giá khách.
+7. **Đơn lô & Công nợ B2B (`/pos/b2b` — `B2BManagementPage.jsx`):** Lập đơn giặt lô áp bảng giá hợp đồng B2B và thu tiền bảng kê vào ca đang mở.
+8. **Chấm công & Phiếu lương cá nhân (`/pos/attendance` — `StaffAttendancePage.jsx`):** Tự chấm công vào/ra 3 ca và xem phiếu lương đã duyệt.
 
-### 2.2. Phân hệ Nhân viên giao hàng (Mobile-First Shipper View)
-- Bố cục 1 cột tối ưu màn hình dọc `375px – 430px` trên điện thoại:
-  - Nút gọi nhanh `<a href="tel:...">`, địa chỉ rõ ràng, nhãn phân biệt `Lấy đồ tận nơi` và `Giao trả tận nơi`.
-  - Hộp hiển thị thật lớn **Số tiền cần thu hộ (`SoTienThuHo`)**; nếu đơn đã chuyển khoản/thanh toán trước thì hiện nhãn xanh **"ĐÃ THANH TOÁN - KHÔNG THU TIỀN (0đ)"**.
-  - Nút bấm lớn chuyển trạng thái (`Đã lấy đồ`, `Đang đi giao`, `Giao thành công`, `Giao thất bại/hẹn lại` kèm ô nhập lý do).
+### 2.2. Phân hệ Chủ tiệm (`/owner/*` — Chỉ `Chủ tiệm`)
+- `/owner` (`OwnerDashboardPage.jsx`): 4 thẻ KPI, phê duyệt nhanh phiếu nhập kho & sự cố bồi thường, tổng quan doanh thu.
+- `/owner/services` (`OwnerServicesPage.jsx`): Quản lý bảng giá theo `NHOMDICHVU` / `vw_DichVu` (kèm cảnh báo bảo toàn snapshot giá & giá sàn lịch sử của đơn cũ).
+- `/owner/inventory`, `/owner/customers`, `/owner/shifts`, `/owner/staff`.
+- `/owner/incidents` (`OwnerIncidentsOverduePage.jsx`): 3 tab — Sự cố bồi thường (trần 10x), Đồ tồn quá hạn & Khóa 3 ngày liên hệ, Duyệt đợt xử lý 4 đầu ra & Kệ 2hand (`OverdueClearanceWorkspace.jsx`).
+- `/owner/loyalty` (`LoyaltyManagementPage.jsx`): Toàn quyền tạo gói giặt tháng & mã khuyến mãi/voucher.
+- `/owner/b2b` (`B2BManagementPage.jsx`): Tạo/sửa hợp đồng B2B, cấu hình bảng giá riêng, chốt bảng kê định kỳ và **In Bảng kê Đối soát A4** (`@media print`).
+- `/owner/finance` (`OwnerFinanceHrPage.jsx`): 4 tab — **Báo cáo P&L tháng** (cơ cấu 5 nguồn thu vs 4 nhóm chi), **Chi phí vận hành**, **Chấm công 3 ca**, **Bảng lương & Hoa hồng** (tính lương tự động, cấu hình lương, duyệt/chi trả & In phiếu lương).
 
-### 2.3. Phân hệ Chủ tiệm (Owner Dashboard)
-- **4 Thẻ KPI đầu trang:** Doanh thu hôm nay (Tiền mặt / Chuyển khoản), Số đơn đang xử lý, Số vật tư chạm mức cảnh báo tồn tối thiểu, Số đơn quá hạn cần nhắc khách.
-- **Khu vực Phê duyệt nhanh:** Duyệt `PHIEUNHAPVATTU` (nhấn duyệt xong tồn kho tăng ngay nhờ Trigger) và Duyệt `SUCOBOITHUONG`.
-- **Bảng Cảnh báo Đồ tồn quá hạn:** Lọc theo các mốc `10 ngày`, `1 tháng`, `3 tháng`, `5 tháng`, `6 tháng`, `> 1 năm (Từ thiện)`.
-- **Quản lý Bảng giá & Nhật ký thao tác (`NHATKYTHAOTAC`):** Có cảnh báo rõ *"Giá mới chỉ áp dụng cho đơn lập từ thời điểm này, các đơn cũ vẫn giữ nguyên đơn giá lịch sử"*.
+### 2.3. Phân hệ Nhân viên giao hàng (`/shipper/*` — Mobile-First `375px–430px`)
+- `/shipper` (`ShipperDashboardPage.jsx`): Bố cục 1 cột tối ưu điện thoại, phân trang tách nhóm chờ giao vs lịch sử, nút `<a href="tel:...">`, hộp COD nổi bật (`0đ` xanh lá khi đã thanh toán trước).
+- `/shipper/attendance` (`StaffAttendancePage.jsx`): Chấm công vào/ra 3 ca và xem phiếu lương + hoa hồng đã duyệt.
+
+### 2.4. Cổng Khách hàng Công khai (`/portal` & `/portal/track/:maTraCuu`)
+- `CustomerPortalPage.jsx`: Không yêu cầu đăng nhập nhân viên — hỗ trợ tra cứu tiến độ đơn qua `MaTraCuu` (QR), xác thực OTP xem lịch sử/ví/gói tháng, đặt lịch lấy đồ online tại TP. Huế, xem Góc Thanh lý 2hand và gửi đánh giá 1–5 sao.
 
 ## 3. Bước Kiểm Chứng Giao Diện
-1. Chạy `npm run build` đảm bảo không lỗi cú pháp JSX/Tailwind.
-2. Kiểm tra hiển thị tiền tệ luôn định dạng chuẩn `new Intl.NumberFormat('vi-VN').format(soTien) + 'đ'`.
+
+1. Chạy `npm run build` trong `frontend/` (đảm bảo không lỗi JSX/Tailwind; xóa thư mục `frontend/dist/` sau khi kiểm tra để giữ sạch repo).
+2. Kiểm tra responsive tại `375px` (mobile/Shipper/Portal) và `1280px` (desktop POS/Owner), đồng thời rà lỗi Console/Network bằng MCP `evo-laundry-mcp-chrome-devtools` khi thay đổi UI lớn.

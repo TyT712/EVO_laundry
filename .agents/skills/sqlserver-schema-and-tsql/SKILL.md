@@ -82,5 +82,8 @@ powershell -ExecutionPolicy Bypass -File .\.agents\skills\sqlserver-schema-and-t
 
 ## 4. Các Bước Xác Minh Sau Khi Sửa SQL
 1. Đảm bảo file `.sql` dùng cú pháp `CREATE OR ALTER` (với View, Function, Procedure, Trigger) để có thể chạy lại nhiều lần (idempotent) không báo lỗi trùng tên.
-2. Thực thi lại file vừa sửa qua [run-sql.ps1](./scripts/run-sql.ps1) và kiểm tra mã thoát bằng `0`.
-3. Chạy `.\database\test_verification.sql` để đảm bảo không phá vỡ ràng buộc của các phân hệ khác.
+2. Thực thi lại file vừa sửa qua [run-sql.ps1](./scripts/run-sql.ps1) (hoặc `.\database\setup_db.ps1 -DatabaseName <TestDB> -Migrate`) và kiểm tra mã thoát bằng `0`.
+3. Chạy đầy đủ bộ kiểm chứng trên CSDL test cô lập:
+   - `.\database\test_verification.sql` (toàn vẹn nghiệp vụ & hồi quy R01–R09)
+   - `.\database\test_bcnf.sql` (chuẩn hóa V006, 42 bảng, read models & phân quyền 9 view mới)
+   - `node backend/tests/bcnf_contract.test.js`, `$env:E2E_DB_NAME='<TestDB>'; node backend/tests/bcnf_api.test.js` và `node backend/tests/e2e_flow.test.js` (nếu có thay đổi ảnh hưởng API/SP/View).

@@ -29,8 +29,13 @@ Sử dụng kỹ năng này mỗi khi người dùng yêu cầu tạo mới dữ
    - Giờ tạo đơn, hẹn trả, trả đồ và thanh toán lệch ngẫu nhiên đến từng phút, từng giây (`08:19:42`, `19:37:15`), không đặt tròn giờ `08:00:00`.
    - Khối lượng giặt (`Kg`) lẻ tự nhiên đến `0.1 kg` (`1.7 kg` kích hoạt giá sàn, `3.6 kg`, `6.8 kg`), mỗi đơn kết hợp `1–3` dịch vụ khác nhau.
    - Tỷ lệ thanh toán `Tiền mặt` (~42–48%) và `Chuyển khoản` (~52–58%) biến thiên tự nhiên.
-5. **Toàn vẹn CSDL & Tương thích Bộ Kiểm Thử:**
-   - Khi sinh lại `database/07_seed_data.sql` (`--mode full`), luôn giữ nguyên các bản ghi neo kiểm thử của ngày hiện tại (`DG0001 = 55.000đ`, `CLV_HOMNAY_S` đã chốt, `CLV_HOMNAY_C` đang mở, `PN001` chờ duyệt `+10 VT001`, `VT001` có `SoLuongTon = 8`) để `test_verification.sql` và `backend/tests/e2e_flow.test.js` luôn đạt **100% PASS**.
+5. **Toàn vẹn CSDL V006 (42 bảng) & Tương thích Bộ Kiểm Thử:**
+   - Khi sinh lại `database/07_seed_data.sql` (`--mode full`), bắt buộc tuân thủ lược đồ sau **V006**:
+     - `NHANVIEN.MatKhau` dùng sẵn mã băm `bcrypt` của `'123456'` (không dùng mật khẩu thuần).
+     - `DICHVU` **không** chèn cột `DonViTinh` (đơn vị đã tách sang `NHOMDICHVU` bởi V006).
+     - `CHITIETDONGIAT` điền đầy đủ cả `DonGiaApDung` lẫn snapshot `MucGiaToiThieuApDung`.
+     - Bọc các lệnh `UPDATE dbo.CALAMVIEC` lịch sử bằng `EXEC sys.sp_set_session_context @key = N'AllowSeedBackfill', @value = 1;` ... `0;` để không bị Trigger bảo vệ ca đối soát chặn.
+   - Luôn giữ nguyên các bản ghi neo kiểm thử của ngày hiện tại (`DG0001 = 55.000đ`, `DG0002..DG0005`, `CLV_HOMNAY_S` đã chốt, `CLV_HOMNAY_C` đang mở, `DG_TODAY_01..08`, `PN001` chờ duyệt `+10 VT001`, `VT001` có `SoLuongTon = 8`) để `test_verification.sql`, `test_bcnf.sql`, `bcnf_api.test.js` và `e2e_flow.test.js` luôn đạt **100% PASS**.
 6. **Cân đối Kho & Đối soát Ca thực tế:**
    - Tổng xuất dùng vật tư lịch sử không vượt quá lượng nhập đã duyệt; `~92%` ca chốt khớp tiền mặt tuyệt đối (`ChenhLech = 0`), `~8%` ca có lệch tiền lẻ hợp lệ (`-10.000đ`, `-5.000đ`, `+5.000đ`) với `SoTienThucNhan >= 0`.
 
@@ -40,18 +45,18 @@ Sử dụng kỹ năng này mỗi khi người dùng yêu cầu tạo mới dữ
 
 Không viết tay hàng trăm câu `INSERT` lặp quy luật. Hãy chạy script sinh dữ liệu đã đóng gói sẵn trong skill này:
 
-### Chế độ A: Sinh mới toàn bộ `database/07_seed_data.sql` (Full Seed)
-Dùng khi cần làm mới toàn bộ dữ liệu mẫu với ~100+ khách hàng, lịch sử tháng 11 biến thiên tự nhiên và căn chỉnh lợi nhuận mục tiêu:
+### Chế độ A: Sinh mới toàn bộ `database/07_seed_data.sql` (Full Seed — chuẩn cả năm 2026)
+Dùng khi cần làm mới toàn bộ dữ liệu mẫu với ~120 khách hàng, lịch sử cả năm 2026 biến thiên tự nhiên và căn chỉnh lợi nhuận mục tiêu:
 
 ```powershell
-# Sinh file database/07_seed_data.sql với 100 khách hàng, mục tiêu lợi nhuận tháng 11 ~50 triệu VNĐ và nạp luôn vào .\SQLEXPRESS
-node .\.agents\skills\evo-realistic-seed-generator\scripts\generate-seed-data.mjs --mode full --customers 100 --target-profit 50000000 --apply
+# Sinh file database/07_seed_data.sql với 120 khách hàng (2026-01-01 -> 2026-12-16) và kiểm thử trên DB cô lập
+node .\.agents\skills\evo-realistic-seed-generator\scripts\generate-seed-data.mjs --mode full --customers 120 --start-date 2026-01-01 --end-date 2026-12-16 --target-profit 600000000
 ```
 
 Các tham số tùy chọn cho `--mode full`:
-- `--customers <N>`: Tổng số khách hàng khởi tạo (mặc định `100`).
-- `--start-date <YYYY-MM-DD>` / `--end-date <YYYY-MM-DD>`: Khoảng ngày lịch sử mô phỏng (mặc định `2026-11-01` đến `2026-11-30`).
-- `--target-profit <VND>`: Mức lợi nhuận thuần kỳ vọng của giai đoạn mô phỏng (mặc định `50000000`).
+- `--customers <N>`: Tổng số khách hàng khởi tạo (mặc định `120`).
+- `--start-date <YYYY-MM-DD>` / `--end-date <YYYY-MM-DD>`: Khoảng ngày lịch sử mô phỏng (mặc định `2026-01-01` đến `2026-12-16`).
+- `--target-profit <VND>`: Mức lợi nhuận thuần kỳ vọng của giai đoạn mô phỏng (mặc định `600000000`).
 - `--seed <number>`: Hạt giống PRNG (đổi số bất kỳ hoặc bỏ trống để sinh ngẫu nhiên mới hoàn toàn).
 - `--apply`: Tự động chạy `.\database\setup_db.ps1` ngay sau khi ghi file SQL.
 
@@ -81,7 +86,8 @@ Sau khi chạy `--mode full --apply`, kiểm tra nhanh 3 tiêu chí độ ngẫu
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\.agents\skills\sqlserver-schema-and-tsql\scripts\run-sql.ps1 -Query "SELECT COUNT(*) AS TongKhach, SUM(CASE WHEN SoDienThoai IS NULL THEN 1 ELSE 0 END) AS KhachVangLai FROM dbo.KHACHHANG"
    ```
-3. **Chạy bộ kiểm thử toàn vẹn SQL:**
+3. **Chạy bộ kiểm thử toàn vẹn SQL & BCNF V006:**
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\.agents\skills\sqlserver-schema-and-tsql\scripts\run-sql.ps1 -File .\database\test_verification.sql
+   powershell -ExecutionPolicy Bypass -File .\.agents\skills\sqlserver-schema-and-tsql\scripts\run-sql.ps1 -File .\database\test_bcnf.sql
    ```

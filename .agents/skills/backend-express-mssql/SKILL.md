@@ -9,56 +9,87 @@ description: >-
 
 # Kỹ năng Phát triển Backend Express + `mssql` — EVO Laundry
 
-Sử dụng kỹ năng này khi xây dựng tầng REST API (`backend/`) kết nối với CSDL `EVO_Laundry` trên SQL Server.
+Sử dụng kỹ năng này khi phát triển hoặc bảo trì tầng REST API (`backend/`) kết nối trực tiếp tới CSDL `EVO_Laundry` (42 bảng sau V006) trên SQL Server.
 
-## 1. Cấu Trúc Thư Mục Chuẩn (`backend/`)
+## 1. Cấu Trúc Thư Mục Hiện Hành (`backend/`)
 
 ```text
 backend/
 ├── .env.example
 ├── package.json
+├── scripts/
+│   └── migrate_passwords.mjs          # Nâng cấp mật khẩu legacy sang bcrypt
+├── tests/
+│   ├── bcnf_contract.test.js          # Kiểm chứng hợp đồng mã nguồn & schema V006
+│   ├── bcnf_api.test.js               # Kiểm thử API đọc/ghi theo mô hình V006
+│   └── e2e_flow.test.js               # 30+ bước E2E xuyên suốt v1 + v2 Phase 1–4 + V006
 └── src/
-    ├── server.js                 # Khởi tạo Express app, CORS, error handler tập trung
+    ├── server.js                      # Express app, CORS, gzip async, JSON +07:00, errorHandler
     ├── config/
-    │   └── db.js                 # Singleton mssql ConnectionPool kết nối .\SQLEXPRESS
+    │   ├── db.js                      # Singleton ConnectionPool (getPool, sql, closePool)
+    │   └── env.js                     # Fail-fast JWT_SECRET & CORS_ORIGINS
+    ├── utils/
+    │   └── helpers.js                 # parseStrictNumber, parseStrictSqlDate, parseBoolean, toNullableString
     ├── middlewares/
-    │   ├── auth.middleware.js    # Giải mã JWT -> gán req.user = { maNhanVien, vaiTro, hoTen }
-    │   └── rbac.middleware.js    # authorize('Chủ tiệm', 'Nhân viên tại quầy', ...)
-    ├── routes/
-    │   ├── auth.routes.js
-    │   ├── order.routes.js       # Đơn giặt, cân nặng sau giặt, thanh toán, tra cứu SĐT
-    │   ├── delivery.routes.js    # Yêu cầu giao nhận & đối soát COD
-    │   ├── shift.routes.js       # Mở ca, tạm tính két tiền, chốt & bàn giao ca
-    │   ├── inventory.routes.js   # Vật tư, nhà cung cấp, phiếu nhập, xuất tiêu hao
-    │   └── admin.routes.js       # Dịch vụ/bảng giá, sự cố bồi thường, báo cáo, nhật ký
+    │   ├── auth.middleware.js         # JWT + kiểm tra live TrangThaiLamViec -> req.user (PascalCase!)
+    │   ├── rbac.middleware.js         # authorize('Chủ tiệm', 'Nhân viên tại quầy', ...)
+    │   ├── rateLimit.middleware.js    # Rate limit cho /api/auth/login và /api/portal/*
+    │   └── error.middleware.js        # handleControllerError + map SQL_50xxx -> 400/403/404/409
+    ├── routes/                        # 14 cụm REST API
+    │   ├── auth.routes.js             # /api/auth
+    │   ├── service.routes.js          # /api/services (đọc qua vw_DichVu + nhóm dịch vụ)
+    │   ├── order.routes.js            # /api/orders
+    │   ├── delivery.routes.js         # /api/deliveries
+    │   ├── shift.routes.js            # /api/shifts
+    │   ├── inventory.routes.js        # /api/inventory
+    │   ├── incident.routes.js         # /api/incidents
+    │   ├── overdue.routes.js          # /api/overdue (Phase 1: lưu kho, liên hệ 3 ngày, Kệ 2hand)
+    │   ├── loyalty.routes.js          # /api/loyalty (Phase 2: ví, gói tháng, voucher, đặt lịch, đánh giá)
+    │   ├── portal.routes.js           # /api/portal (Phase 2: public QR/OTP tracking, booking, 2hand)
+    │   ├── b2b.routes.js              # /api/b2b (Phase 3: hợp đồng, giá riêng, đơn lô, bảng kê)
+    │   ├── finance.routes.js          # /api/finance (Phase 4: P&L, chi phí vận hành, chấm công, lương)
+    │   ├── customer.routes.js         # /api/customers
+    │   └── admin.routes.js            # /api/admin (dashboard, tài chính, nhân sự, nhật ký)
     └── controllers/
-        └── *.controller.js       # Chỉ gọi Stored Procedures & Views, không nhồi logic SQL rối
+        └── *.controller.js            # Gọi Stored Procedures & Views, không viết ORM
 ```
 
-## 2. Cấu Hình Kết Nối SQL Server (`mssql` / `msnodesqlv8`)
+## 2. Quy Ước Code Chuẩn Trong Dự Án
 
-- Hỗ trợ linh hoạt cả **SQL Server Authentication** (`DB_USER`, `DB_PASSWORD`) lẫn **Windows Integrated Authentication** (qua `msnodesqlv8` nếu kết nối trực tiếp `.\SQLEXPRESS` không mật khẩu `sa`, hoặc tạo tài khoản SQL Login `evo_app` trong môi trường dev).
-- Luôn dùng **1 Connection Pool dùng chung** (`await getPool()`), không mở mới và đóng kết nối trên từng HTTP request.
+1. **Import `sql` & `getPool` từ `../config/db.js`:** Luôn dùng `import { getPool, sql } from '../config/db.js';` (tự chọn driver `msnodesqlv8` cho Windows Auth trên `.\SQLEXPRESS` hoặc `tedious` cho SQL Login). Dùng 1 pool dùng chung, không đóng pool sau từng request.
+2. **Thuộc tính `req.user` dùng PascalCase:** `auth.middleware.js` gán `req.user = { MaNhanVien, HoTen, TenDangNhap, VaiTro }` (từ bảng `NHANVIEN`). **Không** viết `req.user.maNhanVien`.
+3. **Đọc dữ liệu theo Read Models V006:** Không truy vấn các cột đã bỏ ở V006 trên bảng nguồn (`DICHVU.DonViTinh`, `DONGIATSAY.MaHopDong/MaBangKe`, `CHIPHIVANHANH.KyKeToan`, `BANGLUONGTHANG.TongThucLinh`, v.v.). Hãy truy vấn qua `vw_DichVu`, `vw_DonGiatSay_Nguon`, `vw_ChiPhiVanHanh`, `vw_BangLuongThang`, `vw_BangKeCongNoB2B`, `vw_ChamCongCa`, `vw_TaiKhoanThanhVien`, `vw_GiaHanLuuKho`, `vw_DonBanThanhLy` và các view tổng hợp.
+4. **Chuẩn hóa ngày giờ TP. Huế (`UTC+7`):** Luôn parse đầu vào ngày/giờ bằng `parseStrictSqlDate(...)` từ `../utils/helpers.js`; `server.js` đã cấu hình `storeDateJsonReplacer` để trả ISO-8601 `+07:00`.
+5. **Bắt lỗi tập trung qua `handleControllerError(err, res, next)`:** Không tự viết `if (err.number >= 50000) res.status(400)...` trong controller. Khi thêm `THROW 50xxx` mới ở SQL, bắt buộc đăng ký thông điệp & HTTP status (`400`/`403`/`404`/`409`) trong `backend/src/middlewares/error.middleware.js`.
 
-## 3. Mẫu Gọi Stored Procedure Kèm `SESSION_CONTEXT` Chuẩn
-
-Để Trigger trên SQL Server tự động biết nhân viên nào đang thao tác và ghi vào `NHATKYTHAOTAC`, mọi Stored Procedure thay đổi dữ liệu đều nhận `@MaNhanVienThucHien` (hoặc gọi helper gắn ngữ cảnh):
+## 3. Mẫu Controller Chuẩn
 
 ```javascript
-import sql from 'mssql';
-import { getPool } from '../config/db.js';
+import { getPool, sql } from '../config/db.js';
+import { handleControllerError } from '../middlewares/error.middleware.js';
+import { parseStrictNumber } from '../utils/helpers.js';
 
-export async function capNhatKhoiLuong(req, res, next) {
+export async function updateOrderWeight(req, res, next) {
   try {
-    const { maDonGiat } = req.params;
-    const { maDichVu, soLuong } = req.body;
-    const pool = await getPool();
+    const maDonGiat = String(req.params.maDonGiat || '').trim();
+    const maDichVu = String(req.body.maDichVu ?? req.body.MaDichVu ?? '').trim();
+    const qtyParsed = parseStrictNumber(req.body.soLuong ?? req.body.SoLuong);
 
-    const result = await pool.request()
+    if (!maDonGiat || !maDichVu || !qtyParsed.valid || qtyParsed.value <= 0) {
+      return res.status(400).json({
+        success: false,
+        code: 'VALIDATION_ERROR',
+        message: 'Khối lượng cập nhật phải là số dương hợp lệ.',
+      });
+    }
+
+    const pool = await getPool();
+    const result = await pool
+      .request()
       .input('MaDonGiat', sql.VarChar(20), maDonGiat)
       .input('MaDichVu', sql.VarChar(20), maDichVu)
-      .input('SoLuong', sql.Decimal(10, 2), soLuong)
-      .input('MaNhanVienThucHien', sql.VarChar(20), req.user.maNhanVien)
+      .input('SoLuong', sql.Decimal(10, 2), qtyParsed.value)
+      .input('MaNhanVienThucHien', sql.VarChar(20), req.user.MaNhanVien)
       .execute('dbo.sp_CapNhatKhoiLuongSauGiat');
 
     return res.json({
@@ -66,21 +97,15 @@ export async function capNhatKhoiLuong(req, res, next) {
       data: result.recordset?.[0] ?? null,
     });
   } catch (err) {
-    // Bắt thông báo lỗi nghiệp vụ từ THROW 50xxx trong T-SQL trả thẳng 400 rõ ràng cho UI
-    if (err.number >= 50000) {
-      return res.status(400).json({ success: false, message: err.message });
-    }
-    next(err);
+    return handleControllerError(err, res, next);
   }
 }
 ```
 
-## 4. Quy Tắc Bảo Mật & Chống SQL Injection
+## 4. Quy Tắc Bảo Mật & Kiểm Chứng
 
-1. **Tuyệt đối không nối chuỗi SQL** kiểu `` `SELECT * FROM KHACHHANG WHERE SoDienThoai = '${sdt}'` ``. Bắt buộc dùng `.input('SoDienThoai', sql.VarChar(15), sdt)`.
-2. **Bảo mật thông tin nhạy cảm cho Shipper:** API dành cho vai trò `Nhân viên giao hàng` chỉ trả về các trường cần thiết (`MaYeuCauGiaoNhan`, `MaDonGiat`, `HoTen`, `SoDienThoaiNhan`, `DiaChiLayGiao`, `LoaiLuot`, `ThoiGianHen`, `PhiGiaoNhan`, `SoTienThuHo`, `TrangThaiGiaoNhan`, `GhiChu`), không trả báo cáo doanh thu hay `SoCCCD` của nhân sự khác.
-3. **Băm mật khẩu:** Hỗ trợ `bcrypt` khi xác thực tài khoản `NHANVIEN`.
-
-## 5. Kiểm Chứng API Sau Khi Viết
-- Khởi động server và kiểm tra endpoint `/api/health` xác nhận kết nối `SELECT 1` tới `EVO_Laundry` thành công.
-- Kiểm thử tối thiểu 1 ca thành công (HTTP 200) và 1 ca vi phạm ràng buộc T-SQL `THROW 50xxx` (HTTP 400 trả đúng thông điệp tiếng Việt từ SQL Server).
+1. **Chống SQL Injection:** Tuyệt đối dùng `.input(...)`, không nối biến người dùng vào chuỗi SQL.
+2. **RBAC & Cô lập Shipper:** Mọi route nội bộ dùng `authenticate` + `authorize(...)`; API Shipper chỉ trả các trường giao nhận cần thiết và truyền `SESSION_CONTEXT(N'MaNhanVien')` khi đọc `vw_LichGiaoNhanShipper`.
+3. **Kiểm chứng sau khi sửa `backend/`:**
+   - Kiểm tra cú pháp: `node --check backend/src/...`
+   - Chạy kiểm thử hợp đồng & API trên DB test: `node backend/tests/bcnf_contract.test.js`, `$env:E2E_DB_NAME='<TestDB>'; node backend/tests/bcnf_api.test.js` và `node backend/tests/e2e_flow.test.js`.
