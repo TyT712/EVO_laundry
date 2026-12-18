@@ -90,8 +90,8 @@ export async function getDashboard(req, res, next) {
             ), 0) AS DoanhThuHomNay,
             (
               SELECT COUNT(*)
-              FROM dbo.vw_DonGiatSay_Nguon
-              WHERE TrangThaiDon IN (N'Nhận đồ', N'Thực hiện dịch vụ', N'Chờ trả hàng')
+              FROM dbo.DONGIATSAY
+              WHERE TrangThaiDon IN (N'Tiếp nhận', N'Đang giặt', N'Đang sấy/là', N'Chờ trả hàng')
             ) AS SoDonDangXuLy,
             (
               SELECT COUNT(*)
@@ -100,10 +100,8 @@ export async function getDashboard(req, res, next) {
             ) AS SoVatTuCanhBao,
             (
               SELECT COUNT(*)
-              FROM dbo.vw_DonGiatSay_Nguon
-              WHERE ThoiDiemTraDo IS NULL
-                AND TrangThaiDon NOT IN (N'Đã trả hàng', N'Đã hủy')
-                AND DATEDIFF(DAY, ThoiDiemTao, SYSDATETIME()) >= 10
+              FROM dbo.vw_CanhBaoDoTonQuaHan
+              WHERE MaThanhLy IS NULL
             ) AS SoDonQuaHan,
             (
               SELECT COUNT(*)
@@ -118,6 +116,7 @@ export async function getDashboard(req, res, next) {
 
          SELECT CONVERT(CHAR(7), NgayLamViec, 120) AS Thang, COUNT(*) AS SoCa
          FROM dbo.CALAMVIEC
+         WHERE TrangThaiChotCa <> N'Không giữ két'
          GROUP BY CONVERT(CHAR(7), NgayLamViec, 120)
          ORDER BY Thang ASC;`
       );
@@ -225,7 +224,8 @@ export async function listStaff(req, res, next) {
   try {
     const pool = await getPool();
     const result = await pool.request().query(
-      `SELECT MaNhanVien, HoTen, SoDienThoai, SoCCCD, TenDangNhap, VaiTro, TrangThaiLamViec
+      `SELECT MaNhanVien, HoTen, SoDienThoai, SoCCCD, TenDangNhap, VaiTro, TrangThaiLamViec,
+              LuongCoBan, DonGiaMoiCa, TyLeHoaHongDon, HoaHongMoiLuotShip
        FROM dbo.NHANVIEN
        ORDER BY MaNhanVien`
     );
@@ -297,7 +297,7 @@ export async function updateStaffStatus(req, res, next) {
     const result = await pool
       .request()
       .input('MaNhanVien', sql.VarChar(20), maNhanVien)
-      .input('TrangThaiLamViec', sql.NVarChar(30), trangThaiLamViec)
+      .input('TrangThaiMoi', sql.NVarChar(30), trangThaiLamViec)
       .input('MaChuTiem', sql.VarChar(20), req.user.MaNhanVien)
       .execute('dbo.sp_DoiTrangThaiNhanVien');
 

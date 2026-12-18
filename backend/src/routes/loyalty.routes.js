@@ -1,19 +1,14 @@
 import { Router } from 'express';
 import {
-  applyPackageToOrder,
   applyVoucherToOrder,
-  createPackage,
   createVoucher,
-  getCustomerLoyaltyDetail,
+  getCustomerPointsDetail,
+  listCustomerPoints,
   listCustomerReviews,
-  listLoyaltyCustomers,
   listOnlineBookings,
-  listPackages,
   listVouchers,
   processOnlineBooking,
-  subscribeCustomerPackage,
   toggleVoucherStatus,
-  topUpCustomerWallet,
 } from '../controllers/loyalty.controller.js';
 import { authenticate } from '../middlewares/auth.middleware.js';
 import { authorize } from '../middlewares/rbac.middleware.js';
@@ -22,19 +17,14 @@ const router = Router();
 
 router.use(authenticate, authorize('Chủ tiệm', 'Nhân viên tại quầy'));
 
-// Thành viên, Ví trả trước & Gói giặt tháng
-router.get('/customers', listLoyaltyCustomers);
-router.get('/customers/:maKhachHang', getCustomerLoyaltyDetail);
-router.post('/customers/:maKhachHang/topup', topUpCustomerWallet);
-router.post('/customers/:maKhachHang/subscribe', subscribeCustomerPackage);
+// Hồ sơ điểm tích lũy khách hàng B2C (đọc trực tiếp KHACHHANG, không còn hạng/ví/gói tháng)
+router.get('/customers', listCustomerPoints);
+router.get('/customers/:maKhachHang', getCustomerPointsDetail);
 
-// Áp dụng Gói tháng & Mã giảm giá lên đơn giặt
-router.post('/orders/:maDonGiat/apply-package', applyPackageToOrder);
+// Áp dụng hoặc gỡ (maCode: null) mã giảm giá cho đơn B2C
 router.post('/orders/:maDonGiat/apply-voucher', applyVoucherToOrder);
 
-// Danh mục gói tháng & khuyến mãi (Chủ tiệm tạo / đổi trạng thái)
-router.get('/packages', listPackages);
-router.post('/packages', authorize('Chủ tiệm'), createPackage);
+// Danh mục mã khuyến mãi (Chủ tiệm tạo / đổi trạng thái)
 router.get('/vouchers', listVouchers);
 router.post('/vouchers', authorize('Chủ tiệm'), createVoucher);
 router.patch('/vouchers/:maKhuyenMai/status', authorize('Chủ tiệm'), toggleVoucherStatus);

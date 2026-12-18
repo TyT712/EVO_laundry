@@ -1,7 +1,6 @@
 import { Router } from 'express';
 import {
   closeB2BStatement,
-  configureB2BPrices,
   createB2BContract,
   createB2BOrder,
   getB2BContractDetail,
@@ -18,17 +17,16 @@ const router = Router();
 
 router.use(authenticate, authorize('Chủ tiệm', 'Nhân viên tại quầy'));
 
-// Hợp đồng B2B & công nợ
+// Hợp đồng B2B & chiết khấu chung TyLeChietKhau
 router.get('/contracts', listB2BContracts);
 router.post('/contracts', authorize('Chủ tiệm'), createB2BContract);
 router.get('/contracts/:maHopDong', getB2BContractDetail);
 router.patch('/contracts/:maHopDong', authorize('Chủ tiệm'), updateB2BContract);
-router.put('/contracts/:maHopDong/prices', authorize('Chủ tiệm'), configureB2BPrices);
 
-// Đơn giặt lô B2B (Chủ tiệm & Nhân viên tại quầy)
+// Lập đơn giặt lô B2B
 router.post('/orders', createB2BOrder);
 
-// Bảng kê công nợ định kỳ & thu tiền công nợ
+// Bảng kê công nợ định kỳ & tất toán 1 lần
 router.get('/statements', listB2BStatements);
 router.get('/statements/:maBangKe', getB2BStatementDetail);
 router.post('/contracts/:maHopDong/statements', authorize('Chủ tiệm'), closeB2BStatement);

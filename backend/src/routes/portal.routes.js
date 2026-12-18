@@ -3,9 +3,10 @@ import {
   authenticateCustomer,
   createOnlineBooking,
   getCustomerPortalMe,
-  listPublicClearance,
-  listPublicPackagesAndPromos,
+  listPublicPromos,
+  listPublicServices,
   requestCustomerOtp,
+  requestStorageExtensionPublic,
   submitOrderReview,
   trackOrderByToken,
   verifyCustomerOtp,
@@ -26,18 +27,21 @@ const writeLimiter = createRateLimiter({
   message: 'Quá nhiều yêu cầu gửi lên. Vui lòng đợi một lát.',
 });
 
-// Tra cứu công khai theo QR token MaTraCuu (ẩn PII)
+// Bảng giá niêm yết & Mã khuyến mãi công khai
+router.get('/services', lookupLimiter, listPublicServices);
+router.get('/promos', lookupLimiter, listPublicPromos);
+
+// Tra cứu công khai theo QR token MaTraCuu (ẩn PII), gửi đánh giá & yêu cầu gia hạn lưu kho
 router.get('/track/:maTraCuu', lookupLimiter, trackOrderByToken);
 router.post('/track/:maTraCuu/review', writeLimiter, submitOrderReview);
+router.post('/track/:maTraCuu/extend-storage', writeLimiter, requestStorageExtensionPublic);
 
-// Xác thực OTP khách hàng & xem hồ sơ cá nhân (anti-IDOR từ JWT)
+// Xác thực OTP khách hàng & xem hồ sơ điểm tích lũy + lịch sử đơn (anti-IDOR từ JWT)
 router.post('/otp/request', otpLimiter, requestCustomerOtp);
 router.post('/otp/verify', otpLimiter, verifyCustomerOtp);
 router.get('/me', authenticateCustomer, getCustomerPortalMe);
 
-// Đặt lịch lấy đồ online & duyệt Góc 2hand / Gói tháng / Voucher công khai
+// Đặt lịch lấy đồ tận nhà online
 router.post('/bookings', writeLimiter, createOnlineBooking);
-router.get('/clearance', lookupLimiter, listPublicClearance);
-router.get('/packages-promos', lookupLimiter, listPublicPackagesAndPromos);
 
 export default router;

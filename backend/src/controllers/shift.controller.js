@@ -1,6 +1,6 @@
 import { getPool, sql } from '../config/db.js';
 import { handleControllerError } from '../middlewares/error.middleware.js';
-import { parseBoolean } from '../utils/helpers.js';
+import { generateCode, toNullableString } from '../utils/helpers.js';
 
 export async function listShiftCatalog(req, res, next) {
   try {
@@ -48,8 +48,8 @@ export async function listShifts(req, res, next) {
       const filterMaCa = maCa && maCa !== 'Tất cả' ? String(maCa).trim() : null;
       const trimmedSearch = search ? String(search).trim() : '';
 
-      const listConds = [];
-      const statsConds = [];
+      const listConds = ["clv.TrangThaiChotCa <> N'Không giữ két'"];
+      const statsConds = ["clv.TrangThaiChotCa <> N'Không giữ két'"];
       const bindings = [];
 
       if (!isOwner && currentMaNV) {
@@ -140,7 +140,7 @@ export async function listShifts(req, res, next) {
       const statsRes = await bindParams(pool.request()).query(
         `SELECT
             COUNT(*) AS totalAll,
-            SUM(CASE WHEN clv.TrangThaiChotCa = N'Đang mở ca' THEN 1 ELSE 0 END) AS openCount,
+            SUM(CASE WHEN clv.TrangThaiChotCa = N'Đang mở' THEN 1 ELSE 0 END) AS openCount,
             SUM(CASE WHEN clv.TrangThaiChotCa = N'Đã chốt ca' THEN 1 ELSE 0 END) AS waitingCount,
             SUM(CASE WHEN clv.TrangThaiChotCa = N'Đã đối soát' THEN 1 ELSE 0 END) AS reconciledCount,
             ISNULL(SUM(CASE WHEN clv.SoTienThucNhan IS NOT NULL THEN (clv.SoTienThucNhan - clv.SoTienTheoSo) ELSE 0 END), 0) AS totalDiff
@@ -233,7 +233,7 @@ export async function getCurrentShifts(req, res, next) {
               THEN 1 ELSE 0
           END AS BIT) AS LaCaQuaNgay
        FROM dbo.vw_DoiSoatCaLamViec v
-       WHERE v.TrangThaiChotCa = N'Đang mở ca'
+       WHERE v.TrangThaiChotCa = N'Đang mở'
        ORDER BY LaCaHienTai DESC, v.NgayLamViec DESC, v.GioBatDau DESC`
     );
     return res.json({
@@ -247,19 +247,11 @@ export async function getCurrentShifts(req, res, next) {
 
 export async function openShift(req, res, next) {
   try {
-    const maCa = req.body.maCa ?? req.body.MaCa;
-    const offHoursParsed = parseBoolean(
-      req.body.xacNhanNgoaiKhungGio ?? req.body.XacNhanNgoaiKhungGio,
-      false
-    );
-    if (!offHoursParsed.valid) {
-      return res.status(400).json({
-        success: false,
-        code: 'INVALID_BOOLEAN',
-        field: 'xacNhanNgoaiKhungGio',
-        message: 'Giá trị xác nhận mở ca ngoài khung giờ không hợp lệ (chỉ chấp nhận true/false).',
-      });
-    }
+    const maCaLamViec =
+      toNullableString(req.body.maCaLamViec ?? req.body.MaCaLamViec) || generateCode('CLV');
+    const maCa = toNullableString(req.body.maCa ?? req.body.MaCa);
+    const ghiChu = toNullableString(req.body.ghiChu ?? req.body.GhiChu);
+
     if (!maCa) {
       return res.status(400).json({
         success: false,
@@ -271,10 +263,10 @@ export async function openShift(req, res, next) {
     const pool = await getPool();
     const result = await pool
       .request()
-      .input('MaCaLamViec', sql.VarChar(20), null)
+      .input('MaCaLamViec', sql.VarChar(20), maCaLamViec)
       .input('MaCa', sql.VarChar(10), maCa)
       .input('MaNhanVien', sql.VarChar(20), req.user.MaNhanVien)
-      .input('XacNhanNgoaiKhungGio', sql.Bit, offHoursParsed.value ? 1 : 0)
+      .input('GhiChu', sql.NVarChar(300), ghiChu)
       .execute('dbo.sp_MoCaLamViec');
 
     return res.status(201).json({
@@ -307,9 +299,9 @@ export async function closeShift(req, res, next) {
     }
 
     const rawReason = String(
-      req.body.ghiChuBanGiao ?? req.body.GhiChuBanGiao ?? ''
+      req.body.ghiChu ?? req.body.GhiChu ?? req.body.ghiChuBanGiao ?? req.body.GhiChuBanGiao ?? ''
     ).trim();
-    const ghiChuBanGiao = rawReason ? rawReason.slice(0, 300) : null;
+    const ghiChu = rawReason ? rawReason.slice(0, 300) : null;
 
     const pool = await getPool();
     const result = await pool
@@ -317,7 +309,7 @@ export async function closeShift(req, res, next) {
       .input('MaCaLamViec', sql.VarChar(20), maCaLamViec)
       .input('SoTienThucNhan', sql.Decimal(14, 0), soTienThucNhan)
       .input('MaNhanVienThucHien', sql.VarChar(20), req.user.MaNhanVien)
-      .input('GhiChuBanGiao', sql.NVarChar(300), ghiChuBanGiao)
+      .input('GhiChu', sql.NVarChar(300), ghiChu)
       .execute('dbo.sp_ChotVaBanGiaoCa');
 
     return res.json({

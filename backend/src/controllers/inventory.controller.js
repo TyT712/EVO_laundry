@@ -101,7 +101,7 @@ export async function recordMaterialUsage(req, res, next) {
       .input('MaLanSuDung', sql.VarChar(20), generateCode('SD'))
       .input('MaVatTu', sql.VarChar(20), maVatTu)
       .input('SoLuongXuatDung', sql.Decimal(10, 2), soLuongXuatDung)
-      .input('MaNhanVien', sql.VarChar(20), req.user.MaNhanVien)
+      .input('MaNhanVienThucHien', sql.VarChar(20), req.user.MaNhanVien)
       .execute('dbo.sp_GhiNhanSuDungVatTu');
 
     return res.status(201).json({
@@ -153,7 +153,7 @@ export async function createSupplier(req, res, next) {
       .input('SoDienThoai', sql.VarChar(15), soDienThoai)
       .input('DiaChi', sql.NVarChar(255), diaChi)
       .input('GhiChu', sql.NVarChar(255), ghiChu)
-      .input('MaNhanVien', sql.VarChar(20), req.user.MaNhanVien)
+      .input('MaNhanVienThucHien', sql.VarChar(20), req.user.MaNhanVien)
       .execute('dbo.sp_ThemNhaCungCap');
 
     return res.status(201).json({
@@ -385,7 +385,7 @@ export async function createImport(req, res, next) {
       .input('MaPhieuNhap', sql.VarChar(20), maPhieuNhap)
       .input('MaNhaCungCap', sql.VarChar(20), maNhaCungCap)
       .input('ChiTietNhapJson', sql.NVarChar(sql.MAX), chiTietNhapJson)
-      .input('MaNhanVienLap', sql.VarChar(20), req.user.MaNhanVien)
+      .input('MaNhanVienThucHien', sql.VarChar(20), req.user.MaNhanVien)
       .execute('dbo.sp_TaoPhieuNhapVatTu');
 
     return res.status(201).json({

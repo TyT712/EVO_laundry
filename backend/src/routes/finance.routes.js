@@ -1,6 +1,5 @@
 import { Router } from 'express';
 import {
-  calculatePayroll,
   checkInAttendance,
   checkOutAttendance,
   createOperatingExpense,
@@ -10,8 +9,8 @@ import {
   listOperatingExpenses,
   listPayroll,
   listSalaryConfigs,
-  updateAndApprovePayroll,
-  upsertSalaryConfig,
+  payMonthlySalary,
+  updateSalaryConfig,
 } from '../controllers/finance.controller.js';
 import { authenticate } from '../middlewares/auth.middleware.js';
 import { authorize } from '../middlewares/rbac.middleware.js';
@@ -20,22 +19,21 @@ const router = Router();
 
 router.use(authenticate);
 
-// P&L & Chi phí vận hành (chỉ Chủ tiệm)
+// P&L & Chi phí vận hành (Chỉ Chủ tiệm)
 router.get('/pnl', authorize('Chủ tiệm'), getMonthlyPnL);
 router.get('/expenses', authorize('Chủ tiệm'), listOperatingExpenses);
 router.post('/expenses', authorize('Chủ tiệm'), createOperatingExpense);
 router.delete('/expenses/:maChiPhi', authorize('Chủ tiệm'), deleteOperatingExpense);
 
-// Chấm công 3 ca (tất cả 3 vai trò tự chấm công vào/ra ca; Chủ tiệm xem toàn bộ)
+// Chấm công 3 ca trên CALAMVIEC (Chủ tiệm xem toàn bộ; NV quầy phụ ca & Shipper chấm công Không giữ két và xem của mình)
 router.get('/attendance', listAttendance);
 router.post('/attendance/check-in', checkInAttendance);
-router.post('/attendance/:maChamCong/check-out', checkOutAttendance);
+router.post('/attendance/:maCaLamViec/check-out', checkOutAttendance);
 
-// Cấu hình lương & Bảng lương tháng (Chủ tiệm quản lý; nhân viên xem phiếu lương đã duyệt của chính mình)
+// Cấu hình lương trên NHANVIEN & Bảng lương động vw_BangLuongThang + Chi trả lương sp_ChiTraLuongThang
 router.get('/salary-configs', authorize('Chủ tiệm'), listSalaryConfigs);
-router.put('/salary-configs/:maNhanVien', authorize('Chủ tiệm'), upsertSalaryConfig);
+router.put('/salary-configs/:maNhanVien', authorize('Chủ tiệm'), updateSalaryConfig);
 router.get('/payroll', listPayroll);
-router.post('/payroll/calculate', authorize('Chủ tiệm'), calculatePayroll);
-router.patch('/payroll/:maBangLuong', authorize('Chủ tiệm'), updateAndApprovePayroll);
+router.post('/payroll/pay', authorize('Chủ tiệm'), payMonthlySalary);
 
 export default router;

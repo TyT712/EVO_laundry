@@ -11,8 +11,7 @@ export default function ReceiptPrintModal({ open, onClose, order, items = [], de
     <Modal
       open={Boolean(open && order)}
       onClose={onClose}
-      title="Phiếu Biên Nhận & Dán Giỏ (K80)"
-      subtitle="Khổ giấy nhiệt 80mm — dán trực tiếp lên giỏ nhựa của khách"
+      title="Phiếu K80"
       maxWidth="max-w-md"
       footer={
         <div className="flex items-center justify-end gap-2.5">
@@ -133,16 +132,16 @@ export default function ReceiptPrintModal({ open, onClose, order, items = [], de
                 <span>Phí giao nhận:</span>
                 <span>{formatCurrency(order.TongPhiGiaoNhan)}</span>
               </div>
-              {Number(order.SoTienGiamTuGoi) > 0 && (
-                <div className="flex justify-between">
-                  <span>Khấu trừ gói tháng:</span>
-                  <span>-{formatCurrency(order.SoTienGiamTuGoi)}</span>
-                </div>
-              )}
               {Number(order.SoTienGiamKhuyenMai) > 0 && (
                 <div className="flex justify-between">
-                  <span>Giảm giá Voucher:</span>
+                  <span>Khuyến mãi{order.MaCodeKhuyenMai ? ` (${order.MaCodeKhuyenMai})` : ''}:</span>
                   <span>-{formatCurrency(order.SoTienGiamKhuyenMai)}</span>
+                </div>
+              )}
+              {Number(order.SoTienGiamTuDiem) > 0 && (
+                <div className="flex justify-between">
+                  <span>Đổi điểm ({order.DiemSuDung} đ):</span>
+                  <span>-{formatCurrency(order.SoTienGiamTuDiem)}</span>
                 </div>
               )}
               <div className="flex justify-between border-t border-slate-900 pt-1 text-sm font-black">

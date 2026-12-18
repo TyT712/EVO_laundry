@@ -71,11 +71,8 @@ export default function LoginPage() {
             <Sparkles aria-hidden="true" className="h-7 w-7" />
           </div>
           <h1 className="text-2xl font-extrabold tracking-tight text-ink">
-            EVO Laundry POS
+            EVO Laundry
           </h1>
-          <p className="mt-1.5 text-sm text-slate-600">
-            Hệ thống Quản lý Vận hành Cửa hàng Giặt Sấy
-          </p>
         </div>
 
         <div className="rounded-2xl border border-border-subtle bg-white p-6 sm:p-8 shadow-sm shadow-sky-900/5">
@@ -169,7 +166,7 @@ export default function LoginPage() {
               to="/portal"
               className="inline-flex items-center justify-center gap-1.5 text-xs font-bold text-primary hover:underline"
             >
-              Cổng Khách hàng: Tra cứu đơn QR, Đặt lịch lấy đồ &amp; Góc 2hand →
+              Cổng Khách hàng →
             </Link>
           </div>
 

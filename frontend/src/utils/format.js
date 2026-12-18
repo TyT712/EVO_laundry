@@ -213,9 +213,11 @@ export function getOverdueDays(thoiDiemTao) {
 
 export function getOrderStatusBadge(status) {
   switch (status) {
-    case 'Nhận đồ':
+    case 'Tiếp nhận':
       return 'bg-amber-50 text-amber-ink border-amber-300';
-    case 'Thực hiện dịch vụ':
+    case 'Đang giặt':
+      return 'bg-sky-50 text-primary border-sky-300';
+    case 'Đang sấy/là':
       return 'bg-cyan-50 text-cyan-ink border-cyan-300';
     case 'Chờ trả hàng':
       return 'bg-emerald-50 text-emerald-ink border-emerald-300';
@@ -240,16 +242,16 @@ export function getPaymentStatusBadge(status) {
 
 export function getDeliveryStatusBadge(status) {
   switch (status) {
-    case 'Chờ lấy đồ':
-    case 'Chờ giao trả':
+    case 'Chờ điều phối':
       return 'bg-amber-50 text-amber-ink border-amber-300';
-    case 'Đã lấy đồ':
-    case 'Đang xử lý':
-    case 'Đang đi giao':
+    case 'Đã nhận lượt':
+      return 'bg-sky-50 text-primary border-sky-300';
+    case 'Đang thực hiện':
       return 'bg-cyan-50 text-cyan-ink border-cyan-300';
     case 'Giao thành công':
       return 'bg-emerald-50 text-emerald-ink border-emerald-300';
-    case 'Giao thất bại/hẹn lại':
+    case 'Giao thất bại':
+    case 'Đã hủy':
       return 'bg-rose-50 text-danger-ink border-rose-300';
     default:
       return 'bg-slate-100 text-slate-700 border-slate-300';
@@ -258,12 +260,14 @@ export function getDeliveryStatusBadge(status) {
 
 export function getShiftStatusBadge(status) {
   switch (status) {
-    case 'Đang mở ca':
+    case 'Đang mở':
       return 'bg-emerald-50 text-emerald-ink border-emerald-300';
     case 'Đã chốt ca':
       return 'bg-sky-50 text-primary border-sky-300';
     case 'Đã đối soát':
       return 'bg-slate-100 text-slate-700 border-slate-300';
+    case 'Không giữ két':
+      return 'bg-cyan-50 text-cyan-ink border-cyan-300';
     default:
       return 'bg-slate-100 text-slate-700 border-slate-300';
   }

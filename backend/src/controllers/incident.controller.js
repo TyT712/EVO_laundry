@@ -1,6 +1,6 @@
 import { getPool, sql } from '../config/db.js';
 import { handleControllerError } from '../middlewares/error.middleware.js';
-import { parseStrictNumber, toNullableString } from '../utils/helpers.js';
+import { generateCode, parseStrictNumber, toNullableString } from '../utils/helpers.js';
 
 export async function listIncidents(req, res, next) {
   try {
@@ -42,7 +42,7 @@ export async function listIncidents(req, res, next) {
 
 export async function createIncident(req, res, next) {
   try {
-    const maSuCo = toNullableString(req.body.maSuCo ?? req.body.MaSuCo);
+    const maSuCo = toNullableString(req.body.maSuCo ?? req.body.MaSuCo) || generateCode('SC');
     const maDonGiat = toNullableString(req.body.maDonGiat ?? req.body.MaDonGiat);
     const hangMucHuHong = String(req.body.hangMucHuHong ?? req.body.HangMucHuHong ?? '').trim();
     const moTaNguyenNhan = String(req.body.moTaNguyenNhan ?? req.body.MoTaNguyenNhan ?? '').trim();
@@ -69,7 +69,7 @@ export async function createIncident(req, res, next) {
       .input('HangMucHuHong', sql.NVarChar(200), hangMucHuHong)
       .input('MoTaNguyenNhan', sql.NVarChar(500), moTaNguyenNhan)
       .input('MucTienBoiThuong', sql.Decimal(14, 0), mucTienBoiThuong)
-      .input('MaNhanVienLap', sql.VarChar(20), req.user.MaNhanVien)
+      .input('MaNhanVienThucHien', sql.VarChar(20), req.user.MaNhanVien)
       .execute('dbo.sp_LapHoSoSuCoBoiThuong');
 
     return res.status(201).json({
@@ -103,7 +103,7 @@ export async function updateIncident(req, res, next) {
       .request()
       .input('MaSuCo', sql.VarChar(20), maSuCo)
       .input('TrangThaiMoi', sql.NVarChar(30), trangThaiMoi)
-      .input('MucTienBoiThuong', sql.Decimal(14, 0), mucTienBoiThuong)
+      .input('MucTienDieuChinh', sql.Decimal(14, 0), mucTienBoiThuong)
       .input('MaChuTiem', sql.VarChar(20), req.user.MaNhanVien)
       .execute('dbo.sp_XuLySuCoBoiThuong');
 

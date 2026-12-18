@@ -44,9 +44,9 @@ export async function listOrders(req, res, next) {
           narrowConditions.push(
             `(${choCanExists} AND dg.TrangThaiDon NOT IN (N'Đã trả hàng', N'Đã hủy'))`
           );
-        } else if (tab === 'Đang giặt') {
+        } else if (tab === 'Đang xử lý') {
           narrowConditions.push(
-            "dg.TrangThaiDon IN (N'Nhận đồ', N'Thực hiện dịch vụ')"
+            "dg.TrangThaiDon IN (N'Tiếp nhận', N'Đang giặt', N'Đang sấy/là')"
           );
         } else {
           bindings.push(['TabStatus', sql.NVarChar(30), tab]);
@@ -128,8 +128,9 @@ export async function listOrders(req, res, next) {
             SUM(CASE WHEN (w.ConChoCanKg = 1 AND dg.TrangThaiDon NOT IN (N'Đã trả hàng', N'Đã hủy')) OR dg.TrangThaiDon = N'Chờ trả hàng' THEN 1 ELSE 0 END) AS needAction,
             SUM(CASE WHEN w.ConChoCanKg = 1 AND dg.TrangThaiDon NOT IN (N'Đã trả hàng', N'Đã hủy') THEN 1 ELSE 0 END) AS waitingWeight,
             SUM(CASE WHEN dg.TrangThaiDon = N'Chờ trả hàng' THEN 1 ELSE 0 END) AS waitingPickup,
-            SUM(CASE WHEN dg.TrangThaiDon = N'Nhận đồ' THEN 1 ELSE 0 END) AS received,
-            SUM(CASE WHEN dg.TrangThaiDon = N'Thực hiện dịch vụ' THEN 1 ELSE 0 END) AS processing,
+            SUM(CASE WHEN dg.TrangThaiDon = N'Tiếp nhận' THEN 1 ELSE 0 END) AS received,
+            SUM(CASE WHEN dg.TrangThaiDon = N'Đang giặt' THEN 1 ELSE 0 END) AS washing,
+            SUM(CASE WHEN dg.TrangThaiDon = N'Đang sấy/là' THEN 1 ELSE 0 END) AS drying,
             SUM(CASE WHEN dg.TrangThaiDon = N'Đã trả hàng' THEN 1 ELSE 0 END) AS returned
          FROM dbo.vw_DonGiatSay_Nguon dg
          OUTER APPLY (
@@ -153,11 +154,12 @@ export async function listOrders(req, res, next) {
           hasMore: offset + items.length < total,
           counts: {
             'Cần xử lý': Number(c.needAction ?? 0),
-            'Đang giặt': Number(c.received ?? 0) + Number(c.processing ?? 0),
+            'Đang xử lý': Number(c.received ?? 0) + Number(c.washing ?? 0) + Number(c.drying ?? 0),
             'Chờ cân Kg': Number(c.waitingWeight ?? 0),
             'Chờ trả hàng': Number(c.waitingPickup ?? 0),
-            'Nhận đồ': Number(c.received ?? 0),
-            'Thực hiện dịch vụ': Number(c.processing ?? 0),
+            'Tiếp nhận': Number(c.received ?? 0),
+            'Đang giặt': Number(c.washing ?? 0),
+            'Đang sấy/là': Number(c.drying ?? 0),
             'Đã trả hàng': Number(c.returned ?? 0),
             'Tất cả': Number(c.totalAll ?? 0),
           },
@@ -176,8 +178,8 @@ export async function listOrders(req, res, next) {
         conditions.push(
           "(ConChoCanKg = 1 AND TrangThaiDon NOT IN (N'Đã trả hàng', N'Đã hủy'))"
         );
-      } else if (tab === 'Đang giặt') {
-        conditions.push("TrangThaiDon IN (N'Nhận đồ', N'Thực hiện dịch vụ')");
+      } else if (tab === 'Đang xử lý') {
+        conditions.push("TrangThaiDon IN (N'Tiếp nhận', N'Đang giặt', N'Đang sấy/là')");
       } else {
         request.input('TabStatus', sql.NVarChar(30), tab);
         conditions.push('TrangThaiDon = @TabStatus');
@@ -236,7 +238,7 @@ export async function searchOrdersByPhone(req, res, next) {
     const pool = await getPool();
     const result = await pool
       .request()
-      .input('TuKhoaSDT', sql.VarChar(15), sdt)
+      .input('SoDienThoai', sql.VarChar(15), sdt)
       .execute('dbo.sp_TraCuuDonTheoSDT');
 
     const rows = result.recordset ?? [];
@@ -366,19 +368,13 @@ export async function createOrder(req, res, next) {
       ? parsedDue.value
       : nowHueSqlDate(24 * 60 * 60 * 1000);
 
-    // R02: Hỗ trợ idempotent khi gửi kèm maDonGiat ổn định + cờ idempotent hoặc header X-Idempotency-Key
-    const idempParsed = parseBoolean(
-      req.body.idempotent ?? req.body.Idempotent ?? (req.headers['x-idempotency-key'] ? true : false),
-      false
+    // Idempotency key trực tiếp trên DONGIATSAY.MaIdempotency (header X-Idempotency-Key / Idempotency-Key hoặc body)
+    const maIdempotency = toNullableString(
+      req.headers['idempotency-key'] ??
+        req.headers['x-idempotency-key'] ??
+        req.body.maIdempotency ??
+        req.body.MaIdempotency
     );
-    if (!idempParsed.valid) {
-      return res.status(400).json({
-        success: false,
-        code: 'VALIDATION_ERROR',
-        field: 'idempotent',
-        message: 'Giá trị cờ idempotent không hợp lệ.',
-      });
-    }
 
     const rawItems =
       req.body.chiTietDichVu ??
@@ -568,26 +564,6 @@ export async function createOrder(req, res, next) {
       }
     }
 
-    // Dấu vân tay nghiệp vụ bất biến: cùng mã + cùng nội dung -> idempotent; cùng mã + khác nội dung -> 409 Conflict
-    const canonicalPayload = {
-      hoTenKhach: hoTenKhach.toLowerCase(),
-      soDienThoaiKhach: soDienThoaiKhach || null,
-      diaChiKhach: diaChiKhach || null,
-      ghiChuDon: ghiChuDon || null,
-      thoiGianHenTra: parsedDue.provided ? formatSqlWallClockIso(thoiGianHenTra) : null,
-      items: [...normalizedItems]
-        .sort((a, b) => a.MaDichVu.localeCompare(b.MaDichVu))
-        .map((it) => ({ MaDichVu: it.MaDichVu, SoLuong: Number(it.SoLuong) })),
-      deliveries: [...deliveryFingerprintList].sort((a, b) =>
-        a.LoaiLuot.localeCompare(b.LoaiLuot)
-      ),
-    };
-    const hashYeuCau = crypto
-      .createHash('sha256')
-      .update(JSON.stringify(canonicalPayload))
-      .digest('hex')
-      .toUpperCase();
-
     const pool = await getPool();
     const createRes = await pool
       .request()
@@ -600,8 +576,7 @@ export async function createOrder(req, res, next) {
       .input('MaNhanVienLap', sql.VarChar(20), req.user.MaNhanVien)
       .input('ChiTietDichVuJson', sql.NVarChar(sql.MAX), chiTietDichVuJson)
       .input('YeuCauGiaoNhanJson', sql.NVarChar(sql.MAX), yeuCauGiaoNhanJson)
-      .input('Idempotent', sql.Bit, idempParsed.value ? 1 : 0)
-      .input('HashYeuCau', sql.Char(64), hashYeuCau)
+      .input('MaIdempotency', sql.VarChar(64), maIdempotency)
       .execute('dbo.sp_TiepNhanDonGiat');
 
     const order = createRes.recordset?.[0] ?? null;
@@ -701,6 +676,11 @@ export async function payOrder(req, res, next) {
     );
     const maCaLamViec = toNullableString(req.body.maCaLamViec ?? req.body.MaCaLamViec);
     const traDoParsed = parseBoolean(req.body.traDoNgay ?? req.body.TraDoNgay, false);
+    const rawDiem = req.body.diemSuDung ?? req.body.DiemSuDung;
+    const diemParsed =
+      rawDiem === undefined || rawDiem === null || rawDiem === ''
+        ? { valid: true, value: 0 }
+        : parseStrictNumber(rawDiem);
 
     if (!traDoParsed.valid) {
       return res.status(400).json({
@@ -711,28 +691,45 @@ export async function payOrder(req, res, next) {
       });
     }
 
-    if (!phuongThucThanhToan || !maCaLamViec) {
+    if (
+      !diemParsed.valid ||
+      !Number.isInteger(diemParsed.value) ||
+      diemParsed.value < 0 ||
+      diemParsed.value % 100 !== 0
+    ) {
+      return res.status(400).json({
+        success: false,
+        code: 'INVALID_POINTS',
+        field: 'diemSuDung',
+        message: 'Số điểm sử dụng phải là bội số không âm của 100 (100 điểm = 1.000đ).',
+      });
+    }
+
+    if (!phuongThucThanhToan || !['Tiền mặt', 'Chuyển khoản'].includes(phuongThucThanhToan)) {
       return res.status(400).json({
         success: false,
         code: 'VALIDATION_ERROR',
-        message: 'Vui lòng chọn phương thức thanh toán và ca làm việc đang mở.',
+        field: 'phuongThucThanhToan',
+        message: 'Phương thức thanh toán đơn lẻ chỉ chấp nhận Tiền mặt hoặc Chuyển khoản.',
+      });
+    }
+
+    if (!maCaLamViec) {
+      return res.status(400).json({
+        success: false,
+        code: 'VALIDATION_ERROR',
+        message: 'Vui lòng chọn ca làm việc đang mở.',
       });
     }
 
     const pool = await getPool();
-    const orderResult = await pool.request()
-      .input('MaDonGiat', sql.VarChar(20), maDonGiat)
-      .query('SELECT MaHopDong FROM dbo.vw_DonGiatSay_Nguon WHERE MaDonGiat = @MaDonGiat');
-    if (orderResult.recordset?.[0]?.MaHopDong) {
-      return res.status(409).json({ success: false, code: 'B2B_STATEMENT_REQUIRED',
-        message: 'Đơn hợp đồng B2B phải được thu tiền qua bảng kê công nợ.' });
-    }
     const result = await pool
       .request()
       .input('MaDonGiat', sql.VarChar(20), maDonGiat)
       .input('PhuongThucThanhToan', sql.NVarChar(30), phuongThucThanhToan)
       .input('MaCaLamViec', sql.VarChar(20), maCaLamViec)
       .input('MaNhanVienThucHien', sql.VarChar(20), req.user.MaNhanVien)
+      .input('DiemSuDung', sql.Int, diemParsed.value)
       .input('TraDoNgay', sql.Bit, traDoParsed.value ? 1 : 0)
       .execute('dbo.sp_ThanhToanDonGiat');
 

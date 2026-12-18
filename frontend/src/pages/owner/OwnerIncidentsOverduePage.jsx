@@ -1,457 +1,228 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import {
-  AlertTriangle,
-  CheckCircle2,
-  Clock,
-  RefreshCw,
-  ShieldAlert,
-  ShoppingBag,
-  XCircle,
-} from 'lucide-react';
-import { api } from '../../api/client';
-import ConfirmDialog from '../../components/ConfirmDialog';
-import MoneyInput from '../../components/MoneyInput';
+import { useCallback, useEffect, useState } from 'react';
+import { AlertTriangle, Archive, RefreshCw } from 'lucide-react';
+import { api, getErrorMessage } from '../../api/client';
+import Modal from '../../components/Modal';
 import OverdueClearanceWorkspace from '../../components/OverdueClearanceWorkspace';
 import StatusBanner from '../../components/StatusBanner';
 import { formatCurrency, formatDateTime } from '../../utils/format';
 
 export default function OwnerIncidentsOverduePage() {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const rawTab = searchParams.get('tab');
-  const initialTab =
-    rawTab === 'overdue' || rawTab === 'clearance' ? rawTab : 'incidents';
-
-  const [activeTab, setActiveTab] = useState(initialTab);
+  const [tab, setTab] = useState('incidents');
   const [incidents, setIncidents] = useState([]);
-  const [overdueCount, setOverdueCount] = useState(null);
-  const [clearanceOnSaleCount, setClearanceOnSaleCount] = useState(null);
-  const [compensationInputs, setCompensationInputs] = useState({});
-
   const [loading, setLoading] = useState(true);
-  const [processingId, setProcessingId] = useState('');
-  const [confirmDecision, setConfirmDecision] = useState(null);
-  const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
+  const [banner, setBanner] = useState({ type: '', message: '' });
 
-  useEffect(() => {
-    const tabParam = searchParams.get('tab');
-    if (tabParam === 'overdue' || tabParam === 'incidents' || tabParam === 'clearance') {
-      setActiveTab(tabParam);
-    }
-  }, [searchParams]);
+  const [target, setTarget] = useState(null);
+  const [nextStatus, setNextStatus] = useState('Đã duyệt');
+  const [amount, setAmount] = useState('');
+  const [saving, setSaving] = useState(false);
 
-  const loadData = useCallback(async () => {
+  const loadIncidents = useCallback(async () => {
     setLoading(true);
-    setError('');
     try {
-      const [incList, overRes, clrRes] = await Promise.all([
-        api.get('/api/incidents'),
-        api.get('/api/overdue?limit=1'),
-        api.get('/api/overdue/clearance?status=Đang bán'),
-      ]);
-      const incArr = Array.isArray(incList) ? incList : [];
-      setIncidents(incArr);
-      setOverdueCount(Number(overRes?.summary?.totalOverdue ?? 0));
-      setClearanceOnSaleCount(Number(clrRes?.summary?.onSaleCount ?? 0));
-
-      const initialAmounts = {};
-      for (const item of incArr) {
-        initialAmounts[item.MaSuCo] = String(item.MucTienBoiThuong ?? 0);
-      }
-      setCompensationInputs((prev) => ({ ...initialAmounts, ...prev }));
+      const list = await api.get('/incidents', { forceRefresh: true });
+      setIncidents(list || []);
     } catch (err) {
-      setError(err.message || 'Không thể tải danh sách sự cố và đồ tồn quá hạn.');
+      setBanner({ type: 'error', message: getErrorMessage(err) });
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    if (tab === 'incidents') loadIncidents();
+  }, [tab, loadIncidents]);
 
-  const switchTab = (tab) => {
-    setActiveTab(tab);
-    setSearchParams(tab === 'incidents' ? {} : { tab });
-  };
-
-  const requestDecision = (incident, trangThaiMoi) => {
-    const maxCap = Number(incident.TongTienDichVu || 0) * 10;
-    const rawVal = compensationInputs[incident.MaSuCo] ?? incident.MucTienBoiThuong ?? 0;
-    const amount = Number(rawVal);
-
-    if (Number.isNaN(amount) || amount < 0) {
-      setError('Mức tiền bồi thường phải là số >= 0.');
-      return;
-    }
-    if (trangThaiMoi === 'Đã đền bù' && amount > maxCap) {
-      setError(
-        `Vi phạm quy tắc EVO Laundry: Mức bồi thường (${formatCurrency(
-          amount
-        )}) vượt quá trần tối đa 10x phí dịch vụ (${formatCurrency(maxCap)}).`
-      );
-      return;
-    }
-    setError('');
-    setConfirmDecision({
-      incident,
-      trangThaiMoi,
-      amount: trangThaiMoi === 'Từ chối' ? 0 : amount,
-      maxCap,
-    });
-  };
-
-  const handleDecision = async (incident, trangThaiMoi, fixedAmount) => {
-    const amount = fixedAmount ?? 0;
-    setProcessingId(incident.MaSuCo);
-    setError('');
-    setSuccess('');
+  const handleUpdate = async (e) => {
+    e.preventDefault();
+    if (!target) return;
+    setSaving(true);
+    setBanner({ type: '', message: '' });
     try {
-      await api.patch(`/api/incidents/${encodeURIComponent(incident.MaSuCo)}`, {
-        trangThaiMoi,
-        mucTienBoiThuong: trangThaiMoi === 'Từ chối' ? 0 : amount,
+      await api.patch(`/incidents/${target.MaSuCo}`, {
+        trangThaiMoi: nextStatus,
+        mucTienBoiThuong: Number(amount || 0),
       });
-      setSuccess(
-        `Đã cập nhật hồ sơ sự cố ${incident.MaSuCo} sang trạng thái "${trangThaiMoi}".`
-      );
-      setConfirmDecision(null);
-      await loadData();
+      setTarget(null);
+      setBanner({ type: 'success', message: `Đã cập nhật sự cố ${target.MaSuCo} → ${nextStatus}.` });
+      await loadIncidents();
     } catch (err) {
-      setError(err.message);
+      setBanner({ type: 'error', message: getErrorMessage(err) });
     } finally {
-      setProcessingId('');
+      setSaving(false);
     }
   };
-
-  const handleWorkspaceCountChange = useCallback((counts) => {
-    if (counts?.overdueCount !== undefined) {
-      setOverdueCount(counts.overdueCount);
-    }
-    if (counts?.clearanceOnSaleCount !== undefined) {
-      setClearanceOnSaleCount(counts.clearanceOnSaleCount);
-    }
-  }, []);
-
-  const pendingIncidentsCount = incidents.filter(
-    (i) => i.TrangThaiXuLy === 'Chờ duyệt'
-  ).length;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-ink">
-            Bồi thường, Đồ tồn quá hạn &amp; Kệ 2hand
-          </h1>
+        <div className="flex items-center gap-2">
+          <AlertTriangle aria-hidden="true" className="h-5 w-5 text-primary" />
+          <h1 className="text-xl font-extrabold text-ink">Sự cố & Đồ tồn quá hạn</h1>
         </div>
-        {activeTab === 'incidents' && (
-          <button
-            type="button"
-            onClick={loadData}
-            className="evo-btn-secondary px-3.5 py-2 text-sm"
-          >
-            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+        {tab === 'incidents' && (
+          <button type="button" onClick={loadIncidents} className="evo-btn-secondary px-3 py-2 text-xs">
+            <RefreshCw aria-hidden="true" className="h-4 w-4" />
             Làm mới
           </button>
         )}
       </div>
 
-      <StatusBanner type="error" message={error} autoFocus />
-      <StatusBanner type="success" message={success} />
+      <StatusBanner type={banner.type} message={banner.message} />
 
-      {/* 3 Tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-border-subtle pb-3">
+      <div className="flex gap-1.5 border-b border-border-subtle pb-2">
         <button
           type="button"
-          aria-pressed={activeTab === 'incidents'}
-          onClick={() => switchTab('incidents')}
-          className={`inline-flex items-center gap-2 min-h-[40px] rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-            activeTab === 'incidents'
-              ? 'bg-primary text-white shadow-xs'
-              : 'border border-border-subtle bg-white text-slate-700 hover:bg-surface-subtle'
+          onClick={() => setTab('incidents')}
+          className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition ${
+            tab === 'incidents' ? 'bg-primary text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
           }`}
         >
-          <ShieldAlert className="h-4 w-4" aria-hidden="true" />
-          Sự cố Bồi thường ({incidents.length})
-          {pendingIncidentsCount > 0 && (
-            <span className="rounded-full bg-danger-ink px-2 py-0.5 text-xs font-bold text-white tabular-nums">
-              {pendingIncidentsCount} chờ
-            </span>
-          )}
+          <AlertTriangle aria-hidden="true" className="h-4 w-4" />
+          Sự cố bồi thường ({incidents.length})
         </button>
-
         <button
           type="button"
-          aria-pressed={activeTab === 'overdue'}
-          onClick={() => switchTab('overdue')}
-          className={`inline-flex items-center gap-2 min-h-[40px] rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-            activeTab === 'overdue'
-              ? 'bg-primary text-white shadow-xs'
-              : 'border border-border-subtle bg-white text-slate-700 hover:bg-surface-subtle'
+          onClick={() => setTab('overdue')}
+          className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition ${
+            tab === 'overdue' ? 'bg-primary text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
           }`}
         >
-          <Clock className="h-4 w-4" aria-hidden="true" />
-          Đồ tồn quá hạn &amp; Lưu kho{overdueCount !== null ? ` (${overdueCount})` : ''}
-        </button>
-
-        <button
-          type="button"
-          aria-pressed={activeTab === 'clearance'}
-          onClick={() => switchTab('clearance')}
-          className={`inline-flex items-center gap-2 min-h-[40px] rounded-xl px-4 py-2 text-sm font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-            activeTab === 'clearance'
-              ? 'bg-primary text-white shadow-xs'
-              : 'border border-border-subtle bg-white text-slate-700 hover:bg-surface-subtle'
-          }`}
-        >
-          <ShoppingBag className="h-4 w-4" aria-hidden="true" />
-          Kệ Thanh lý 2hand &amp; Đợt xử lý
-          {clearanceOnSaleCount !== null && clearanceOnSaleCount > 0 && (
-            <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-xs font-bold text-white tabular-nums">
-              {clearanceOnSaleCount} đang bán
-            </span>
-          )}
+          <Archive aria-hidden="true" className="h-4 w-4" />
+          Đồ quá hạn & Thanh lý
         </button>
       </div>
 
-      {/* TAB 1: HỒ SƠ SỰ CỐ BỒI THƯỜNG */}
-      {activeTab === 'incidents' && (
-        <div className="space-y-4">
-          {incidents.length === 0 ? (
-            <div className="evo-card p-10 text-center text-sm text-slate-600">
-              {loading ? 'Đang tải hồ sơ sự cố…' : 'Chưa có hồ sơ sự cố bồi thường nào.'}
-            </div>
-          ) : (
-            incidents.map((sc) => {
-              const isPending = sc.TrangThaiXuLy === 'Chờ duyệt';
-              const maxCap = Number(sc.TongTienDichVu || 0) * 10;
-              const inputVal = Number(
-                compensationInputs[sc.MaSuCo] ?? sc.MucTienBoiThuong ?? 0
-              );
-              const overLimit = inputVal > maxCap;
-
-              return (
-                <div
-                  key={sc.MaSuCo}
-                  className={`rounded-2xl border bg-white p-5 shadow-xs space-y-4 ${
-                    isPending ? 'border-amber-300' : 'border-border-subtle'
-                  }`}
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border-soft pb-3">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2.5">
-                        <span className="font-mono text-base font-extrabold text-primary">
-                          {sc.MaSuCo}
-                        </span>
-                        <span className="rounded-lg bg-surface-subtle border border-border-subtle px-2 py-0.5 font-mono text-xs font-semibold text-slate-700">
-                          Đơn: {sc.MaDonGiat}
-                        </span>
-                        <span
-                          className={`rounded-full border px-2.5 py-0.5 text-xs font-bold ${
-                            sc.TrangThaiXuLy === 'Đã đền bù'
-                              ? 'bg-emerald-50 text-emerald-ink border-emerald-200'
-                              : sc.TrangThaiXuLy === 'Từ chối'
-                              ? 'bg-rose-50 text-danger-ink border-rose-200'
-                              : 'bg-amber-50 text-amber-ink border-amber-200'
-                          }`}
-                        >
-                          {sc.TrangThaiXuLy}
-                        </span>
-                      </div>
-                      <p className="mt-1 text-sm text-slate-600">
-                        Khách hàng:{' '}
-                        <strong className="text-slate-900">
-                          {sc.TenKhachHang}
-                        </strong>{' '}
-                        • SĐT: {sc.SoDienThoaiKhach || 'Khách vãng lai (chưa có SĐT)'} • Ghi nhận:{' '}
-                        {formatDateTime(sc.ThoiDiemGhiNhan)}
-                      </p>
+      {tab === 'incidents' ? (
+        <div className="evo-card overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-border-subtle bg-surface-subtle text-xs font-bold uppercase text-slate-500">
+              <tr>
+                <th className="px-3 py-2.5">Mã sự cố</th>
+                <th className="px-3 py-2.5">Đơn / Khách hàng</th>
+                <th className="px-3 py-2.5">Hạng mục & Nguyên nhân</th>
+                <th className="px-3 py-2.5 text-right">Bồi thường</th>
+                <th className="px-3 py-2.5">Trạng thái</th>
+                <th className="px-3 py-2.5 text-right">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border-subtle">
+              {incidents.map((sc) => (
+                <tr key={sc.MaSuCo} className="hover:bg-surface-subtle/60">
+                  <td className="px-3 py-2.5">
+                    <div className="font-mono text-xs font-bold text-primary">{sc.MaSuCo}</div>
+                    <div className="text-[11px] text-slate-500 tabular-nums">
+                      {formatDateTime(sc.ThoiDiemGhiNhan)}
                     </div>
-
-                    <div className="text-right">
-                      <p className="text-xs text-slate-600">
-                        Phí dịch vụ đơn • Trần 10x tối đa
-                      </p>
-                      <p className="text-base font-bold text-slate-800 tabular-nums">
-                        {formatCurrency(sc.TongTienDichVu)} •{' '}
-                        <span className="text-danger-ink">
-                          Tối đa {formatCurrency(maxCap)}
-                        </span>
-                      </p>
+                  </td>
+                  <td className="px-3 py-2.5">
+                    <div className="font-mono text-xs font-semibold">{sc.MaDonGiat}</div>
+                    <div className="text-xs text-slate-600">{sc.TenKhachHang}</div>
+                  </td>
+                  <td className="px-3 py-2.5 text-xs">
+                    <div className="font-semibold text-ink">{sc.HangMucHuHong}</div>
+                    <div className="text-slate-500">{sc.MoTaNguyenNhan}</div>
+                  </td>
+                  <td className="px-3 py-2.5 text-right font-bold tabular-nums">
+                    <div>{formatCurrency(sc.MucTienBoiThuong)}</div>
+                    <div className="text-[11px] font-normal text-slate-500">
+                      Trần: {formatCurrency(Number(sc.TongTienDichVu || 0) * 10)}
                     </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                    <div className="rounded-xl bg-surface-subtle p-3.5 border border-border-subtle">
-                      <p className="text-xs font-semibold uppercase text-slate-600">
-                        Hạng mục hư hỏng / thất lạc
-                      </p>
-                      <p className="mt-1 font-bold text-slate-900">
-                        {sc.HangMucHuHong}
-                      </p>
-                    </div>
-                    <div className="rounded-xl bg-surface-subtle p-3.5 border border-border-subtle">
-                      <p className="text-xs font-semibold uppercase text-slate-600">
-                        Mô tả nguyên nhân
-                      </p>
-                      <p className="mt-1 text-slate-700">{sc.MoTaNguyenNhan}</p>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
-                    {isPending ? (
-                      <>
-                        <div className="flex flex-wrap items-center gap-3">
-                          <div>
-                            <label
-                              htmlFor={`comp-${sc.MaSuCo}`}
-                              className="block text-xs font-semibold text-slate-700 mb-1"
-                            >
-                              Mức tiền bồi thường duyệt (đ)
-                            </label>
-                            <MoneyInput
-                              id={`comp-${sc.MaSuCo}`}
-                              name={`comp-${sc.MaSuCo}`}
-                              value={compensationInputs[sc.MaSuCo] ?? ''}
-                              onChange={(val) =>
-                                setCompensationInputs((prev) => ({
-                                  ...prev,
-                                  [sc.MaSuCo]: val,
-                                }))
-                              }
-                              aria-invalid={overLimit}
-                              className={`w-48 rounded-xl border px-3 py-2 text-base sm:text-sm font-bold font-data tabular-nums focus-visible:outline-none focus-visible:ring-2 ${
-                                overLimit
-                                  ? 'border-danger-ink bg-rose-50 text-danger-ink focus-visible:ring-danger-ink'
-                                  : 'border-slate-300 bg-white text-ink focus-visible:ring-primary'
-                              }`}
-                            />
-                          </div>
-                          {overLimit && (
-                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-danger-ink mt-4">
-                              <AlertTriangle className="h-4 w-4" aria-hidden="true" />
-                              Vượt trần 10x phí dịch vụ!
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="flex items-center gap-2.5">
-                          <button
-                            type="button"
-                            disabled={processingId === sc.MaSuCo}
-                            onClick={() => requestDecision(sc, 'Từ chối')}
-                            className="evo-btn-danger px-3.5 py-2 text-sm"
-                          >
-                            <XCircle className="h-4 w-4" aria-hidden="true" />
-                            Từ chối
-                          </button>
-                          <button
-                            type="button"
-                            disabled={processingId === sc.MaSuCo || overLimit}
-                            onClick={() => requestDecision(sc, 'Đã đền bù')}
-                            className="evo-btn-primary px-4 py-2 text-sm"
-                          >
-                            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                            {processingId === sc.MaSuCo
-                              ? 'Đang xử lý…'
-                              : 'Duyệt đền bù'}
-                          </button>
-                        </div>
-                      </>
-                    ) : (
-                      <div className="w-full flex items-center justify-between text-sm">
-                        <span className="text-slate-600">
-                          Số tiền đã chốt xử lý:
-                        </span>
-                        <span className="text-base font-extrabold text-ink tabular-nums">
-                          {formatCurrency(sc.MucTienBoiThuong)}
-                        </span>
-                      </div>
+                  </td>
+                  <td className="px-3 py-2.5">
+                    <span
+                      className={`inline-block rounded-full border px-2 py-0.5 text-xs font-semibold ${
+                        sc.TrangThaiXuLy === 'Đã bồi thường'
+                          ? 'border-emerald-300 bg-emerald-50 text-emerald-ink'
+                          : sc.TrangThaiXuLy === 'Đã duyệt'
+                          ? 'border-sky-300 bg-sky-50 text-primary'
+                          : sc.TrangThaiXuLy === 'Chờ duyệt'
+                          ? 'border-amber-300 bg-amber-50 text-amber-ink'
+                          : 'border-rose-300 bg-rose-50 text-danger-ink'
+                      }`}
+                    >
+                      {sc.TrangThaiXuLy}
+                    </span>
+                  </td>
+                  <td className="px-3 py-2.5 text-right">
+                    {(sc.TrangThaiXuLy === 'Chờ duyệt' || sc.TrangThaiXuLy === 'Đã duyệt') && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTarget(sc);
+                          setNextStatus(
+                            sc.TrangThaiXuLy === 'Chờ duyệt' ? 'Đã duyệt' : 'Đã bồi thường'
+                          );
+                          setAmount(String(sc.MucTienBoiThuong || 0));
+                        }}
+                        className="evo-btn-primary px-2.5 py-1 text-xs"
+                      >
+                        Xử lý
+                      </button>
                     )}
-                  </div>
-                </div>
-              );
-            })
-          )}
+                  </td>
+                </tr>
+              ))}
+              {!loading && incidents.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="px-3 py-8 text-center text-sm text-slate-500">
+                    Chưa có hồ sơ sự cố.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
         </div>
+      ) : (
+        <OverdueClearanceWorkspace isOwner />
       )}
 
-      {/* TAB 2: ĐỒ TỒN QUÁ HẠN, PHÍ LƯU KHO & NHẬT KÝ 3 LẦN LIÊN HỆ (V2 PHASE 1) */}
-      {activeTab === 'overdue' && (
-        <OverdueClearanceWorkspace
-          mode="overdue"
-          isOwner
-          onCountChange={handleWorkspaceCountChange}
-        />
-      )}
-
-      {/* TAB 3: KỆ THANH LÝ 2HAND & DUYỆT ĐỢT XỬ LÝ ĐỒ TỒN (V2 PHASE 1) */}
-      {activeTab === 'clearance' && (
-        <OverdueClearanceWorkspace
-          mode="clearance"
-          isOwner
-          onCountChange={handleWorkspaceCountChange}
-        />
-      )}
-
-      <ConfirmDialog
-        open={Boolean(confirmDecision)}
-        onClose={() => setConfirmDecision(null)}
-        onConfirm={() =>
-          confirmDecision &&
-          handleDecision(
-            confirmDecision.incident,
-            confirmDecision.trangThaiMoi,
-            confirmDecision.amount
-          )
-        }
-        title={
-          confirmDecision?.trangThaiMoi === 'Từ chối'
-            ? 'Xác nhận Từ chối bồi thường'
-            : 'Xác nhận Duyệt chi bồi thường'
-        }
-        description={
-          confirmDecision?.trangThaiMoi === 'Từ chối'
-            ? 'Hồ sơ sự cố sẽ chuyển sang trạng thái Từ chối với mức đền bù 0đ.'
-            : 'Khoản tiền bồi thường được duyệt sẽ ghi nhận vào báo cáo tài chính của cửa hàng.'
-        }
-        variant={confirmDecision?.trangThaiMoi === 'Từ chối' ? 'danger' : 'primary'}
-        confirmLabel={
-          confirmDecision?.trangThaiMoi === 'Từ chối'
-            ? 'Xác nhận từ chối'
-            : 'Xác nhận duyệt đền bù'
-        }
-        loading={Boolean(
-          confirmDecision && processingId === confirmDecision.incident.MaSuCo
-        )}
-        details={
-          confirmDecision
-            ? [
-                {
-                  label: 'Mã sự cố / Đơn giặt',
-                  value: `${confirmDecision.incident.MaSuCo} • ${confirmDecision.incident.MaDonGiat}`,
-                },
-                {
-                  label: 'Khách hàng',
-                  value: confirmDecision.incident.TenKhachHang,
-                },
-                {
-                  label: 'Hạng mục sự cố',
-                  value: confirmDecision.incident.HangMucHuHong,
-                },
-                {
-                  label: 'Số tiền bồi thường',
-                  value: formatCurrency(confirmDecision.amount),
-                  tone:
-                    confirmDecision.trangThaiMoi === 'Từ chối'
-                      ? 'danger'
-                      : 'emerald',
-                },
-              ]
-            : []
-        }
-      />
+      <Modal
+        open={Boolean(target)}
+        onClose={() => !saving && setTarget(null)}
+        title={target ? `Xử lý sự cố ${target.MaSuCo}` : ''}
+        maxWidth="max-w-md"
+      >
+        <form onSubmit={handleUpdate} className="p-5 space-y-3.5">
+          <div>
+            <label className="mb-1 block text-xs font-bold text-slate-700">Trạng thái mới</label>
+            <select
+              value={nextStatus}
+              onChange={(e) => setNextStatus(e.target.value)}
+              className="evo-input text-sm"
+            >
+              <option value="Đã duyệt">Đã duyệt</option>
+              <option value="Đã bồi thường">Đã bồi thường</option>
+              <option value="Từ chối">Từ chối</option>
+            </select>
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-bold text-slate-700">
+              Mức bồi thường (tối đa {formatCurrency(Number(target?.TongTienDichVu || 0) * 10)})
+            </label>
+            <input
+              type="number"
+              min="0"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              className="evo-input text-sm tabular-nums"
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => setTarget(null)}
+              className="evo-btn-secondary px-4 py-2 text-sm"
+            >
+              Hủy
+            </button>
+            <button type="submit" disabled={saving} className="evo-btn-primary px-4 py-2 text-sm">
+              {saving ? 'Đang lưu...' : 'Xác nhận'}
+            </button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

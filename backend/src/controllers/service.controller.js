@@ -76,7 +76,6 @@ export async function createService(req, res, next) {
       .input('MaDichVu', sql.VarChar(20), maDichVu)
       .input('NhomDichVu', sql.NVarChar(30), nhomDichVu)
       .input('TenDichVu', sql.NVarChar(100), tenDichVu)
-      .input('DonViTinh', sql.NVarChar(20), donViTinh)
       .input('DonGiaNiemYet', sql.Decimal(12, 0), donGiaNiemYet)
       .input('MucGiaToiThieu', sql.Decimal(12, 0), mucGiaToiThieu)
       .input('MaChuTiem', sql.VarChar(20), req.user.MaNhanVien)
@@ -124,7 +123,7 @@ export async function updateServicePrice(req, res, next) {
     const result = await pool
       .request()
       .input('MaDichVu', sql.VarChar(20), maDichVu)
-      .input('DonGiaMoi', sql.Decimal(12, 0), donGiaMoi)
+      .input('DonGiaNiemYetMoi', sql.Decimal(12, 0), donGiaMoi)
       .input('MucGiaToiThieuMoi', sql.Decimal(12, 0), mucGiaToiThieuMoi)
       .input('MaChuTiem', sql.VarChar(20), req.user.MaNhanVien)
       .execute('dbo.sp_CapNhatBangGiaDichVu');
@@ -163,7 +162,7 @@ export async function updateServiceStatus(req, res, next) {
     const result = await pool
       .request()
       .input('MaDichVu', sql.VarChar(20), maDichVu)
-      .input('TrangThaiApDung', sql.NVarChar(30), trangThaiApDung)
+      .input('TrangThaiMoi', sql.NVarChar(30), trangThaiApDung)
       .input('MaChuTiem', sql.VarChar(20), req.user.MaNhanVien)
       .execute('dbo.sp_DoiTrangThaiDichVu');
 

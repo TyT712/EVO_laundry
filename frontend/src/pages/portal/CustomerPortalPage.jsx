@@ -1,1017 +1,845 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   Award,
-  CalendarPlus,
-  CheckCircle2,
-  Clock,
-  Copy,
-  KeyRound,
+  CalendarClock,
   LogIn,
   LogOut,
-  Package,
-  QrCode,
   Search,
-  ShoppingBag,
   Sparkles,
   Star,
   Tag,
-  Truck,
-  Wallet,
+  User,
 } from 'lucide-react';
+import { api, getErrorMessage } from '../../api/client';
+import Modal from '../../components/Modal';
 import StatusBanner from '../../components/StatusBanner';
-import VnDateTimeInput from '../../components/VnDateTimeInput';
 import {
   formatCurrency,
   formatDate,
   formatDateTime,
   getOrderStatusBadge,
+  getPaymentStatusBadge,
   toLocalDateTimeInputValue,
 } from '../../utils/format';
 
-const CUSTOMER_TOKEN_KEY = 'evo_customer_portal_token';
-const STATUS_STEPS = ['Nhận đồ', 'Thực hiện dịch vụ', 'Chờ trả hàng', 'Đã trả hàng'];
-const QUICK_REVIEW_TAGS = ['Thơm sạch', 'Giao đúng hẹn', 'Nhân viên thân thiện', 'Giá hợp lý'];
-const BOOKING_SERVICES = [
-  'Giặt sấy áo quần',
-  'Giặt chăn ga / mền gối',
-  'Là hơi sơ mi / vest',
-  'Giặt tổng hợp (cân sau giặt)',
+const CUSTOMER_TOKEN_KEY = 'evo_customer_token';
+
+const TABS = [
+  { id: 'track', label: 'Tra cứu đơn', icon: Search },
+  { id: 'prices', label: 'Bảng giá & Ưu đãi', icon: Tag },
+  { id: 'book', label: 'Đặt lịch', icon: CalendarClock },
+  { id: 'account', label: 'Tài khoản', icon: User },
 ];
 
-async function portalFetch(url, { method = 'GET', body, token } = {}) {
-  const headers = { 'Content-Type': 'application/json' };
-  if (token) headers.Authorization = `Bearer ${token}`;
-  const res = await fetch(url, {
-    method,
-    headers,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
-  const json = await res.json().catch(() => null);
-  if (!res.ok || !json?.success) {
-    throw new Error(json?.message || `Yêu cầu thất bại (HTTP ${res.status}).`);
-  }
-  return json.data;
-}
-
 export default function CustomerPortalPage() {
-  const { maTraCuu: routeTrackingCode } = useParams();
-  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [tab, setTab] = useState(() => (searchParams.get('code') ? 'track' : 'track'));
+  const [banner, setBanner] = useState({ type: '', message: '' });
 
-  const [activeTab, setActiveTab] = useState(routeTrackingCode ? 'track' : 'track');
-  const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
+  // Tab 1: Track
+  const [trackCode, setTrackCode] = useState(() => searchParams.get('code') || '');
+  const [trackData, setTrackData] = useState(null);
+  const [tracking, setTracking] = useState(false);
 
-  // Tab 1: Tra cứu QR
-  const [trackingInput, setTrackingInput] = useState(routeTrackingCode || '');
-  const [trackLoading, setTrackLoading] = useState(false);
-  const [tracked, setTracked] = useState(null);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [reviewForm, setReviewForm] = useState({ soSao: 5, theNhanXet: '', nhanXet: '' });
 
-  // Form Đánh giá 1-5 sao
-  const [reviewStars, setReviewStars] = useState(5);
-  const [reviewTags, setReviewTags] = useState(['Thơm sạch']);
-  const [reviewComment, setReviewComment] = useState('');
-  const [submittingReview, setSubmittingReview] = useState(false);
+  const [extOpen, setExtOpen] = useState(false);
+  const [extForm, setExtForm] = useState({
+    tuNgay: new Date().toISOString().slice(0, 10),
+    denNgay: new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10),
+    ghiChu: '',
+  });
 
-  // Tab 2: OTP & Tài khoản khách hàng
-  const [customerToken, setCustomerToken] = useState(() =>
-    sessionStorage.getItem(CUSTOMER_TOKEN_KEY) || ''
+  // Tab 2: Prices & Promos
+  const [services, setServices] = useState([]);
+  const [promos, setPromos] = useState([]);
+
+  // Tab 3: Booking
+  const [bookForm, setBookForm] = useState({
+    hoTenKhach: '',
+    soDienThoai: '',
+    diaChiLayDo: '',
+    thoiGianHenLay: toLocalDateTimeInputValue(new Date(Date.now() + 2 * 3600000)),
+    nhomDichVuDuKien: 'Áo quần',
+    ghiChu: '',
+  });
+
+  // Tab 4: Account (OTP)
+  const [customerToken, setCustomerToken] = useState(
+    () => localStorage.getItem(CUSTOMER_TOKEN_KEY) || ''
   );
   const [otpPhone, setOtpPhone] = useState('');
+  const [otpCode, setOtpCode] = useState('');
   const [otpSent, setOtpSent] = useState(false);
-  const [demoOtpHint, setDemoOtpHint] = useState('');
-  const [otpInput, setOtpInput] = useState('');
-  const [otpBusy, setOtpBusy] = useState(false);
-  const [meLoading, setMeLoading] = useState(false);
+  const [demoOtp, setDemoOtp] = useState('');
   const [meData, setMeData] = useState(null);
 
-  // Tab 3: Đặt lịch lấy đồ online
-  const [bookName, setBookName] = useState('');
-  const [bookPhone, setBookPhone] = useState('');
-  const [bookAddress, setBookAddress] = useState('');
-  const [bookTime, setBookTime] = useState(() =>
-    toLocalDateTimeInputValue(new Date(Date.now() + 2 * 60 * 60 * 1000))
-  );
-  const [bookService, setBookService] = useState(BOOKING_SERVICES[0]);
-  const [bookNote, setBookNote] = useState('');
-  const [bookingBusy, setBookingBusy] = useState(false);
-  const [createdBooking, setCreatedBooking] = useState(null);
+  const [busy, setBusy] = useState(false);
 
-  // Tab 4: Kệ 2hand & Gói tháng / Voucher công khai
-  const [clearanceItems, setClearanceItems] = useState([]);
-  const [packages, setPackages] = useState([]);
-  const [vouchers, setVouchers] = useState([]);
-  const [publicLoading, setPublicLoading] = useState(false);
-  const [copiedCode, setCopiedCode] = useState('');
-
-  const handleTrack = useCallback(
-    async (codeArg) => {
-      const code = String(codeArg ?? trackingInput).trim().toUpperCase();
-      if (!code) return;
-      setTrackLoading(true);
-      setError('');
-      setSuccess('');
-      try {
-        const data = await portalFetch(`/api/portal/track/${encodeURIComponent(code)}`);
-        setTracked(data);
-        setTrackingInput(code);
-        if (routeTrackingCode !== code) {
-          navigate(`/portal/track/${encodeURIComponent(code)}`, { replace: true });
-        }
-      } catch (err) {
-        setTracked(null);
-        setError(err.message);
-      } finally {
-        setTrackLoading(false);
-      }
-    },
-    [trackingInput, routeTrackingCode, navigate]
-  );
+  const fetchTrack = useCallback(async (code) => {
+    const clean = String(code || '').trim().toUpperCase();
+    if (!clean) return;
+    setTracking(true);
+    setBanner({ type: '', message: '' });
+    try {
+      const data = await api.get(`/portal/track/${encodeURIComponent(clean)}`, {
+        forceRefresh: true,
+      });
+      setTrackData(data);
+    } catch (err) {
+      setTrackData(null);
+      setBanner({ type: 'error', message: getErrorMessage(err) });
+    } finally {
+      setTracking(false);
+    }
+  }, []);
 
   useEffect(() => {
-    if (routeTrackingCode) {
-      setActiveTab('track');
-      setTrackingInput(routeTrackingCode);
-      handleTrack(routeTrackingCode);
+    const initialCode = searchParams.get('code');
+    if (initialCode) {
+      setTrackCode(initialCode);
+      fetchTrack(initialCode);
     }
-  }, [routeTrackingCode]);
+  }, [searchParams, fetchTrack]);
 
-  const loadCustomerMe = useCallback(async (tok) => {
-    if (!tok) return;
-    setMeLoading(true);
-    setError('');
+  useEffect(() => {
+    Promise.all([api.get('/portal/services'), api.get('/portal/promos')])
+      .then(([sRes, pRes]) => {
+        setServices(sRes || []);
+        setPromos(pRes || []);
+      })
+      .catch(() => {});
+  }, []);
+
+  const fetchMe = useCallback(async (token) => {
+    if (!token) {
+      setMeData(null);
+      return;
+    }
     try {
-      const data = await portalFetch('/api/portal/me', { token: tok });
+      const data = await api.get('/portal/me', {
+        headers: { Authorization: `Bearer ${token}` },
+        skipCache: true,
+      });
       setMeData(data);
-    } catch (err) {
-      sessionStorage.removeItem(CUSTOMER_TOKEN_KEY);
+    } catch {
+      localStorage.removeItem(CUSTOMER_TOKEN_KEY);
       setCustomerToken('');
       setMeData(null);
-      setError(err.message);
-    } finally {
-      setMeLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    if (activeTab === 'account' && customerToken && !meData) {
-      loadCustomerMe(customerToken);
+    if (tab === 'account' && customerToken) {
+      fetchMe(customerToken);
     }
-  }, [activeTab, customerToken, meData, loadCustomerMe]);
+  }, [tab, customerToken, fetchMe]);
 
-  const loadPublicCatalog = useCallback(async () => {
-    setPublicLoading(true);
+  const handleTrackSubmit = (e) => {
+    e.preventDefault();
+    const clean = trackCode.trim().toUpperCase();
+    if (!clean) return;
+    setSearchParams({ code: clean });
+    fetchTrack(clean);
+  };
+
+  const handleSubmitReview = async (e) => {
+    e.preventDefault();
+    if (!trackData?.order?.MaTraCuu) return;
+    setBusy(true);
+    setBanner({ type: '', message: '' });
     try {
-      const [clr, pkgPromo] = await Promise.all([
-        portalFetch('/api/portal/clearance'),
-        portalFetch('/api/portal/packages-promos'),
-      ]);
-      setClearanceItems(Array.isArray(clr) ? clr : []);
-      setPackages(Array.isArray(pkgPromo?.packages) ? pkgPromo.packages : []);
-      setVouchers(Array.isArray(pkgPromo?.vouchers) ? pkgPromo.vouchers : []);
-    } catch {
-      // Bỏ qua lỗi phụ khi mở tab
+      await api.post(`/portal/track/${trackData.order.MaTraCuu}/review`, {
+        soSao: Number(reviewForm.soSao),
+        theNhanXet: reviewForm.theNhanXet.trim() || null,
+        nhanXet: reviewForm.nhanXet.trim() || null,
+      });
+      setReviewOpen(false);
+      setBanner({ type: 'success', message: 'Đã gửi đánh giá dịch vụ.' });
+      await fetchTrack(trackData.order.MaTraCuu);
+    } catch (err) {
+      setBanner({ type: 'error', message: getErrorMessage(err) });
     } finally {
-      setPublicLoading(false);
+      setBusy(false);
     }
-  }, []);
+  };
 
-  useEffect(() => {
-    if (activeTab === 'deals') {
-      loadPublicCatalog();
+  const handleSubmitExtension = async (e) => {
+    e.preventDefault();
+    if (!trackData?.order?.MaTraCuu) return;
+    setBusy(true);
+    setBanner({ type: '', message: '' });
+    try {
+      await api.post(`/portal/track/${trackData.order.MaTraCuu}/extend-storage`, {
+        tuNgay: extForm.tuNgay,
+        denNgay: extForm.denNgay,
+        ghiChu: extForm.ghiChu.trim() || null,
+      });
+      setExtOpen(false);
+      setBanner({ type: 'success', message: 'Đã gửi yêu cầu gia hạn lưu kho.' });
+      await fetchTrack(trackData.order.MaTraCuu);
+    } catch (err) {
+      setBanner({ type: 'error', message: getErrorMessage(err) });
+    } finally {
+      setBusy(false);
     }
-  }, [activeTab, loadPublicCatalog]);
+  };
+
+  const handleBookingSubmit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setBanner({ type: '', message: '' });
+    try {
+      const created = await api.post('/portal/bookings', {
+        hoTenKhach: bookForm.hoTenKhach.trim(),
+        soDienThoai: bookForm.soDienThoai.trim(),
+        diaChiLayDo: bookForm.diaChiLayDo.trim(),
+        thoiGianHenLay: bookForm.thoiGianHenLay,
+        nhomDichVuDuKien: bookForm.nhomDichVuDuKien,
+        ghiChu: bookForm.ghiChu.trim() || null,
+      });
+      setBookForm({
+        hoTenKhach: '',
+        soDienThoai: '',
+        diaChiLayDo: '',
+        thoiGianHenLay: toLocalDateTimeInputValue(new Date(Date.now() + 2 * 3600000)),
+        nhomDichVuDuKien: 'Áo quần',
+        ghiChu: '',
+      });
+      setBanner({
+        type: 'success',
+        message: `Đã gửi lịch đặt ${created?.MaDatLich || ''}.`,
+      });
+    } catch (err) {
+      setBanner({ type: 'error', message: getErrorMessage(err) });
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const handleRequestOtp = async (e) => {
     e.preventDefault();
-    setOtpBusy(true);
-    setError('');
-    setSuccess('');
+    setBusy(true);
+    setBanner({ type: '', message: '' });
     try {
-      const data = await portalFetch('/api/portal/otp/request', {
-        method: 'POST',
-        body: { soDienThoai: otpPhone.trim() },
-      });
+      const data = await api.post('/portal/otp/request', { soDienThoai: otpPhone.trim() });
       setOtpSent(true);
-      setDemoOtpHint(data?.demoOtp || '');
-      if (data?.demoOtp) setOtpInput(data.demoOtp);
-      setSuccess(data?.message || 'Đã gửi mã OTP 6 chữ số.');
+      setDemoOtp(data?.demoOtp || '');
+      setBanner({ type: 'success', message: 'Mã OTP 6 chữ số đã được gửi.' });
     } catch (err) {
-      setError(err.message);
+      setBanner({ type: 'error', message: getErrorMessage(err) });
     } finally {
-      setOtpBusy(false);
+      setBusy(false);
     }
   };
 
   const handleVerifyOtp = async (e) => {
     e.preventDefault();
-    setOtpBusy(true);
-    setError('');
-    setSuccess('');
+    setBusy(true);
+    setBanner({ type: '', message: '' });
     try {
-      const data = await portalFetch('/api/portal/otp/verify', {
-        method: 'POST',
-        body: { soDienThoai: otpPhone.trim(), otp: otpInput.trim() },
+      const data = await api.post('/portal/otp/verify', {
+        soDienThoai: otpPhone.trim(),
+        otp: otpCode.trim(),
       });
-      sessionStorage.setItem(CUSTOMER_TOKEN_KEY, data.token);
-      setCustomerToken(data.token);
-      setOtpSent(false);
-      setDemoOtpHint('');
-      setOtpInput('');
-      setSuccess(`Xin chào ${data.customer?.HoTen || 'Quý khách'}!`);
-      await loadCustomerMe(data.token);
+      const token = data?.token;
+      if (token) {
+        localStorage.setItem(CUSTOMER_TOKEN_KEY, token);
+        setCustomerToken(token);
+        setOtpCode('');
+        setOtpSent(false);
+        setDemoOtp('');
+        await fetchMe(token);
+      }
     } catch (err) {
-      setError(err.message);
+      setBanner({ type: 'error', message: getErrorMessage(err) });
     } finally {
-      setOtpBusy(false);
+      setBusy(false);
     }
   };
 
-  const handleCustomerLogout = () => {
-    sessionStorage.removeItem(CUSTOMER_TOKEN_KEY);
+  const handleLogoutCustomer = () => {
+    localStorage.removeItem(CUSTOMER_TOKEN_KEY);
     setCustomerToken('');
     setMeData(null);
-    setOtpSent(false);
-    setDemoOtpHint('');
   };
-
-  const handleSubmitReview = async (e) => {
-    e.preventDefault();
-    if (!tracked?.order?.MaTraCuu) return;
-    setSubmittingReview(true);
-    setError('');
-    setSuccess('');
-    try {
-      await portalFetch(`/api/portal/track/${encodeURIComponent(tracked.order.MaTraCuu)}/review`, {
-        method: 'POST',
-        body: {
-          soSao: reviewStars,
-          theNhanXet: reviewTags.join(', '),
-          nhanXet: reviewComment.trim() || undefined,
-        },
-      });
-      setSuccess('Cảm ơn quý khách đã gửi đánh giá dịch vụ cho EVO Laundry!');
-      await handleTrack(tracked.order.MaTraCuu);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setSubmittingReview(false);
-    }
-  };
-
-  const handleCreateBooking = async (e) => {
-    e.preventDefault();
-    setBookingBusy(true);
-    setError('');
-    setSuccess('');
-    try {
-      const data = await portalFetch('/api/portal/bookings', {
-        method: 'POST',
-        body: {
-          hoTenKhach: bookName.trim(),
-          soDienThoai: bookPhone.trim(),
-          diaChiLayDo: bookAddress.trim(),
-          thoiGianHenLay: bookTime,
-          nhomDichVuDuKien: bookService,
-          ghiChu: bookNote.trim() || undefined,
-        },
-      });
-      setCreatedBooking(data);
-      setSuccess(`Đã tiếp nhận lịch hẹn lấy đồ ${data?.MaDatLich}! Quầy EVO Laundry sẽ sớm xác nhận và điều Shipper.`);
-      setBookNote('');
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBookingBusy(false);
-    }
-  };
-
-  const toggleReviewTag = (tag) => {
-    setReviewTags((prev) =>
-      prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
-    );
-  };
-
-  const activeStepIdx = tracked?.order
-    ? STATUS_STEPS.indexOf(tracked.order.TrangThaiDon)
-    : -1;
 
   return (
-    <div className="min-h-screen bg-canvas text-ink">
-      {/* Header công khai */}
-      <header className="sticky top-0 z-20 border-b border-border-subtle bg-white/95 backdrop-blur-md">
-        <div className="mx-auto max-w-5xl px-4 py-3 flex items-center justify-between gap-3">
+    <div className="min-h-screen bg-canvas">
+      <header className="sticky top-0 z-20 border-b border-border-subtle bg-white/95 backdrop-blur">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-cyan-ink text-white shadow-sm">
-              <Sparkles className="h-5 w-5" aria-hidden="true" />
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-white">
+              <Sparkles aria-hidden="true" className="h-5 w-5" />
             </div>
-            <div>
-              <p className="text-base font-extrabold tracking-tight text-ink leading-none">
-                EVO Laundry <span className="text-primary">Portal</span>
-              </p>
-              <p className="text-[11px] text-slate-600 mt-0.5">
-                TP. Huế • 07:00 – 22:00 hàng ngày
-              </p>
-            </div>
+            <span className="text-base font-extrabold tracking-tight text-ink">EVO Laundry</span>
           </div>
-
-          <Link
-            to="/login"
-            className="evo-btn-secondary min-h-[38px] px-3 py-1.5 text-xs"
-          >
-            <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
-            Nội bộ
+          <Link to="/login" className="evo-btn-secondary px-3 py-1.5 text-xs">
+            <LogIn aria-hidden="true" className="h-3.5 w-3.5" />
+            Nhân viên
           </Link>
         </div>
       </header>
 
       <main className="mx-auto max-w-5xl px-4 py-6 space-y-5">
-        {/* 4 Tabs Cổng Khách hàng */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 rounded-2xl border border-border-subtle bg-white p-1.5 shadow-xs">
-          {[
-            { key: 'track', label: 'Tra cứu QR', icon: QrCode },
-            { key: 'account', label: 'Thành viên & Ví', icon: Award },
-            { key: 'booking', label: 'Đặt lịch lấy đồ', icon: CalendarPlus },
-            { key: 'deals', label: 'Góc 2hand & Gói', icon: ShoppingBag },
-          ].map((t) => {
+        <div className="flex flex-wrap gap-1.5 border-b border-border-subtle pb-2.5">
+          {TABS.map((t) => {
             const Icon = t.icon;
             return (
               <button
-                key={t.key}
+                key={t.id}
                 type="button"
-                aria-pressed={activeTab === t.key}
                 onClick={() => {
-                  setActiveTab(t.key);
-                  setError('');
-                  setSuccess('');
+                  setTab(t.id);
+                  setBanner({ type: '', message: '' });
                 }}
-                className={`min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
-                  activeTab === t.key
-                    ? 'bg-primary text-white shadow-xs'
-                    : 'text-slate-700 hover:bg-surface-subtle'
+                className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition ${
+                  tab === t.id
+                    ? 'bg-primary text-white shadow-sm'
+                    : 'bg-white text-slate-700 border border-border-subtle hover:bg-slate-50'
                 }`}
               >
-                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{t.label}</span>
+                <Icon aria-hidden="true" className="h-4 w-4" />
+                {t.label}
               </button>
             );
           })}
         </div>
 
-        <StatusBanner type="error" message={error} autoFocus />
-        <StatusBanner type="success" message={success} />
+        <StatusBanner type={banner.type} message={banner.message} />
 
-        {/* ================================================================ */}
-        {/* TAB 1: TRA CỨU TIẾN ĐỘ ĐƠN REALTIME QUA MÃ QR (MaTraCuu)         */}
-        {/* ================================================================ */}
-        {activeTab === 'track' && (
-          <div className="space-y-5">
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                handleTrack();
-              }}
-              className="evo-card p-5 space-y-3"
-            >
-              <div>
-                <h1 className="text-lg font-extrabold text-ink">
-                  Tra cứu tiến độ đơn giặt bằng Mã QR trên phiếu
-                </h1>
-                <p className="text-xs text-slate-600 mt-0.5">
-                  Nhập mã tra cứu 16 ký tự in ở cuối phiếu dán giỏ để xem tiến độ giặt, khối lượng cân sau giặt và phí lưu kho.
-                </p>
-              </div>
-              <div className="flex flex-col sm:flex-row gap-2.5">
-                <div className="relative flex-1">
-                  <Search
-                    aria-hidden="true"
-                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400"
-                  />
-                  <input
-                    type="text"
-                    value={trackingInput}
-                    onChange={(e) => setTrackingInput(e.target.value.toUpperCase())}
-                    placeholder="Nhập mã tra cứu QR (VD: 717E2239963E404A)…"
-                    className="evo-input min-h-[44px] pl-9 font-mono text-sm uppercase"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  disabled={trackLoading || !trackingInput.trim()}
-                  className="evo-btn-primary min-h-[44px] px-5 py-2.5 text-sm shrink-0"
-                >
-                  {trackLoading ? 'Đang tra cứu…' : 'Kiểm tra đơn'}
-                </button>
-              </div>
+        {/* TAB 1: TRA CỨU */}
+        {tab === 'track' && (
+          <div className="space-y-4">
+            <form onSubmit={handleTrackSubmit} className="evo-card p-4 flex flex-wrap gap-2">
+              <input
+                type="text"
+                value={trackCode}
+                onChange={(e) => setTrackCode(e.target.value)}
+                placeholder="Nhập mã tra cứu trên phiếu giặt"
+                className="evo-input flex-1 font-mono text-sm uppercase"
+              />
+              <button type="submit" disabled={tracking} className="evo-btn-primary px-5 py-2 text-sm">
+                <Search aria-hidden="true" className="h-4 w-4" />
+                {tracking ? 'Đang tìm...' : 'Tra cứu'}
+              </button>
             </form>
 
-            {tracked?.order && (
-              <div className="space-y-4">
-                <div className="evo-card p-5 space-y-5">
-                  <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border-soft pb-3">
-                    <div>
-                      <p className="font-mono text-sm font-extrabold text-primary">
-                        {tracked.order.MaDonGiat} • Mã QR: {tracked.order.MaTraCuu}
-                      </p>
-                      <p className="text-base font-bold text-ink mt-0.5">
-                        {tracked.order.TenKhachHang} ({tracked.order.SoDienThoaiChe})
-                      </p>
-                      <p className="text-xs text-slate-600 mt-0.5">
-                        Nhận lúc {formatDateTime(tracked.order.ThoiDiemTao)} • Hẹn trả:{' '}
-                        <strong>{formatDateTime(tracked.order.ThoiGianHenTra)}</strong>
-                      </p>
+            {trackData?.order && (
+              <div className="evo-card p-5 space-y-4">
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border-subtle pb-3">
+                  <div>
+                    <div className="font-mono text-sm font-extrabold text-primary">
+                      {trackData.order.MaDonGiat}
                     </div>
+                    <div className="mt-0.5 text-base font-bold text-ink">
+                      {trackData.order.TenKhachHang} · {trackData.order.SoDienThoaiChe}
+                    </div>
+                    <div className="text-xs text-slate-500 tabular-nums">
+                      Tạo: {formatDateTime(trackData.order.ThoiDiemTao)} · Hẹn trả:{' '}
+                      {formatDateTime(trackData.order.ThoiGianHenTra)}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
                     <span
                       className={`rounded-full border px-3 py-1 text-xs font-bold ${getOrderStatusBadge(
-                        tracked.order.TrangThaiDon
+                        trackData.order.TrangThaiDon
                       )}`}
                     >
-                      {tracked.order.TrangThaiDon}
+                      {trackData.order.TrangThaiDon}
                     </span>
-                  </div>
-
-                  {/* Stepper 4 bước tiến độ */}
-                  {tracked.order.TrangThaiDon !== 'Đã hủy' && (
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                      {STATUS_STEPS.map((step, idx) => {
-                        const done = idx <= activeStepIdx;
-                        return (
-                          <div
-                            key={step}
-                            className={`rounded-xl border p-3 text-center ${
-                              done
-                                ? 'border-primary/40 bg-sky-50 text-primary'
-                                : 'border-border-subtle bg-surface-subtle text-slate-500'
-                            }`}
-                          >
-                            <p className="text-[11px] font-bold">Bước {idx + 1}</p>
-                            <p className="text-xs font-extrabold mt-0.5">{step}</p>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  {/* Cảnh báo phí lưu kho nếu quá 30 ngày */}
-                  {Number(tracked.order.PhiLuuKhoDuKien) > 0 && (
-                    <div className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-ink">
-                      <strong>Lưu ý phí lưu kho:</strong> Đơn của bạn đã quá hạn miễn phí 30 ngày. Phí lưu kho dự kiến hiện tại là{' '}
-                      <strong>{formatCurrency(tracked.order.PhiLuuKhoDuKien)}</strong>. Vui lòng ghé tiệm nhận đồ sớm hoặc liên hệ quầy để gia hạn lưu kho.
-                    </div>
-                  )}
-
-                  {/* Bảng chi tiết dịch vụ & tổng tiền */}
-                  <div className="rounded-xl border border-border-subtle bg-surface-subtle p-4 space-y-2 text-sm">
-                    {tracked.items.map((it) => (
-                      <div
-                        key={it.MaDichVu}
-                        className="flex items-center justify-between gap-2 text-xs sm:text-sm"
-                      >
-                        <div>
-                          <p className="font-semibold text-ink">{it.TenDichVu}</p>
-                          <p className="text-xs text-slate-600">
-                            {Number(it.SoLuong) === 0
-                              ? 'Đang chờ cân sau khi giặt xong'
-                              : `${it.SoLuong} ${it.DonViTinh} × ${formatCurrency(it.DonGiaApDung)}`}
-                          </p>
-                        </div>
-                        <span className="font-bold text-ink tabular-nums">
-                          {Number(it.SoLuong) === 0 ? 'Chờ cân' : formatCurrency(it.ThanhTien)}
-                        </span>
-                      </div>
-                    ))}
-                    <div className="border-t border-border-subtle pt-2.5 mt-2 space-y-1 text-xs">
-                      <div className="flex justify-between">
-                        <span>Tiền dịch vụ</span>
-                        <span className="font-semibold tabular-nums">
-                          {formatCurrency(tracked.order.TongTienDichVu)}
-                        </span>
-                      </div>
-                      {Number(tracked.order.TongPhiGiaoNhan) > 0 && (
-                        <div className="flex justify-between">
-                          <span>Phí giao nhận tận nơi</span>
-                          <span className="font-semibold tabular-nums">
-                            {formatCurrency(tracked.order.TongPhiGiaoNhan)}
-                          </span>
-                        </div>
-                      )}
-                      {Number(tracked.order.SoTienGiamTuGoi) > 0 && (
-                        <div className="flex justify-between text-emerald-ink">
-                          <span>Khấu trừ Gói giặt tháng</span>
-                          <span className="font-bold tabular-nums">
-                            -{formatCurrency(tracked.order.SoTienGiamTuGoi)}
-                          </span>
-                        </div>
-                      )}
-                      {Number(tracked.order.SoTienGiamKhuyenMai) > 0 && (
-                        <div className="flex justify-between text-emerald-ink">
-                          <span>Giảm giá Voucher</span>
-                          <span className="font-bold tabular-nums">
-                            -{formatCurrency(tracked.order.SoTienGiamKhuyenMai)}
-                          </span>
-                        </div>
-                      )}
-                      <div className="flex justify-between pt-1.5 border-t border-border-subtle text-sm font-extrabold text-primary">
-                        <span>TỔNG THANH TOÁN ({tracked.order.TrangThaiThanhToan})</span>
-                        <span className="tabular-nums">
-                          {tracked.order.ConChoCanKg && Number(tracked.order.TongTienThanhToan) === 0
-                            ? 'Chờ cân sau giặt'
-                            : formatCurrency(tracked.order.TongTienThanhToan)}
-                        </span>
-                      </div>
-                    </div>
+                    <span
+                      className={`rounded-full border px-3 py-1 text-xs font-bold ${getPaymentStatusBadge(
+                        trackData.order.TrangThaiThanhToan
+                      )}`}
+                    >
+                      {trackData.order.TrangThaiThanhToan}
+                    </span>
                   </div>
                 </div>
 
-                {/* Hộp Đánh giá dịch vụ 1-5 sao */}
-                <div className="evo-card p-5 space-y-3">
-                  <h2 className="text-sm font-extrabold text-ink flex items-center gap-2">
-                    <Star className="h-4 w-4 text-amber-500" aria-hidden="true" />
-                    Đánh giá trải nghiệm dịch vụ
-                  </h2>
-                  {tracked.review ? (
-                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 text-xs space-y-1">
-                      <p className="font-extrabold text-emerald-ink">
-                        Bạn đã đánh giá {tracked.review.SoSao}/5 sao lúc{' '}
-                        {formatDateTime(tracked.review.ThoiDiemDanhGia)}
-                      </p>
-                      {tracked.review.TheNhanXet && (
-                        <p className="text-slate-700">Thẻ: {tracked.review.TheNhanXet}</p>
-                      )}
-                      {tracked.review.NhanXet && (
-                        <p className="text-slate-700">Nhận xét: {tracked.review.NhanXet}</p>
-                      )}
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead className="border-b border-border-subtle bg-surface-subtle text-xs font-bold uppercase text-slate-500">
+                      <tr>
+                        <th className="px-3 py-2">Dịch vụ</th>
+                        <th className="px-3 py-2 text-right">SL</th>
+                        <th className="px-3 py-2 text-right">Đơn giá</th>
+                        <th className="px-3 py-2 text-right">Thành tiền</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border-subtle">
+                      {(trackData.items || []).map((it) => (
+                        <tr key={it.MaDichVu}>
+                          <td className="px-3 py-2 font-medium text-ink">{it.TenDichVu}</td>
+                          <td className="px-3 py-2 text-right tabular-nums">
+                            {Number(it.SoLuong) > 0 ? `${it.SoLuong} ${it.DonViTinh}` : 'Chờ cân'}
+                          </td>
+                          <td className="px-3 py-2 text-right tabular-nums">
+                            {formatCurrency(it.DonGiaApDung)}
+                          </td>
+                          <td className="px-3 py-2 text-right font-bold tabular-nums">
+                            {formatCurrency(it.ThanhTien)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="rounded-xl bg-surface-subtle p-4 space-y-1.5 text-sm tabular-nums">
+                  <div className="flex justify-between">
+                    <span className="text-slate-600">Tiền dịch vụ</span>
+                    <span className="font-semibold">
+                      {formatCurrency(trackData.order.TongTienDichVu)}
+                    </span>
+                  </div>
+                  {trackData.order.TongPhiGiaoNhan > 0 && (
+                    <div className="flex justify-between">
+                      <span className="text-slate-600">Phí giao nhận</span>
+                      <span className="font-semibold">
+                        {formatCurrency(trackData.order.TongPhiGiaoNhan)}
+                      </span>
                     </div>
-                  ) : (
-                    <form onSubmit={handleSubmitReview} className="space-y-3">
-                      <div className="flex items-center gap-1.5">
-                        {[1, 2, 3, 4, 5].map((s) => (
-                          <button
-                            key={s}
-                            type="button"
-                            onClick={() => setReviewStars(s)}
-                            aria-label={`${s} sao`}
-                            className={`h-10 w-10 rounded-xl border flex items-center justify-center cursor-pointer ${
-                              s <= reviewStars
-                                ? 'border-amber-300 bg-amber-50 text-amber-500'
-                                : 'border-border-subtle bg-white text-slate-300'
-                            }`}
-                          >
-                            <Star
-                              className="h-5 w-5"
-                              fill={s <= reviewStars ? 'currentColor' : 'none'}
-                            />
-                          </button>
-                        ))}
-                        <span className="ml-2 text-xs font-bold text-slate-700">
-                          {reviewStars}/5 sao
-                        </span>
-                      </div>
-
-                      <div className="flex flex-wrap gap-1.5">
-                        {QUICK_REVIEW_TAGS.map((tag) => (
-                          <button
-                            key={tag}
-                            type="button"
-                            onClick={() => toggleReviewTag(tag)}
-                            className={`rounded-full px-3 py-1 text-xs font-semibold cursor-pointer ${
-                              reviewTags.includes(tag)
-                                ? 'bg-primary text-white'
-                                : 'border border-border-subtle bg-white text-slate-700'
-                            }`}
-                          >
-                            {tag}
-                          </button>
-                        ))}
-                      </div>
-
-                      <textarea
-                        rows={2}
-                        value={reviewComment}
-                        onChange={(e) => setReviewComment(e.target.value)}
-                        placeholder="Chia sẻ thêm cảm nhận của bạn (tùy chọn)…"
-                        className="evo-input text-sm"
-                      />
-
-                      <button
-                        type="submit"
-                        disabled={submittingReview}
-                        className="evo-btn-primary min-h-[40px] px-4 py-2 text-xs"
-                      >
-                        {submittingReview ? 'Đang gửi…' : 'Gửi đánh giá'}
-                      </button>
-                    </form>
                   )}
+                  {trackData.order.SoTienGiamKhuyenMai > 0 && (
+                    <div className="flex justify-between text-emerald-ink">
+                      <span>Khuyến mãi ({trackData.order.MaCodeKhuyenMai})</span>
+                      <span className="font-semibold">
+                        -{formatCurrency(trackData.order.SoTienGiamKhuyenMai)}
+                      </span>
+                    </div>
+                  )}
+                  {trackData.order.SoTienGiamTuDiem > 0 && (
+                    <div className="flex justify-between text-emerald-ink">
+                      <span>Đổi điểm ({trackData.order.DiemSuDung} điểm)</span>
+                      <span className="font-semibold">
+                        -{formatCurrency(trackData.order.SoTienGiamTuDiem)}
+                      </span>
+                    </div>
+                  )}
+                  <div className="flex justify-between border-t border-border-subtle pt-2 text-base font-extrabold text-primary">
+                    <span>Tổng thanh toán</span>
+                    <span>{formatCurrency(trackData.order.TongTienThanhToan)}</span>
+                  </div>
+                </div>
+
+                {trackData.review && (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-sm">
+                    <div className="font-bold text-amber-700">
+                      {'★'.repeat(Number(trackData.review.SoSao || 0))} ({trackData.review.SoSao}/5)
+                    </div>
+                    {trackData.review.NhanXet && (
+                      <p className="mt-1 text-slate-700">{trackData.review.NhanXet}</p>
+                    )}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap gap-2">
+                  {trackData.order.TrangThaiDon === 'Đã trả hàng' && !trackData.review && (
+                    <button
+                      type="button"
+                      onClick={() => setReviewOpen(true)}
+                      className="evo-btn-primary px-4 py-2 text-sm"
+                    >
+                      <Star aria-hidden="true" className="h-4 w-4" />
+                      Đánh giá đơn
+                    </button>
+                  )}
+                  {!trackData.order.ThoiDiemTraDo &&
+                    trackData.order.TrangThaiDon !== 'Đã hủy' && (
+                      <button
+                        type="button"
+                        onClick={() => setExtOpen(true)}
+                        className="evo-btn-secondary px-4 py-2 text-sm"
+                      >
+                        <CalendarClock aria-hidden="true" className="h-4 w-4" />
+                        Gia hạn lưu kho
+                      </button>
+                    )}
                 </div>
               </div>
             )}
           </div>
         )}
 
-        {/* ================================================================ */}
-        {/* TAB 2: TÀI KHOẢN THÀNH VIÊN, VÍ, GÓI THÁNG & LỊCH SỬ (OTP)       */}
-        {/* ================================================================ */}
-        {activeTab === 'account' && (
-          <div className="space-y-5">
-            {!customerToken ? (
-              <div className="evo-card p-6 max-w-md mx-auto space-y-4">
-                <div className="flex items-center gap-2.5">
-                  <KeyRound className="h-5 w-5 text-primary" aria-hidden="true" />
-                  <h2 className="text-base font-extrabold text-ink">
-                    Xác thực SĐT để xem Thành viên &amp; Lịch sử giặt
-                  </h2>
-                </div>
+        {/* TAB 2: BẢNG GIÁ & ƯU ĐÃI */}
+        {tab === 'prices' && (
+          <div className="space-y-4">
+            <div className="evo-card overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-border-subtle bg-surface-subtle text-xs font-bold uppercase text-slate-500">
+                  <tr>
+                    <th className="px-3 py-2.5">Nhóm</th>
+                    <th className="px-3 py-2.5">Dịch vụ</th>
+                    <th className="px-3 py-2.5 text-right">Đơn giá</th>
+                    <th className="px-3 py-2.5 text-right">Tối thiểu</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border-subtle">
+                  {services.map((s) => (
+                    <tr key={s.MaDichVu}>
+                      <td className="px-3 py-2.5 text-xs font-semibold text-slate-600">
+                        {s.NhomDichVu}
+                      </td>
+                      <td className="px-3 py-2.5 font-semibold text-ink">{s.TenDichVu}</td>
+                      <td className="px-3 py-2.5 text-right font-bold text-primary tabular-nums">
+                        {formatCurrency(s.DonGiaNiemYet)}/{s.DonViTinh}
+                      </td>
+                      <td className="px-3 py-2.5 text-right text-xs text-slate-600 tabular-nums">
+                        {Number(s.MucGiaToiThieu) > 0 ? formatCurrency(s.MucGiaToiThieu) : '—'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {promos.length > 0 && (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {promos.map((p) => (
+                  <div key={p.MaKhuyenMai} className="evo-card p-4 space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono text-sm font-extrabold text-primary">
+                        {p.MaCode}
+                      </span>
+                      <span className="text-xs font-bold text-emerald-ink tabular-nums">
+                        {p.LoaiGiam === 'Phần trăm'
+                          ? `Giảm ${p.GiaTriGiam}%`
+                          : `Giảm ${formatCurrency(p.GiaTriGiam)}`}
+                      </span>
+                    </div>
+                    <div className="text-sm font-semibold text-ink">{p.TenChuongTrinh}</div>
+                    <div className="text-xs text-slate-500 tabular-nums">
+                      Đơn từ {formatCurrency(p.DonToiThieu)} · HSD {formatDate(p.NgayKetThuc)}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 3: ĐẶT LỊCH */}
+        {tab === 'book' && (
+          <form onSubmit={handleBookingSubmit} className="evo-card mx-auto max-w-xl p-5 space-y-3.5">
+            <h2 className="text-base font-extrabold text-ink">Đặt lịch lấy đồ tận nơi</h2>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700">Họ tên *</label>
+                <input
+                  type="text"
+                  required
+                  value={bookForm.hoTenKhach}
+                  onChange={(e) => setBookForm({ ...bookForm, hoTenKhach: e.target.value })}
+                  className="evo-input text-sm"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700">Số điện thoại *</label>
+                <input
+                  type="tel"
+                  required
+                  value={bookForm.soDienThoai}
+                  onChange={(e) => setBookForm({ ...bookForm, soDienThoai: e.target.value })}
+                  className="evo-input text-sm tabular-nums"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700">
+                Địa chỉ lấy đồ (TP. Huế) *
+              </label>
+              <input
+                type="text"
+                required
+                value={bookForm.diaChiLayDo}
+                onChange={(e) => setBookForm({ ...bookForm, diaChiLayDo: e.target.value })}
+                className="evo-input text-sm"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700">Thời gian hẹn lấy *</label>
+                <input
+                  type="datetime-local"
+                  required
+                  value={bookForm.thoiGianHenLay}
+                  onChange={(e) => setBookForm({ ...bookForm, thoiGianHenLay: e.target.value })}
+                  className="evo-input text-sm tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700">Nhóm dịch vụ *</label>
+                <select
+                  value={bookForm.nhomDichVuDuKien}
+                  onChange={(e) => setBookForm({ ...bookForm, nhomDichVuDuKien: e.target.value })}
+                  className="evo-input text-sm"
+                >
+                  <option value="Áo quần">Áo quần</option>
+                  <option value="Chăn ga">Chăn ga</option>
+                  <option value="Là hơi">Là hơi</option>
+                  <option value="Áo quần & Chăn ga">Áo quần & Chăn ga</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700">Ghi chú</label>
+              <input
+                type="text"
+                value={bookForm.ghiChu}
+                onChange={(e) => setBookForm({ ...bookForm, ghiChu: e.target.value })}
+                className="evo-input text-sm"
+              />
+            </div>
+
+            <button type="submit" disabled={busy} className="evo-btn-primary w-full py-2.5 text-sm">
+              {busy ? 'Đang gửi...' : 'Gửi yêu cầu đặt lịch'}
+            </button>
+          </form>
+        )}
+
+        {/* TAB 4: TÀI KHOẢN (OTP) */}
+        {tab === 'account' && (
+          <div className="space-y-4">
+            {!customerToken || !meData ? (
+              <div className="evo-card mx-auto max-w-md p-5 space-y-4">
+                <h2 className="text-base font-extrabold text-ink">Đăng nhập bằng SĐT</h2>
                 {!otpSent ? (
                   <form onSubmit={handleRequestOtp} className="space-y-3">
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        Số điện thoại đăng ký tại EVO Laundry
+                      <label className="mb-1 block text-xs font-bold text-slate-700">
+                        Số điện thoại
                       </label>
                       <input
                         type="tel"
                         required
                         value={otpPhone}
                         onChange={(e) => setOtpPhone(e.target.value)}
-                        placeholder="0905 xxx xxx"
-                        className="evo-input min-h-[44px] text-sm"
+                        placeholder="0905xxxxxx"
+                        className="evo-input text-sm tabular-nums"
                       />
                     </div>
-                    <button
-                      type="submit"
-                      disabled={otpBusy}
-                      className="evo-btn-primary w-full min-h-[44px] py-2.5 text-sm"
-                    >
-                      {otpBusy ? 'Đang tạo mã OTP…' : 'Nhận mã OTP 6 chữ số'}
+                    <button type="submit" disabled={busy} className="evo-btn-primary w-full py-2.5 text-sm">
+                      Gửi mã OTP
                     </button>
                   </form>
                 ) : (
                   <form onSubmit={handleVerifyOtp} className="space-y-3">
-                    {demoOtpHint && (
-                      <div className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs text-primary">
-                        Mã OTP demo của bạn: <strong className="font-mono text-base">{demoOtpHint}</strong>
+                    {demoOtp && (
+                      <div className="rounded-xl border border-sky-300 bg-sky-50 px-3 py-2 text-xs font-bold text-primary tabular-nums">
+                        Mã OTP (Demo): {demoOtp}
                       </div>
                     )}
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        Nhập mã OTP 6 chữ số (gửi cho {otpPhone})
+                      <label className="mb-1 block text-xs font-bold text-slate-700">
+                        Nhập mã OTP 6 chữ số
                       </label>
                       <input
                         type="text"
-                        inputMode="numeric"
-                        maxLength={6}
                         required
-                        value={otpInput}
-                        onChange={(e) => setOtpInput(e.target.value.replace(/\D/g, ''))}
-                        placeholder="123456"
-                        className="evo-input min-h-[44px] font-mono text-center text-lg tracking-widest"
+                        value={otpCode}
+                        onChange={(e) => setOtpCode(e.target.value)}
+                        className="evo-input text-center font-mono text-base tracking-widest"
                       />
                     </div>
                     <div className="flex gap-2">
                       <button
                         type="button"
-                        onClick={() => setOtpSent(false)}
-                        className="evo-btn-secondary min-h-[44px] px-4 text-xs"
+                        onClick={() => {
+                          setOtpSent(false);
+                          setDemoOtp('');
+                        }}
+                        className="evo-btn-secondary flex-1 py-2 text-sm"
                       >
                         Đổi SĐT
                       </button>
-                      <button
-                        type="submit"
-                        disabled={otpBusy || otpInput.length !== 6}
-                        className="evo-btn-primary flex-1 min-h-[44px] text-sm"
-                      >
-                        {otpBusy ? 'Đang xác thực…' : 'Xác nhận đăng nhập'}
+                      <button type="submit" disabled={busy} className="evo-btn-primary flex-1 py-2 text-sm">
+                        Xác nhận
                       </button>
                     </div>
                   </form>
                 )}
               </div>
-            ) : meLoading ? (
-              <div className="evo-card p-10 text-center text-sm text-slate-600">
-                Đang tải hồ sơ thành viên của bạn…
-              </div>
             ) : (
-              meData?.profile && (
-                <div className="space-y-5">
-                  <div className="evo-card p-5 flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <p className="text-xs font-bold uppercase text-primary">
-                        Hạng {meData.profile.HangThanhVien} • {meData.profile.MaKhachHang}
-                      </p>
-                      <h2 className="text-xl font-extrabold text-ink">
-                        {meData.profile.HoTen}
-                      </h2>
-                      <p className="text-xs text-slate-600 font-data">
-                        {meData.profile.SoDienThoai} • {meData.profile.DiaChi || 'TP. Huế'}
-                      </p>
+              <div className="space-y-4">
+                <div className="evo-card p-5 flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <div className="text-lg font-extrabold text-ink">{meData.profile?.HoTen}</div>
+                    <div className="text-xs text-slate-500 tabular-nums">
+                      {meData.profile?.SoDienThoai} · {meData.profile?.DiaChi || 'TP. Huế'}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-4">
+                    <div className="text-right tabular-nums">
+                      <div className="flex items-center justify-end gap-1 text-xs font-bold text-slate-500">
+                        <Award aria-hidden="true" className="h-3.5 w-3.5 text-primary" />
+                        Điểm tích lũy
+                      </div>
+                      <div className="text-xl font-extrabold text-primary">
+                        {Number(meData.profile?.DiemTichLuy || 0).toLocaleString('vi-VN')} điểm
+                      </div>
+                      <div className="text-xs font-semibold text-emerald-ink">
+                        Quy đổi {formatCurrency(meData.profile?.GiaTriDoiToiDa)}
+                      </div>
                     </div>
                     <button
                       type="button"
-                      onClick={handleCustomerLogout}
-                      className="evo-btn-secondary min-h-[38px] px-3 py-1.5 text-xs"
+                      onClick={handleLogoutCustomer}
+                      className="evo-btn-secondary px-3 py-2 text-xs"
                     >
-                      <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                      Thoát phiên
+                      <LogOut aria-hidden="true" className="h-4 w-4" />
+                      Thoát
                     </button>
                   </div>
+                </div>
 
-                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                    <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
-                      <p className="text-xs font-semibold text-amber-ink uppercase">Hạng &amp; Điểm</p>
-                      <p className="mt-1 text-xl font-extrabold text-amber-ink tabular-nums">
-                        {meData.profile.HangThanhVien} • {meData.profile.DiemTichLuy}đ
-                      </p>
-                    </div>
-                    <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
-                      <p className="text-xs font-semibold text-emerald-ink uppercase">Số dư Ví</p>
-                      <p className="mt-1 text-xl font-extrabold text-emerald-ink tabular-nums">
-                        {formatCurrency(meData.profile.SoDuVi)}
-                      </p>
-                    </div>
-                    <div className="rounded-2xl border border-sky-200 bg-sky-50/70 p-4">
-                      <p className="text-xs font-semibold text-primary uppercase">Kg Gói tháng còn</p>
-                      <p className="mt-1 text-xl font-extrabold text-primary tabular-nums">
-                        {Number(meData.profile.TongKgConLai || 0).toFixed(1)} kg
-                      </p>
-                    </div>
-                    <div className="evo-card p-4">
-                      <p className="text-xs font-semibold text-slate-600 uppercase">Tổng đơn đã giặt</p>
-                      <p className="mt-1 text-xl font-extrabold text-ink tabular-nums">
-                        {meData.profile.TongSoDon} đơn
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Lịch sử đơn hàng của khách */}
-                  <div className="evo-card p-5 space-y-3">
-                    <h3 className="text-sm font-extrabold text-ink">
-                      Lịch sử đơn giặt gần đây ({meData.orders?.length || 0})
-                    </h3>
-                    <div className="divide-y divide-border-soft">
+                <div className="evo-card overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead className="border-b border-border-subtle bg-surface-subtle text-xs font-bold uppercase text-slate-500">
+                      <tr>
+                        <th className="px-3 py-2.5">Mã đơn</th>
+                        <th className="px-3 py-2.5">Ngày tạo</th>
+                        <th className="px-3 py-2.5">Trạng thái</th>
+                        <th className="px-3 py-2.5 text-right">Tổng tiền</th>
+                        <th className="px-3 py-2.5 text-right">Tra cứu</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border-subtle">
                       {(meData.orders || []).map((o) => (
-                        <div
-                          key={o.MaDonGiat}
-                          className="py-3 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm"
-                        >
-                          <div>
-                            <p className="font-mono font-bold text-primary">
-                              {o.MaDonGiat}{' '}
-                              <span className="text-slate-500 font-normal">
-                                • {formatDateTime(o.ThoiDiemTao)}
-                              </span>
-                            </p>
-                            <p className="text-xs text-slate-600">
-                              {o.TrangThaiDon} • {o.TrangThaiThanhToan} •{' '}
-                              <strong className="text-ink tabular-nums">
-                                {formatCurrency(o.TongTienThanhToan)}
-                              </strong>
-                            </p>
-                          </div>
-                          {o.MaTraCuu && (
+                        <tr key={o.MaDonGiat}>
+                          <td className="px-3 py-2.5 font-mono text-xs font-bold text-ink">
+                            {o.MaDonGiat}
+                          </td>
+                          <td className="px-3 py-2.5 text-xs tabular-nums text-slate-600">
+                            {formatDateTime(o.ThoiDiemTao)}
+                          </td>
+                          <td className="px-3 py-2.5">
+                            <span
+                              className={`inline-block rounded-full border px-2 py-0.5 text-xs font-semibold ${getOrderStatusBadge(
+                                o.TrangThaiDon
+                              )}`}
+                            >
+                              {o.TrangThaiDon}
+                            </span>
+                          </td>
+                          <td className="px-3 py-2.5 text-right font-bold tabular-nums">
+                            {formatCurrency(o.TongTienThanhToan)}
+                          </td>
+                          <td className="px-3 py-2.5 text-right">
                             <button
                               type="button"
                               onClick={() => {
-                                setActiveTab('track');
-                                handleTrack(o.MaTraCuu);
+                                setTrackCode(o.MaTraCuu);
+                                setSearchParams({ code: o.MaTraCuu });
+                                setTab('track');
+                                fetchTrack(o.MaTraCuu);
                               }}
-                              className="evo-btn-secondary min-h-[34px] px-3 py-1 text-xs"
+                              className="evo-btn-secondary px-2.5 py-1 text-xs"
                             >
-                              Xem tiến độ / Đánh giá
+                              Xem
                             </button>
-                          )}
-                        </div>
+                          </td>
+                        </tr>
                       ))}
-                    </div>
-                  </div>
+                    </tbody>
+                  </table>
                 </div>
-              )
-            )}
-          </div>
-        )}
-
-        {/* ================================================================ */}
-        {/* TAB 3: ĐẶT LỊCH LẤY ĐỒ TẬN NƠI ONLINE                            */}
-        {/* ================================================================ */}
-        {activeTab === 'booking' && (
-          <div className="evo-card p-5 sm:p-6 max-w-2xl mx-auto space-y-4">
-            <div className="flex items-center gap-2.5">
-              <Truck className="h-5 w-5 text-primary" aria-hidden="true" />
-              <div>
-                <h2 className="text-lg font-extrabold text-ink">
-                  Đặt lịch Shipper lấy đồ tận nơi (TP. Huế)
-                </h2>
-                <p className="text-xs text-slate-600">
-                  Phí giao nhận đồng giá 20.000đ/lượt • Giặt riêng từng giỏ • Cân thực tế sau khi giặt xong.
-                </p>
-              </div>
-            </div>
-
-            {createdBooking && (
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs space-y-1">
-                <p className="font-extrabold text-emerald-ink flex items-center gap-1.5">
-                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                  Đặt lịch thành công: {createdBooking.MaDatLich}
-                </p>
-                <p className="text-slate-700">
-                  Giờ hẹn lấy: <strong>{formatDateTime(createdBooking.ThoiGianHenLay)}</strong> tại{' '}
-                  {createdBooking.DiaChiLayDo}
-                </p>
               </div>
             )}
-
-            <form onSubmit={handleCreateBooking} className="space-y-3.5">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Họ tên khách hàng *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={bookName}
-                    onChange={(e) => setBookName(e.target.value)}
-                    placeholder="Nguyễn Văn An"
-                    className="evo-input min-h-[42px] text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Số điện thoại liên hệ *
-                  </label>
-                  <input
-                    type="tel"
-                    required
-                    value={bookPhone}
-                    onChange={(e) => setBookPhone(e.target.value)}
-                    placeholder="0905 xxx xxx"
-                    className="evo-input min-h-[42px] text-sm"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Địa chỉ lấy đồ tại TP. Huế *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={bookAddress}
-                  onChange={(e) => setBookAddress(e.target.value)}
-                  placeholder="VD: 25 Lê Lợi / KTX Trường Bia, TP. Huế"
-                  className="evo-input min-h-[42px] text-sm"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Thời gian hẹn Shipper tới lấy *
-                  </label>
-                  <VnDateTimeInput value={bookTime} onChange={setBookTime} />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Nhóm dịch vụ dự kiến
-                  </label>
-                  <select
-                    value={bookService}
-                    onChange={(e) => setBookService(e.target.value)}
-                    className="evo-input min-h-[42px] text-sm"
-                  >
-                    {BOOKING_SERVICES.map((s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Ghi chú thêm (nước xả, giặt riêng đồ trắng…)
-                </label>
-                <textarea
-                  rows={2}
-                  value={bookNote}
-                  onChange={(e) => setBookNote(e.target.value)}
-                  placeholder="VD: Có 2 áo sơ mi trắng cần giặt riêng…"
-                  className="evo-input text-sm"
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={bookingBusy}
-                className="evo-btn-primary w-full min-h-[44px] py-2.5 text-sm"
-              >
-                {bookingBusy ? 'Đang gửi yêu cầu…' : 'Gửi yêu cầu đặt lịch lấy đồ'}
-              </button>
-            </form>
-          </div>
-        )}
-
-        {/* ================================================================ */}
-        {/* TAB 4: GÓC THANH LÝ 2HAND, GÓI GIẶT THÁNG & MÃ KHUYẾN MÃI       */}
-        {/* ================================================================ */}
-        {activeTab === 'deals' && (
-          <div className="space-y-6">
-            {/* Gói giặt tháng */}
-            <section className="space-y-3">
-              <h2 className="text-base font-extrabold text-ink flex items-center gap-2">
-                <Package className="h-4 w-4 text-primary" aria-hidden="true" />
-                Gói giặt theo tháng tiết kiệm (Đăng ký tại quầy)
-              </h2>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {packages.map((pkg) => (
-                  <div key={pkg.MaGoi} className="evo-card p-5 space-y-2 border-sky-200">
-                    <span className="inline-flex rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-bold text-primary">
-                      {pkg.SoKgDinhMuc} kg / {pkg.SoNgayHieuLuc} ngày
-                    </span>
-                    <h3 className="text-base font-extrabold text-ink">{pkg.TenGoi}</h3>
-                    <p className="text-xs text-slate-600">{pkg.MoTa}</p>
-                    <p className="text-2xl font-black text-primary pt-1 tabular-nums">
-                      {formatCurrency(pkg.GiaBan)}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </section>
-
-            {/* Mã khuyến mãi */}
-            <section className="space-y-3">
-              <h2 className="text-base font-extrabold text-ink flex items-center gap-2">
-                <Tag className="h-4 w-4 text-emerald-ink" aria-hidden="true" />
-                Mã khuyến mãi đang áp dụng
-              </h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {vouchers.map((v) => (
-                  <div
-                    key={v.MaKhuyenMai}
-                    className="evo-card p-4 flex items-center justify-between gap-3"
-                  >
-                    <div className="space-y-0.5">
-                      <p className="font-mono text-sm font-black text-emerald-ink">{v.MaCode}</p>
-                      <p className="text-xs font-semibold text-ink">{v.TenChuongTrinh}</p>
-                      <p className="text-[11px] text-slate-600">
-                        Đơn tối thiểu {formatCurrency(v.DonToiThieu)} • Hết hạn{' '}
-                        {formatDate(v.NgayKetThuc)}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        navigator.clipboard?.writeText(v.MaCode);
-                        setCopiedCode(v.MaCode);
-                        setTimeout(() => setCopiedCode(''), 2000);
-                      }}
-                      className="evo-btn-secondary min-h-[36px] px-3 py-1.5 text-xs shrink-0"
-                    >
-                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                      {copiedCode === v.MaCode ? 'Đã chép' : 'Sao chép'}
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </section>
-
-            {/* Góc Thanh lý 2hand công khai */}
-            <section className="space-y-3">
-              <h2 className="text-base font-extrabold text-ink flex items-center gap-2">
-                <ShoppingBag className="h-4 w-4 text-primary" aria-hidden="true" />
-                Góc Thanh lý / Kệ 2hand sạch đẹp tại tiệm ({clearanceItems.length})
-              </h2>
-              {publicLoading ? (
-                <p className="text-sm text-slate-500">Đang tải danh mục…</p>
-              ) : clearanceItems.length === 0 ? (
-                <div className="evo-card p-6 text-center text-sm text-slate-600">
-                  Hiện chưa có món đồ nào đang bày bán trên Kệ 2hand. Ghé lại sau nhé!
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {clearanceItems.map((it) => (
-                    <div key={it.MaSanPhamTL} className="evo-card p-4 space-y-2">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 font-bold text-emerald-ink">
-                          {it.PhanLoaiDo}
-                        </span>
-                        <span className="font-mono text-slate-500">{it.MaSanPhamTL}</span>
-                      </div>
-                      <h3 className="text-sm font-extrabold text-ink">{it.TenMoTaMonDo}</h3>
-                      <div className="flex items-center justify-between pt-1">
-                        <span className="text-lg font-black text-primary tabular-nums">
-                          {formatCurrency(it.GiaNiemYetTL)}
-                        </span>
-                        <span className="text-[11px] text-slate-600">Mua trực tiếp tại quầy</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
           </div>
         )}
       </main>
+
+      <Modal open={reviewOpen} onClose={() => !busy && setReviewOpen(false)} title="Đánh giá dịch vụ" maxWidth="max-w-md">
+        <form onSubmit={handleSubmitReview} className="p-5 space-y-3.5">
+          <div>
+            <label className="mb-1 block text-xs font-bold text-slate-700">Số sao</label>
+            <div className="flex gap-2">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  onClick={() => setReviewForm({ ...reviewForm, soSao: n })}
+                  className={`flex-1 rounded-xl border py-2 text-lg font-bold transition ${
+                    reviewForm.soSao >= n
+                      ? 'border-amber-400 bg-amber-50 text-amber-500'
+                      : 'border-border-subtle bg-white text-slate-300'
+                  }`}
+                >
+                  ★
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-bold text-slate-700">Nhận xét</label>
+            <textarea
+              rows={3}
+              value={reviewForm.nhanXet}
+              onChange={(e) => setReviewForm({ ...reviewForm, nhanXet: e.target.value })}
+              className="evo-input text-sm"
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={() => setReviewOpen(false)} className="evo-btn-secondary px-4 py-2 text-sm">
+              Hủy
+            </button>
+            <button type="submit" disabled={busy} className="evo-btn-primary px-4 py-2 text-sm">
+              Gửi đánh giá
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal open={extOpen} onClose={() => !busy && setExtOpen(false)} title="Gia hạn lưu kho" maxWidth="max-w-md">
+        <form onSubmit={handleSubmitExtension} className="p-5 space-y-3.5">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700">Từ ngày *</label>
+              <input
+                type="date"
+                required
+                value={extForm.tuNgay}
+                onChange={(e) => setExtForm({ ...extForm, tuNgay: e.target.value })}
+                className="evo-input text-sm tabular-nums"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700">Đến ngày *</label>
+              <input
+                type="date"
+                required
+                value={extForm.denNgay}
+                onChange={(e) => setExtForm({ ...extForm, denNgay: e.target.value })}
+                className="evo-input text-sm tabular-nums"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-bold text-slate-700">Ghi chú</label>
+            <input
+              type="text"
+              value={extForm.ghiChu}
+              onChange={(e) => setExtForm({ ...extForm, ghiChu: e.target.value })}
+              className="evo-input text-sm"
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={() => setExtOpen(false)} className="evo-btn-secondary px-4 py-2 text-sm">
+              Hủy
+            </button>
+            <button type="submit" disabled={busy} className="evo-btn-primary px-4 py-2 text-sm">
+              Gửi yêu cầu
+            </button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

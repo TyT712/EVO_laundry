@@ -174,42 +174,38 @@ export default function AppLayout() {
     { to: '/owner/services', label: 'Bảng giá', icon: Tags },
     { to: '/owner/inventory', label: 'Kho & NCC', icon: Boxes },
     { to: '/owner/incidents', label: 'Sự cố & Quá hạn', icon: AlertTriangle },
-    { to: '/owner/loyalty', label: 'Thành viên & Ưu đãi', icon: Award },
+    { to: '/owner/loyalty', label: 'Ưu đãi & Đặt lịch', icon: Award },
     { to: '/owner/b2b', label: 'Hợp đồng B2B', icon: Building2 },
     { to: '/owner/shifts', label: 'Đối soát ca', icon: Wallet },
     { to: '/owner/finance', label: 'P&L & Lương', icon: TrendingUp },
     { to: '/owner/staff', label: 'Nhân sự & Nhật ký', icon: ShieldCheck },
   ];
 
+  const isOwner = user?.VaiTro === 'Chủ tiệm';
+
   const posNav = [
     { to: '/pos', label: 'Đơn giặt', icon: ClipboardList, end: true },
     { to: '/pos/new', label: 'Lập đơn mới', icon: PlusCircle },
+    { to: '/pos/deliveries', label: 'Giao nhận & COD', icon: Truck },
     { to: '/pos/customers', label: 'Khách hàng', icon: UserRound },
-    { to: '/pos/shifts', label: 'Mở & Chốt ca', icon: Clock },
+    { to: '/pos/shifts', label: 'Ca làm việc', icon: Clock },
     { to: '/pos/inventory', label: 'Vật tư', icon: PackagePlus },
-    { to: '/pos/clearance', label: 'Kệ 2hand & Tồn', icon: ShoppingBag },
-    { to: '/pos/loyalty', label: 'Gói & Đặt lịch', icon: Award },
-    { to: '/pos/b2b', label: 'Đơn lô B2B', icon: Building2 },
-    { to: '/pos/attendance', label: 'Chấm công', icon: Clock },
+    { to: '/pos/clearance', label: 'Đồ quá hạn', icon: ShoppingBag },
+    { to: '/pos/loyalty', label: 'Ưu đãi & Đặt lịch', icon: Award },
+    { to: '/pos/b2b', label: 'B2B', icon: Building2 },
+    ...(!isOwner ? [{ to: '/pos/attendance', label: 'Chấm công & Lương', icon: Clock }] : []),
   ];
 
   const shipperNav = [
-    { to: '/shipper', label: 'Chuyến giao nhận', icon: Truck, end: true },
-    { to: '/shipper/attendance', label: 'Chấm công', icon: Clock },
+    { to: '/shipper', label: 'Lịch giao nhận', icon: Truck, end: true },
+    { to: '/shipper/attendance', label: 'Chấm công & Lương', icon: Clock },
   ];
 
-  const isOwner = user?.VaiTro === 'Chủ tiệm';
-  const activeSpace = location.pathname.startsWith('/pos')
-    ? 'pos'
-    : location.pathname.startsWith('/shipper')
-    ? 'shipper'
-    : 'owner';
+  const activeSpace = location.pathname.startsWith('/pos') ? 'pos' : 'owner';
 
   const currentNavItems = isOwner
     ? activeSpace === 'pos'
       ? posNav
-      : activeSpace === 'shipper'
-      ? shipperNav
       : ownerNav
     : user?.VaiTro === 'Nhân viên tại quầy'
     ? posNav
@@ -231,8 +227,6 @@ export default function AppLayout() {
   const logoTarget = isOwner
     ? activeSpace === 'pos'
       ? '/pos'
-      : activeSpace === 'shipper'
-      ? '/shipper'
       : '/owner'
     : user?.VaiTro === 'Nhân viên tại quầy'
     ? '/pos'
@@ -289,7 +283,6 @@ export default function AppLayout() {
                   {[
                     { id: 'owner', label: 'Quản trị', to: '/owner' },
                     { id: 'pos', label: 'Quầy POS', to: '/pos' },
-                    { id: 'shipper', label: 'Giao nhận', to: '/shipper' },
                   ].map((sp) => (
                     <Link
                       key={sp.id}
@@ -686,11 +679,10 @@ export default function AppLayout() {
             </div>
 
             {isOwner && (
-              <div className="grid grid-cols-3 gap-1 p-3 border-b border-border-soft">
+              <div className="grid grid-cols-2 gap-1 p-3 border-b border-border-soft">
                 {[
                   { id: 'owner', label: 'Quản trị', to: '/owner' },
-                  { id: 'pos', label: 'POS', to: '/pos' },
-                  { id: 'shipper', label: 'Ship', to: '/shipper' },
+                  { id: 'pos', label: 'Quầy POS', to: '/pos' },
                 ].map((sp) => (
                   <Link
                     key={sp.id}

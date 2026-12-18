@@ -68,6 +68,30 @@ function withRefreshParam(url) {
   return `${url}${url.includes('?') ? '&' : '?'}refresh=1`;
 }
 
+function normalizeApiUrl(url, params) {
+  let out = url.startsWith('/api/') || url === '/api' || /^https?:\/\//i.test(url)
+    ? url
+    : `/api${url.startsWith('/') ? url : `/${url}`}`;
+  if (params && typeof params === 'object') {
+    const qs = new URLSearchParams();
+    for (const [k, v] of Object.entries(params)) {
+      if (v !== undefined && v !== null && v !== '') {
+        qs.set(k, String(v));
+      }
+    }
+    const qsStr = qs.toString();
+    if (qsStr) {
+      out += `${out.includes('?') ? '&' : '?'}${qsStr}`;
+    }
+  }
+  return out;
+}
+
+export function getErrorMessage(err) {
+  if (!err) return 'Đã có lỗi xảy ra.';
+  return err?.message || 'Đã có lỗi xảy ra.';
+}
+
 async function performRequest(fetchUrl, fetchOptions) {
   const token = getStoredToken();
   const headers = {
@@ -75,7 +99,7 @@ async function performRequest(fetchUrl, fetchOptions) {
     ...(fetchOptions.headers || {}),
   };
 
-  if (token) {
+  if (token && !headers.Authorization) {
     headers.Authorization = `Bearer ${token}`;
   }
 
@@ -96,7 +120,11 @@ async function performRequest(fetchUrl, fetchOptions) {
   }
 
   if (!res.ok || !json?.success) {
-    if (res.status === 401 && !fetchUrl.includes('/api/auth/login')) {
+    if (
+      res.status === 401 &&
+      !fetchUrl.includes('/api/auth/login') &&
+      !fetchUrl.includes('/api/portal/')
+    ) {
       clearStoredAuth();
       window.dispatchEvent(
         new CustomEvent('evo:unauthorized', { detail: { code: json?.code, message: json?.message } })
@@ -117,14 +145,16 @@ export async function request(url, options = {}) {
     forceRefresh = false,
     cacheTtlMs = DEFAULT_GET_CACHE_TTL_MS,
     skipCache = false,
+    params = null,
     ...fetchOptions
   } = options;
 
+  const resolvedUrl = normalizeApiUrl(url, params);
   const method = (fetchOptions.method || 'GET').toUpperCase();
-  const token = getStoredToken();
+  const token = fetchOptions.headers?.Authorization || getStoredToken();
 
   if (method === 'GET' && !fetchOptions.signal) {
-    const cacheKey = makeCacheKey(url, token);
+    const cacheKey = makeCacheKey(resolvedUrl, token);
 
     if (!forceRefresh && !skipCache) {
       const cached = getCache.get(cacheKey);
@@ -133,7 +163,7 @@ export async function request(url, options = {}) {
       }
     }
 
-    const fetchUrl = forceRefresh ? withRefreshParam(url) : url;
+    const fetchUrl = forceRefresh ? withRefreshParam(resolvedUrl) : resolvedUrl;
     const inflightKey = makeCacheKey(fetchUrl, token);
 
     if (inflightGets.has(inflightKey)) {
@@ -158,7 +188,7 @@ export async function request(url, options = {}) {
     return promise;
   }
 
-  const data = await performRequest(url, fetchOptions);
+  const data = await performRequest(resolvedUrl, fetchOptions);
   if (method !== 'GET') {
     invalidateGetCache();
   }

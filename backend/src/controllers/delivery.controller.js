@@ -17,9 +17,8 @@ export async function listDeliveries(req, res, next) {
     const groupFilter = toNullableString(req.query.group); // 'pending' | 'done' | 'all'
     const paged = req.query.paged === '1';
 
-    const doneSql =
-      "(TrangThaiGiaoNhan = N'Giao thành công' OR (LoaiLuot = N'Lấy đồ tận nơi' AND TrangThaiGiaoNhan = N'Đã lấy đồ'))";
-    const pendingSql = `NOT ${doneSql}`;
+    const doneSql = "TrangThaiGiaoNhan = N'Giao thành công'";
+    const pendingSql = "TrangThaiGiaoNhan NOT IN (N'Giao thành công', N'Đã hủy')";
 
     const baseWhereClauses = [];
     const baseBindings = [];
@@ -74,11 +73,16 @@ export async function listDeliveries(req, res, next) {
       const baseWhereSql =
         baseWhereClauses.length > 0 ? `WHERE ${baseWhereClauses.join(' AND ')} ` : '';
 
+      const pendingCodSql =
+        "TrangThaiGiaoNhan = N'Giao thành công' AND TrangThaiThanhToan = N'Chưa thanh toán' AND SoTienCanThuHo > 0";
+
       const countsRes = await bindBase(pool.request()).query(
         `SELECT
             COUNT(*) AS totalAll,
             SUM(CASE WHEN ${pendingSql} THEN 1 ELSE 0 END) AS pendingCount,
-            SUM(CASE WHEN ${doneSql} THEN 1 ELSE 0 END) AS doneCount
+            SUM(CASE WHEN ${doneSql} THEN 1 ELSE 0 END) AS doneCount,
+            SUM(CASE WHEN ${pendingCodSql} THEN 1 ELSE 0 END) AS pendingCodCount,
+            ISNULL(SUM(CASE WHEN ${pendingCodSql} THEN SoTienCanThuHo ELSE 0 END), 0) AS pendingCodAmount
          FROM dbo.vw_LichGiaoNhanShipper
          ${baseWhereSql}`
       );
@@ -87,14 +91,17 @@ export async function listDeliveries(req, res, next) {
         all: Number(c.totalAll ?? 0),
         pending: Number(c.pendingCount ?? 0),
         done: Number(c.doneCount ?? 0),
+        pendingCod: Number(c.pendingCodCount ?? 0),
+        pendingCodAmount: Number(c.pendingCodAmount ?? 0),
       };
 
-      const total =
-        groupFilter === 'pending'
-          ? counts.pending
-          : groupFilter === 'done'
-          ? counts.done
-          : counts.all;
+      const total = pendingCod
+        ? counts.pendingCod
+        : groupFilter === 'pending'
+        ? counts.pending
+        : groupFilter === 'done'
+        ? counts.done
+        : counts.all;
 
       let items = [];
       if (total > 0 && offset < total) {
@@ -265,9 +272,9 @@ export async function updateDeliveryStatus(req, res, next) {
       .request()
       .input('MaYeuCauGiaoNhan', sql.VarChar(20), maYeuCau)
       .input('TrangThaiMoi', sql.NVarChar(40), trangThaiMoi)
-      .input('GhiChu', sql.NVarChar(255), ghiChu)
-      .input('MaNhanVienShipper', sql.VarChar(20), maNhanVienShipper)
       .input('MaNhanVienThucHien', sql.VarChar(20), req.user.MaNhanVien)
+      .input('MaShipperPhanCong', sql.VarChar(20), maNhanVienShipper)
+      .input('GhiChu', sql.NVarChar(255), ghiChu)
       .execute('dbo.sp_CapNhatTrangThaiGiaoNhan');
 
     let delivery = result.recordset?.[0] ?? null;
@@ -308,7 +315,6 @@ export async function settleDeliveryCod(req, res, next) {
       .request()
       .input('MaYeuCauGiaoNhan', sql.VarChar(20), maYeuCau)
       .input('MaCaLamViec', sql.VarChar(20), maCaLamViec)
-      .input('PhuongThucThanhToan', sql.NVarChar(30), phuongThucThanhToan)
       .input('MaNhanVienThucHien', sql.VarChar(20), req.user.MaNhanVien)
       .execute('dbo.sp_QuyTienThuHoVaoCa');
 

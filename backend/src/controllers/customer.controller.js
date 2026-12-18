@@ -153,6 +153,11 @@ export async function listCustomers(req, res, next) {
               kh.SoDienThoai,
               kh.DiaChi,
               kh.GhiChu,
+              kh.LoaiKhachHang,
+              kh.MaSoThue,
+              kh.Email,
+              kh.DiemTichLuy,
+              CAST(CASE WHEN kh.SoDienThoai IS NULL THEN 1 ELSE 0 END AS BIT) AS LaKhachVangLai,
               pk.SoDonDaGui,
               ISNULL(ctk.TongChiTieu, CAST(0 AS DECIMAL(14, 0))) AS TongChiTieu,
               pk.LanGuiGanNhat
@@ -223,6 +228,11 @@ export async function listCustomers(req, res, next) {
           kh.SoDienThoai,
           kh.DiaChi,
           kh.GhiChu,
+          kh.LoaiKhachHang,
+          kh.MaSoThue,
+          kh.Email,
+          kh.DiemTichLuy,
+          CAST(CASE WHEN kh.SoDienThoai IS NULL THEN 1 ELSE 0 END AS BIT) AS LaKhachVangLai,
           ISNULL(dk.SoDonDaGui, 0) AS SoDonDaGui,
           ISNULL(ctk.TongChiTieu, CAST(0 AS DECIMAL(14, 0))) AS TongChiTieu,
           dk.LanGuiGanNhat
@@ -291,6 +301,11 @@ export async function createCustomer(req, res, next) {
     const diaChi = toNullableString(req.body.diaChi ?? req.body.DiaChi);
     const ghiChu = toNullableString(req.body.ghiChu ?? req.body.GhiChu);
 
+    const loaiKhachHang =
+      toNullableString(req.body.loaiKhachHang ?? req.body.LoaiKhachHang) || 'Cá nhân';
+    const maSoThue = toNullableString(req.body.maSoThue ?? req.body.MaSoThue);
+    const email = toNullableString(req.body.email ?? req.body.Email);
+
     if (!hoTen) {
       return res.status(400).json({
         success: false,
@@ -306,6 +321,9 @@ export async function createCustomer(req, res, next) {
       .input('SoDienThoai', sql.VarChar(15), soDienThoai)
       .input('DiaChi', sql.NVarChar(255), diaChi)
       .input('GhiChu', sql.NVarChar(255), ghiChu)
+      .input('LoaiKhachHang', sql.NVarChar(20), loaiKhachHang)
+      .input('MaSoThue', sql.VarChar(20), maSoThue)
+      .input('Email', sql.VarChar(120), email)
       .input('MaNhanVienThucHien', sql.VarChar(20), req.user.MaNhanVien)
       .execute('dbo.sp_ThemKhachHang');
 
@@ -326,6 +344,9 @@ export async function updateCustomer(req, res, next) {
     const diaChi = toNullableString(req.body.diaChi ?? req.body.DiaChi);
     const ghiChu = toNullableString(req.body.ghiChu ?? req.body.GhiChu);
 
+    const maSoThue = toNullableString(req.body.maSoThue ?? req.body.MaSoThue);
+    const email = toNullableString(req.body.email ?? req.body.Email);
+
     if (!hoTen) {
       return res.status(400).json({
         success: false,
@@ -341,6 +362,8 @@ export async function updateCustomer(req, res, next) {
       .input('SoDienThoai', sql.VarChar(15), soDienThoai)
       .input('DiaChi', sql.NVarChar(255), diaChi)
       .input('GhiChu', sql.NVarChar(255), ghiChu)
+      .input('MaSoThue', sql.VarChar(20), maSoThue)
+      .input('Email', sql.VarChar(120), email)
       .input('MaNhanVienThucHien', sql.VarChar(20), req.user.MaNhanVien)
       .execute('dbo.sp_CapNhatKhachHang');
 
