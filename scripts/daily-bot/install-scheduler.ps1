@@ -1,7 +1,7 @@
 ﻿[CmdletBinding()]
 param(
     [string]$TaskName = 'EVO_Laundry_Daily_Ops_Bot',
-    [string]$RunTime = '22:15',
+    [string[]]$ShiftTimes = @('12:05', '17:05', '22:05'),
     [string]$EndDate = '2027-01-05'
 )
 
@@ -19,14 +19,6 @@ if (-not (Get-Command Register-ScheduledTask -ErrorAction SilentlyContinue)) {
 }
 
 try {
-    $timeOfDay = [datetime]::ParseExact($RunTime, 'HH:mm', [Globalization.CultureInfo]::InvariantCulture)
-}
-catch {
-    $timeOfDay = [datetime]::Parse($RunTime, [Globalization.CultureInfo]::InvariantCulture)
-}
-$runAt = (Get-Date).Date.Add($timeOfDay.TimeOfDay)
-
-try {
     $endDateValue = [datetime]::ParseExact($EndDate, 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)
 }
 catch {
@@ -34,17 +26,50 @@ catch {
 }
 $endBoundary = "{0}T23:59:59" -f $endDateValue.ToString('yyyy-MM-dd')
 
+if ($null -eq $ShiftTimes -or $ShiftTimes.Count -eq 0) {
+    throw "ShiftTimes không được rỗng. Ví dụ: @('12:05', '17:05', '22:05')."
+}
+
 $actionArguments = '-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "{0}"' -f $RunBotPs1
 $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $actionArguments -WorkingDirectory $RepoRoot
 
-# Trigger 1: chạy hằng ngày lúc $RunTime, tự hết hạn sau ngày EndDate.
-$dailyTrigger = New-ScheduledTaskTrigger -Daily -At $runAt
-$dailyTrigger.EndBoundary = $endBoundary
+# 3 trigger Daily sau khi kết thúc từng ca làm việc:
+#   12:05 - nạp & chốt Ca Sáng (07:00-12:00)
+#   17:05 - nạp & chốt Ca Chiều (12:00-17:00)
+#   22:05 - nạp & chốt Ca Tối (17:00-22:00) + rút két cuối ngày
+$today = (Get-Date).Date
+$triggers = @()
+$scheduleLabels = @()
 
-# Trigger 2: khi user đăng nhập, trễ 2 phút, tự nạp bù các ngày bị lỡ (bot idempotent).
+foreach ($shiftTime in $ShiftTimes) {
+    $timeOfDay = $null
+    try {
+        $timeOfDay = [datetime]::ParseExact($shiftTime, 'HH:mm', [Globalization.CultureInfo]::InvariantCulture)
+    }
+    catch {
+        try {
+            $timeOfDay = [datetime]::Parse($shiftTime, [Globalization.CultureInfo]::InvariantCulture)
+        }
+        catch {
+            throw "ShiftTimes có giờ không hợp lệ: '$shiftTime'. Định dạng yêu cầu HH:mm."
+        }
+    }
+
+    $runAt = $today.Add($timeOfDay.TimeOfDay)
+    $dailyTrigger = New-ScheduledTaskTrigger -Daily -At $runAt
+    $dailyTrigger.EndBoundary = $endBoundary
+    $triggers += $dailyTrigger
+    $scheduleLabels += $timeOfDay.ToString('HH:mm')
+}
+
+# Trigger AtLogOn: khi user đăng nhập, trễ 2 phút, tự nạp bù các ca đã kết thúc
+# mà máy tắt/ngủ bỏ lỡ (bot idempotent, không bao giờ nạp trước ca đang diễn ra).
 $logonTrigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
 $logonTrigger.Delay = 'PT2M'
 $logonTrigger.EndBoundary = $endBoundary
+$triggers += $logonTrigger
+
+$scheduleText = "{0} + AtLogOn" -f ($scheduleLabels -join ', ')
 
 $settings = New-ScheduledTaskSettingsSet `
     -StartWhenAvailable `
@@ -64,10 +89,10 @@ if ($null -ne $existingTask) {
 Register-ScheduledTask `
     -TaskName $TaskName `
     -Action $action `
-    -Trigger @($dailyTrigger, $logonTrigger) `
+    -Trigger $triggers `
     -Settings $settings `
     -Principal $principal `
-    -Description 'EVO Laundry Daily Ops Bot - chay hang ngay luc 22:15, tu nap bu khi dang nhap, tu dung sau 04/01/2027.' `
+    -Description 'EVO Laundry Daily Ops Bot - nạp & chốt 3 ca làm việc mỗi ngày: 12:05 (Ca Sáng 07:00-12:00), 17:05 (Ca Chiều 12:00-17:00), 22:05 (Ca Tối 17:00-22:00 + rút két cuối ngày); AtLogOn nạp bù sau đăng nhập (trễ 2 phút); tự dừng sau 04/01/2027.' `
     -Force | Out-Null
 
 $registeredTask = Get-ScheduledTask -TaskName $TaskName
@@ -76,6 +101,7 @@ $taskInfo = Get-ScheduledTaskInfo -TaskName $TaskName
 [pscustomobject]@{
     TaskName    = $registeredTask.TaskName
     State       = $registeredTask.State
+    Schedule    = $scheduleText
     NextRunTime = $taskInfo.NextRunTime
     LogFile     = $LogPath
 } | Format-List

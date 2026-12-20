@@ -1,13 +1,12 @@
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { dailyPlan } from './hue-data.mjs';
+import { dailyPlan, SHIFTS } from './hue-data.mjs';
 
 const ROOT = dirname(process.argv[1]);
 const FIRST_DATE = '2026-12-19';
-const BASE_DATE = '2026-12-18';
 const MAX_END_DATE = '2027-01-04';
-const CASH_SHIFTS = ['CA_SANG', 'CA_CHIEU', 'CA_TOI'];
+const MAX_END_SLOT = SHIFTS.length;
 const CREW = ['NV002', 'NV003', 'NV005'];
 const SCHEDULE = [
   ['HD_B2B_01', '09:00', '16:00', 'NV004'],
@@ -32,15 +31,18 @@ function parseArgs(args) {
       options[flag.slice(2)] = true;
       continue;
     }
-    if (!['--date', '--until', '--server', '--db'].includes(flag) || !args[i + 1]
+    if (!['--date', '--until', '--shift', '--server', '--db'].includes(flag) || !args[i + 1]
       || args[i + 1].startsWith('--')) throw new Error(`Cờ hoặc giá trị không hợp lệ ` + flag);
     options[flag.slice(2)] = args[++i];
   }
   if (options.date && options.until) throw new Error('Chọn một trong hai cờ --date và --until.');
+  if (options.shift && (!SHIFTS.some(shift => shift.code === options.shift) || !(options.date || options.until))) {
+    throw new Error('--shift cần mã CA_SANG, CA_CHIEU hoặc CA_TOI và đi kèm --date hoặc --until.');
+  }
   for (const date of [options.date, options.until].filter(Boolean)) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < FIRST_DATE || date > MAX_END_DATE
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < FIRST_DATE || (options.date && date > MAX_END_DATE)
       || !Number.isFinite(Date.parse(date)) || addDays(date, 0) !== date) {
-      throw new Error(`Ngày phải hợp lệ và nằm trong khoảng ${FIRST_DATE} đến ${MAX_END_DATE}.`);
+      throw new Error(`Ngày phải hợp lệ, từ ${FIRST_DATE}. --date không được sau ${MAX_END_DATE}.`);
     }
   }
   if (options.db.length > 128 || /[\r\n\u0000]/.test(options.db)) {
@@ -101,40 +103,32 @@ function cashSources(before) {
     SELECT SoTienThucNhan AS SoDu, ThoiGianBanGiao AS Moc, CAST(0 AS BIGINT) AS ThuTu
     FROM dbo.CALAMVIEC
     WHERE TrangThaiChotCa IN (N'Đã chốt ca', N'Đã đối soát')
-      AND SoTienThucNhan IS NOT NULL AND ThoiGianBanGiao < ${before}
+      AND SoTienThucNhan IS NOT NULL AND ThoiGianBanGiao <= ${before}
     UNION ALL
     SELECT parsed.SoDu, nk.ThoiDiemThaoTac, nk.MaNhatKy
     FROM dbo.NHATKYTHAOTAC nk
     CROSS APPLY (SELECT TRY_CONVERT(DECIMAL(14,0), JSON_VALUE(
         CASE WHEN ISJSON(nk.ChiTietThayDoi) = 1 THEN nk.ChiTietThayDoi END, '$.soDuSau')) AS SoDu) parsed
     WHERE nk.DoiTuongTacDong = N'KET_TIEN_MAT' AND nk.HanhDong = N'Cập nhật két tiền mặt'
-      AND nk.ThoiDiemThaoTac < ${before} AND parsed.SoDu >= 0`;
+      AND nk.ThoiDiemThaoTac <= ${before} AND parsed.SoDu >= 0`;
 }
 
-function carryFilter(date) {
+function olderShift(alias) {
+  return `(${alias}.NgayLamViec < @Day OR (${alias}.NgayLamViec = @Day AND ${alias}.MaCa IN (
+    SELECT MaCa FROM dbo.CA WHERE GioBatDau < CAST(@OpenAt AS TIME(0)))))`;
+}
+
+function carryFilter() {
   return `
-    dg.ThoiDiemTao >= DATEADD(DAY, -5, ${date})
-    AND dg.ThoiDiemTao < ${date}
+    dg.ThoiDiemTao >= DATEADD(DAY, -5, @Day)
+    AND dg.ThoiDiemTao < @OpenAt
+    AND (dg.ThoiDiemTao < @Day OR dg.MaIdempotency LIKE 'daily-bot:%')
     AND dg.TrangThaiDon IN (N'Tiếp nhận', N'Đang giặt', N'Đang sấy/là', N'Chờ trả hàng')
     AND dg.ThoiDiemTraDo IS NULL
     AND dg.TrangThaiThanhToan IN (N'Chưa thanh toán', N'Đã thanh toán')
     AND NOT EXISTS (SELECT 1 FROM dbo.DONGIATB2B b WHERE b.MaDonGiat = dg.MaDonGiat)
     AND NOT EXISTS (SELECT 1 FROM dbo.THANHLYDOTON tl WHERE tl.MaDonGiat = dg.MaDonGiat)
     AND EXISTS (SELECT 1 FROM dbo.CHITIETDONGIAT ct WHERE ct.MaDonGiat = dg.MaDonGiat)`;
-}
-
-function readDay(options, date) {
-  const day = `CONVERT(date, ${sqlLiteral(date)}, 23)`;
-  return readJson(options, `
-    (SELECT COUNT(*) FROM dbo.CALAMVIEC WHERE NgayLamViec = ${day}
-      AND TrangThaiChotCa <> N'Không giữ két') AS cashShifts,
-    JSON_QUERY((SELECT MaCaLamViec AS id, GhiChu AS notes, DoanhThuTienMatTinhToan AS revenue
-      FROM dbo.vw_DoiSoatCaLamViec WHERE NgayLamViec < ${day}
-        AND TrangThaiChotCa = N'Đang mở' FOR JSON PATH)) AS oldOpen,
-    (SELECT COUNT(*) FROM dbo.DONGIATSAY dg WHERE ${carryFilter(day)}) AS carry,
-    COALESCE((SELECT TOP (1) SoDu FROM (${cashSources(day)}) m ORDER BY Moc DESC, ThuTu DESC), 0) AS drawer,
-    (SELECT COUNT(*) FROM dbo.HOPDONGB2B WHERE MaHopDong IN (${SCHEDULE.map(row => sqlLiteral(row[0])).join(', ')})
-      AND TrangThaiHopDong = N'Đang hiệu lực' AND ${day} BETWEEN NgayBatDau AND NgayKetThuc) AS contracts`);
 }
 
 function customerSql(customers, tag) {
@@ -149,7 +143,7 @@ ORDER BY p.Preference;`).join('\n');
 
 function oldShiftSql() {
   return `
--- Chốt ca cũ trước khi lấy số dư két để mở ca đầu ngày.
+-- Bàn giao ca cũ trước khi xác định số dư đầu ca đang nạp.
 UPDATE clv
 SET GioRa = closing.AtTime, ThoiGianBanGiao = closing.AtTime, SoTienTheoSo = amounts.Expected,
     SoTienThucNhan = amounts.Expected, TrangThaiChotCa = N'Đã đối soát',
@@ -170,70 +164,87 @@ CROSS APPLY (SELECT DATEADD(SECOND, DATEDIFF(SECOND, CAST('00:00' AS TIME), v.Gi
     CAST(clv.NgayLamViec AS DATETIME2(0))) AS ShiftEnd) scheduled
 CROSS APPLY (SELECT CASE WHEN clv.GioVao > scheduled.ShiftEnd THEN clv.GioVao
     ELSE scheduled.ShiftEnd END AS AtTime) closing
-WHERE clv.NgayLamViec < @Day AND clv.TrangThaiChotCa = N'Đang mở';
+WHERE ${olderShift('clv')} AND clv.TrangThaiChotCa = N'Đang mở';
 
 INSERT INTO dbo.NHATKYTHAOTAC (ThoiDiemThaoTac, HanhDong, DoiTuongTacDong, ChiTietThayDoi, MaNhanVien)
 SELECT AtTime, ActionName, TargetName, Detail, Staff FROM @OldShiftAudit;
 
 DECLARE @Drawer DECIMAL(14,0) = COALESCE((
-    SELECT TOP (1) SoDu FROM (${cashSources('@Day')}) m ORDER BY Moc DESC, ThuTu DESC
+    SELECT TOP (1) SoDu FROM (${cashSources('@OpenAt')}
+        UNION ALL SELECT clv.SoTienThucNhan, clv.ThoiGianBanGiao, 0
+        FROM dbo.CALAMVIEC clv JOIN @OldShiftAudit a ON a.TargetName = CONCAT(N'CALAMVIEC:', clv.MaCaLamViec)
+    ) m ORDER BY Moc DESC, ThuTu DESC
 ), 0);
 `;
 }
 
 
-function shiftPlanSql(date, tag, differences) {
+function shiftPlanSql(date, tag, shift, difference) {
   const rotation = Math.round((Date.parse(date) - Date.parse(FIRST_DATE)) / 86400000) % CREW.length;
+  const preferred = CREW[(rotation + shift.slot - 1) % CREW.length];
   return `
-DECLARE @Shifts TABLE (
-  Slot INT PRIMARY KEY, Code VARCHAR(10), Id VARCHAR(20), Staff VARCHAR(20), OpenAt DATETIME2(0),
-  CloseAt DATETIME2(0), Difference INT, OldStatus NVARCHAR(30), OldBalance DECIMAL(14,0)
-);
-INSERT INTO @Shifts (Slot, Code, Id, Staff, OpenAt, CloseAt, Difference, OldStatus, OldBalance)
-SELECT p.Slot, p.Code, COALESCE(e.MaCaLamViec, p.Id),
-    COALESCE(e.MaNhanVien, available.Staff),
-    DATEADD(SECOND, DATEDIFF(SECOND, CAST('00:00' AS TIME), c.GioBatDau), @Midnight),
-    DATEADD(SECOND, DATEDIFF(SECOND, CAST('00:00' AS TIME), c.GioKetThuc), @Midnight),
-    p.Difference, e.TrangThaiChotCa, e.SoTienThucNhan
-FROM (VALUES ${values(CASH_SHIFTS.map((code, slot) =>
-    [slot + 1, code, `CLV${tag}_${'SCT'[slot]}`, CREW[(rotation + slot) % CREW.length], differences[slot]]))})
-    p(Slot, Code, Id, Preferred, Difference)
-JOIN dbo.CA c ON c.MaCa = p.Code
-OUTER APPLY (
-    SELECT TOP (1) clv.MaCaLamViec, clv.MaNhanVien, clv.TrangThaiChotCa, clv.SoTienThucNhan
-    FROM dbo.CALAMVIEC clv WITH (UPDLOCK, HOLDLOCK)
-    WHERE clv.NgayLamViec = @Day AND clv.MaCa = p.Code AND clv.TrangThaiChotCa <> N'Không giữ két'
-    ORDER BY clv.MaCaLamViec
-) e
-OUTER APPLY (
-    SELECT TOP (1) nv.MaNhanVien AS Staff FROM dbo.NHANVIEN nv
+DECLARE @ShiftId VARCHAR(20) = 'CLV${tag}_${shift.suffix}', @ExistingId VARCHAR(20),
+    @Staff VARCHAR(20), @OldStatus NVARCHAR(30), @ExistingNotes NVARCHAR(300),
+    @NoteStart INT, @NoteEnd INT, @Difference INT = ${difference};
+SELECT TOP (1) @ExistingId = MaCaLamViec, @Staff = MaNhanVien,
+    @OldStatus = TrangThaiChotCa, @ExistingNotes = GhiChu
+FROM dbo.CALAMVIEC WITH (UPDLOCK, HOLDLOCK)
+WHERE NgayLamViec = @Day AND MaCa = @ShiftCode AND TrangThaiChotCa <> N'Không giữ két'
+ORDER BY CASE WHEN TrangThaiChotCa = N'Đang mở' THEN 1 ELSE 0 END, MaCaLamViec;
+
+IF @OldStatus IN (N'Đã chốt ca', N'Đã đối soát')
+BEGIN
+    COMMIT TRANSACTION;
+    SELECT N'BOT_SKIP: ${date} ${shift.code} đã bàn giao.';
+    RETURN;
+END;
+
+IF @ExistingId IS NOT NULL SET @ShiftId = @ExistingId;
+ELSE
+    SELECT TOP (1) @Staff = nv.MaNhanVien FROM dbo.NHANVIEN nv
     WHERE nv.MaNhanVien IN ('NV002', 'NV003', 'NV005') AND nv.TrangThaiLamViec = N'Đang làm việc'
       AND nv.VaiTro = N'Nhân viên tại quầy'
       AND NOT EXISTS (SELECT 1 FROM dbo.CALAMVIEC clv WITH (UPDLOCK, HOLDLOCK)
-          WHERE clv.NgayLamViec = @Day AND clv.MaCa = p.Code AND clv.MaNhanVien = nv.MaNhanVien)
-    ORDER BY CASE WHEN nv.MaNhanVien = p.Preferred THEN 0 ELSE 1 END, nv.MaNhanVien
-) available;
-IF (SELECT COUNT(*) FROM @Shifts WHERE Staff IS NOT NULL) <> 3
+          WHERE clv.NgayLamViec = @Day AND clv.MaCa = @ShiftCode AND clv.MaNhanVien = nv.MaNhanVien)
+    ORDER BY CASE WHEN nv.MaNhanVien = '${preferred}' THEN 0 ELSE 1 END, nv.MaNhanVien;
+
+IF @Staff IS NULL OR NOT EXISTS (SELECT 1 FROM dbo.CA WHERE MaCa = @ShiftCode)
     THROW 51002, N'Thiếu ca hoặc nhân viên quầy phù hợp để nạp dữ liệu.', 1;
-IF EXISTS (
-    SELECT 1 FROM dbo.CALAMVIEC clv
-    WHERE clv.TrangThaiChotCa = N'Đang mở'
-      AND (clv.NgayLamViec > @Day OR EXISTS (
-          SELECT 1 FROM @Shifts s WHERE s.Id = clv.MaCaLamViec
-            AND EXISTS (SELECT 1 FROM @Shifts earlier WHERE earlier.Slot < s.Slot AND earlier.OldStatus IS NULL)
-      ))
-) THROW 51003, N'Có ca đang mở xung đột với thứ tự mở ca của ngày cần nạp.', 1;
+`;
+}
+
+function openShiftSql(tag) {
+  return `
+-- Ca lịch sử có thể được ghi thẳng dưới trạng thái đã chốt nếu ca mới hơn đang mở.
+-- Cả bản ghi tạm và số tiền bàn giao cuối cùng nằm trong cùng giao dịch.
+IF @OldStatus IS NULL
+    INSERT INTO dbo.CALAMVIEC (MaCaLamViec, NgayLamViec, MaCa, MaNhanVien, GioVao,
+        TrangThaiCong, TrangThaiChotCa, GhiChu)
+    SELECT @ShiftId, @Day, @ShiftCode, @Staff, DATEADD(SECOND, -(25 + (@Salt + @Slot * 113) % 200), @OpenAt),
+        N'Đúng giờ', IIF(EXISTS (SELECT 1 FROM dbo.CALAMVIEC WITH (UPDLOCK, HOLDLOCK)
+            WHERE TrangThaiChotCa = N'Đang mở'), N'Đã chốt ca', N'Đang mở'),
+        CONCAT(N'[KET_DAU_CA:', @Drawer, N'|KY_VONG:', @Drawer, N'|LECH:0]');
+ELSE
+BEGIN
+    SET @NoteStart = CHARINDEX(N'[KET_DAU_CA:', @ExistingNotes) + LEN(N'[KET_DAU_CA:');
+    SET @NoteEnd = CHARINDEX(N'|', @ExistingNotes, @NoteStart);
+    IF @NoteStart > LEN(N'[KET_DAU_CA:') AND @NoteEnd > @NoteStart
+        SET @Drawer = COALESCE(TRY_CONVERT(DECIMAL(14,0),
+            SUBSTRING(@ExistingNotes, @NoteStart, @NoteEnd - @NoteStart)), @Drawer);
+    SET @Difference = 0;
+END;
 
 INSERT INTO dbo.CALAMVIEC (MaCaLamViec, NgayLamViec, MaCa, MaNhanVien, GioVao, GioRa,
     TrangThaiCong, TrangThaiChotCa, SoTienTheoSo, SoTienThucNhan, ThoiGianBanGiao)
-SELECT p.Id, @Day, s.Code, p.Staff, DATEADD(SECOND, p.Late, s.OpenAt),
-    DATEADD(SECOND, p.Extra, s.CloseAt), IIF(p.Late > 0, N'Đi trễ', N'Đúng giờ'),
+SELECT p.Id, @Day, @ShiftCode, p.Staff, DATEADD(SECOND, p.Late, @OpenAt),
+    DATEADD(SECOND, p.Extra, @CloseAt), IIF(p.Late > 0, N'Đi trễ', N'Đúng giờ'),
     N'Không giữ két', 0, NULL, NULL
 FROM (VALUES ('CLV${tag}_SH1', 'NV004', 1, ${Number(tag) % 151 - 90}, 61),
              ('CLV${tag}_SH2', 'NV006', 2, ${Number(tag) % 171 - 85}, 103)) p(Id, Staff, Slot, Late, Extra)
-JOIN @Shifts s ON s.Slot = p.Slot
-WHERE NOT EXISTS (SELECT 1 FROM dbo.CALAMVIEC WITH (UPDLOCK, HOLDLOCK)
-    WHERE MaNhanVien = p.Staff AND MaCa = s.Code AND NgayLamViec = @Day);
+WHERE p.Slot = @Slot AND NOT EXISTS (SELECT 1 FROM dbo.CALAMVIEC WITH (UPDLOCK, HOLDLOCK)
+    WHERE MaNhanVien = p.Staff AND MaCa = @ShiftCode AND NgayLamViec = @Day);
+
+EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = @Staff;
 `;
 }
 
@@ -242,37 +253,34 @@ function b2cSql(plan, tag) {
 -- Lập đơn và dòng dịch vụ theo bảng giá tại thời điểm nạp.
 DECLARE @Orders TABLE (
   No INT PRIMARY KEY, Id VARCHAR(20), Status NVARCHAR(30), Delivery INT, CreatedAt DATETIME2(0),
-  DesiredReturn DATETIME2(0), Lines INT, Seed INT, Payment NVARCHAR(30), Promo BIT, Redeem INT
+  DesiredReturn DATETIME2(0), Lines INT, Seed INT, Payment NVARCHAR(30), Promo BIT, Redeem INT, Booking BIT
 );
 INSERT INTO @Orders
 SELECT p.No, p.Id, p.Status, p.Delivery, a.CreatedAt,
-    DATEADD(SECOND, p.Delay, a.CreatedAt), p.Lines, p.Seed, p.Payment, p.Promo, p.Redeem
-FROM (VALUES ${values(plan.orders.map((order, index) => [
-    index + 1, `DBDG${tag}${String(index + 1).padStart(2, '0')}`, order.status, order.delivery, order.timing,
-    order.returnDelay, order.serviceCount, order.seed, order.payment, +order.promo, order.redeem,
-  ]))}) p(No, Id, Status, Delivery, TimeOfDay, Delay, Lines, Seed, Payment, Promo, Redeem)
-CROSS APPLY (SELECT MAX(CloseAt) AS LastClose FROM @Shifts WHERE OldStatus IS NULL OR OldStatus = N'Đang mở') endOfDay
-CROSS APPLY (SELECT DATEADD(SECOND, p.TimeOfDay, @Midnight) AS PlannedCreation) original
-CROSS APPLY (SELECT CASE WHEN p.Status = N'Đã trả hàng'
-    AND original.PlannedCreation > DATEADD(MINUTE, -210, endOfDay.LastClose)
-    THEN DATEADD(SECOND, p.TimeOfDay % 1800 - 14400, endOfDay.LastClose)
-    ELSE original.PlannedCreation END AS CreatedAt) a;
+    DATEADD(SECOND, p.Delay, a.CreatedAt), p.Lines, p.Seed, p.Payment, p.Promo, p.Redeem, p.Booking
+FROM (VALUES ${values(plan.orders.map(order => [
+    order.no, `DBDG${tag}${String(order.no).padStart(2, '0')}`, order.status, order.delivery, order.timing,
+    order.returnDelay, order.serviceCount, order.seed, order.payment, +order.promo, order.redeem, +order.booking,
+  ]))}) p(No, Id, Status, Delivery, TimeOfDay, Delay, Lines, Seed, Payment, Promo, Redeem, Booking)
+CROSS APPLY (SELECT DATEADD(SECOND, p.TimeOfDay, @Midnight) AS CreatedAt) a
+WHERE NOT EXISTS (SELECT 1 FROM dbo.DONGIATSAY dg WITH (UPDLOCK, HOLDLOCK)
+    WHERE dg.MaDonGiat = p.Id OR dg.MaIdempotency = CONCAT('daily-bot:', p.Id));
 
 INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, MaKhachHang, MaNhanVien, MaTraCuu, MaIdempotency, GhiChu)
 SELECT o.Id, o.CreatedAt, IIF(o.Status = N'Đã trả hàng', o.DesiredReturn, DATEADD(HOUR, 15, o.CreatedAt)),
-    kh.MaKhachHang, s.Staff, REPLACE(CONVERT(VARCHAR(36), NEWID()), '-', ''), CONCAT('daily-bot:', o.Id),
+    kh.MaKhachHang, @Staff, REPLACE(CONVERT(VARCHAR(36), NEWID()), '-', ''), CONCAT('daily-bot:', o.Id),
     N'Đơn lẻ vận hành tại Huế'
 FROM @Orders o
-JOIN @Shifts s ON o.CreatedAt >= s.OpenAt AND o.CreatedAt < s.CloseAt
 CROSS APPLY (
     SELECT TOP (1) k.MaKhachHang
     FROM dbo.KHACHHANG k
     WHERE k.LoaiKhachHang = N'Cá nhân'
-      AND ((o.Delivery = 0 AND o.No > ${plan.bookingCount})
+      AND ((o.Delivery = 0 AND o.Booking = 0)
         OR (NULLIF(k.SoDienThoai, '') IS NOT NULL AND NULLIF(k.DiaChi, N'') IS NOT NULL))
     ORDER BY CASE WHEN o.Seed % 100 < 45 AND k.MaKhachHang LIKE 'KH00[0-2]%' THEN 0 ELSE 1 END,
         CHECKSUM(o.Seed, k.MaKhachHang), k.MaKhachHang
-) kh;
+) kh
+WHERE o.CreatedAt >= @OpenAt AND o.CreatedAt < @CloseAt;
 IF @@ROWCOUNT <> (SELECT COUNT(*) FROM @Orders)
     THROW 51004, N'Thiếu hồ sơ khách hàng hoặc ca nhận cho đơn lẻ.', 1;
 
@@ -302,18 +310,10 @@ DECLARE @Work TABLE (
     Promo BIT NOT NULL, Redeem INT NOT NULL, NewOrder BIT NOT NULL
 );
 INSERT INTO @Work
-SELECT o.Id, target.Slot, actual.AtTime, o.Payment, o.Promo, o.Redeem, 1
+SELECT o.Id, @Slot,
+    CASE WHEN o.DesiredReturn >= @CloseAt THEN DATEADD(SECOND, -1 - o.Seed % 300, @CloseAt)
+        ELSE o.DesiredReturn END, o.Payment, o.Promo, o.Redeem, 1
 FROM @Orders o
-CROSS APPLY (
-    SELECT TOP (1) s.* FROM @Shifts s
-    WHERE s.OldStatus IS NULL OR s.OldStatus = N'Đang mở'
-    ORDER BY CASE WHEN s.CloseAt > o.DesiredReturn THEN 0 ELSE 1 END,
-        CASE WHEN s.CloseAt > o.DesiredReturn THEN s.Slot ELSE -s.Slot END
-) target
-CROSS APPLY (SELECT CASE
-    WHEN o.DesiredReturn >= target.CloseAt THEN DATEADD(SECOND, -1 - o.Seed % 300, target.CloseAt)
-    WHEN o.DesiredReturn <= target.OpenAt THEN DATEADD(SECOND, 120 + o.Seed % 900, target.OpenAt)
-    ELSE o.DesiredReturn END AS AtTime) actual
 WHERE o.Status = N'Đã trả hàng';
 
 INSERT INTO dbo.YEUCAUGIAONHAN (MaYeuCauGiaoNhan, LoaiLuot, DiaChiLayGiao, SoDienThoaiNhan,
@@ -331,7 +331,7 @@ UPDATE dg SET TrangThaiDon = o.Status
 FROM dbo.DONGIATSAY dg JOIN @Orders o ON o.Id = dg.MaDonGiat
 WHERE o.Status IN (N'Đang giặt', N'Đang sấy/là', N'Chờ trả hàng');
 
--- Khối lượng cuốn chiếu chỉ lấy từ đơn B2C của 5 ngày trước.
+-- Chia đơn cuốn chiếu của các ngày trước giữa ca sáng và ca chiều.
 DECLARE @Carry TABLE (Id VARCHAR(20) PRIMARY KEY, Draw INT, CanReturn BIT);
 INSERT INTO @Carry
 SELECT dg.MaDonGiat, CHECKSUM(dg.MaDonGiat, @Day, 'carry') & 2147483647,
@@ -342,7 +342,9 @@ SELECT dg.MaDonGiat, CHECKSUM(dg.MaDonGiat, @Day, 'carry') & 2147483647,
             OR (yc.SoTienThuHo > 0 AND dg.TrangThaiThanhToan = N'Chưa thanh toán'))
     ) THEN 0 ELSE 1 END
 FROM dbo.DONGIATSAY dg WITH (UPDLOCK, HOLDLOCK)
-WHERE ${carryFilter('@Day')}
+WHERE ${carryFilter()}
+  AND ((dg.ThoiDiemTao < @Day AND @Slot = 1 + (CHECKSUM(dg.MaDonGiat, @Day, 'carry') & 2147483647) % 2)
+    OR (dg.ThoiDiemTao >= @Day AND @Slot = 2))
   AND NOT EXISTS (SELECT 1 FROM dbo.YEUCAUGIAONHAN yc WHERE yc.MaDonGiat = dg.MaDonGiat
       AND yc.LoaiLuot = N'Lấy đồ tận nơi' AND yc.TrangThaiGiaoNhan NOT IN (N'Đã hủy', N'Giao thành công'));
 
@@ -363,13 +365,9 @@ WHERE dg.TrangThaiDon <> N'Chờ trả hàng'
       AND NOT EXISTS (SELECT 1 FROM dbo.CHITIETDONGIAT ct WHERE ct.MaDonGiat = c.Id AND ct.SoLuong <= 0)
 )
 INSERT INTO @Work
-SELECT c.Id, s.Slot, DATEADD(SECOND, 900 + c.Draw % 16200, s.OpenAt),
+SELECT c.Id, @Slot, DATEADD(SECOND, 900 + c.Draw % 16200, @OpenAt),
     IIF((c.Draw / 10) % 100 < 45, N'Tiền mặt', N'Chuyển khoản'), 0, 0, 0
 FROM Candidates c
-CROSS APPLY (
-    SELECT TOP (1) s.Slot, s.OpenAt FROM @Shifts s WHERE s.OldStatus IS NULL OR s.OldStatus = N'Đang mở'
-    ORDER BY ABS(s.Slot - (1 + c.Draw % 2)), s.Slot
-) s
 WHERE c.Position <= ROUND(c.Total * 0.8, 0);
 `;
 }
@@ -377,35 +375,11 @@ WHERE c.Position <= ROUND(c.Total * 0.8, 0);
 
 function settlementSql() {
   return `
--- Mỗi ca mở, thu tiền và bàn giao xong trước khi mở ca tiếp theo.
-DECLARE @Slot INT = 1, @ProcessedCarry INT = 0, @ShiftId VARCHAR(20), @Staff VARCHAR(20),
-    @CloseAt DATETIME2(0), @OldStatus NVARCHAR(30), @OldBalance DECIMAL(14,0), @Difference INT,
-    @Expected DECIMAL(14,0), @Actual DECIMAL(14,0), @Order VARCHAR(20), @ReturnAt DATETIME2(0),
+-- Thu tiền của ca đang nạp trước khi tổng hợp số tiền bàn giao.
+DECLARE @ProcessedCarry INT = 0, @Order VARCHAR(20), @ReturnAt DATETIME2(0),
     @Payment NVARCHAR(30), @Promo BIT, @Redeem INT, @IsNew BIT, @Customer VARCHAR(20),
     @Code VARCHAR(20), @Discount DECIMAL(12,0), @ServiceTotal DECIMAL(14,0), @Total DECIMAL(14,0),
     @OrderTime DATETIME2(0), @COD VARCHAR(20);
-WHILE @Slot <= 3
-BEGIN
-    SELECT @ShiftId = Id, @Staff = Staff, @CloseAt = CloseAt, @Difference = Difference,
-        @OldStatus = OldStatus, @OldBalance = OldBalance FROM @Shifts WHERE Slot = @Slot;
-    IF @OldStatus IN (N'Đã chốt ca', N'Đã đối soát')
-    BEGIN
-        SET @Drawer = COALESCE(@OldBalance, @Drawer);
-        SET @Slot += 1;
-        CONTINUE;
-    END;
-
-    IF @OldStatus IS NULL
-        INSERT INTO dbo.CALAMVIEC (MaCaLamViec, NgayLamViec, MaCa, MaNhanVien, GioVao,
-            TrangThaiCong, TrangThaiChotCa, GhiChu)
-        SELECT Id, @Day, Code, Staff, DATEADD(SECOND, -(25 + (@Salt + Slot * 113) % 200), OpenAt),
-            N'Đúng giờ', N'Đang mở', CONCAT(N'[KET_DAU_CA:', @Drawer, N'|KY_VONG:', @Drawer, N'|LECH:0]')
-        FROM @Shifts WHERE Slot = @Slot;
-    ELSE
-        SELECT @Drawer = COALESCE(TRY_CONVERT(DECIMAL(14,0), SUBSTRING(LTRIM(GhiChu), 13,
-            CASE WHEN CHARINDEX(N'|', LTRIM(GhiChu)) > 13 THEN CHARINDEX(N'|', LTRIM(GhiChu)) - 13 ELSE 0 END)), @Drawer)
-        FROM dbo.CALAMVIEC WHERE MaCaLamViec = @ShiftId AND LTRIM(GhiChu) LIKE N'[[]KET_DAU_CA:%';
-
     WHILE EXISTS (SELECT 1 FROM @Work WHERE Slot = @Slot)
     BEGIN
         SELECT TOP (1) @Order = Id, @ReturnAt = ReturnAt, @Payment = Payment, @Promo = Promo,
@@ -457,7 +431,7 @@ BEGIN
                   AND TrangThaiGiaoNhan = N'Giao thành công';
 
             UPDATE dbo.KHACHHANG
-            SET DiemTichLuy = DiemTichLuy - @Redeem + CAST(FLOOR(@Total / 1000.0) AS INT)
+            SET DiemTichLuy = DiemTichLuy - @Redeem + CAST(FLOOR(@Total / 10000.0) AS INT)
             WHERE MaKhachHang = @Customer AND LoaiKhachHang = N'Cá nhân' AND SoDienThoai IS NOT NULL;
 
             UPDATE dbo.DONGIATSAY SET TrangThaiDon = N'Đã trả hàng', ThoiDiemTraDo = @ReturnAt,
@@ -477,33 +451,48 @@ BEGIN
         SET @ProcessedCarry += IIF(@IsNew = 0, 1, 0);
     END;
 
-    IF EXISTS (SELECT 1 FROM dbo.CALAMVIEC WHERE MaCaLamViec = @ShiftId AND GioVao > @CloseAt)
-        SELECT @CloseAt = GioVao FROM dbo.CALAMVIEC WHERE MaCaLamViec = @ShiftId;
-    SELECT @Expected = @Drawer + DoanhThuTienMatTinhToan
-    FROM dbo.vw_DoiSoatCaLamViec WHERE MaCaLamViec = @ShiftId;
-    SET @Actual = IIF(@Expected + @Difference < 0, @Expected, @Expected + @Difference);
+`;
+}
 
-    UPDATE dbo.CALAMVIEC
-    SET SoTienTheoSo = @Expected, SoTienThucNhan = @Actual, GioRa = @CloseAt, ThoiGianBanGiao = @CloseAt,
-        TrangThaiChotCa = IIF(@Slot = 3 AND @FinalDay = 1, N'Đã chốt ca', N'Đã đối soát'),
-        GhiChu = CONCAT(N'[KET_DAU_CA:', @Drawer, N'|KY_VONG:', @Drawer, N'|LECH:0',
-            N'] Bàn giao két tự động', IIF(@Actual = @Expected, N'', N' - lệch tiền lẻ khi kiểm két'))
-    WHERE MaCaLamViec = @ShiftId;
-    SET @Drawer = @Actual;
-    SET @Slot += 1;
-END;
+function closeShiftSql() {
+  return `
+DECLARE @Expected DECIMAL(14,0), @Actual DECIMAL(14,0), @HandoverAt DATETIME2(0);
+SELECT @HandoverAt = CASE WHEN GioVao > @CloseAt THEN GioVao ELSE @CloseAt END
+FROM dbo.CALAMVIEC WHERE MaCaLamViec = @ShiftId;
 
-IF @Drawer > 600000
+SELECT @Expected = @Drawer + DoanhThuTienMatTinhToan
+FROM dbo.vw_DoiSoatCaLamViec WHERE MaCaLamViec = @ShiftId;
+SET @Actual = IIF(@Expected + @Difference < 0, @Expected, @Expected + @Difference);
+
+UPDATE dbo.CALAMVIEC
+SET SoTienTheoSo = @Expected, SoTienThucNhan = @Actual, GioRa = @HandoverAt, ThoiGianBanGiao = @HandoverAt,
+    TrangThaiChotCa = IIF(@FinalShift = 1, N'Đã chốt ca', N'Đã đối soát'),
+    GhiChu = LEFT(CONCAT(N'[KET_DAU_CA:', @Drawer, N'|KY_VONG:', @Drawer, N'|LECH:0]',
+        N' Bàn giao két tự động', IIF(@Actual = @Expected, N'', N' - lệch tiền lẻ khi kiểm két'),
+        CASE WHEN @ExistingNotes IS NULL THEN N''
+             WHEN @NoteEnd > 0 AND CHARINDEX(N']', @ExistingNotes, @NoteEnd) > 0
+                THEN SUBSTRING(@ExistingNotes, CHARINDEX(N']', @ExistingNotes, @NoteEnd) + 1, 300)
+             ELSE CONCAT(N' ', @ExistingNotes) END), 300)
+WHERE MaCaLamViec = @ShiftId;
+
+-- Chỉ chuyển trạng thái ca trước đã được bot bàn giao sau ngày dữ liệu neo.
+UPDATE clv SET TrangThaiChotCa = N'Đã đối soát'
+FROM dbo.CALAMVIEC clv
+WHERE ${olderShift('clv')} AND clv.NgayLamViec > '${FIRST_DATE}'
+  AND clv.TrangThaiChotCa = N'Đã chốt ca' AND clv.GhiChu LIKE N'%Bàn giao két tự động%';
+
+IF @Slot = 3 AND @Actual > 600000
 BEGIN
     DECLARE @Withdrawal NVARCHAR(1000) = (
-        SELECT N'Rút két' AS loai, @Drawer - 500000 AS soTien, @Drawer AS soDuTruoc, 500000 AS soDuSau,
+        SELECT N'Rút két' AS loai, @Actual - 500000 AS soTien, @Actual AS soDuTruoc, 500000 AS soDuSau,
             N'Rút tiền mặt cuối ngày về quỹ chính, để lại tiền lẻ đầu ngày' AS lyDo
         FOR JSON PATH, WITHOUT_ARRAY_WRAPPER
     );
     INSERT INTO dbo.NHATKYTHAOTAC (ThoiDiemThaoTac, HanhDong, DoiTuongTacDong, ChiTietThayDoi, MaNhanVien)
-    SELECT DATEADD(SECOND, 1, COALESCE(clv.ThoiGianBanGiao, s.CloseAt)), N'Cập nhật két tiền mặt',
-        N'KET_TIEN_MAT', @Withdrawal, 'NV001'
-    FROM @Shifts s JOIN dbo.CALAMVIEC clv ON clv.MaCaLamViec = s.Id WHERE s.Slot = 3;
+    SELECT DATEADD(SECOND, 1, @CloseAt), N'Cập nhật két tiền mặt', N'KET_TIEN_MAT', @Withdrawal, 'NV001'
+    WHERE NOT EXISTS (SELECT 1 FROM dbo.NHATKYTHAOTAC
+        WHERE ThoiDiemThaoTac = DATEADD(SECOND, 1, @CloseAt)
+          AND DoiTuongTacDong = N'KET_TIEN_MAT' AND HanhDong = N'Cập nhật két tiền mặt');
 END;
 `;
 }
@@ -523,13 +512,13 @@ DECLARE @B2B TABLE (
     Id VARCHAR(20) PRIMARY KEY, Contract VARCHAR(20), Customer VARCHAR(20), Discount DECIMAL(5,2),
     Pickup DATETIME2(0), Delivery DATETIME2(0), Shipper VARCHAR(20), Phone VARCHAR(15), Address NVARCHAR(255)
 );
-INSERT INTO @B2B
-SELECT TOP (${plan.b2bCount}) CONCAT('DBB${tag}', RIGHT(hd.MaHopDong, 2)), hd.MaHopDong,
-    hd.MaKhachHang, hd.TyLeChietKhau,
-    DATEADD(SECOND, DATEDIFF(SECOND, CAST('00:00' AS TIME), COALESCE(config.Pickup, CAST(s.Pickup AS TIME))), @Midnight),
-    DATEADD(SECOND, DATEDIFF(SECOND, CAST('00:00' AS TIME), COALESCE(config.Delivery, CAST(s.Delivery AS TIME))), @Midnight),
-    COALESCE(ship.MaNhanVien, s.Shipper), COALESCE(hd.SoDienThoaiLienHe, kh.SoDienThoai),
-    COALESCE(NULLIF(kh.DiaChi, N''), N'Đường Lê Lợi, TP. Huế')
+;WITH Selected AS (
+SELECT TOP (${plan.b2bCount}) CONCAT('DBB${tag}', RIGHT(hd.MaHopDong, 2)) AS Id, hd.MaHopDong AS Contract,
+    hd.MaKhachHang AS Customer, hd.TyLeChietKhau AS Discount,
+    DATEADD(SECOND, DATEDIFF(SECOND, CAST('00:00' AS TIME), COALESCE(config.Pickup, CAST(s.Pickup AS TIME))), @Midnight) AS Pickup,
+    DATEADD(SECOND, DATEDIFF(SECOND, CAST('00:00' AS TIME), COALESCE(config.Delivery, CAST(s.Delivery AS TIME))), @Midnight) AS Delivery,
+    COALESCE(ship.MaNhanVien, s.Shipper) AS Shipper, COALESCE(hd.SoDienThoaiLienHe, kh.SoDienThoai) AS Phone,
+    COALESCE(NULLIF(kh.DiaChi, N''), N'Đường Lê Lợi, TP. Huế') AS Address
 FROM dbo.HOPDONGB2B hd WITH (UPDLOCK, HOLDLOCK)
 JOIN @Schedules s ON s.Contract = hd.MaHopDong
 JOIN dbo.KHACHHANG kh ON kh.MaKhachHang = hd.MaKhachHang
@@ -545,7 +534,14 @@ LEFT JOIN dbo.NHANVIEN ship ON ship.MaNhanVien = config.Shipper
     AND ship.VaiTro = N'Nhân viên giao hàng' AND ship.TrangThaiLamViec = N'Đang làm việc'
 WHERE hd.TrangThaiHopDong = N'Đang hiệu lực' AND @Day BETWEEN hd.NgayBatDau AND hd.NgayKetThuc
   AND COALESCE(hd.SoDienThoaiLienHe, kh.SoDienThoai) IS NOT NULL
-ORDER BY CHECKSUM(${plan.b2bSeed}, hd.MaHopDong), hd.MaHopDong;
+ORDER BY CHECKSUM(${plan.b2bSeed}, hd.MaHopDong), hd.MaHopDong
+)
+INSERT INTO @B2B
+SELECT Id, Contract, Customer, Discount, Pickup, Delivery, Shipper, Phone, Address
+FROM Selected b
+WHERE b.Pickup >= @OpenAt AND b.Pickup < @CloseAt
+  AND NOT EXISTS (SELECT 1 FROM dbo.DONGIATSAY dg WITH (UPDLOCK, HOLDLOCK)
+    WHERE dg.MaDonGiat = b.Id OR dg.MaIdempotency = CONCAT('daily-bot:', b.Id));
 
 IF EXISTS (SELECT 1 FROM @B2B WHERE Delivery <= Pickup OR Delivery > DATEADD(HOUR, 22, @Midnight)
     OR Pickup < DATEADD(HOUR, 7, @Midnight))
@@ -553,9 +549,9 @@ IF EXISTS (SELECT 1 FROM @B2B WHERE Delivery <= Pickup OR Delivery > DATEADD(HOU
 
 -- Trigger 50971 yêu cầu liên kết tồn tại trước khi bật trạng thái ghi nợ.
 INSERT INTO dbo.DONGIATSAY (MaDonGiat, ThoiDiemTao, ThoiGianHenTra, MaKhachHang, MaNhanVien, MaTraCuu, MaIdempotency, GhiChu)
-SELECT b.Id, b.Pickup, b.Delivery, b.Customer, s.Staff, REPLACE(CONVERT(VARCHAR(36), NEWID()), '-', ''),
+SELECT b.Id, b.Pickup, b.Delivery, b.Customer, @Staff, REPLACE(CONVERT(VARCHAR(36), NEWID()), '-', ''),
     CONCAT('daily-bot:', b.Id), N'Giặt theo lịch hợp đồng tại Huế'
-FROM @B2B b JOIN @Shifts s ON b.Pickup >= s.OpenAt AND b.Pickup < s.CloseAt;
+FROM @B2B b;
 INSERT INTO dbo.DONGIATB2B (MaDonGiat, MaHopDong) SELECT Id, Contract FROM @B2B;
 UPDATE dg SET TrangThaiThanhToan = N'Ghi nợ B2B', PhuongThucThanhToan = N'Ghi nợ B2B'
 FROM dbo.DONGIATSAY dg JOIN @B2B b ON b.Id = dg.MaDonGiat;
@@ -574,25 +570,42 @@ IF EXISTS (SELECT 1 FROM @B2B b WHERE NOT EXISTS (SELECT 1 FROM dbo.CHITIETDONGI
 
 INSERT INTO dbo.YEUCAUGIAONHAN (MaYeuCauGiaoNhan, LoaiLuot, DiaChiLayGiao, SoDienThoaiNhan,
     ThoiGianHen, PhiGiaoNhan, SoTienThuHo, TrangThaiGiaoNhan, ThoiDiemCapNhat, MaDonGiat, MaNhanVien)
-SELECT CONCAT(b.Id, p.Suffix), p.Kind, b.Address, b.Phone, p.AtTime, 20000, 0,
-    N'Giao thành công', p.AtTime, b.Id, b.Shipper
-FROM @B2B b CROSS APPLY (VALUES ('L', N'Lấy đồ tận nơi', b.Pickup), ('G', N'Giao trả tận nơi', b.Delivery))
-    p(Suffix, Kind, AtTime);
+SELECT CONCAT(b.Id, 'L'), N'Lấy đồ tận nơi', b.Address, b.Phone, b.Pickup, 20000, 0,
+    N'Giao thành công', b.Pickup, b.Id, b.Shipper
+FROM @B2B b;
+
+DECLARE @DeliveredB2B TABLE (Id VARCHAR(20) PRIMARY KEY, Delivery DATETIME2(0));
+INSERT INTO @DeliveredB2B
+SELECT dg.MaDonGiat, dg.ThoiGianHenTra
+FROM dbo.DONGIATSAY dg WITH (UPDLOCK, HOLDLOCK)
+JOIN dbo.DONGIATB2B b ON b.MaDonGiat = dg.MaDonGiat
+WHERE dg.MaIdempotency = CONCAT('daily-bot:', dg.MaDonGiat)
+  AND dg.MaDonGiat LIKE 'DBB${tag}%'
+  AND dg.TrangThaiDon NOT IN (N'Đã hủy', N'Đã trả hàng')
+  AND dg.ThoiGianHenTra > @OpenAt AND dg.ThoiGianHenTra <= @CloseAt;
+
+INSERT INTO dbo.YEUCAUGIAONHAN (MaYeuCauGiaoNhan, LoaiLuot, DiaChiLayGiao, SoDienThoaiNhan,
+    ThoiGianHen, PhiGiaoNhan, SoTienThuHo, TrangThaiGiaoNhan, ThoiDiemCapNhat, MaDonGiat, MaNhanVien)
+SELECT CONCAT(b.Id, 'G'), N'Giao trả tận nơi', pickup.DiaChiLayGiao, pickup.SoDienThoaiNhan,
+    b.Delivery, 20000, 0, N'Giao thành công', b.Delivery, b.Id, pickup.MaNhanVien
+FROM @DeliveredB2B b JOIN dbo.YEUCAUGIAONHAN pickup ON pickup.MaYeuCauGiaoNhan = CONCAT(b.Id, 'L')
+WHERE NOT EXISTS (SELECT 1 FROM dbo.YEUCAUGIAONHAN yc WHERE yc.MaDonGiat = b.Id
+    AND yc.LoaiLuot = N'Giao trả tận nơi');
 
 -- Chủ tiệm phê duyệt ngoại lệ hạn mức và ghi nhật ký khi áp dụng.
 INSERT INTO dbo.NHATKYTHAOTAC (ThoiDiemThaoTac, HanhDong, DoiTuongTacDong, ChiTietThayDoi, MaNhanVien)
-SELECT b.Delivery, N'Duyệt vượt hạn mức công nợ B2B', b.Contract,
+SELECT b.Pickup, N'Duyệt vượt hạn mức công nợ B2B', b.Contract,
     CONCAT(N'Đơn ', b.Id, N' | Công nợ ', v.TongCongNoHienTai, N' | Hạn mức ', v.HanMucCongNo), 'NV001'
 FROM @B2B b JOIN dbo.vw_HopDongB2B_CongNo v ON v.MaHopDong = b.Contract
 WHERE v.HanMucCongNo > 0 AND v.TongCongNoHienTai > v.HanMucCongNo;
 
 UPDATE dg SET TrangThaiDon = N'Đã trả hàng', ThoiDiemTraDo = b.Delivery
-FROM dbo.DONGIATSAY dg JOIN @B2B b ON b.Id = dg.MaDonGiat;
+FROM dbo.DONGIATSAY dg JOIN @DeliveredB2B b ON b.Id = dg.MaDonGiat;
 `;
 }
 
 
-function serviceOpsSql(plan, tag) {
+function serviceOpsSql(plan, tag, shift) {
   return `
 -- Đặt lịch Portal, đánh giá sau trả đồ và tồn kho vật tư.
 INSERT INTO dbo.DATLICHONLINE (MaDatLich, HoTenKhach, SoDienThoai, DiaChiLayDo, ThoiGianHenLay,
@@ -603,14 +616,16 @@ SELECT CONCAT('DBDL${tag}', o.No), kh.HoTen, kh.SoDienThoai, kh.DiaChi,
     CONCAT(N'[DV:', requested.Services, N']',
         IIF(COALESCE(km.MaCode, offer.MaCode) IS NULL, N'', CONCAT(N'[KM:', COALESCE(km.MaCode, offer.MaCode), N']')),
         N' Nhờ gọi trước khi tới lấy đồ'),
-    IIF(@FinalDay = 1, N'Chờ xác nhận', N'Đã xác nhận'), IIF(@FinalDay = 1, NULL, o.Id),
-    IIF(@FinalDay = 1, NULL, dg.MaNhanVien),
-    DATEADD(MINUTE, -40, o.CreatedAt),
-    DATEADD(MINUTE, IIF(@FinalDay = 1, -40, -20), o.CreatedAt)
+    IIF(@PendingBooking = 1, N'Chờ xác nhận', N'Đã xác nhận'), IIF(@PendingBooking = 1, NULL, o.Id),
+    IIF(@PendingBooking = 1, NULL, dg.MaNhanVien),
+    booking.AtTime,
+    IIF(@PendingBooking = 1, booking.AtTime, o.CreatedAt)
 FROM @Orders o JOIN dbo.DONGIATSAY dg ON dg.MaDonGiat = o.Id
 JOIN dbo.KHACHHANG kh ON kh.MaKhachHang = dg.MaKhachHang
-LEFT JOIN dbo.KHUYENMAI km ON km.MaKhuyenMai = dg.MaKhuyenMai AND @FinalDay = 0
-CROSS APPLY (SELECT IIF(@FinalDay = 1, DATEADD(SECOND, 28800 + o.Seed % 12600,
+LEFT JOIN dbo.KHUYENMAI km ON km.MaKhuyenMai = dg.MaKhuyenMai AND @PendingBooking = 0
+CROSS APPLY (SELECT CASE WHEN DATEADD(MINUTE, -40, o.CreatedAt) < @OpenAt THEN @OpenAt
+    ELSE DATEADD(MINUTE, -40, o.CreatedAt) END AS AtTime) booking
+CROSS APPLY (SELECT IIF(@PendingBooking = 1, DATEADD(SECOND, 28800 + o.Seed % 12600,
     DATEADD(DAY, 1, @Midnight)), o.CreatedAt) AS AtTime) appointment
 CROSS APPLY (
     SELECT STRING_AGG(CONCAT(ct.MaDichVu, ':', CONVERT(VARCHAR(20), ct.SoLuong)), ',')
@@ -622,58 +637,63 @@ CROSS APPLY (
 ) requested
 OUTER APPLY (
     SELECT TOP (1) k.MaCode FROM dbo.KHUYENMAI k
-    WHERE @FinalDay = 1 AND k.MaKhuyenMai IN ${PROMOS} AND k.TrangThai = N'Đang áp dụng'
+    WHERE @PendingBooking = 1 AND k.MaKhuyenMai IN ${PROMOS} AND k.TrangThai = N'Đang áp dụng'
       AND CAST(appointment.AtTime AS DATE) BETWEEN k.NgayBatDau AND k.NgayKetThuc
       AND (k.GioBatDauApDung IS NULL OR CAST(appointment.AtTime AS TIME) BETWEEN k.GioBatDauApDung AND k.GioKetThucApDung)
       AND (k.GioiHanLuot IS NULL OR k.DaSuDung < k.GioiHanLuot) AND requested.Total >= k.DonToiThieu
     ORDER BY CHECKSUM(o.Seed, k.MaKhuyenMai, 'Portal'), k.MaKhuyenMai
 ) offer
-WHERE o.No <= ${plan.bookingCount};
+WHERE o.Booking = 1 AND NOT EXISTS (SELECT 1 FROM dbo.DATLICHONLINE dl
+    WHERE dl.MaDatLich = CONCAT('DBDL${tag}', o.No) OR dl.MaDonGiat = o.Id);
 
 ;WITH Reviewed AS (
     SELECT TOP (${plan.reviews}) dg.MaDonGiat, dg.ThoiDiemTraDo,
         ROW_NUMBER() OVER (ORDER BY CHECKSUM(dg.MaDonGiat, @Salt, 'review'), dg.MaDonGiat) AS Position
     FROM dbo.DONGIATSAY dg
-    WHERE dg.ThoiDiemTraDo >= @Day AND dg.ThoiDiemTraDo < DATEADD(DAY, 1, @Day)
+    WHERE dg.ThoiDiemTraDo >= @OpenAt AND dg.ThoiDiemTraDo < @CloseAt
       AND dg.TrangThaiDon = N'Đã trả hàng' AND dg.TrangThaiThanhToan = N'Đã thanh toán'
       AND NOT EXISTS (SELECT 1 FROM dbo.DANHGIADICHVU r WITH (UPDLOCK, HOLDLOCK) WHERE r.MaDonGiat = dg.MaDonGiat)
     ORDER BY Position
 )
 INSERT INTO dbo.DANHGIADICHVU (MaDanhGia, MaDonGiat, SoSao, TheNhanXet, NhanXet, ThoiDiemDanhGia)
-SELECT CONCAT('DBDGIA${tag}', Position), MaDonGiat, 4 + ((@Salt + Position) % 2),
+SELECT CONCAT('DBDGIA${tag}${shift.suffix}', Position), MaDonGiat, 4 + ((@Salt + Position) % 2),
     IIF((@Salt + Position) % 2 = 0, N'Đúng hẹn', N'Thơm sạch, Gấp gọn đẹp'),
     IIF((@Salt + Position) % 2 = 0, N'Đồ sạch, nhận đúng hẹn.', N'Đồ gấp gọn và khô ráo trong ngày mưa.'),
-    DATEADD(SECOND, 41 + (@Salt + Position) % 180, ThoiDiemTraDo)
-FROM Reviewed;
+    CASE WHEN DATEADD(SECOND, 41 + (@Salt + Position) % 180, ThoiDiemTraDo) >= @CloseAt
+         THEN DATEADD(SECOND, -1, @CloseAt)
+         ELSE DATEADD(SECOND, 41 + (@Salt + Position) % 180, ThoiDiemTraDo) END
+FROM Reviewed r
+WHERE NOT EXISTS (SELECT 1 FROM dbo.DANHGIADICHVU d
+    WHERE d.MaDanhGia = CONCAT('DBDGIA${tag}${shift.suffix}', r.Position));
 
 DECLARE @Stock TABLE (Id VARCHAR(20) PRIMARY KEY, Used DECIMAL(10,2), Price DECIMAL(12,0), Refill DECIMAL(10,2));
-INSERT INTO @Stock VALUES ${values(plan.supplies)};
+INSERT INTO @Stock VALUES ${values(plan.supplies.map(([id, used, price, refill]) =>
+    [id, Math.max(0.01, Math.round(used * [0.30, 0.32, 0.38][shift.slot - 1] * 100) / 100), price, refill]))};
 IF (SELECT COUNT(*) FROM dbo.VATTU vt WITH (UPDLOCK, HOLDLOCK) JOIN @Stock s ON s.Id = vt.MaVatTu) <> 4
     THROW 51008, N'Thiếu vật tư trong danh mục xuất dùng.', 1;
-IF EXISTS (SELECT 1 FROM dbo.VATTU vt JOIN @Stock s ON s.Id = vt.MaVatTu
+IF @Slot < 3 AND EXISTS (SELECT 1 FROM dbo.VATTU vt JOIN @Stock s ON s.Id = vt.MaVatTu
     WHERE vt.SoLuongTon <= vt.MucTonToiThieu + 2 OR vt.SoLuongTon - s.Used < 1)
 BEGIN
     INSERT INTO dbo.PHIEUNHAPVATTU (MaPhieuNhap, ThoiDiemNhap, TrangThaiDuyet, MaNhaCungCap)
-    SELECT TOP (1) 'DBPN${tag}', DATEADD(SECOND, 30377, @Midnight), N'Chờ duyệt', MaNhaCungCap
+    SELECT TOP (1) 'DBPN${tag}${shift.suffix}', DATEADD(MINUTE, 35, @OpenAt), N'Chờ duyệt', MaNhaCungCap
     FROM dbo.NHACUNGCAP ORDER BY MaNhaCungCap;
     IF @@ROWCOUNT = 0 THROW 51009, N'Kho cần nhập bổ sung nhưng chưa có nhà cung cấp.', 1;
 
     INSERT INTO dbo.CHITIETPHIEUNHAP (MaVatTu, MaPhieuNhap, SoLuongNhap, DonGiaNhap)
-    SELECT s.Id, 'DBPN${tag}', s.Refill, s.Price
+    SELECT s.Id, 'DBPN${tag}${shift.suffix}', s.Refill, s.Price
     FROM @Stock s JOIN dbo.VATTU vt ON vt.MaVatTu = s.Id
     WHERE vt.SoLuongTon <= vt.MucTonToiThieu + 2 OR vt.SoLuongTon - s.Used < 1;
 
-    UPDATE dbo.PHIEUNHAPVATTU SET TrangThaiDuyet = N'Đã duyệt' WHERE MaPhieuNhap = 'DBPN${tag}';
+    UPDATE dbo.PHIEUNHAPVATTU SET TrangThaiDuyet = N'Đã duyệt' WHERE MaPhieuNhap = 'DBPN${tag}${shift.suffix}';
 END;
 
 INSERT INTO dbo.SUDUNGVATTU (MaLanSuDung, SoLuongXuatDung, ThoiDiemCapNhat, MaVatTu, MaNhanVien)
-SELECT CONCAT('DBSD${tag}', s.Id), s.Used,
-    DATEADD(SECOND, 54600 + (CHECKSUM(s.Id, @Salt) & 2147483647) % 4500, @Midnight), s.Id, sh.Staff
+SELECT CONCAT('DBSD${tag}${shift.suffix}', s.Id), amount.Used,
+    DATEADD(SECOND, 7200 + (CHECKSUM(s.Id, @Salt) & 2147483647) % 4500, @OpenAt), s.Id, @Staff
 FROM @Stock s JOIN dbo.VATTU vt WITH (UPDLOCK, HOLDLOCK) ON vt.MaVatTu = s.Id
-JOIN @Shifts sh ON sh.Slot = 2
-WHERE vt.SoLuongTon - s.Used >= 1;
-IF @@ROWCOUNT <> (SELECT COUNT(*) FROM @Stock)
-    THROW 51010, N'Không đủ tồn kho an toàn sau khi nhập bổ sung.', 1;
+CROSS APPLY (SELECT CASE WHEN vt.SoLuongTon < s.Used THEN vt.SoLuongTon ELSE s.Used END AS Used) amount
+WHERE amount.Used > 0 AND NOT EXISTS (SELECT 1 FROM dbo.SUDUNGVATTU sd
+    WHERE sd.MaLanSuDung = CONCAT('DBSD${tag}${shift.suffix}', s.Id));
 `;
 }
 
@@ -748,52 +768,48 @@ WHERE MaKhuyenMai IN ${PROMOS};
 }
 
 
-function renderSql(options, date, finalDay, plan) {
+function renderSql(options, date, shift, finalShift, plan) {
   const tag = date.slice(2).replaceAll('-', '');
   return header(options.db) + `
--- EVO Laundry | Dữ liệu vận hành TP. Huế | ${date}
+-- EVO Laundry | Dữ liệu vận hành TP. Huế | ${date} ${shift.code}
 SET TRANSACTION ISOLATION LEVEL SERIALIZABLE;
 BEGIN TRY
 BEGIN TRANSACTION;
 DECLARE @Day DATE = CONVERT(DATE, '${date}', 23), @Salt INT = ${Number(tag)},
-    @FinalDay BIT = ${+finalDay}, @LockResult INT;
+    @Slot INT = ${shift.slot}, @ShiftCode VARCHAR(10) = '${shift.code}', @FinalShift BIT = ${+finalShift},
+    @PendingBooking BIT = ${+(finalShift && shift.slot === MAX_END_SLOT)}, @LockResult INT;
 DECLARE @Midnight DATETIME2(0) = @Day;
+DECLARE @OpenAt DATETIME2(0) = DATEADD(HOUR, ${shift.start}, @Midnight),
+    @CloseAt DATETIME2(0) = DATEADD(HOUR, ${shift.end}, @Midnight);
 
 EXEC @LockResult = sys.sp_getapplock @Resource = N'EVO_Laundry:daily-ops-bot',
     @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 15000;
 IF @LockResult < 0 THROW 51001, N'Không lấy được khóa nạp dữ liệu vận hành.', 1;
+${shiftPlanSql(date, tag, shift, plan.differences[shift.slot - 1])}
 
-IF (SELECT COUNT(*) FROM dbo.CALAMVIEC WITH (UPDLOCK, HOLDLOCK)
-    WHERE NgayLamViec = @Day AND TrangThaiChotCa <> N'Không giữ két') >= 2
-BEGIN
-    COMMIT TRANSACTION;
-    SELECT N'BOT_SKIP: ${date} đã có ít nhất 2 ca két.';
-    RETURN;
-END;
 EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = 'NV001';
-EXEC sys.sp_set_session_context @key = N'AllowSeedBackfill', @value = 1;
-
 DECLARE @OldShiftAudit TABLE (
     AtTime DATETIME2(0), ActionName NVARCHAR(100), TargetName NVARCHAR(100), Detail NVARCHAR(1000), Staff VARCHAR(20)
 );
 ${oldShiftSql()}
-${shiftPlanSql(date, tag, plan.differences)}
+${openShiftSql(tag)}
 ${customerSql(plan.customers, tag)}
 ${b2cSql(plan, tag)}
 ${settlementSql()}
+EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = 'NV001';
 ${b2bSql(tag, plan)}
-${serviceOpsSql(plan, tag)}
-${monthEndSql(date)}
-EXEC sys.sp_set_session_context @key = N'AllowSeedBackfill', @value = 0;
+${serviceOpsSql(plan, tag, shift)}
+${closeShiftSql()}
+${shift.slot === MAX_END_SLOT ? monthEndSql(date) : ''}
 EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = NULL;
 COMMIT TRANSACTION;
-SELECT CONCAT(N'BOT_OK: ${date} | B2C hoàn tất ', ${plan.orderCount}, N' | B2C đang xử lý ',
+SELECT CONCAT(N'BOT_OK: ${date} ${shift.code} | B2C hoàn tất ', ${plan.orderCount}, N' | B2C đang xử lý ',
     ${plan.orders.length - plan.orderCount}, N' | cuốn chiếu trả đồ ', @ProcessedCarry,
-    N' | B2B ', (SELECT COUNT(*) FROM @B2B), N' | đặt lịch ', ${plan.bookingCount});
+    N' | B2B lấy ', (SELECT COUNT(*) FROM @B2B), N' | B2B giao ', (SELECT COUNT(*) FROM @DeliveredB2B),
+    N' | đặt lịch ', ${plan.bookingCount});
 END TRY
 BEGIN CATCH
     IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
-    EXEC sys.sp_set_session_context @key = N'AllowSeedBackfill', @value = 0;
     EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = NULL;
     THROW;
 END CATCH;
@@ -801,10 +817,10 @@ GO
 `;
 }
 
-function log(message) {
+function log(message, dryRun = false) {
   const line = `[${new Date().toISOString()}] ${message}`;
   console.log(line);
-  appendFileSync(join(ROOT, 'logs', 'bot.log'), line + '\n', 'utf8');
+  if (!dryRun) appendFileSync(join(ROOT, 'logs', 'bot.log'), line + '\n', 'utf8');
 }
 
 function saveState(state) {
@@ -814,72 +830,93 @@ function saveState(state) {
   renameSync(temporary, file);
 }
 
+function cutoffFor(options, today, hour) {
+  const requestedSlot = SHIFTS.find(shift => shift.code === options.shift)?.slot ?? MAX_END_SLOT;
+  if (options.date) return { date: options.date, slot: requestedSlot };
+  let date = today;
+  let slot = SHIFTS.findLast(shift => hour >= shift.end)?.slot ?? 0;
+  if (slot === 0) {
+    date = addDays(today, -1);
+    slot = MAX_END_SLOT;
+  }
+  if (options.until) {
+    date = options.until;
+    slot = requestedSlot;
+  }
+  if (options['include-today'] && date <= today) {
+    date = today;
+    slot = MAX_END_SLOT;
+  }
+  return date > MAX_END_DATE ? { date: MAX_END_DATE, slot: MAX_END_SLOT } : { date, slot };
+}
+
 function main() {
   const options = parseArgs(process.argv.slice(2));
   const nowInHue = new Date(Date.now() + 7 * 3600000).toISOString();
-  const today = nowInHue.slice(0, 10);
-  const hour = Number(nowInHue.slice(11, 13));
-  const autoEnd = options['include-today'] || hour >= 22 ? today : addDays(today, -1);
-  const end = options.date ?? options.until ?? (autoEnd < MAX_END_DATE ? autoEnd : MAX_END_DATE);
+  const cutoff = cutoffFor(options, nowInHue.slice(0, 10), Number(nowInHue.slice(11, 13)));
   const dryRun = Boolean(options['dry-run']);
-
+  const start = options.date ?? FIRST_DATE;
   const status = readJson(options, `
-      COALESCE(CONVERT(CHAR(10), (SELECT MAX(NgayLamViec) FROM dbo.CALAMVIEC
-        WHERE TrangThaiChotCa <> N'Không giữ két'), 23), '${BASE_DATE}') AS lastDate,
-      JSON_QUERY((SELECT CONVERT(CHAR(10), NgayLamViec, 23) AS day
-        FROM dbo.CALAMVIEC
-        WHERE NgayLamViec BETWEEN '${FIRST_DATE}' AND '${MAX_END_DATE}' AND TrangThaiChotCa <> N'Không giữ két'
-        GROUP BY NgayLamViec HAVING COUNT(*) >= 2 FOR JSON PATH)) AS complete`);
-  const done = new Set((status.complete ?? []).map(row => row.day));
-  const autoStart = status.lastDate < BASE_DATE ? FIRST_DATE : addDays(status.lastDate, 1);
-  const start = options.date ?? (options.until ? FIRST_DATE : autoStart);
-  const days = [];
-  for (let date = start; date <= end; date = addDays(date, 1)) {
-    if (done.has(date)) log(`${date} đã có ít nhất 2 ca két, bỏ qua.`);
-    else days.push(date);
-  }
+    JSON_QUERY((SELECT CONVERT(CHAR(10), NgayLamViec, 23) AS day, MaCa AS code,
+        MaCaLamViec AS id, MaNhanVien AS staff,
+        CAST(IIF(TrangThaiChotCa IN (N'Đã chốt ca', N'Đã đối soát'), 1, 0) AS BIT) AS closed
+      FROM dbo.CALAMVIEC WHERE NgayLamViec BETWEEN '${start}' AND '${cutoff.date}'
+        AND TrangThaiChotCa <> N'Không giữ két'
+      ORDER BY CASE WHEN TrangThaiChotCa = N'Đang mở' THEN 0 ELSE 1 END, MaCaLamViec DESC
+      FOR JSON PATH)) AS shifts`);
+  const known = new Map((status.shifts ?? []).map(row => [`${row.day} ${row.code}`, row]));
+  const pending = [];
   const state = {
-    server: options.server, database: options.db, mode: dryRun ? 'dry-run' : 'apply',
-    targetEndDate: end, lastDateBeforeRun: status.lastDate, generated: [], applied: [], skipped: [],
+    server: options.server, database: options.db, mode: 'apply',
+    targetEndDate: cutoff.date, targetEndShift: SHIFTS[cutoff.slot - 1].code, generated: [], applied: [], skipped: [],
   };
-  if (days.length === 0) log(`Đã đồng bộ đầy đủ tới ${end}, không có ngày mới cần nạp.`);
-  for (const date of days) {
-    const snapshot = readDay(options, date);
-    if (snapshot.cashShifts >= 2) {
-      log(`${date} đã có ít nhất 2 ca két, bỏ qua.`);
-      state.skipped.push(date);
-      continue;
+  for (let date = start; date <= cutoff.date; date = addDays(date, 1)) {
+    for (const shift of SHIFTS) {
+      if (date === cutoff.date && shift.slot > cutoff.slot) break;
+      if (options.date && options.shift && shift.slot !== cutoff.slot) continue;
+      const label = `${date} ${shift.code}`;
+      const existing = known.get(label);
+      if (existing?.closed) {
+        log(`${label} đã bàn giao, bỏ qua.`, dryRun);
+        state.skipped.push(label);
+      } else {
+        pending.push({ date, shift, label, existing });
+      }
     }
-
-    const finalDay = date === days.at(-1);
-    const plan = dailyPlan(date, finalDay);
-    const file = join(ROOT, 'sql', `daily_${date.replaceAll('-', '_')}.sql`);
+  }
+  if (!pending.length) log(`Đã đồng bộ tới ${cutoff.date} ${state.targetEndShift}, không có ca cần nạp.`, dryRun);
+  for (const item of pending) {
+    const { date, shift, label, existing } = item;
+    const finalShift = item === pending.at(-1);
+    const day = dailyPlan(date);
+    const completed = day.orders.filter(order => order.slot === shift.slot);
+    const slotPlan = day.slots[shift.slot - 1];
+    const active = finalShift ? slotPlan.active : [];
+    const plan = {
+      ...day, ...slotPlan, orders: [...completed, ...active], orderCount: completed.length,
+      customers: shift.slot === 1 ? day.customers : [],
+    };
+    const file = join(ROOT, 'sql', `shift_${date.replaceAll('-', '_')}_${shift.code}.sql`);
     const temporary = `${file}.${process.pid}.sql`;
-    writeFileSync(temporary, renderSql(options, date, finalDay, plan), 'utf8');
-    const prefix = dryRun ? 'DRY-RUN' : 'KẾ HOẠCH';
-    const openShifts = snapshot.oldOpen ?? [];
-    const b2bEstimate = Math.min(plan.b2bCount, snapshot.contracts);
-    log(`${prefix} ${date} | B2C ${plan.orderCount} hoàn tất + ${plan.orders.length - plan.orderCount} đang xử lý | B2B ${b2bEstimate} theo trạng thái hiện tại | ${plan.bookingCount} đặt lịch | ${plan.customers.length} khách mới dự kiến | ${snapshot.carry} đơn cuốn chiếu | két ${snapshot.drawer}đ trước khi chốt | ${file}`);
-    for (const shift of openShifts) {
-      const opening = /\[KET_DAU_CA:\s*(-?\d+(?:\.\d+)?)\|/.exec(shift.notes ?? '');
-      log(`Ca cũ ${shift.id} dự kiến bàn giao ${Number(opening?.[1] ?? 0) + shift.revenue}đ.`);
-    }
+    writeFileSync(temporary, renderSql(options, date, shift, finalShift, plan), 'utf8');
+    const reuse = existing ? ` | dùng ca đang mở ${existing.id} (${existing.staff})` : '';
+    log(`${dryRun ? 'DRY-RUN' : 'KẾ HOẠCH'} ${label} | B2C ${plan.orderCount} hoàn tất + ${active.length} đang xử lý | ${plan.bookingCount} đặt lịch | ${plan.customers.length} khách mới dự kiến${reuse} | ${file}`, dryRun);
     try {
       if (!dryRun) {
         const output = sqlcmd(options, temporary);
         const summary = output.split(/\r?\n/).find(line => /^BOT_(OK|SKIP):/.test(line));
-        if (!summary) throw new Error(`Không nhận được trạng thái cuối từ sqlcmd cho ngày ${date}.`);
+        if (!summary) throw new Error(`Không nhận được trạng thái cuối từ sqlcmd cho ca ${label}.`);
         log(summary);
-        (summary.startsWith('BOT_SKIP:') ? state.skipped : state.applied).push(date);
+        (summary.startsWith('BOT_SKIP:') ? state.skipped : state.applied).push(label);
       }
     } finally {
       renameSync(temporary, file);
-      state.generated.push(date);
-      saveState(state);
+      state.generated.push(label);
+      if (!dryRun) saveState(state);
     }
   }
   state.finishedAt = new Date().toISOString();
-  saveState(state);
+  if (!dryRun) saveState(state);
 }
 
 try {
@@ -888,7 +925,7 @@ try {
   main();
 } catch (error) {
   const message = `Lỗi bot vận hành. ${error.message}`;
-  log(message);
+  log(message, process.argv.includes('--dry-run'));
   process.exitCode = 1;
 }
 
