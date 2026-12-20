@@ -1070,11 +1070,14 @@ GO
 
 -- 12. Mở ca két tiền mặt tại quầy (tự động chấm công vào ca trên CALAMVIEC)
 CREATE OR ALTER PROCEDURE dbo.sp_MoCaLamViec
-    @MaCaLamViec    VARCHAR(20),
-    @MaCa           VARCHAR(10),
-    @MaNhanVien     VARCHAR(20),
-    @NgayLamViec    DATE = NULL,
-    @GhiChu         NVARCHAR(300) = NULL
+    @MaCaLamViec        VARCHAR(20),
+    @MaCa               VARCHAR(10),
+    @MaNhanVien         VARCHAR(20),
+    @NgayLamViec        DATE = NULL,
+    @GhiChu             NVARCHAR(300) = NULL,
+    @SoTienDauCa        DECIMAL(14, 0) = NULL,
+    @SoTienKetKyVong    DECIMAL(14, 0) = NULL,
+    @ChenhLechDauCa     DECIMAL(14, 0) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -1091,6 +1094,9 @@ BEGIN
               AND TrangThaiLamViec = N'Đang làm việc'
         )
             THROW 50155, N'Chỉ Chủ tiệm hoặc Nhân viên tại quầy đang làm việc mới được mở ca két.', 1;
+
+        IF @SoTienDauCa IS NOT NULL AND @SoTienDauCa < 0
+            THROW 50166, N'Số tiền mặt đầu ca phải lớn hơn hoặc bằng 0.', 1;
 
         DECLARE @GioBatDau TIME(0);
         SELECT @GioBatDau = GioBatDau FROM dbo.CA WHERE MaCa = @MaCa;
@@ -1123,7 +1129,14 @@ BEGIN
         VALUES (
             N'Mở ca làm việc',
             CONCAT(N'CALAMVIEC:', @MaCaLamViec),
-            CONCAT(N'Mở ca két [', @MaCa, N'] ngày ', CONVERT(CHAR(10), @Ngay, 120), N', trạng thái công: ', @TrangThaiCong),
+            CONCAT(
+                N'Mở ca két [', @MaCa, N'] ngày ', CONVERT(CHAR(10), @Ngay, 120), N', trạng thái công: ', @TrangThaiCong,
+                CASE WHEN @SoTienDauCa IS NOT NULL THEN CONCAT(
+                    N' | Tiền mặt đầu ca: ', FORMAT(@SoTienDauCa, 'N0'), N'đ',
+                    N' | Kỳ vọng két: ', COALESCE(FORMAT(@SoTienKetKyVong, 'N0') + N'đ', N'Chưa cung cấp'),
+                    N' | Chênh lệch đầu ca: ', COALESCE(FORMAT(@ChenhLechDauCa, 'N0') + N'đ', N'Chưa cung cấp')
+                ) END
+            ),
             @MaNhanVien
         );
 
@@ -1142,7 +1155,8 @@ CREATE OR ALTER PROCEDURE dbo.sp_ChotVaBanGiaoCa
     @MaCaLamViec        VARCHAR(20),
     @SoTienThucNhan     DECIMAL(14, 0),
     @MaNhanVienThucHien VARCHAR(20),
-    @GhiChu             NVARCHAR(300) = NULL
+    @GhiChu             NVARCHAR(300) = NULL,
+    @SoTienDauCa        DECIMAL(14, 0) = 0
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -1154,6 +1168,8 @@ BEGIN
 
         IF @SoTienThucNhan IS NULL OR @SoTienThucNhan < 0
             THROW 50162, N'Số tiền thực kiểm đếm trong két phải lớn hơn hoặc bằng 0.', 1;
+
+        IF @SoTienDauCa IS NULL OR @SoTienDauCa < 0 SET @SoTienDauCa = 0;
 
         DECLARE @TrangThaiCu NVARCHAR(30), @CaNV VARCHAR(20);
         SELECT @TrangThaiCu = TrangThaiChotCa, @CaNV = MaNhanVien
@@ -1170,11 +1186,12 @@ BEGIN
            AND NOT EXISTS (SELECT 1 FROM dbo.NHANVIEN WHERE MaNhanVien = @MaNhanVienThucHien AND VaiTro = N'Chủ tiệm' AND TrangThaiLamViec = N'Đang làm việc')
             THROW 50133, N'Chỉ nhân viên trực ca hoặc Chủ tiệm mới được chốt ca này.', 1;
 
-        DECLARE @SoTienTheoSo DECIMAL(14, 0) = 0;
-        SELECT @SoTienTheoSo = ISNULL(DoanhThuTienMatTinhToan, 0)
+        DECLARE @DoanhThuTM DECIMAL(14, 0) = 0;
+        SELECT @DoanhThuTM = ISNULL(DoanhThuTienMatTinhToan, 0)
         FROM dbo.vw_DoiSoatCaLamViec
         WHERE MaCaLamViec = @MaCaLamViec;
 
+        DECLARE @SoTienTheoSo DECIMAL(14, 0) = @SoTienDauCa + @DoanhThuTM;
         DECLARE @Now DATETIME2(0) = SYSDATETIME();
 
         UPDATE dbo.CALAMVIEC
@@ -1190,7 +1207,13 @@ BEGIN
         VALUES (
             N'Chốt ca bàn giao két',
             CONCAT(N'CALAMVIEC:', @MaCaLamViec),
-            CONCAT(N'Theo sổ: ', FORMAT(@SoTienTheoSo, 'N0'), N'đ | Thực nhận: ', FORMAT(@SoTienThucNhan, 'N0'), N'đ | Chênh lệch: ', FORMAT(@SoTienThucNhan - @SoTienTheoSo, 'N0'), N'đ'),
+            CONCAT(
+                N'Đầu ca: ', FORMAT(@SoTienDauCa, 'N0'), N'đ',
+                N' | Thu TM trong ca: ', FORMAT(@DoanhThuTM, 'N0'), N'đ',
+                N' | Kỳ vọng cuối ca: ', FORMAT(@SoTienTheoSo, 'N0'), N'đ',
+                N' | Thực đếm: ', FORMAT(@SoTienThucNhan, 'N0'), N'đ',
+                N' | Chênh lệch: ', FORMAT(@SoTienThucNhan - @SoTienTheoSo, 'N0'), N'đ'
+            ),
             @MaNhanVienThucHien
         );
 
@@ -1296,6 +1319,68 @@ BEGIN
     END TRY
     BEGIN CATCH
         EXEC sys.sp_set_session_context @key = N'AllowReopenShift', @value = 0;
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END;
+GO
+
+-- Chủ tiệm cập nhật két tiền mặt qua nhật ký thao tác
+CREATE OR ALTER PROCEDURE dbo.sp_CapNhatKetTienMat
+    @LoaiThaoTac    NVARCHAR(30),
+    @SoTien         DECIMAL(14, 0),
+    @SoDuTruoc      DECIMAL(14, 0),
+    @SoDuSau        DECIMAL(14, 0),
+    @LyDo           NVARCHAR(300),
+    @MaChuTiem      VARCHAR(20)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    BEGIN TRY
+        EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = @MaChuTiem;
+        BEGIN TRANSACTION;
+
+        IF NOT EXISTS (
+            SELECT 1 FROM dbo.NHANVIEN WITH (HOLDLOCK)
+            WHERE MaNhanVien = @MaChuTiem
+              AND VaiTro = N'Chủ tiệm'
+              AND TrangThaiLamViec = N'Đang làm việc'
+        )
+            THROW 50160, N'Chỉ Chủ tiệm mới có quyền cập nhật két tiền mặt.', 1;
+
+        IF @LoaiThaoTac IS NULL OR @LoaiThaoTac NOT IN (N'Nạp két', N'Rút két', N'Điều chỉnh')
+            THROW 50167, N'Loại thao tác két tiền mặt không hợp lệ.', 1;
+
+        IF @SoTien IS NULL OR @SoDuTruoc IS NULL OR @SoDuSau IS NULL
+           OR @SoTien < 0 OR @SoDuTruoc < 0 OR @SoDuSau < 0
+            THROW 50168, N'Số tiền và số dư két tiền mặt phải lớn hơn hoặc bằng 0.', 1;
+
+        IF @LyDo IS NULL OR LEN(LTRIM(RTRIM(@LyDo))) = 0
+            THROW 50169, N'Vui lòng nhập lý do cập nhật két tiền mặt.', 1;
+
+        DECLARE @ChiTietJson NVARCHAR(MAX) = (
+            SELECT @LoaiThaoTac AS loai,
+                   @SoTien AS soTien,
+                   @SoDuTruoc AS soDuTruoc,
+                   @SoDuSau AS soDuSau,
+                   LTRIM(RTRIM(@LyDo)) AS lyDo
+            FOR JSON PATH, WITHOUT_ARRAY_WRAPPER
+        );
+
+        INSERT INTO dbo.NHATKYTHAOTAC (HanhDong, DoiTuongTacDong, ChiTietThayDoi, MaNhanVien)
+        VALUES (N'Cập nhật két tiền mặt', N'KET_TIEN_MAT', @ChiTietJson, @MaChuTiem);
+
+        DECLARE @NewId BIGINT = SCOPE_IDENTITY();
+        COMMIT TRANSACTION;
+
+        SELECT nk.*, nv.HoTen AS TenChuTiem
+        FROM dbo.NHATKYTHAOTAC nk
+        INNER JOIN dbo.NHANVIEN nv ON nk.MaNhanVien = nv.MaNhanVien
+        WHERE nk.MaNhatKy = @NewId;
+    END TRY
+    BEGIN CATCH
         IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
         THROW;
     END CATCH
