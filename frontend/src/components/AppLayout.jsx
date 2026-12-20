@@ -629,7 +629,7 @@ export default function AppLayout() {
           {/* Hàng điều hướng ngang tinh gọn dạng Pill */}
           <nav
             aria-label="Điều hướng chính"
-            className="hidden lg:flex items-center gap-1.5 py-2 border-t border-border-soft overflow-x-auto"
+            className="hidden lg:flex items-center gap-1 py-2 border-t border-border-soft overflow-x-auto"
           >
             {currentNavItems.map((item) => {
               const Icon = item.icon;
@@ -639,7 +639,7 @@ export default function AppLayout() {
                   to={item.to}
                   end={item.end}
                   className={({ isActive }) =>
-                    `inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
+                    `inline-flex items-center gap-1.5 rounded-full px-2.5 xl:px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
                       isActive
                         ? 'bg-primary text-white shadow-xs shadow-sky-900/20'
                         : 'text-slate-700 hover:bg-canvas hover:text-primary'

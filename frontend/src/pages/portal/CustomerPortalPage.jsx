@@ -247,10 +247,6 @@ export default function CustomerPortalPage() {
         [svc.MaDichVu]: svc.DonViTinh === 'Chiếc' ? 1 : 0,
       };
     });
-    // Đổi danh sách dịch vụ -> cần kiểm tra lại mã giảm giá theo đơn tối thiểu mới
-    if (promoCheck.status === 'valid') {
-      setPromoCheck(IDLE_PROMO_CHECK);
-    }
   };
 
   const changeServiceQty = (maDichVu, delta) => {
