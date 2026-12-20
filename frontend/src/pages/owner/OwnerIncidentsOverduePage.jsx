@@ -43,6 +43,7 @@ export default function OwnerIncidentsOverduePage() {
         trangThaiMoi: nextStatus,
         mucTienBoiThuong: Number(amount || 0),
       });
+      window.dispatchEvent(new Event('evo:owner-badges-updated'));
       setTarget(null);
       setBanner({ type: 'success', message: `Đã cập nhật sự cố ${target.MaSuCo} → ${nextStatus}.` });
       await loadIncidents();

@@ -9,6 +9,7 @@ import {
   requestStorageExtensionPublic,
   submitOrderReview,
   trackOrderByToken,
+  validatePublicPromo,
   verifyCustomerOtp,
 } from '../controllers/portal.controller.js';
 import { createRateLimiter } from '../middlewares/rateLimit.middleware.js';
@@ -30,6 +31,7 @@ const writeLimiter = createRateLimiter({
 // Bảng giá niêm yết & Mã khuyến mãi công khai
 router.get('/services', lookupLimiter, listPublicServices);
 router.get('/promos', lookupLimiter, listPublicPromos);
+router.post('/promos/validate', lookupLimiter, validatePublicPromo);
 
 // Tra cứu công khai theo QR token MaTraCuu (ẩn PII), gửi đánh giá & yêu cầu gia hạn lưu kho
 router.get('/track/:maTraCuu', lookupLimiter, trackOrderByToken);

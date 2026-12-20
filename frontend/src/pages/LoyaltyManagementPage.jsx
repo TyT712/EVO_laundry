@@ -8,6 +8,7 @@ import {
   Search,
   Star,
   Tag,
+  Trash2,
   X,
 } from 'lucide-react';
 import { api, getErrorMessage } from '../api/client';
@@ -43,6 +44,36 @@ const EMPTY_VOUCHER = {
   gioiHanLuot: '100',
 };
 
+const EMPTY_BOOKING_FORM = {
+  items: [{ maDichVu: 'DV_AQ_GS', soLuong: '0' }],
+  thoiGianHenTra: '',
+  maShipperLayDo: '',
+  maCodeKhuyenMai: '',
+  ghiChu: '',
+};
+
+/** Chuẩn hóa số lượng theo đơn vị tính: Chiếc >= 1 (nguyên), Kg >= 0 (0 = chờ cân sau giặt). */
+function normalizeItemQty(svc, raw) {
+  const n = Number(raw);
+  if (svc?.DonViTinh === 'Chiếc') {
+    return Number.isFinite(n) ? Math.max(1, Math.floor(n)) : 1;
+  }
+  return Number.isFinite(n) ? Math.max(0, n) : 0;
+}
+
+/** Fallback 1 dòng dịch vụ phù hợp cho đặt lịch cũ chưa có tag [DV:...]. */
+function pickFallbackService(booking, serviceList) {
+  const hint = String(booking?.NhomDichVuDuKien || '').trim();
+  if (hint && serviceList.length) {
+    const matched =
+      serviceList.find((s) => hint.includes(s.NhomDichVu) && s.DonViTinh !== 'Chiếc') ||
+      serviceList.find((s) => hint.includes(s.NhomDichVu));
+    if (matched) return matched.MaDichVu;
+  }
+  const kgService = serviceList.find((s) => s.DonViTinh !== 'Chiếc');
+  return kgService?.MaDichVu || serviceList[0]?.MaDichVu || 'DV_AQ_GS';
+}
+
 export default function LoyaltyManagementPage() {
   const { user } = useAuth();
   const isOwner = user?.VaiTro === 'Chủ tiệm';
@@ -64,13 +95,7 @@ export default function LoyaltyManagementPage() {
   const [saving, setSaving] = useState(false);
 
   const [confirmBooking, setConfirmBooking] = useState(null);
-  const [bookingForm, setBookingForm] = useState({
-    maDichVu: 'DV_AQ_GS',
-    soLuong: 0,
-    thoiGianHenTra: '',
-    maShipperLayDo: '',
-    ghiChu: '',
-  });
+  const [bookingForm, setBookingForm] = useState(EMPTY_BOOKING_FORM);
 
   const loadTabData = useCallback(async () => {
     setLoading(true);
@@ -152,40 +177,103 @@ export default function LoyaltyManagementPage() {
   };
 
   const openConfirmBooking = (b) => {
-    const defaultService = services[0]?.MaDichVu || 'DV_AQ_GS';
+    const tagged = Array.isArray(b.DichVuKhachChon) ? b.DichVuKhachChon : [];
+    let items;
+    if (tagged.length) {
+      items = tagged.map((it) => {
+        const svc = services.find((s) => s.MaDichVu === it.MaDichVu);
+        const soLuong = svc
+          ? normalizeItemQty(svc, it.SoLuong)
+          : Math.max(0, Number(it.SoLuong) || 0);
+        return { maDichVu: it.MaDichVu, soLuong: String(soLuong) };
+      });
+    } else {
+      items = [{ maDichVu: pickFallbackService(b, services), soLuong: '0' }];
+    }
     setConfirmBooking(b);
     setBookingForm({
-      maDichVu: defaultService,
-      soLuong: 0,
+      items,
       thoiGianHenTra: toLocalDateTimeInputValue(new Date(Date.now() + 24 * 3600000)),
       maShipperLayDo: shippers[0]?.MaNhanVien || '',
-      ghiChu: b.GhiChu || '',
+      maCodeKhuyenMai: b.MaCodeKhuyenMai || '',
+      ghiChu: b.GhiChuSach ?? b.GhiChu ?? '',
     });
+  };
+
+  const updateBookingItem = (idx, patch) => {
+    setBookingForm((prev) => ({
+      ...prev,
+      items: prev.items.map((it, i) => (i === idx ? { ...it, ...patch } : it)),
+    }));
+  };
+
+  const addBookingItem = () => {
+    setBookingForm((prev) => {
+      const used = new Set(prev.items.map((it) => it.maDichVu));
+      const nextSvc = services.find((s) => !used.has(s.MaDichVu)) || services[0];
+      if (!nextSvc) return prev;
+      return {
+        ...prev,
+        items: [
+          ...prev.items,
+          {
+            maDichVu: nextSvc.MaDichVu,
+            soLuong: String(nextSvc.DonViTinh === 'Chiếc' ? 1 : 0),
+          },
+        ],
+      };
+    });
+  };
+
+  const removeBookingItem = (idx) => {
+    setBookingForm((prev) =>
+      prev.items.length > 1 ? { ...prev, items: prev.items.filter((_, i) => i !== idx) } : prev
+    );
   };
 
   const handleConfirmBooking = async (e) => {
     e.preventDefault();
     if (!confirmBooking) return;
+    const seen = new Set();
+    const chiTietDichVu = [];
+    for (const it of bookingForm.items) {
+      const maDichVu = String(it.maDichVu || '').trim();
+      if (!maDichVu || seen.has(maDichVu)) continue;
+      seen.add(maDichVu);
+      const svc = services.find((s) => s.MaDichVu === maDichVu);
+      chiTietDichVu.push({ MaDichVu: maDichVu, SoLuong: normalizeItemQty(svc, it.soLuong) });
+    }
+    if (!chiTietDichVu.length) {
+      setBanner({ type: 'error', message: 'Vui lòng chọn ít nhất 1 dịch vụ để tạo đơn.' });
+      return;
+    }
+    const voucherCode = bookingForm.maCodeKhuyenMai.trim().toUpperCase();
     setSaving(true);
     setBanner({ type: '', message: '' });
     try {
-      const selectedSvc = services.find((s) => s.MaDichVu === bookingForm.maDichVu);
-      const qty =
-        selectedSvc?.DonViTinh === 'Chiếc'
-          ? Math.max(1, Number(bookingForm.soLuong) || 1)
-          : Math.max(0, Number(bookingForm.soLuong) || 0);
-      await api.post(`/loyalty/bookings/${confirmBooking.MaDatLich}/process`, {
+      const res = await api.post(`/loyalty/bookings/${confirmBooking.MaDatLich}/process`, {
         trangThaiMoi: 'Đã xác nhận',
-        chiTietDichVu: [{ MaDichVu: bookingForm.maDichVu, SoLuong: qty }],
+        chiTietDichVu,
+        maCodeKhuyenMai: voucherCode || null,
         thoiGianHenTra: bookingForm.thoiGianHenTra || undefined,
         maShipperLayDo: bookingForm.maShipperLayDo || null,
         ghiChu: bookingForm.ghiChu.trim() || null,
       });
       setConfirmBooking(null);
-      setBanner({
-        type: 'success',
-        message: `Đã xác nhận đặt lịch ${confirmBooking.MaDatLich} và tạo đơn giặt.`,
-      });
+      let message;
+      if (res?.AppliedVoucherCode) {
+        message = `Đã tạo đơn và tự động áp mã giảm giá ${res.AppliedVoucherCode}!`;
+      } else if (res?.VoucherPendingWeight) {
+        message = `Đã tạo đơn — mã ${res.VoucherPendingWeight} sẽ tự động áp dụng ngay sau khi cân xong Kg.`;
+      } else {
+        message = `Đã xác nhận đặt lịch ${confirmBooking.MaDatLich} và tạo đơn giặt${
+          res?.MaDonGiat ? ` ${res.MaDonGiat}` : ''
+        }.`;
+      }
+      if (res?.VoucherWarning) {
+        message = `${message} Cảnh báo mã giảm giá: ${res.VoucherWarning}`;
+      }
+      setBanner({ type: res?.VoucherWarning ? 'error' : 'success', message });
       await loadTabData();
     } catch (err) {
       setBanner({ type: 'error', message: getErrorMessage(err) });
@@ -419,7 +507,36 @@ export default function LoyaltyManagementPage() {
                   </td>
                   <td className="px-3 py-2.5 text-xs text-slate-700">
                     <div>{b.NhomDichVuDuKien || '—'}</div>
-                    {b.GhiChu && <div className="text-slate-500">{b.GhiChu}</div>}
+                    {Array.isArray(b.DichVuKhachChon) && b.DichVuKhachChon.length > 0 && (
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        {b.DichVuKhachChon.map((it) => {
+                          const svc = services.find((s) => s.MaDichVu === it.MaDichVu);
+                          const isPiece = svc?.DonViTinh === 'Chiếc';
+                          return (
+                            <span
+                              key={it.MaDichVu}
+                              className="inline-flex items-center rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-primary"
+                            >
+                              {svc?.TenDichVu || it.MaDichVu}
+                              {isPiece
+                                ? ` × ${Math.max(1, Number(it.SoLuong) || 1)}`
+                                : ' · Kg'}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    )}
+                    {b.MaCodeKhuyenMai && (
+                      <div className="mt-1">
+                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-bold text-emerald-ink">
+                          <Tag aria-hidden="true" className="h-3 w-3" />
+                          {b.MaCodeKhuyenMai}
+                        </span>
+                      </div>
+                    )}
+                    {(b.GhiChuSach ?? b.GhiChu) && (
+                      <div className="mt-1 text-slate-500">{b.GhiChuSach ?? b.GhiChu}</div>
+                    )}
                   </td>
                   <td className="px-3 py-2.5">
                     <span
@@ -678,42 +795,144 @@ export default function LoyaltyManagementPage() {
       >
         <form onSubmit={handleConfirmBooking} className="p-5 space-y-3.5">
           {confirmBooking && (
-            <div className="rounded-xl border border-border-subtle bg-surface-subtle p-3 text-xs space-y-1">
+            <div className="rounded-xl border border-border-subtle bg-surface-subtle p-3 text-xs space-y-1.5">
               <div className="font-bold text-ink">
                 {confirmBooking.HoTenKhach} — {confirmBooking.SoDienThoai}
               </div>
               <div className="text-slate-600">
                 {confirmBooking.NhomDichVuDuKien} · {confirmBooking.DiaChiLayDo}
               </div>
+              {Array.isArray(confirmBooking.DichVuKhachChon) &&
+                confirmBooking.DichVuKhachChon.length > 0 && (
+                  <div className="flex flex-wrap gap-1">
+                    {confirmBooking.DichVuKhachChon.map((it) => {
+                      const svc = services.find((s) => s.MaDichVu === it.MaDichVu);
+                      return (
+                        <span
+                          key={it.MaDichVu}
+                          className="inline-flex items-center rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-primary"
+                        >
+                          {svc?.TenDichVu || it.MaDichVu}
+                          {svc?.DonViTinh === 'Chiếc'
+                            ? ` × ${Math.max(1, Number(it.SoLuong) || 1)}`
+                            : ' · Kg'}
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
+              {confirmBooking.MaCodeKhuyenMai && (
+                <div>
+                  <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-bold text-emerald-ink">
+                    <Tag aria-hidden="true" className="h-3 w-3" />
+                    {confirmBooking.MaCodeKhuyenMai}
+                  </span>
+                </div>
+              )}
+              {(confirmBooking.GhiChuSach ?? confirmBooking.GhiChu) && (
+                <div className="text-slate-600">
+                  Ghi chú: {confirmBooking.GhiChuSach ?? confirmBooking.GhiChu}
+                </div>
+              )}
             </div>
           )}
 
-          <div className="grid grid-cols-3 gap-3">
-            <div className="col-span-2">
-              <label className="mb-1 block text-xs font-bold text-slate-700">Dịch vụ tạo đơn *</label>
-              <select
-                value={bookingForm.maDichVu}
-                onChange={(e) => setBookingForm({ ...bookingForm, maDichVu: e.target.value })}
-                className="evo-input text-sm"
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-xs font-bold text-slate-700">Dịch vụ tạo đơn *</label>
+              <button
+                type="button"
+                onClick={addBookingItem}
+                className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline"
               >
-                {services.map((s) => (
-                  <option key={s.MaDichVu} value={s.MaDichVu}>
-                    {s.TenDichVu} ({formatCurrency(s.DonGiaNiemYet)}/{s.DonViTinh})
-                  </option>
-                ))}
-              </select>
+                <Plus aria-hidden="true" className="h-3.5 w-3.5" />
+                Thêm dịch vụ
+              </button>
             </div>
-            <div>
-              <label className="mb-1 block text-xs font-bold text-slate-700">Số lượng</label>
+            {bookingForm.items.map((row, idx) => {
+              const svc = services.find((s) => s.MaDichVu === row.maDichVu);
+              const isPiece = svc?.DonViTinh === 'Chiếc';
+              return (
+                <div key={idx} className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <select
+                      aria-label={`Dịch vụ dòng ${idx + 1}`}
+                      value={row.maDichVu}
+                      onChange={(e) => updateBookingItem(idx, { maDichVu: e.target.value })}
+                      className="evo-input min-w-0 flex-1 text-sm"
+                    >
+                      {services.map((s) => (
+                        <option key={s.MaDichVu} value={s.MaDichVu}>
+                          {s.TenDichVu} ({formatCurrency(s.DonGiaNiemYet)}/{s.DonViTinh})
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      type="number"
+                      aria-label={`Số lượng dòng ${idx + 1}`}
+                      step={isPiece ? '1' : '0.1'}
+                      min={isPiece ? '1' : '0'}
+                      value={row.soLuong}
+                      onChange={(e) => updateBookingItem(idx, { soLuong: e.target.value })}
+                      className="evo-input w-20 text-sm tabular-nums"
+                    />
+                    <span className="w-10 shrink-0 text-[11px] font-semibold text-slate-500">
+                      {isPiece ? 'chiếc' : 'kg'}
+                    </span>
+                    {bookingForm.items.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => removeBookingItem(idx)}
+                        aria-label={`Xóa dòng dịch vụ ${idx + 1}`}
+                        className="evo-icon-btn h-8 w-8 min-h-0 min-w-0 p-0 text-danger-ink"
+                      >
+                        <Trash2 aria-hidden="true" className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
+                  {svc && !isPiece && Number(row.soLuong) <= 0 && (
+                    <p className="text-[11px] text-slate-500">
+                      Kg = 0: chờ cân chính xác sau khi giặt (mã giảm giá sẽ tự áp dụng sau khi cân).
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-bold text-slate-700">
+              Mã giảm giá khách chọn
+            </label>
+            <div className="flex gap-2">
               <input
-                type="number"
-                step="0.1"
-                min="0"
-                value={bookingForm.soLuong}
-                onChange={(e) => setBookingForm({ ...bookingForm, soLuong: e.target.value })}
-                className="evo-input text-sm tabular-nums"
+                type="text"
+                value={bookingForm.maCodeKhuyenMai}
+                onChange={(e) =>
+                  setBookingForm({
+                    ...bookingForm,
+                    maCodeKhuyenMai: e.target.value.toUpperCase(),
+                  })
+                }
+                placeholder="Không áp dụng mã"
+                className="evo-input min-w-0 flex-1 font-mono text-sm uppercase"
               />
+              {bookingForm.maCodeKhuyenMai && (
+                <button
+                  type="button"
+                  onClick={() => setBookingForm({ ...bookingForm, maCodeKhuyenMai: '' })}
+                  className="evo-btn-secondary shrink-0 px-3 py-2 text-xs"
+                >
+                  Bỏ mã
+                </button>
+              )}
             </div>
+            {confirmBooking?.MaCodeKhuyenMai &&
+              bookingForm.maCodeKhuyenMai === confirmBooking.MaCodeKhuyenMai && (
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Mã khách đã chọn khi đặt lịch — giữ nguyên hoặc xóa nếu không áp dụng.
+                </p>
+              )}
           </div>
 
           <div>

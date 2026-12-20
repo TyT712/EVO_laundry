@@ -7,6 +7,157 @@ import {
   parseStrictSqlDate,
   toNullableString,
 } from '../utils/helpers.js';
+import { parseB2BSchedule } from './b2b.controller.js';
+
+// ============================================================================
+// Ưu tiên Khung giờ giao nhận cố định của Hợp đồng B2B trên màn hình Shipper
+// Giờ địa phương TP. Huế (UTC+7); cửa sổ ưu tiên ±60 phút quanh khung giờ cố định / giờ hẹn.
+// ============================================================================
+const B2B_PRIORITY_WINDOW_MINUTES = 60;
+const DELIVERY_DONE_STATUS = 'Giao thành công';
+const DELIVERY_CANCELLED_STATUS = 'Đã hủy';
+
+const pad2 = (n) => String(n).padStart(2, '0');
+
+function getHueNowParts(nowMs = Date.now()) {
+  const hueNow = new Date(nowMs + 7 * 60 * 60 * 1000);
+  return {
+    ymd: `${hueNow.getUTCFullYear()}-${pad2(hueNow.getUTCMonth() + 1)}-${pad2(hueNow.getUTCDate())}`,
+    minutes: hueNow.getUTCHours() * 60 + hueNow.getUTCMinutes(),
+  };
+}
+
+function parseHhMmToMinutes(hhmm) {
+  if (typeof hhmm !== 'string') return null;
+  const match = hhmm.match(/^([01]\d|2[0-3]):([0-5]\d)$/);
+  if (!match) return null;
+  return Number(match[1]) * 60 + Number(match[2]);
+}
+
+/**
+ * Tách ThoiGianHen trả từ mssql (DATETIME2 lưu giờ tường Huế) thành ngày YYYY-MM-DD + số phút trong ngày.
+ * Với Date, thành phần UTC chính là giờ tường Huế (cùng quy ước với formatSqlWallClockIso trong helpers.js),
+ * tránh lệch múi giờ của máy chủ.
+ */
+function getSqlWallClockParts(value) {
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) return null;
+    return {
+      ymd: `${value.getUTCFullYear()}-${pad2(value.getUTCMonth() + 1)}-${pad2(value.getUTCDate())}`,
+      minutes: value.getUTCHours() * 60 + value.getUTCMinutes(),
+    };
+  }
+  if (typeof value === 'string') {
+    const match = value
+      .trim()
+      .match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?)?/);
+    if (!match) return null;
+    return {
+      ymd: `${match[1]}-${match[2]}-${match[3]}`,
+      minutes: Number(match[4] ?? 0) * 60 + Number(match[5] ?? 0),
+    };
+  }
+  return null;
+}
+
+function isDeliveryPendingStatus(trangThaiGiaoNhan) {
+  return ![DELIVERY_DONE_STATUS, DELIVERY_CANCELLED_STATUS].includes(trangThaiGiaoNhan);
+}
+
+/** Gắn thông tin khung giờ B2B + cờ ưu tiên (đang trong/gần khung giờ cố định ±60 phút) lên từng lượt giao nhận. */
+export function enrichDeliveryItem(item, nowParts = getHueNowParts()) {
+  if (!item) return item;
+
+  const schedule = parseB2BSchedule(item.GhiChuHopDong);
+  const khungGioCoDinh =
+    item.LoaiLuot === 'Lấy đồ tận nơi' ? schedule.gioLayCoDinh : schedule.gioGiaoCoDinh;
+  const isPending = isDeliveryPendingStatus(item.TrangThaiGiaoNhan);
+  const laDonB2B = Boolean(item.LaDonB2B || item.MaHopDong);
+
+  let laUuTienKhungGioB2B = false;
+  let chenhLechPhutKhungGio = null;
+
+  if (isPending && laDonB2B) {
+    const henParts = getSqlWallClockParts(item.ThoiGianHen);
+    const slotMinutes = parseHhMmToMinutes(khungGioCoDinh);
+    const henTrongCuaSo =
+      henParts !== null &&
+      henParts.ymd <= nowParts.ymd &&
+      Math.abs(henParts.minutes - nowParts.minutes) <= B2B_PRIORITY_WINDOW_MINUTES;
+
+    if (slotMinutes !== null) {
+      // Cách 1: hợp đồng đã cài khung giờ cố định cho loại lượt này
+      const henHomNayHoacQuaHan = !henParts || henParts.ymd <= nowParts.ymd;
+      if (
+        henHomNayHoacQuaHan &&
+        Math.abs(nowParts.minutes - slotMinutes) <= B2B_PRIORITY_WINDOW_MINUTES
+      ) {
+        laUuTienKhungGioB2B = true;
+        chenhLechPhutKhungGio = slotMinutes - nowParts.minutes;
+      } else if (henTrongCuaSo) {
+        // ThoiGianHen thực tế cũng nằm trong ±60 phút so với giờ hiện tại Huế
+        laUuTienKhungGioB2B = true;
+        chenhLechPhutKhungGio = henParts.minutes - nowParts.minutes;
+      }
+    } else if (henTrongCuaSo) {
+      // Cách 2: đơn B2B nhưng hợp đồng chưa cài khung giờ cố định -> xét theo ThoiGianHen thực tế
+      laUuTienKhungGioB2B = true;
+      chenhLechPhutKhungGio = henParts.minutes - nowParts.minutes;
+    }
+  }
+
+  return {
+    ...item,
+    LaDonB2B: laDonB2B,
+    GioLayCoDinh: schedule.gioLayCoDinh,
+    GioGiaoCoDinh: schedule.gioGiaoCoDinh,
+    KhungGioCoDinh: khungGioCoDinh,
+    LaUuTienKhungGioB2B: laUuTienKhungGioB2B,
+    ChenhLechPhutKhungGio: chenhLechPhutKhungGio,
+    GhiChuHopDongSach: schedule.ghiChuSach,
+  };
+}
+
+function toSortableDateTime(value) {
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? Number.NEGATIVE_INFINITY : value.getTime();
+  }
+  if (typeof value === 'string' && value.trim() !== '') {
+    const parsed = Date.parse(value);
+    return Number.isNaN(parsed) ? Number.NEGATIVE_INFINITY : parsed;
+  }
+  return Number.NEGATIVE_INFINITY;
+}
+
+function compareNullableDates(a, b) {
+  const timeA = toSortableDateTime(a);
+  const timeB = toSortableDateTime(b);
+  if (timeA === timeB) return 0;
+  if (timeA === Number.NEGATIVE_INFINITY) return -1;
+  if (timeB === Number.NEGATIVE_INFINITY) return 1;
+  return timeA - timeB;
+}
+
+/**
+ * Thứ tự ưu tiên nhóm chờ giao nhận:
+ *   1. LaUuTienKhungGioB2B = true lên đầu
+ *   2. ThoiGianHen ASC
+ *   3. ThoiDiemCapNhat ASC
+ *   4. MaYeuCauGiaoNhan ASC
+ */
+export function compareDeliveryPriority(a, b) {
+  const priorityDiff =
+    Number(Boolean(b.LaUuTienKhungGioB2B)) - Number(Boolean(a.LaUuTienKhungGioB2B));
+  if (priorityDiff !== 0) return priorityDiff;
+
+  const henDiff = compareNullableDates(a.ThoiGianHen, b.ThoiGianHen);
+  if (henDiff !== 0) return henDiff;
+
+  const capNhatDiff = compareNullableDates(a.ThoiDiemCapNhat, b.ThoiDiemCapNhat);
+  if (capNhatDiff !== 0) return capNhatDiff;
+
+  return String(a.MaYeuCauGiaoNhan ?? '').localeCompare(String(b.MaYeuCauGiaoNhan ?? ''));
+}
 
 export async function listDeliveries(req, res, next) {
   try {
@@ -16,6 +167,7 @@ export async function listDeliveries(req, res, next) {
     const statusFilter = toNullableString(req.query.status);
     const groupFilter = toNullableString(req.query.group); // 'pending' | 'done' | 'all'
     const paged = req.query.paged === '1';
+    const nowParts = getHueNowParts();
 
     const doneSql = "TrangThaiGiaoNhan = N'Giao thành công'";
     const pendingSql = "TrangThaiGiaoNhan NOT IN (N'Giao thành công', N'Đã hủy')";
@@ -104,7 +256,24 @@ export async function listDeliveries(req, res, next) {
         : counts.all;
 
       let items = [];
-      if (total > 0 && offset < total) {
+      let priorityB2BCount = null;
+      const shouldPrioritizeB2BWindow = groupFilter === 'pending' && !pendingCod;
+
+      if (shouldPrioritizeB2BWindow) {
+        // Nhóm lượt đang chờ thường nhỏ: tải toàn bộ, enrich + sắp xếp ưu tiên khung giờ B2B rồi mới cắt trang
+        // để đơn B2B đang trong/gần khung giờ cố định luôn nằm đầu trang 1.
+        const allRes = await bindBase(pool.request()).query(
+          `SELECT *
+           FROM dbo.vw_LichGiaoNhanShipper
+           ${listWhereSql}${orderBySql}`
+        );
+        const enriched = (allRes.recordset ?? []).map((row) =>
+          enrichDeliveryItem(row, nowParts)
+        );
+        priorityB2BCount = enriched.filter((row) => row.LaUuTienKhungGioB2B).length;
+        enriched.sort(compareDeliveryPriority);
+        items = enriched.slice(offset, offset + limit);
+      } else if (total > 0 && offset < total) {
         const itemsRes = await bindBase(pool.request())
           .input('Offset', sql.Int, offset)
           .input('Limit', sql.Int, limit)
@@ -114,8 +283,11 @@ export async function listDeliveries(req, res, next) {
              ${listWhereSql}${orderBySql}
              OFFSET @Offset ROWS FETCH NEXT @Limit ROWS ONLY`
           );
-        items = itemsRes.recordset ?? [];
+        items = (itemsRes.recordset ?? []).map((row) => enrichDeliveryItem(row, nowParts));
       }
+
+      const countsPayload = { ...counts };
+      if (priorityB2BCount !== null) countsPayload.priorityB2B = priorityB2BCount;
 
       return res.json({
         success: true,
@@ -125,7 +297,7 @@ export async function listDeliveries(req, res, next) {
           page,
           limit,
           hasMore: offset + items.length < total,
-          counts,
+          counts: countsPayload,
         },
       });
     }
@@ -136,6 +308,21 @@ export async function listDeliveries(req, res, next) {
       ? Math.min(500, Math.max(1, parsedLimit))
       : 300;
 
+    if (groupFilter === 'pending' && !pendingCod) {
+      // Non-paged nhóm đang chờ: sắp xếp ưu tiên khung giờ B2B trước khi cắt TOP limit
+      const pendingRes = await bindBase(pool.request()).query(
+        `SELECT *
+         FROM dbo.vw_LichGiaoNhanShipper
+         ${listWhereSql}${orderBySql}`
+      );
+      const enriched = (pendingRes.recordset ?? []).map((row) => enrichDeliveryItem(row, nowParts));
+      enriched.sort(compareDeliveryPriority);
+      return res.json({
+        success: true,
+        data: enriched.slice(0, limit),
+      });
+    }
+
     const result = await bindBase(pool.request())
       .input('Limit', sql.Int, limit)
       .query(
@@ -143,7 +330,7 @@ export async function listDeliveries(req, res, next) {
       );
     return res.json({
       success: true,
-      data: result.recordset ?? [],
+      data: (result.recordset ?? []).map((row) => enrichDeliveryItem(row, nowParts)),
     });
   } catch (err) {
     return handleControllerError(err, res, next);

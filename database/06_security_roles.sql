@@ -116,6 +116,7 @@ DENY EXECUTE ON dbo.sp_HuyPhieuNhapVatTu TO [Role_NhanVienQuay];
 DENY EXECUTE ON dbo.sp_ThemVatTuMoi TO [Role_NhanVienQuay];
 DENY EXECUTE ON dbo.sp_DoiSoatCaChuTiem TO [Role_NhanVienQuay];
 DENY EXECUTE ON dbo.sp_MoLaiCaChuTiem TO [Role_NhanVienQuay];
+DENY EXECUTE ON dbo.sp_CapNhatKetTienMat TO [Role_NhanVienQuay];
 DENY EXECUTE ON dbo.sp_XuLySuCoBoiThuong TO [Role_NhanVienQuay];
 DENY EXECUTE ON dbo.sp_ThemNhanVien TO [Role_NhanVienQuay];
 DENY EXECUTE ON dbo.sp_DoiTrangThaiNhanVien TO [Role_NhanVienQuay];

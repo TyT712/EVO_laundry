@@ -258,11 +258,18 @@ SELECT
     yc.ThoiDiemCapNhat,
     yc.GhiChu,
     yc.MaNhanVien AS MaNhanVienGiaoHang,
-    nv.HoTen AS TenNhanVienGiaoHang
+    nv.HoTen AS TenNhanVienGiaoHang,
+    CAST(CASE WHEN b2b.MaHopDong IS NOT NULL THEN 1 ELSE 0 END AS BIT) AS LaDonB2B,
+    b2b.MaHopDong,
+    hd.TenDonVi AS TenDonViB2B,
+    hd.LoaiDoiTac AS LoaiDoiTacB2B,
+    hd.GhiChu AS GhiChuHopDong
 FROM dbo.YEUCAUGIAONHAN yc
 INNER JOIN dbo.DONGIATSAY dg ON yc.MaDonGiat = dg.MaDonGiat
 INNER JOIN dbo.KHACHHANG kh ON dg.MaKhachHang = kh.MaKhachHang
 LEFT JOIN dbo.NHANVIEN nv ON yc.MaNhanVien = nv.MaNhanVien
+LEFT JOIN dbo.DONGIATB2B b2b ON dg.MaDonGiat = b2b.MaDonGiat
+LEFT JOIN dbo.HOPDONGB2B hd ON b2b.MaHopDong = hd.MaHopDong
 WHERE (
     IS_ROLEMEMBER(N'Role_NhanVienGiaoHang') <> 1
     OR IS_ROLEMEMBER(N'Role_ChuTiem') = 1

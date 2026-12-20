@@ -32,10 +32,51 @@ import {
   getRealtimeShift,
 } from '../utils/format';
 
+function OwnerNavBadge({ count, label }) {
+  if (!(count > 0)) return null;
+  return (
+    <>
+      <span className="sr-only">{count} {label} chờ duyệt</span>
+      <span
+        aria-hidden="true"
+        className="inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-extrabold leading-none text-white shadow-xs"
+      >
+        {count > 99 ? '99+' : count}
+      </span>
+    </>
+  );
+}
+
 export default function AppLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const isOwner = user?.VaiTro === 'Chủ tiệm';
+  const ownerPath = /^\/owner(?:\/|$)/.test(location.pathname) ? location.pathname : null;
+  const [ownerBadges, setOwnerBadges] = useState(null);
+
+  useEffect(() => {
+    if (!isOwner) return;
+
+    let latestRequest = 0;
+    const refreshBadges = async (forceRefresh) => {
+      const request = ++latestRequest;
+      try {
+        const dashboard = await api.get('/admin/dashboard', { forceRefresh });
+        if (request === latestRequest) setOwnerBadges(dashboard);
+      } catch {
+        // Keep the last confirmed counts when a refresh fails.
+      }
+    };
+
+    const handleBadgesUpdated = () => refreshBadges(true);
+    refreshBadges(Boolean(ownerPath));
+    window.addEventListener('evo:owner-badges-updated', handleBadgesUpdated);
+    return () => {
+      latestRequest += 1;
+      window.removeEventListener('evo:owner-badges-updated', handleBadgesUpdated);
+    };
+  }, [isOwner, ownerPath, user?.MaNhanVien]);
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [currentShift, setCurrentShift] = useState(null);
@@ -172,16 +213,20 @@ export default function AppLayout() {
     { to: '/owner', label: 'Tổng quan', icon: LayoutDashboard, end: true },
     { to: '/owner/customers', label: 'Khách hàng', icon: UserRound },
     { to: '/owner/services', label: 'Bảng giá', icon: Tags },
-    { to: '/owner/inventory', label: 'Kho & NCC', icon: Boxes },
-    { to: '/owner/incidents', label: 'Sự cố & Quá hạn', icon: AlertTriangle },
+    {
+      to: '/owner/inventory', label: 'Kho & NCC', icon: Boxes,
+      count: ownerBadges?.SoPhieuNhapChoDuyet, badgeLabel: 'phiếu nhập',
+    },
+    {
+      to: '/owner/incidents', label: 'Sự cố & Quá hạn', icon: AlertTriangle,
+      count: ownerBadges?.SoSuCoChoDuyet, badgeLabel: 'sự cố',
+    },
     { to: '/owner/loyalty', label: 'Ưu đãi & Đặt lịch', icon: Award },
     { to: '/owner/b2b', label: 'Hợp đồng B2B', icon: Building2 },
     { to: '/owner/shifts', label: 'Đối soát ca', icon: Wallet },
     { to: '/owner/finance', label: 'P&L & Lương', icon: TrendingUp },
     { to: '/owner/staff', label: 'Nhân sự & Nhật ký', icon: ShieldCheck },
   ];
-
-  const isOwner = user?.VaiTro === 'Chủ tiệm';
 
   const posNav = [
     { to: '/pos', label: 'Đơn giặt', icon: ClipboardList, end: true },
@@ -584,7 +629,7 @@ export default function AppLayout() {
           {/* Hàng điều hướng ngang tinh gọn dạng Pill */}
           <nav
             aria-label="Điều hướng chính"
-            className="hidden lg:flex items-center gap-1.5 py-2 border-t border-border-soft overflow-x-auto"
+            className="hidden lg:flex items-center gap-1 py-2 border-t border-border-soft overflow-x-auto"
           >
             {currentNavItems.map((item) => {
               const Icon = item.icon;
@@ -594,7 +639,7 @@ export default function AppLayout() {
                   to={item.to}
                   end={item.end}
                   className={({ isActive }) =>
-                    `inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
+                    `inline-flex items-center gap-1.5 rounded-full px-2.5 xl:px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
                       isActive
                         ? 'bg-primary text-white shadow-xs shadow-sky-900/20'
                         : 'text-slate-700 hover:bg-canvas hover:text-primary'
@@ -610,6 +655,7 @@ export default function AppLayout() {
                         }`}
                       />
                       <span>{item.label}</span>
+                      <OwnerNavBadge count={item.count} label={item.badgeLabel} />
                     </>
                   )}
                 </NavLink>
@@ -740,6 +786,7 @@ export default function AppLayout() {
                   >
                     <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
                     <span>{item.label}</span>
+                    <OwnerNavBadge count={item.count} label={item.badgeLabel} />
                   </NavLink>
                 );
               })}

@@ -1,6 +1,8 @@
 import crypto from 'node:crypto';
 import { getPool, sql } from '../config/db.js';
 import { handleControllerError } from '../middlewares/error.middleware.js';
+import { applyBookingVoucher } from './loyalty.controller.js';
+import { normalizePromoCode, parseBookingMeta } from './portal.controller.js';
 import {
   formatSqlWallClockIso,
   generateCode,
@@ -18,6 +20,7 @@ export async function listOrders(req, res, next) {
       trangThaiThanhToan,
       search,
       tab,
+      dateRange,
       paged,
       page: rawPage,
       limit: rawLimit,
@@ -48,6 +51,8 @@ export async function listOrders(req, res, next) {
           narrowConditions.push(
             "dg.TrangThaiDon IN (N'Tiếp nhận', N'Đang giặt', N'Đang sấy/là')"
           );
+        } else if (tab === 'Lịch sử') {
+          narrowConditions.push("dg.TrangThaiDon IN (N'Đã trả hàng', N'Đã hủy')");
         } else {
           bindings.push(['TabStatus', sql.NVarChar(30), tab]);
           narrowConditions.push('dg.TrangThaiDon = @TabStatus');
@@ -61,6 +66,14 @@ export async function listOrders(req, res, next) {
         bindings.push(['TrangThaiThanhToan', sql.NVarChar(30), trangThaiThanhToan]);
         narrowConditions.push('dg.TrangThaiThanhToan = @TrangThaiThanhToan');
       }
+
+      const dateFilters = new Map([
+        ['today', 'dg.ThoiDiemTao >= CAST(SYSDATETIME() AS DATE)'],
+        ['7d', 'dg.ThoiDiemTao >= DATEADD(DAY, -7, CAST(SYSDATETIME() AS DATE))'],
+        ['30d', 'dg.ThoiDiemTao >= DATEADD(DAY, -30, CAST(SYSDATETIME() AS DATE))'],
+      ]);
+      const dateFilter = dateFilters.get(dateRange);
+      if (dateFilter) narrowConditions.push(dateFilter);
 
       const trimmedSearch = search ? String(search).trim() : '';
       const hasSearch = Boolean(trimmedSearch);
@@ -131,7 +144,8 @@ export async function listOrders(req, res, next) {
             SUM(CASE WHEN dg.TrangThaiDon = N'Tiếp nhận' THEN 1 ELSE 0 END) AS received,
             SUM(CASE WHEN dg.TrangThaiDon = N'Đang giặt' THEN 1 ELSE 0 END) AS washing,
             SUM(CASE WHEN dg.TrangThaiDon = N'Đang sấy/là' THEN 1 ELSE 0 END) AS drying,
-            SUM(CASE WHEN dg.TrangThaiDon = N'Đã trả hàng' THEN 1 ELSE 0 END) AS returned
+            SUM(CASE WHEN dg.TrangThaiDon = N'Đã trả hàng' THEN 1 ELSE 0 END) AS returned,
+            SUM(CASE WHEN dg.TrangThaiDon = N'Đã hủy' THEN 1 ELSE 0 END) AS cancelled
          FROM dbo.vw_DonGiatSay_Nguon dg
          OUTER APPLY (
             SELECT TOP (1) 1 AS ConChoCanKg
@@ -140,7 +154,8 @@ export async function listOrders(req, res, next) {
             WHERE ct.MaDonGiat = dg.MaDonGiat
               AND dv.DonViTinh = N'Kg'
               AND ct.SoLuong = 0
-         ) w`
+         ) w
+         ${dateFilter ? `WHERE ${dateFilter}` : ''}`
       );
       const c = countRes.recordset?.[0] ?? {};
 
@@ -161,6 +176,7 @@ export async function listOrders(req, res, next) {
             'Đang giặt': Number(c.washing ?? 0),
             'Đang sấy/là': Number(c.drying ?? 0),
             'Đã trả hàng': Number(c.returned ?? 0),
+            'Lịch sử': Number(c.returned ?? 0) + Number(c.cancelled ?? 0),
             'Tất cả': Number(c.totalAll ?? 0),
           },
         },
@@ -620,9 +636,34 @@ export async function updateOrderWeight(req, res, next) {
       .input('MaNhanVienThucHien', sql.VarChar(20), req.user.MaNhanVien)
       .execute('dbo.sp_CapNhatKhoiLuongSauGiat');
 
+    const detail = result.recordset?.[0];
+    const orderResult = await pool.request()
+      .input('MaDonGiat', sql.VarChar(20), maDonGiat)
+      .query('SELECT * FROM dbo.vw_DonGiatSay_TongHop WHERE MaDonGiat = @MaDonGiat');
+    let order = orderResult.recordset?.[0];
+    if (order && !order.ConChoCanKg && !order.MaKhuyenMai
+        && order.TrangThaiThanhToan === 'Chưa thanh toán' && !order.MaHopDong) {
+      try {
+        const booking = await pool.request()
+          .input('MaDonGiat', sql.VarChar(20), maDonGiat)
+          .query(`SELECT TOP (1) GhiChu FROM dbo.DATLICHONLINE
+                  WHERE MaDonGiat = @MaDonGiat AND TrangThaiDatLich = N'Đã xác nhận'
+                  ORDER BY ThoiDiemCapNhat DESC, MaDatLich DESC`);
+        const { maCodeKhuyenMai } = parseBookingMeta(booking.recordset?.[0]?.GhiChu);
+        const legacyCode = /\[KM_DATLICH:([^\]\r\n]+)\]/.exec(order.GhiChu ?? '')?.[1];
+        const code = normalizePromoCode(maCodeKhuyenMai ?? legacyCode);
+        if (code) {
+          const updated = await applyBookingVoucher(pool, maDonGiat, code, req.user.MaNhanVien);
+          if (updated) order = { ...updated, AutoAppliedVoucher: code };
+        }
+      } catch (err) {
+        order.AutoVoucherWarning = err.message;
+      }
+    }
+
     return res.json({
       success: true,
-      data: result.recordset?.[0] ?? null,
+      data: order ? { ...detail, ...order } : detail ?? null,
     });
   } catch (err) {
     return handleControllerError(err, res, next);
