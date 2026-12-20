@@ -25,7 +25,16 @@ import {
   getPaymentStatusBadge,
 } from '../../utils/format';
 
-const TABS = ['Cần xử lý', 'Chờ cân Kg', 'Đang xử lý', 'Chờ trả hàng', 'Đã trả hàng', 'Tất cả'];
+const TABS = ['Đang xử lý', 'Chờ cân Kg', 'Chờ trả hàng', 'Lịch sử'];
+// Chỉ 3 tab đang vận hành mới hiện bộ đếm; tab Lịch sử cố ý ẩn để giao diện nhẹ mắt.
+const COUNTED_TABS = new Set(['Đang xử lý', 'Chờ cân Kg', 'Chờ trả hàng']);
+const DATE_RANGES = [
+  { id: 'today', label: 'Hôm nay' },
+  { id: '7d', label: '7 ngày' },
+  { id: '30d', label: '30 ngày' },
+  { id: 'all', label: 'Tất cả' },
+];
+const PAGE_SIZE = 15;
 const NEXT_STATUS = {
   'Tiếp nhận': 'Đang giặt',
   'Đang giặt': 'Đang sấy/là',
@@ -35,7 +44,8 @@ const NEXT_STATUS = {
 
 export default function PosOrdersPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [tab, setTab] = useState('Cần xử lý');
+  const [tab, setTab] = useState('Đang xử lý');
+  const [dateRange, setDateRange] = useState('7d');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [data, setData] = useState({ items: [], total: 0, hasMore: false, counts: {} });
@@ -74,16 +84,19 @@ export default function PosOrdersPage() {
   });
 
   const loadOrders = useCallback(
-    async (targetPage = page, targetTab = tab, targetSearch = search) => {
+    async (targetPage = page, targetTab = tab, targetSearch = search, targetDateRange = dateRange) => {
       setLoading(true);
       try {
         const qs = new URLSearchParams({
           paged: '1',
           page: String(targetPage),
-          limit: '25',
+          limit: String(PAGE_SIZE),
           tab: targetTab,
         });
         if (targetSearch.trim()) qs.set('search', targetSearch.trim());
+        if (targetTab === 'Lịch sử' && targetDateRange) {
+          qs.set('dateRange', targetDateRange);
+        }
         const res = await api.get(`/api/orders?${qs.toString()}`, { forceRefresh: true });
         setData(res || { items: [], total: 0, hasMore: false, counts: {} });
       } catch (err) {
@@ -92,7 +105,7 @@ export default function PosOrdersPage() {
         setLoading(false);
       }
     },
-    [page, tab, search]
+    [page, tab, search, dateRange]
   );
 
   const loadMeta = useCallback(async () => {
@@ -109,8 +122,8 @@ export default function PosOrdersPage() {
   }, []);
 
   useEffect(() => {
-    loadOrders(page, tab, search);
-  }, [page, tab, search, loadOrders]);
+    loadOrders(page, tab, search, dateRange);
+  }, [page, tab, search, dateRange, loadOrders]);
 
   useEffect(() => {
     loadMeta();
@@ -145,7 +158,7 @@ export default function PosOrdersPage() {
 
   const refreshAll = async (maDonGiat) => {
     await Promise.all([
-      loadOrders(page, tab, search),
+      loadOrders(page, tab, search, dateRange),
       loadMeta(),
       maDonGiat ? openDetail(maDonGiat) : Promise.resolve(),
     ]);
@@ -156,12 +169,24 @@ export default function PosOrdersPage() {
     if (!detail?.order) return;
     setBusy(true);
     try {
-      await api.patch(`/api/orders/${detail.order.MaDonGiat}/weight`, {
+      const updated = await api.patch(`/api/orders/${detail.order.MaDonGiat}/weight`, {
         maDichVu,
         soLuong: Number(weightMap[maDichVu]),
       });
       await refreshAll(detail.order.MaDonGiat);
-      setBanner({ type: 'success', message: 'Đã cập nhật khối lượng.' });
+      if (updated?.AutoAppliedVoucher) {
+        setBanner({
+          type: 'success',
+          message: `Đã cập nhật khối lượng và tự động áp mã giảm giá ${updated.AutoAppliedVoucher} từ lịch đặt online!`,
+        });
+      } else if (updated?.AutoVoucherWarning) {
+        setBanner({
+          type: 'error',
+          message: `Đã cập nhật khối lượng. Lưu ý mã đặt lịch chưa áp được: ${updated.AutoVoucherWarning}`,
+        });
+      } else {
+        setBanner({ type: 'success', message: 'Đã cập nhật khối lượng.' });
+      }
     } catch (err) {
       setBanner({ type: 'error', message: err.message });
     } finally {
@@ -333,27 +358,51 @@ export default function PosOrdersPage() {
         onClose={() => setBanner({ type: 'info', message: '' })}
       />
 
-      <div className="flex flex-wrap gap-1.5">
-        {TABS.map((t) => (
-          <button
-            key={t}
-            type="button"
-            onClick={() => {
-              setTab(t);
-              setPage(1);
-            }}
-            className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-              tab === t
-                ? 'border-primary bg-primary text-white'
-                : 'border-border-subtle bg-white text-slate-700 hover:bg-canvas'
-            }`}
-          >
-            {t}
-            {data.counts?.[t] !== undefined && (
-              <span className="ml-1.5 opacity-80 tabular-nums">({data.counts[t]})</span>
-            )}
-          </button>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap gap-1.5">
+          {TABS.map((t) => (
+            <button
+              key={t}
+              type="button"
+              onClick={() => {
+                setTab(t);
+                setPage(1);
+              }}
+              className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                tab === t
+                  ? 'border-primary bg-primary text-white'
+                  : 'border-border-subtle bg-white text-slate-700 hover:bg-canvas'
+              }`}
+            >
+              {t}
+              {COUNTED_TABS.has(t) && data.counts?.[t] !== undefined && (
+                <span className="ml-1.5 opacity-80 tabular-nums">({data.counts[t]})</span>
+              )}
+            </button>
+          ))}
+        </div>
+
+        {tab === 'Lịch sử' && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {DATE_RANGES.map((r) => (
+              <button
+                key={r.id}
+                type="button"
+                onClick={() => {
+                  setDateRange(r.id);
+                  setPage(1);
+                }}
+                className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                  dateRange === r.id
+                    ? 'border-primary bg-sky-50 text-primary'
+                    : 'border-border-subtle bg-white text-slate-600 hover:bg-canvas'
+                }`}
+              >
+                {r.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="rounded-2xl border border-border-subtle bg-white overflow-hidden">
@@ -437,7 +486,7 @@ export default function PosOrdersPage() {
           </div>
         )}
 
-        {data.total > 25 && (
+        {data.total > PAGE_SIZE && (
           <div className="flex items-center justify-between border-t border-border-soft px-4 py-3 text-xs text-slate-600">
             <span>
               Trang {page} · Tổng {data.total} đơn

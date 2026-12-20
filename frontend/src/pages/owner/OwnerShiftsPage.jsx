@@ -1,7 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, ClipboardCheck, RefreshCw, RotateCcw } from 'lucide-react';
+import {
+  CheckCircle2,
+  ClipboardCheck,
+  History,
+  Minus,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  Wallet,
+} from 'lucide-react';
 import { api, getErrorMessage } from '../../api/client';
 import Modal from '../../components/Modal';
+import MoneyInput from '../../components/MoneyInput';
 import StatusBanner from '../../components/StatusBanner';
 import {
   formatCurrency,
@@ -9,6 +19,12 @@ import {
   formatDateTime,
   getShiftStatusBadge,
 } from '../../utils/format';
+
+const DRAWER_ACTION_OPTIONS = [
+  { value: 'Nạp két', label: 'Nạp tiền vào két' },
+  { value: 'Rút két', label: 'Rút tiền khỏi két' },
+  { value: 'Điều chỉnh', label: 'Chốt lại số dư két' },
+];
 
 export default function OwnerShiftsPage() {
   const [shifts, setShifts] = useState([]);
@@ -21,6 +37,16 @@ export default function OwnerShiftsPage() {
   });
   const [availableMonths, setAvailableMonths] = useState([]);
   const [staffOptions, setStaffOptions] = useState([]);
+
+  const [drawer, setDrawer] = useState(null);
+  const [drawerHistoryOpen, setDrawerHistoryOpen] = useState(false);
+  const [drawerModalOpen, setDrawerModalOpen] = useState(false);
+  const [drawerForm, setDrawerForm] = useState({
+    loaiThaoTac: 'Nạp két',
+    soTien: '',
+    lyDo: '',
+  });
+  const [drawerBusy, setDrawerBusy] = useState(false);
 
   const [status, setStatus] = useState('Tất cả');
   const [month, setMonth] = useState('');
@@ -39,8 +65,8 @@ export default function OwnerShiftsPage() {
     async (targetPage = 1, append = false) => {
       setLoading(true);
       try {
-        const d =
-          (await api.get('/shifts', {
+        const [d, drawerData] = await Promise.all([
+          api.get('/shifts', {
             params: {
               paged: 1,
               page: targetPage,
@@ -50,14 +76,18 @@ export default function OwnerShiftsPage() {
               maNhanVien: maNhanVien || undefined,
             },
             forceRefresh: true,
-          })) || {};
-        setShifts((prev) => (append ? [...prev, ...(d.items || [])] : d.items || []));
-        setTotal(Number(d.total || 0));
-        setPage(Number(d.page || targetPage));
-        setHasMore(Boolean(d.hasMore));
-        if (d.stats) setStats(d.stats);
-        if (d.availableMonths) setAvailableMonths(d.availableMonths);
-        if (d.staffOptions) setStaffOptions(d.staffOptions);
+          }),
+          api.get('/shifts/cash-drawer', { forceRefresh: true }).catch(() => null),
+        ]);
+        const data = d || {};
+        setShifts((prev) => (append ? [...prev, ...(data.items || [])] : data.items || []));
+        setTotal(Number(data.total || 0));
+        setPage(Number(data.page || targetPage));
+        setHasMore(Boolean(data.hasMore));
+        if (data.stats) setStats(data.stats);
+        if (data.availableMonths) setAvailableMonths(data.availableMonths);
+        if (data.staffOptions) setStaffOptions(data.staffOptions);
+        if (drawerData) setDrawer(drawerData);
       } catch (err) {
         setBanner({ type: 'error', message: getErrorMessage(err) });
       } finally {
@@ -105,6 +135,57 @@ export default function OwnerShiftsPage() {
     }
   };
 
+  const openDrawerModal = (loaiThaoTac) => {
+    setDrawerForm({ loaiThaoTac, soTien: '', lyDo: '' });
+    setDrawerModalOpen(true);
+  };
+
+  const handleUpdateDrawer = async (e) => {
+    e.preventDefault();
+    const soTien = String(drawerForm.soTien ?? '').trim();
+    if (soTien === '' || !Number.isFinite(Number(soTien)) || Number(soTien) < 0) {
+      setBanner({ type: 'error', message: 'Vui lòng nhập số tiền hợp lệ (>= 0).' });
+      return;
+    }
+    if (drawerForm.loaiThaoTac !== 'Điều chỉnh' && Number(soTien) <= 0) {
+      setBanner({ type: 'error', message: 'Số tiền nạp hoặc rút két phải lớn hơn 0.' });
+      return;
+    }
+    if (!drawerForm.lyDo.trim()) {
+      setBanner({ type: 'error', message: 'Vui lòng nhập lý do cập nhật két tiền mặt.' });
+      return;
+    }
+
+    setDrawerBusy(true);
+    setBanner({ type: '', message: '' });
+    try {
+      const res = await api.post('/shifts/cash-drawer', {
+        loaiThaoTac: drawerForm.loaiThaoTac,
+        soTien: Number(soTien),
+        lyDo: drawerForm.lyDo.trim(),
+      });
+      if (res?.drawer) {
+        setDrawer(res.drawer);
+      } else {
+        const fresh = await api
+          .get('/shifts/cash-drawer', { forceRefresh: true })
+          .catch(() => null);
+        if (fresh) setDrawer(fresh);
+      }
+      setDrawerModalOpen(false);
+      setBanner({
+        type: 'success',
+        message: `Đã cập nhật két tiền mặt: ${drawerForm.loaiThaoTac}.`,
+      });
+    } catch (err) {
+      setBanner({ type: 'error', message: getErrorMessage(err) });
+    } finally {
+      setDrawerBusy(false);
+    }
+  };
+
+  const drawerHistory = (drawer?.lichSuKet || []).slice(0, 5);
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -123,6 +204,121 @@ export default function OwnerShiftsPage() {
       </div>
 
       <StatusBanner type={banner.type} message={banner.message} />
+
+      {/* Quản lý két tiền mặt */}
+      <section className="evo-card p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Wallet aria-hidden="true" className="h-4 w-4 text-primary" />
+            <h2 className="text-sm font-extrabold text-ink">Quản lý két tiền mặt</h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => setDrawerHistoryOpen((v) => !v)}
+            aria-expanded={drawerHistoryOpen}
+            className="evo-btn-secondary px-3 py-1.5 text-xs"
+          >
+            <History aria-hidden="true" className="h-3.5 w-3.5" />
+            Lịch sử nạp/rút két
+            {drawerHistory.length > 0 ? ` (${drawerHistory.length})` : ''}
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3.5">
+            <p className="text-xs font-semibold text-slate-600">Số dư két tiền mặt hiện tại</p>
+            <p className="mt-1 text-2xl font-extrabold text-emerald-ink tabular-nums">
+              {formatCurrency(drawer?.soDuKetHienTai)}
+            </p>
+            <p className="mt-1 text-[11px] text-slate-500 tabular-nums">
+              Mốc cập nhật gần nhất:{' '}
+              {drawer?.thoiDiemMoc ? formatDateTime(drawer.thoiDiemMoc) : '—'}
+              {drawer?.nguonMoc ? ` · ${drawer.nguonMoc}` : ''}
+            </p>
+          </div>
+
+          {drawer?.caDangMo && (
+            <div className="rounded-xl border border-border-subtle bg-surface-subtle p-3.5">
+              <p className="text-xs font-semibold text-slate-600">
+                Ước tính két hiện tại (kèm ca đang mở)
+              </p>
+              <p className="mt-1 text-2xl font-extrabold text-primary tabular-nums">
+                {formatCurrency(drawer?.soDuKetUocTinhHienTai)}
+              </p>
+              <p className="mt-1 text-[11px] text-slate-500">
+                Ca đang mở: {drawer.caDangMo.TenCa} ·{' '}
+                {drawer.caDangMo.TenNhanVienTrucCa || '—'}
+              </p>
+            </div>
+          )}
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => openDrawerModal('Nạp két')}
+            className="evo-btn-primary px-3 py-2 text-xs"
+          >
+            <Plus aria-hidden="true" className="h-3.5 w-3.5" />
+            Nạp tiền vào két
+          </button>
+          <button
+            type="button"
+            onClick={() => openDrawerModal('Rút két')}
+            className="evo-btn-secondary px-3 py-2 text-xs"
+          >
+            <Minus aria-hidden="true" className="h-3.5 w-3.5" />
+            Rút tiền khỏi két
+          </button>
+          <button
+            type="button"
+            onClick={() => openDrawerModal('Điều chỉnh')}
+            className="evo-btn-secondary px-3 py-2 text-xs"
+          >
+            <Wallet aria-hidden="true" className="h-3.5 w-3.5" />
+            Chốt lại số dư két
+          </button>
+        </div>
+
+        {drawerHistoryOpen && (
+          <div className="overflow-x-auto rounded-xl border border-border-subtle">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-surface-subtle font-bold text-slate-600">
+                <tr>
+                  <th className="px-3 py-2">Thời điểm</th>
+                  <th className="px-3 py-2">Loại thao tác</th>
+                  <th className="px-3 py-2 text-right">Biến động</th>
+                  <th className="px-3 py-2">Người thực hiện</th>
+                  <th className="px-3 py-2">Lý do</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border-subtle">
+                {drawerHistory.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="px-3 py-4 text-center text-slate-500">
+                      Chưa có lịch sử nạp/rút két.
+                    </td>
+                  </tr>
+                ) : (
+                  drawerHistory.map((item) => (
+                    <tr key={item.MaNhatKy}>
+                      <td className="px-3 py-2 whitespace-nowrap tabular-nums">
+                        {formatDateTime(item.ThoiDiemThaoTac)}
+                      </td>
+                      <td className="px-3 py-2 font-semibold">{item.loai || '—'}</td>
+                      <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
+                        {formatCurrency(item.soDuTruoc)} → {formatCurrency(item.soDuSau)}
+                      </td>
+                      <td className="px-3 py-2">{item.TenChuTiem || '—'}</td>
+                      <td className="px-3 py-2 text-slate-600">{item.lyDo || '—'}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="evo-card p-3.5">
@@ -203,8 +399,10 @@ export default function OwnerShiftsPage() {
               <tr>
                 <th className="px-3 py-2.5">Ngày / Ca</th>
                 <th className="px-3 py-2.5">Nhân viên</th>
-                <th className="px-3 py-2.5 text-right">Theo sổ (TM)</th>
-                <th className="px-3 py-2.5 text-right">Thực nhận</th>
+                <th className="px-3 py-2.5 text-right">Đầu ca</th>
+                <th className="px-3 py-2.5 text-right">Thu TM (Sổ)</th>
+                <th className="px-3 py-2.5 text-right">Kỳ vọng két</th>
+                <th className="px-3 py-2.5 text-right">Thực đếm</th>
                 <th className="px-3 py-2.5 text-right">Chênh lệch</th>
                 <th className="px-3 py-2.5 text-right">Chuyển khoản</th>
                 <th className="px-3 py-2.5">Trạng thái</th>
@@ -226,10 +424,40 @@ export default function OwnerShiftsPage() {
                       </div>
                     )}
                   </td>
-                  <td className="px-3 py-2.5 text-right font-semibold tabular-nums">
-                    {formatCurrency(
-                      s.TrangThaiChotCa === 'Đang mở' ? s.DoanhThuTienMatTinhToan : s.SoTienTheoSo
+                  <td className="px-3 py-2.5 text-right tabular-nums">
+                    {s.TienDauCa != null ? (
+                      <div className="font-semibold text-ink">{formatCurrency(s.TienDauCa)}</div>
+                    ) : (
+                      <span className="text-slate-400">—</span>
                     )}
+                    {s.CoLechDauCa && (
+                      <div
+                        className="mt-1 flex flex-col items-end gap-0.5"
+                        title={
+                          s.GhiChuSach ||
+                          `Lệch đầu ca ${formatCurrency(s.ChenhLechDauCa)}`
+                        }
+                      >
+                        <span className="inline-flex items-center rounded-full border border-rose-300 bg-rose-50 px-2 py-0.5 text-[11px] font-bold text-danger-ink">
+                          Lệch {formatCurrency(s.ChenhLechDauCa)}
+                        </span>
+                        {s.GhiChuSach && (
+                          <span className="max-w-[180px] truncate text-[11px] font-normal text-slate-500">
+                            {s.GhiChuSach}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </td>
+                  <td className="px-3 py-2.5 text-right font-semibold tabular-nums">
+                    {formatCurrency(s.DoanhThuTienMatTinhToan)}
+                  </td>
+                  <td className="px-3 py-2.5 text-right font-semibold tabular-nums">
+                    {s.TrangThaiChotCa === 'Đang mở'
+                      ? formatCurrency(
+                          (Number(s.TienDauCa) || 0) + Number(s.DoanhThuTienMatTinhToan || 0)
+                        )
+                      : formatCurrency(s.SoTienTheoSo)}
                   </td>
                   <td className="px-3 py-2.5 text-right tabular-nums">
                     {s.SoTienThucNhan != null ? formatCurrency(s.SoTienThucNhan) : '—'}
@@ -287,7 +515,7 @@ export default function OwnerShiftsPage() {
               ))}
               {!loading && shifts.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="px-3 py-8 text-center text-sm text-slate-500">
+                  <td colSpan={10} className="px-3 py-8 text-center text-sm text-slate-500">
                     Không có ca làm việc.
                   </td>
                 </tr>
@@ -312,6 +540,93 @@ export default function OwnerShiftsPage() {
           )}
         </div>
       </div>
+
+      <Modal
+        open={drawerModalOpen}
+        onClose={() => !drawerBusy && setDrawerModalOpen(false)}
+        title="Cập nhật két tiền mặt"
+        maxWidth="max-w-md"
+      >
+        <form onSubmit={handleUpdateDrawer} className="p-5 space-y-3.5">
+          <div className="rounded-xl bg-surface-subtle px-4 py-3 text-sm flex items-center justify-between">
+            <span className="text-slate-600">Số dư két hiện tại</span>
+            <span className="font-extrabold text-ink tabular-nums">
+              {formatCurrency(drawer?.soDuKetHienTai)}
+            </span>
+          </div>
+
+          <div>
+            <label htmlFor="drawerAction" className="mb-1 block text-xs font-bold text-slate-700">
+              Loại thao tác *
+            </label>
+            <select
+              id="drawerAction"
+              value={drawerForm.loaiThaoTac}
+              onChange={(e) => setDrawerForm((f) => ({ ...f, loaiThaoTac: e.target.value }))}
+              className="evo-input text-sm"
+            >
+              {DRAWER_ACTION_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label htmlFor="drawerAmount" className="mb-1 block text-xs font-bold text-slate-700">
+              {drawerForm.loaiThaoTac === 'Điều chỉnh'
+                ? 'Số dư két sau khi chốt *'
+                : 'Số tiền *'}
+            </label>
+            <MoneyInput
+              id="drawerAmount"
+              value={drawerForm.soTien}
+              onChange={(v) => setDrawerForm((f) => ({ ...f, soTien: v }))}
+              required
+            />
+          </div>
+
+          <div>
+            <label htmlFor="drawerReason" className="mb-1 block text-xs font-bold text-slate-700">
+              Lý do *
+            </label>
+            <input
+              id="drawerReason"
+              type="text"
+              required
+              value={drawerForm.lyDo}
+              onChange={(e) => setDrawerForm((f) => ({ ...f, lyDo: e.target.value }))}
+              placeholder={
+                drawerForm.loaiThaoTac === 'Nạp két'
+                  ? 'VD: Bỏ thêm tiền lẻ đầu ngày'
+                  : drawerForm.loaiThaoTac === 'Rút két'
+                  ? 'VD: Rút tiền mặt cuối ngày về quỹ chính'
+                  : 'VD: Chốt lại số dư két sau kiểm kê'
+              }
+              className="evo-input text-sm"
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setDrawerModalOpen(false)}
+              disabled={drawerBusy}
+              className="evo-btn-secondary px-4 py-2 text-sm"
+            >
+              Hủy
+            </button>
+            <button
+              type="submit"
+              disabled={drawerBusy}
+              className="evo-btn-primary px-4 py-2 text-sm"
+            >
+              {drawerBusy ? 'Đang xử lý…' : 'Xác nhận cập nhật'}
+            </button>
+          </div>
+        </form>
+      </Modal>
 
       <Modal
         open={Boolean(reopenTarget)}
