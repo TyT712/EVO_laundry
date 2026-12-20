@@ -1,5 +1,6 @@
 import { getPool, sql } from '../config/db.js';
 import { handleControllerError } from '../middlewares/error.middleware.js';
+import { formatBookingMeta, normalizePromoCode, parseBookingMeta, withBookingMeta } from './portal.controller.js';
 import {
   generateCode,
   nowHueSqlDate,
@@ -269,7 +270,7 @@ export async function listOnlineBookings(req, res, next) {
 
     return res.json({
       success: true,
-      data: result.recordset ?? [],
+      data: (result.recordset ?? []).map(withBookingMeta),
     });
   } catch (err) {
     return handleControllerError(err, res, next);
@@ -282,7 +283,7 @@ export async function processOnlineBooking(req, res, next) {
     const trangThaiMoi = toNullableString(
       req.body.trangThaiMoi ?? req.body.TrangThaiMoi ?? req.body.hanhDong ?? req.body.HanhDong
     );
-    const ghiChu = toNullableString(req.body.ghiChu ?? req.body.GhiChu);
+    let ghiChu = toNullableString(req.body.ghiChu ?? req.body.GhiChu);
 
     if (!trangThaiMoi || !['Đã xác nhận', 'Đã hủy'].includes(trangThaiMoi)) {
       return res.status(400).json({
@@ -295,6 +296,8 @@ export async function processOnlineBooking(req, res, next) {
     let maDonGiatMoi = null;
     let chiTietDichVuJson = null;
     let thoiGianHenTra = null;
+    let maCodeKhuyenMai = null;
+    const pool = await getPool();
     const maShipperLayDo = toNullableString(
       req.body.maShipperLayDo ?? req.body.MaShipperLayDo ?? req.body.maNhanVienShipper
     );
@@ -302,9 +305,6 @@ export async function processOnlineBooking(req, res, next) {
     if (trangThaiMoi === 'Đã xác nhận') {
       maDonGiatMoi =
         toNullableString(req.body.maDonGiatMoi ?? req.body.MaDonGiatMoi) || generateCode('DG');
-      const rawItems = req.body.chiTietDichVu ?? req.body.items ?? [{ MaDichVu: 'DV_AQ_GS', SoLuong: 0 }];
-      chiTietDichVuJson = typeof rawItems === 'string' ? rawItems : JSON.stringify(rawItems);
-
       const parsedDue = parseStrictSqlDate(req.body.thoiGianHenTra ?? req.body.ThoiGianHenTra);
       if (!parsedDue.valid) {
         return res.status(400).json({
@@ -314,9 +314,49 @@ export async function processOnlineBooking(req, res, next) {
         });
       }
       thoiGianHenTra = parsedDue.provided ? parsedDue.value : nowHueSqlDate(24 * 60 * 60 * 1000);
+
+      const bookingResult = await pool.request()
+        .input('MaDatLich', sql.VarChar(20), maDatLich)
+        .query('SELECT GhiChu FROM dbo.DATLICHONLINE WHERE MaDatLich = @MaDatLich');
+      const meta = parseBookingMeta(bookingResult.recordset?.[0]?.GhiChu);
+      const invalid = (message) => res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message });
+      const codeOverride = req.body.maCodeKhuyenMai;
+      maCodeKhuyenMai = normalizePromoCode(meta.maCodeKhuyenMai);
+      if (Object.hasOwn(req.body, 'maCodeKhuyenMai')) {
+        maCodeKhuyenMai = normalizePromoCode(codeOverride);
+        if (codeOverride !== null && codeOverride !== '' && !maCodeKhuyenMai) {
+          return invalid('Mã khuyến mãi không hợp lệ.');
+        }
+      }
+
+      let items = req.body.chiTietDichVu ?? req.body.items;
+      if (typeof items === 'string') {
+        try {
+          items = JSON.parse(items);
+        } catch {
+          return invalid('Danh sách dịch vụ không đúng định dạng.');
+        }
+      } else if (items == null) {
+        items = meta.dichVuKhachChon.length ? meta.dichVuKhachChon : [{ MaDichVu: 'DV_AQ_GS', SoLuong: 0 }];
+      }
+      if (!Array.isArray(items) || !items.length) return invalid('Vui lòng chọn ít nhất một dịch vụ.');
+      const details = [];
+      const selected = new Set();
+      for (const item of items) {
+        const MaDichVu = toNullableString(item?.maDichVu ?? item?.MaDichVu)?.toUpperCase();
+        const quantity = parseStrictNumber(item?.soLuong ?? item?.SoLuong);
+        if (!MaDichVu || MaDichVu.length > 20 || !quantity.valid || quantity.value < 0 || quantity.value > 99999999.99) {
+          return invalid('Mỗi dòng dịch vụ cần mã hợp lệ và số lượng lớn hơn hoặc bằng 0.');
+        }
+        if (selected.has(MaDichVu)) return invalid('Danh sách dịch vụ có mã bị trùng.');
+        selected.add(MaDichVu);
+        details.push({ MaDichVu, SoLuong: quantity.value });
+      }
+      chiTietDichVuJson = JSON.stringify(details);
+      ghiChu = formatBookingMeta(meta.dichVuKhachChon, maCodeKhuyenMai, ghiChu ?? meta.ghiChuSach);
+      if (ghiChu === null) return invalid('Thông tin dịch vụ và khuyến mãi vượt quá dung lượng ghi chú.');
     }
 
-    const pool = await getPool();
     const result = await pool
       .request()
       .input('MaDatLich', sql.VarChar(20), maDatLich)
@@ -329,13 +369,55 @@ export async function processOnlineBooking(req, res, next) {
       .input('GhiChu', sql.NVarChar(400), ghiChu)
       .execute('dbo.sp_XacNhanDatLichOnline');
 
-    return res.json({
-      success: true,
-      data: result.recordset?.[0] ?? null,
-    });
+    // sp_TiepNhanDonGiat có thể trả bản ghi đơn trước bản ghi booking.
+    const booking = withBookingMeta((result.recordsets?.at(-1) ?? result.recordset)?.[0]);
+    if (booking?.MaDonGiat && maCodeKhuyenMai) {
+      try {
+        const pending = await pool.request()
+          .input('MaDonGiat', sql.VarChar(20), booking.MaDonGiat)
+          .query(`SELECT TOP (1) 1 AS Pending FROM dbo.CHITIETDONGIAT
+                  WHERE MaDonGiat = @MaDonGiat AND SoLuong <= 0`);
+        if (pending.recordset?.length) {
+          booking.VoucherPendingWeight = maCodeKhuyenMai;
+        } else {
+          const order = await applyBookingVoucher(pool, booking.MaDonGiat, maCodeKhuyenMai, req.user.MaNhanVien);
+          booking.VoucherAutoApplied = Boolean(order);
+          if (order) booking.AppliedVoucherCode = maCodeKhuyenMai;
+        }
+      } catch (err) {
+        booking.VoucherAutoApplied = false;
+        booking.VoucherWarning = err.message;
+      }
+    }
+    return res.json({ success: true, data: booking });
   } catch (err) {
     return handleControllerError(err, res, next);
   }
+}
+
+export async function applyBookingVoucher(pool, maDonGiat, maCode, maNhanVien) {
+  const result = await pool.request()
+    .input('MaDonGiat', sql.VarChar(20), maDonGiat)
+    .input('MaCode', sql.VarChar(30), maCode)
+    .input('MaNhanVienThucHien', sql.VarChar(20), maNhanVien)
+    .query(`SET XACT_ABORT ON;
+       BEGIN TRY
+         BEGIN TRANSACTION;
+         IF EXISTS (
+           SELECT 1 FROM dbo.DONGIATSAY WITH (UPDLOCK, HOLDLOCK)
+           WHERE MaDonGiat = @MaDonGiat AND MaKhuyenMai IS NULL
+             AND TrangThaiThanhToan = N'Chưa thanh toán'
+             AND TrangThaiDon NOT IN (N'Đã hủy', N'Đã trả hàng')
+         )
+           EXEC dbo.sp_ApDungKhuyenMaiChoDon
+             @MaDonGiat = @MaDonGiat, @MaCode = @MaCode, @MaNhanVienThucHien = @MaNhanVienThucHien;
+         COMMIT TRANSACTION;
+       END TRY
+       BEGIN CATCH
+         IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+         THROW;
+       END CATCH;`);
+  return result.recordset?.[0] ?? null;
 }
 
 export async function listCustomerReviews(req, res, next) {

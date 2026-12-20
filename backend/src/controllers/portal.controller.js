@@ -109,6 +109,108 @@ export async function listPublicPromos(req, res, next) {
   }
 }
 
+export function parseBookingMeta(ghiChu) {
+  const [, services, promo, note] =
+    /^(?:\[DV:([^\]\r\n]+)\][ \t]*)?(?:\[KM:([^\]\r\n]+)\])?([\s\S]*)$/.exec(ghiChu?.trim() ?? '');
+  const dichVuKhachChon = [];
+  for (const item of services?.split(',') ?? []) {
+    const [MaDichVu, quantity, extra] = item.split(':');
+    const SoLuong = Number(quantity);
+    if (MaDichVu && quantity && extra === undefined && Number.isFinite(SoLuong) && SoLuong >= 0) {
+      dichVuKhachChon.push({ MaDichVu, SoLuong });
+    }
+  }
+  return { dichVuKhachChon, maCodeKhuyenMai: promo ?? null, ghiChuSach: note.trim() };
+}
+
+export function withBookingMeta(booking) {
+  if (!booking) return null;
+  const { dichVuKhachChon, maCodeKhuyenMai, ghiChuSach } = parseBookingMeta(booking.GhiChu);
+  return { ...booking, DichVuKhachChon: dichVuKhachChon, MaCodeKhuyenMai: maCodeKhuyenMai, GhiChuSach: ghiChuSach };
+}
+
+export function formatBookingMeta(services, promo, note) {
+  const serviceTag = services.length
+    ? `[DV:${services.map(({ MaDichVu, SoLuong }) => `${MaDichVu}:${SoLuong}`).join(',')}]`
+    : '';
+  const prefix = serviceTag + (promo ? `[KM:${promo}]` : '');
+  if (prefix.length > 400) return null;
+  // Các tag đầu ghi chú được dành riêng cho dữ liệu do backend tạo.
+  const cleanNote = (note ?? '')
+    .replace(/\[KM_DATLICH:[^\]\r\n]*\]/g, '')
+    .trim()
+    .replace(/^(?:\[(?:DV|KM):[^\]\r\n]*\]\s*)+/, '');
+  return [prefix, cleanNote].filter(Boolean).join(' ').slice(0, 400);
+}
+
+export function normalizePromoCode(value) {
+  if (typeof value !== 'string') return null;
+  const code = value.trim().toUpperCase();
+  return /^[^\[\]\r\n]{1,30}$/.test(code) ? code : null;
+}
+
+async function checkPublicPromo(pool, maCode, checkTime) {
+  const result = await pool.request()
+    .input('MaCode', sql.VarChar(30), maCode)
+    .input('CheckTime', sql.Bit, checkTime)
+    .query(`DECLARE @Now DATETIME2(0) = SYSDATETIME();
+       SELECT MaKhuyenMai, MaCode, TenChuongTrinh, LoaiGiam, GiaTriGiam, GiamToiDa,
+              DonToiThieu, GioBatDauApDung, GioKetThucApDung, NgayBatDau, NgayKetThuc,
+              GioiHanLuot, DaSuDung,
+              CASE
+                WHEN TrangThai <> N'Đang áp dụng' THEN 'INACTIVE'
+                WHEN CAST(@Now AS DATE) NOT BETWEEN NgayBatDau AND NgayKetThuc THEN 'OUTSIDE_DATES'
+                WHEN @CheckTime = 1 AND (
+                  CAST(@Now AS TIME(0)) < GioBatDauApDung OR CAST(@Now AS TIME(0)) > GioKetThucApDung
+                ) THEN 'OUTSIDE_HOURS'
+                WHEN GioiHanLuot IS NOT NULL AND DaSuDung >= GioiHanLuot THEN 'LIMIT_REACHED'
+              END AS InvalidReason
+       FROM dbo.KHUYENMAI WHERE MaCode = @MaCode`);
+  const row = result.recordset?.[0];
+  if (!row) {
+    return { valid: false, reason: 'NOT_FOUND', message: 'Mã khuyến mãi không tồn tại.' };
+  }
+  const { InvalidReason: reason, ...promo } = row;
+  const messages = {
+    INACTIVE: 'Chương trình khuyến mãi hiện không áp dụng.',
+    OUTSIDE_DATES: 'Mã khuyến mãi chưa đến ngày áp dụng hoặc đã hết hạn.',
+    OUTSIDE_HOURS: 'Hiện tại ngoài khung giờ áp dụng mã khuyến mãi.',
+    LIMIT_REACHED: 'Mã khuyến mãi đã hết lượt sử dụng.',
+  };
+  return reason ? { valid: false, reason, message: messages[reason] } : { valid: true, promo };
+}
+
+export async function validatePublicPromo(req, res, next) {
+  try {
+    const maCode = normalizePromoCode(req.body.maCode);
+    if (!maCode) {
+      return res.json({
+        success: true,
+        data: { valid: false, reason: 'INVALID_CODE', message: 'Vui lòng nhập mã khuyến mãi hợp lệ.' },
+      });
+    }
+    const data = await checkPublicPromo(await getPool(), maCode, true);
+    if (!data.valid) return res.json({ success: true, data });
+
+    const total = parseStrictNumber(req.body.tongTienDuKien);
+    const { promo } = data;
+    let uocTinhGiam = 0;
+    if (total.valid && total.value > 0 && total.value >= Number(promo.DonToiThieu)) {
+      const giaTri = Number(promo.GiaTriGiam);
+      const discount = promo.LoaiGiam === 'Phần trăm'
+        ? Math.min(Math.round(total.value * (giaTri / 100)), promo.GiamToiDa ?? Infinity)
+        : giaTri;
+      uocTinhGiam = Math.min(total.value, discount);
+    }
+    return res.json({
+      success: true,
+      data: { ...data, uocTinhGiam, message: 'Mã giảm giá hợp lệ.' },
+    });
+  } catch (err) {
+    return handleControllerError(err, res, next);
+  }
+}
+
 export async function trackOrderByToken(req, res, next) {
   try {
     const maTraCuu = String(req.params.maTraCuu || '').trim().toUpperCase();
@@ -466,13 +568,17 @@ export async function createOnlineBooking(req, res, next) {
     const hoTenKhach = String(req.body.hoTenKhach ?? req.body.HoTenKhach ?? '').trim();
     const soDienThoai = String(req.body.soDienThoai ?? req.body.SoDienThoai ?? '').trim();
     const diaChiLayDo = String(req.body.diaChiLayDo ?? req.body.DiaChiLayDo ?? '').trim();
-    const nhomDichVuDuKien = String(
+    let nhomDichVuDuKien = String(
       req.body.nhomDichVuDuKien ?? req.body.NhomDichVuDuKien ?? ''
     ).trim();
-    const ghiChu = toNullableString(req.body.ghiChu ?? req.body.GhiChu);
+    const rawItems = req.body.dichVuChon ?? req.body.items;
+    const rawPromo = req.body.maCodeKhuyenMai;
+    const maCode = normalizePromoCode(rawPromo);
+    const ghiChuKhach = toNullableString(req.body.ghiChu ?? req.body.GhiChu);
     const parsedHen = parseStrictSqlDate(req.body.thoiGianHenLay ?? req.body.ThoiGianHenLay);
 
-    if (!hoTenKhach || !soDienThoai || !diaChiLayDo || !nhomDichVuDuKien) {
+    const invalid = (message) => res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message });
+    if (!hoTenKhach || !soDienThoai || !diaChiLayDo || (rawItems == null && !nhomDichVuDuKien)) {
       return res.status(400).json({
         success: false,
         code: 'VALIDATION_ERROR',
@@ -491,6 +597,47 @@ export async function createOnlineBooking(req, res, next) {
     const thoiGianHenLay = parsedHen.provided ? parsedHen.value : nowHueSqlDate(2 * 60 * 60 * 1000);
 
     const pool = await getPool();
+    const services = [];
+    if (rawItems != null) {
+      if (!Array.isArray(rawItems) || !rawItems.length) {
+        return invalid('Vui lòng chọn ít nhất một dịch vụ.');
+      }
+      const result = await pool.request().query(
+        `SELECT MaDichVu, TenDichVu, DonViTinh FROM dbo.vw_DichVu
+         WHERE TrangThaiApDung = N'Đang áp dụng'`
+      );
+      const available = new Map((result.recordset ?? []).map((row) => [row.MaDichVu.toUpperCase(), row]));
+      const selected = new Set();
+      const names = [];
+      for (const item of rawItems) {
+        const code = toNullableString(item?.maDichVu ?? item?.MaDichVu)?.toUpperCase();
+        const service = available.get(code);
+        if (!service) return invalid('Có dịch vụ không tồn tại hoặc đã ngừng áp dụng.');
+        if (selected.has(code)) return invalid('Danh sách dịch vụ có mã bị trùng.');
+        const quantity = parseStrictNumber(item.soLuong ?? item.SoLuong);
+        let SoLuong = 0;
+        if (service.DonViTinh === 'Chiếc') {
+          if (quantity.provided && (!quantity.valid || !Number.isInteger(quantity.value) || quantity.value > 99999999)) {
+            return invalid('Số lượng dịch vụ tính theo chiếc phải là số nguyên hợp lệ.');
+          }
+          SoLuong = Math.max(1, quantity.provided ? quantity.value : 1);
+        }
+        selected.add(code);
+        names.push(service.TenDichVu);
+        services.push({ MaDichVu: service.MaDichVu, SoLuong });
+      }
+      nhomDichVuDuKien = names.join(', ');
+    }
+    let promoCode = null;
+    if (rawPromo != null && rawPromo !== '') {
+      if (!maCode) return invalid('Mã khuyến mãi không hợp lệ.');
+      const promoCheck = await checkPublicPromo(pool, maCode, false);
+      if (!promoCheck.valid) return invalid(promoCheck.message);
+      promoCode = promoCheck.promo.MaCode;
+    }
+    const ghiChu = formatBookingMeta(services, promoCode, ghiChuKhach);
+    if (ghiChu === null) return invalid('Danh sách dịch vụ vượt quá dung lượng ghi chú của đặt lịch.');
+
     const result = await pool
       .request()
       .input('MaDatLich', sql.VarChar(20), maDatLich)
@@ -498,13 +645,13 @@ export async function createOnlineBooking(req, res, next) {
       .input('SoDienThoai', sql.VarChar(15), soDienThoai)
       .input('DiaChiLayDo', sql.NVarChar(255), diaChiLayDo)
       .input('ThoiGianHenLay', sql.DateTime2(0), thoiGianHenLay)
-      .input('NhomDichVuDuKien', sql.NVarChar(100), nhomDichVuDuKien)
-      .input('GhiChu', sql.NVarChar(400), ghiChu)
+      .input('NhomDichVuDuKien', sql.NVarChar(100), nhomDichVuDuKien.slice(0, 100))
+      .input('GhiChu', sql.NVarChar(400), ghiChu || null)
       .execute('dbo.sp_TaoDatLichOnline');
 
     return res.status(201).json({
       success: true,
-      data: result.recordset?.[0] ?? null,
+      data: withBookingMeta(result.recordset?.[0]),
     });
   } catch (err) {
     return handleControllerError(err, res, next);
