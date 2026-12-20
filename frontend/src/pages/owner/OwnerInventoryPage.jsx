@@ -147,6 +147,7 @@ export default function OwnerInventoryPage() {
           DonGiaNhap: Number(it.donGiaNhap),
         })),
       });
+      window.dispatchEvent(new Event('evo:owner-badges-updated'));
       setImpOpen(false);
       setTab('imports');
       setBanner({ type: 'success', message: 'Đã lập phiếu nhập vật tư (Chờ duyệt).' });
@@ -163,6 +164,7 @@ export default function OwnerInventoryPage() {
     setBanner({ type: '', message: '' });
     try {
       await api.post(`/inventory/imports/${maPhieuNhap}/${action}`);
+      window.dispatchEvent(new Event('evo:owner-badges-updated'));
       setBanner({
         type: 'success',
         message: `${action === 'approve' ? 'Đã duyệt' : 'Đã hủy'} phiếu ${maPhieuNhap}.`,
