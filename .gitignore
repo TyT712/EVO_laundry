@@ -19,3 +19,8 @@ npm-debug.log*
 Thumbs.db
 .vscode/
 .idea/
+
+# Daily Operations Bot runtime artifacts
+scripts/daily-bot/logs/
+scripts/daily-bot/sql/
+scripts/daily-bot/state.json
