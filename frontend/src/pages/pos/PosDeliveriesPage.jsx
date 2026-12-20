@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   CheckCircle2,
+  Clock,
   Coins,
   Edit3,
   Phone,
@@ -231,12 +232,37 @@ export default function PosDeliveriesPage() {
                 item.TrangThaiGiaoNhan === 'Đã hủy';
 
               return (
-                <tr key={item.MaYeuCauGiaoNhan} className="hover:bg-surface-subtle/60">
+                <tr
+                  key={item.MaYeuCauGiaoNhan}
+                  className={
+                    item.LaUuTienKhungGioB2B
+                      ? 'bg-amber-50/60 hover:bg-amber-50'
+                      : 'hover:bg-surface-subtle/60'
+                  }
+                >
                   <td className="px-3 py-2.5">
                     <div className="font-mono text-xs font-bold text-primary">
                       {item.MaDonGiat}
                     </div>
                     <div className="text-xs text-slate-600">{item.LoaiLuot}</div>
+                    <div className="mt-1 flex flex-wrap items-center gap-1">
+                      {item.LaUuTienKhungGioB2B && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-amber-400 bg-amber-100 px-2 py-0.5 text-[11px] font-extrabold text-amber-ink">
+                          <Clock aria-hidden="true" className="h-3 w-3" />
+                          Ưu tiên khung giờ B2B
+                        </span>
+                      )}
+                      {item.LaDonB2B && (
+                        <span className="inline-flex items-center rounded-full border border-sky-300 bg-sky-50 px-2 py-0.5 text-[11px] font-bold text-primary">
+                          B2B
+                        </span>
+                      )}
+                      {item.LaDonB2B && item.KhungGioCoDinh && (
+                        <span className="inline-flex items-center rounded-full border border-border-subtle bg-surface-subtle px-2 py-0.5 text-[11px] font-bold text-slate-700 tabular-nums">
+                          {item.KhungGioCoDinh}
+                        </span>
+                      )}
+                    </div>
                   </td>
                   <td className="px-3 py-2.5">
                     <div className="font-semibold text-ink">{item.TenKhachHang}</div>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   Briefcase,
+  Clock,
   CreditCard,
   Edit3,
   FileSpreadsheet,
@@ -36,6 +37,25 @@ const EMPTY_CONTRACT = {
   ngayBatDau: new Date().toISOString().slice(0, 10),
   ngayKetThuc: new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10),
   ghiChu: '',
+  gioLayCoDinh: '',
+  gioGiaoCoDinh: '',
+  maShipperMacDinh: '',
+};
+
+/**
+ * Gợi ý thời gian hẹn trả cho đơn B2B theo giờ giao cố định của hợp đồng:
+ * chọn hôm nay nếu còn kịp (đệm 30 phút), nếu không thì ngày mai cùng giờ.
+ */
+const suggestOrderDueFromFixedTime = (gioGiaoCoDinh) => {
+  const hhmm = String(gioGiaoCoDinh || '').trim();
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(hhmm)) {
+    return toLocalDateTimeInputValue(new Date(Date.now() + 24 * 3600000));
+  }
+  const today = toLocalDateTimeInputValue(new Date()).slice(0, 10);
+  const tomorrow = toLocalDateTimeInputValue(new Date(Date.now() + 24 * 3600000)).slice(0, 10);
+  const nowWithBuffer = toLocalDateTimeInputValue(new Date(Date.now() + 30 * 60000));
+  const candidate = `${today}T${hhmm}`;
+  return candidate > nowWithBuffer ? candidate : `${tomorrow}T${hhmm}`;
 };
 
 export default function B2BManagementPage() {
@@ -50,6 +70,7 @@ export default function B2BManagementPage() {
   const [statements, setStatements] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [services, setServices] = useState([]);
+  const [shippers, setShippers] = useState([]);
   const [currentShift, setCurrentShift] = useState(null);
 
   const [contractModalOpen, setContractModalOpen] = useState(false);
@@ -80,22 +101,24 @@ export default function B2BManagementPage() {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [cRes, sRes, svcRes, shiftRes] = await Promise.all([
+      const [cRes, sRes, svcRes, shipperRes, shiftRes] = await Promise.all([
         api.get('/b2b/contracts', { forceRefresh: true }),
         api.get('/b2b/statements', { forceRefresh: true }),
         services.length ? Promise.resolve(null) : api.get('/services'),
+        shippers.length ? Promise.resolve(null) : api.get('/deliveries/shippers'),
         api.get('/shifts/current', { forceRefresh: true }).catch(() => []),
       ]);
       setContracts(cRes || []);
       setStatements(sRes || []);
       if (svcRes) setServices(svcRes || []);
+      if (shipperRes) setShippers(shipperRes || []);
       setCurrentShift(Array.isArray(shiftRes) ? shiftRes[0] || null : shiftRes || null);
     } catch (err) {
       setBanner({ type: 'error', message: getErrorMessage(err) });
     } finally {
       setLoading(false);
     }
-  }, [services.length]);
+  }, [services.length, shippers.length]);
 
   useEffect(() => {
     loadData();
@@ -124,7 +147,10 @@ export default function B2BManagementPage() {
       hanMucCongNo: String(c.HanMucCongNo ?? 0),
       ngayKetThuc: String(c.NgayKetThuc || '').slice(0, 10),
       trangThaiHopDong: c.TrangThaiHopDong,
-      ghiChu: c.GhiChu || '',
+      ghiChu: c.GhiChuSach ?? c.GhiChu ?? '',
+      gioLayCoDinh: c.GioLayCoDinh || '',
+      gioGiaoCoDinh: c.GioGiaoCoDinh || '',
+      maShipperMacDinh: c.MaShipperMacDinh || '',
     });
     setContractModalOpen(true);
   };
@@ -134,6 +160,11 @@ export default function B2BManagementPage() {
     setSaving(true);
     setBanner({ type: '', message: '' });
     try {
+      const schedulePayload = {
+        gioLayCoDinh: contractForm.gioLayCoDinh || null,
+        gioGiaoCoDinh: contractForm.gioGiaoCoDinh || null,
+        maShipperMacDinh: contractForm.maShipperMacDinh || null,
+      };
       if (editingContract) {
         await api.patch(`/b2b/contracts/${editingContract.MaHopDong}`, {
           tyLeChietKhau: Number(contractForm.tyLeChietKhau),
@@ -141,6 +172,7 @@ export default function B2BManagementPage() {
           ngayKetThuc: contractForm.ngayKetThuc,
           trangThaiHopDong: contractForm.trangThaiHopDong,
           ghiChu: contractForm.ghiChu.trim() || null,
+          ...schedulePayload,
         });
         setBanner({ type: 'success', message: `Đã cập nhật hợp đồng ${editingContract.SoHopDong}.` });
       } else {
@@ -158,6 +190,7 @@ export default function B2BManagementPage() {
           ngayBatDau: contractForm.ngayBatDau,
           ngayKetThuc: contractForm.ngayKetThuc,
           ghiChu: contractForm.ghiChu.trim() || null,
+          ...schedulePayload,
         });
         setBanner({ type: 'success', message: 'Đã tạo hợp đồng B2B mới.' });
       }
@@ -173,7 +206,11 @@ export default function B2BManagementPage() {
   const openCreateOrder = (c) => {
     setOrderModalContract(c);
     setOrderItems([{ maDichVu: services[0]?.MaDichVu || 'DV_CG_GS', soLuong: '10' }]);
-    setOrderDue(toLocalDateTimeInputValue(new Date(Date.now() + 24 * 3600000)));
+    setOrderDue(
+      c?.GioGiaoCoDinh
+        ? suggestOrderDueFromFixedTime(c.GioGiaoCoDinh)
+        : toLocalDateTimeInputValue(new Date(Date.now() + 24 * 3600000))
+    );
     setOrderNote('');
     setOverrideCredit(false);
   };
@@ -354,6 +391,24 @@ export default function B2BManagementPage() {
                     <div className="text-xs text-slate-500">
                       {c.LoaiDoiTac} · {c.SoDienThoaiLienHe || '—'}
                     </div>
+                    {(c.GioLayCoDinh || c.GioGiaoCoDinh) && (
+                      <div
+                        className="mt-1 inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-ink tabular-nums"
+                        title={
+                          c.MaShipperMacDinh
+                            ? `Shipper phụ trách mặc định: ${c.MaShipperMacDinh}`
+                            : undefined
+                        }
+                      >
+                        <Clock aria-hidden="true" className="h-3 w-3 shrink-0" />
+                        {[
+                          c.GioLayCoDinh ? `Lấy ${c.GioLayCoDinh}` : null,
+                          c.GioGiaoCoDinh ? `Giao ${c.GioGiaoCoDinh}` : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </div>
+                    )}
                   </td>
                   <td className="px-3 py-2.5 text-right font-bold text-emerald-ink tabular-nums">
                     {Number(c.TyLeChietKhau || 0)}%
@@ -690,6 +745,70 @@ export default function B2BManagementPage() {
             </div>
           </div>
 
+          <div className="space-y-2.5 rounded-xl border border-border-subtle bg-surface-subtle p-3">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
+              <Clock aria-hidden="true" className="h-3.5 w-3.5 text-primary" />
+              Lịch giao nhận cố định (ưu tiên Shipper)
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700">
+                  Giờ lấy đồ cố định
+                </label>
+                <input
+                  type="time"
+                  value={contractForm.gioLayCoDinh}
+                  onChange={(e) =>
+                    setContractForm({ ...contractForm, gioLayCoDinh: e.target.value })
+                  }
+                  className="evo-input text-sm tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700">
+                  Giờ giao trả cố định
+                </label>
+                <input
+                  type="time"
+                  value={contractForm.gioGiaoCoDinh}
+                  onChange={(e) =>
+                    setContractForm({ ...contractForm, gioGiaoCoDinh: e.target.value })
+                  }
+                  className="evo-input text-sm tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-700">
+                  Shipper phụ trách mặc định
+                </label>
+                <select
+                  value={contractForm.maShipperMacDinh}
+                  onChange={(e) =>
+                    setContractForm({ ...contractForm, maShipperMacDinh: e.target.value })
+                  }
+                  className="evo-input text-sm"
+                >
+                  <option value="">Chưa phân công</option>
+                  {contractForm.maShipperMacDinh &&
+                    !shippers.some((sh) => sh.MaNhanVien === contractForm.maShipperMacDinh) && (
+                      <option value={contractForm.maShipperMacDinh}>
+                        {contractForm.maShipperMacDinh} (hiện tại)
+                      </option>
+                    )}
+                  {shippers.map((sh) => (
+                    <option key={sh.MaNhanVien} value={sh.MaNhanVien}>
+                      {sh.HoTen} ({sh.MaNhanVien})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <p className="text-[11px] leading-relaxed text-slate-500">
+              Tùy chọn. Khung giờ cố định giúp ưu tiên lượt giao nhận B2B trên màn hình Shipper
+              trong khoảng ±60 phút quanh giờ hẹn.
+            </p>
+          </div>
+
           <div>
             <label className="mb-1 block text-xs font-bold text-slate-700">Ghi chú</label>
             <input
@@ -735,6 +854,11 @@ export default function B2BManagementPage() {
                   {formatCurrency(orderModalContract.HanMucConLai)}
                 </strong>
               </span>
+              {orderModalContract.GioGiaoCoDinh && (
+                <span className="font-semibold text-amber-ink tabular-nums">
+                  Giờ giao cố định: {orderModalContract.GioGiaoCoDinh}
+                </span>
+              )}
             </div>
           )}
 
@@ -806,6 +930,22 @@ export default function B2BManagementPage() {
                 onChange={(e) => setOrderDue(e.target.value)}
                 className="evo-input text-sm tabular-nums"
               />
+              {orderModalContract?.GioGiaoCoDinh && (
+                <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-amber-ink">
+                  <span className="tabular-nums">
+                    Gợi ý theo giờ giao cố định {orderModalContract.GioGiaoCoDinh}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setOrderDue(suggestOrderDueFromFixedTime(orderModalContract.GioGiaoCoDinh))
+                    }
+                    className="font-bold underline hover:no-underline"
+                  >
+                    Áp dụng lại
+                  </button>
+                </div>
+              )}
             </div>
             <div>
               <label className="mb-1 block text-xs font-bold text-slate-700">Ghi chú</label>
