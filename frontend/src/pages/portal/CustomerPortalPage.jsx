@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   Award,
   CalendarClock,
@@ -55,12 +55,15 @@ const TABS = [
 ];
 
 export default function CustomerPortalPage() {
+  const { maTraCuu: paramTrackCode } = useParams();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [tab, setTab] = useState(() => (searchParams.get('code') ? 'track' : 'track'));
+  const routeTrackCode = (paramTrackCode || searchParams.get('code') || '').trim().toUpperCase();
+  const [tab, setTab] = useState('track');
   const [banner, setBanner] = useState({ type: '', message: '' });
 
   // Tab 1: Track
-  const [trackCode, setTrackCode] = useState(() => searchParams.get('code') || '');
+  const [trackCode, setTrackCode] = useState(() => routeTrackCode);
   const [trackData, setTrackData] = useState(null);
   const [tracking, setTracking] = useState(false);
 
@@ -97,32 +100,55 @@ export default function CustomerPortalPage() {
   const [meData, setMeData] = useState(null);
 
   const [busy, setBusy] = useState(false);
+  const trackSeqRef = useRef(0);
+  const trackAbortRef = useRef(null);
+  const routeTrackCodeRef = useRef(routeTrackCode);
+  routeTrackCodeRef.current = routeTrackCode;
 
   const fetchTrack = useCallback(async (code) => {
     const clean = String(code || '').trim().toUpperCase();
     if (!clean) return;
+    trackAbortRef.current?.abort();
+    const controller = new AbortController();
+    trackAbortRef.current = controller;
+    const seq = ++trackSeqRef.current;
     setTracking(true);
     setBanner({ type: '', message: '' });
     try {
       const data = await api.get(`/portal/track/${encodeURIComponent(clean)}`, {
         forceRefresh: true,
+        signal: controller.signal,
       });
+      if (seq !== trackSeqRef.current) return;
       setTrackData(data);
     } catch (err) {
+      if (err?.name === 'AbortError' || seq !== trackSeqRef.current) return;
       setTrackData(null);
       setBanner({ type: 'error', message: getErrorMessage(err) });
     } finally {
-      setTracking(false);
+      if (seq === trackSeqRef.current) setTracking(false);
     }
   }, []);
 
   useEffect(() => {
-    const initialCode = searchParams.get('code');
-    if (initialCode) {
-      setTrackCode(initialCode);
-      fetchTrack(initialCode);
+    return () => {
+      trackAbortRef.current?.abort();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (routeTrackCode) {
+      setTab('track');
+      setTrackCode(routeTrackCode);
+      fetchTrack(routeTrackCode);
+    } else {
+      trackAbortRef.current?.abort();
+      trackSeqRef.current += 1;
+      setTrackCode('');
+      setTrackData(null);
+      setTracking(false);
     }
-  }, [searchParams, fetchTrack]);
+  }, [routeTrackCode, fetchTrack]);
 
   useEffect(() => {
     Promise.all([api.get('/portal/services'), api.get('/portal/promos')])
@@ -161,24 +187,32 @@ export default function CustomerPortalPage() {
     e.preventDefault();
     const clean = trackCode.trim().toUpperCase();
     if (!clean) return;
-    setSearchParams({ code: clean });
-    fetchTrack(clean);
+    if (clean === routeTrackCode) {
+      fetchTrack(clean);
+    } else if (paramTrackCode) {
+      navigate(`/portal/track/${encodeURIComponent(clean)}`);
+    } else {
+      setSearchParams({ code: clean });
+    }
   };
 
   const handleSubmitReview = async (e) => {
     e.preventDefault();
-    if (!trackData?.order?.MaTraCuu) return;
+    const submittedCode = String(trackData?.order?.MaTraCuu || '').trim().toUpperCase();
+    if (!submittedCode) return;
     setBusy(true);
     setBanner({ type: '', message: '' });
     try {
-      await api.post(`/portal/track/${trackData.order.MaTraCuu}/review`, {
+      await api.post(`/portal/track/${submittedCode}/review`, {
         soSao: Number(reviewForm.soSao),
         theNhanXet: reviewForm.theNhanXet.trim() || null,
         nhanXet: reviewForm.nhanXet.trim() || null,
       });
       setReviewOpen(false);
       setBanner({ type: 'success', message: 'Đã gửi đánh giá dịch vụ.' });
-      await fetchTrack(trackData.order.MaTraCuu);
+      if (routeTrackCodeRef.current === submittedCode) {
+        await fetchTrack(submittedCode);
+      }
     } catch (err) {
       setBanner({ type: 'error', message: getErrorMessage(err) });
     } finally {
@@ -188,18 +222,21 @@ export default function CustomerPortalPage() {
 
   const handleSubmitExtension = async (e) => {
     e.preventDefault();
-    if (!trackData?.order?.MaTraCuu) return;
+    const submittedCode = String(trackData?.order?.MaTraCuu || '').trim().toUpperCase();
+    if (!submittedCode) return;
     setBusy(true);
     setBanner({ type: '', message: '' });
     try {
-      await api.post(`/portal/track/${trackData.order.MaTraCuu}/extend-storage`, {
+      await api.post(`/portal/track/${submittedCode}/extend-storage`, {
         tuNgay: extForm.tuNgay,
         denNgay: extForm.denNgay,
         ghiChu: extForm.ghiChu.trim() || null,
       });
       setExtOpen(false);
       setBanner({ type: 'success', message: 'Đã gửi yêu cầu gia hạn lưu kho.' });
-      await fetchTrack(trackData.order.MaTraCuu);
+      if (routeTrackCodeRef.current === submittedCode) {
+        await fetchTrack(submittedCode);
+      }
     } catch (err) {
       setBanner({ type: 'error', message: getErrorMessage(err) });
     } finally {
@@ -393,7 +430,6 @@ export default function CustomerPortalPage() {
         setOtpCode('');
         setOtpSent(false);
         setDemoOtp('');
-        await fetchMe(token);
       }
     } catch (err) {
       setBanner({ type: 'error', message: getErrorMessage(err) });
@@ -1144,10 +1180,16 @@ export default function CustomerPortalPage() {
                             <button
                               type="button"
                               onClick={() => {
-                                setTrackCode(o.MaTraCuu);
-                                setSearchParams({ code: o.MaTraCuu });
+                                const code = String(o.MaTraCuu || '').trim().toUpperCase();
+                                setTrackCode(code);
                                 setTab('track');
-                                fetchTrack(o.MaTraCuu);
+                                if (code === routeTrackCode) {
+                                  fetchTrack(code);
+                                } else if (paramTrackCode) {
+                                  navigate(`/portal/track/${encodeURIComponent(code)}`);
+                                } else {
+                                  setSearchParams({ code });
+                                }
                               }}
                               className="evo-btn-secondary px-2.5 py-1 text-xs"
                             >

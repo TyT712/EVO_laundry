@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Briefcase,
   Clock,
@@ -98,27 +98,44 @@ export default function B2BManagementPage() {
 
   const [saving, setSaving] = useState(false);
 
+  const servicesLoadedRef = useRef(false);
+  const shippersLoadedRef = useRef(false);
+
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [cRes, sRes, svcRes, shipperRes, shiftRes] = await Promise.all([
+      const [cRes, sRes, shiftRes, svcRes, shipperRes] = await Promise.allSettled([
         api.get('/b2b/contracts', { forceRefresh: true }),
         api.get('/b2b/statements', { forceRefresh: true }),
-        services.length ? Promise.resolve(null) : api.get('/services'),
-        shippers.length ? Promise.resolve(null) : api.get('/deliveries/shippers'),
-        api.get('/shifts/current', { forceRefresh: true }).catch(() => []),
+        api.get('/shifts/current', { forceRefresh: true }),
+        servicesLoadedRef.current ? Promise.resolve(null) : api.get('/services'),
+        shippersLoadedRef.current ? Promise.resolve(null) : api.get('/deliveries/shippers'),
       ]);
-      setContracts(cRes || []);
-      setStatements(sRes || []);
-      if (svcRes) setServices(svcRes || []);
-      if (shipperRes) setShippers(shipperRes || []);
-      setCurrentShift(Array.isArray(shiftRes) ? shiftRes[0] || null : shiftRes || null);
+      setCurrentShift(
+        shiftRes.status === 'fulfilled'
+          ? Array.isArray(shiftRes.value)
+            ? shiftRes.value[0] || null
+            : shiftRes.value || null
+          : null
+      );
+      if (svcRes.status === 'fulfilled' && svcRes.value !== null) {
+        servicesLoadedRef.current = true;
+        setServices(svcRes.value || []);
+      }
+      if (shipperRes.status === 'fulfilled' && shipperRes.value !== null) {
+        shippersLoadedRef.current = true;
+        setShippers(shipperRes.value || []);
+      }
+      if (cRes.status === 'fulfilled') setContracts(cRes.value || []);
+      if (sRes.status === 'fulfilled') setStatements(sRes.value || []);
+      if (cRes.status === 'rejected') throw cRes.reason;
+      if (sRes.status === 'rejected') throw sRes.reason;
     } catch (err) {
       setBanner({ type: 'error', message: getErrorMessage(err) });
     } finally {
       setLoading(false);
     }
-  }, [services.length, shippers.length]);
+  }, []);
 
   useEffect(() => {
     loadData();

@@ -1,4 +1,4 @@
-import { AlertTriangle, Inbox, RefreshCw } from 'lucide-react';
+import { Inbox, RefreshCw } from 'lucide-react';
 
 export function PageLoader({
   label = 'Đang tải dữ liệu…',
@@ -37,33 +37,6 @@ export function EmptyState({
       <p className="text-sm font-bold text-ink">{title}</p>
       {description && <p className="text-xs text-slate-600 max-w-md">{description}</p>}
       {action && <div className="mt-2">{action}</div>}
-    </div>
-  );
-}
-
-export function ErrorState({
-  message = 'Đã xảy ra lỗi khi tải dữ liệu.',
-  onRetry = null,
-}) {
-  return (
-    <div
-      role="alert"
-      className="rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-danger-ink flex flex-wrap items-center justify-between gap-3"
-    >
-      <div className="flex items-center gap-2.5 font-medium">
-        <AlertTriangle aria-hidden="true" className="h-5 w-5 shrink-0" />
-        <span>{message}</span>
-      </div>
-      {onRetry && (
-        <button
-          type="button"
-          onClick={onRetry}
-          className="evo-btn-secondary min-h-[36px] px-3 py-1.5 text-xs border-rose-200 text-danger-ink hover:bg-rose-100 hover:text-danger-ink"
-        >
-          <RefreshCw aria-hidden="true" className="h-3.5 w-3.5" />
-          Thử lại
-        </button>
-      )}
     </div>
   );
 }

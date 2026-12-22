@@ -359,29 +359,30 @@ export async function listShifts(req, res, next) {
       const st = statsRes.recordset?.[0] ?? {};
 
       const monthsReq = pool.request();
-      let monthsWhere = '';
+      const monthsConds = ["TrangThaiChotCa <> N'Không giữ két'"];
       if (!isOwner && currentMaNV) {
         monthsReq.input('CurrentMaNV', sql.VarChar(20), currentMaNV);
-        monthsWhere = 'WHERE MaNhanVien = @CurrentMaNV';
+        monthsConds.push('MaNhanVien = @CurrentMaNV');
       }
-      const monthsRes = await monthsReq.query(
-        `SELECT DISTINCT CONVERT(VARCHAR(7), NgayLamViec, 23) AS Thang
-         FROM dbo.CALAMVIEC
-         ${monthsWhere}
-         ORDER BY Thang DESC`
-      );
+      const [monthsRes, staffRes] = await Promise.all([
+        monthsReq.query(
+          `SELECT DISTINCT CONVERT(VARCHAR(7), NgayLamViec, 23) AS Thang
+           FROM dbo.CALAMVIEC
+           WHERE ${monthsConds.join(' AND ')}
+           ORDER BY Thang DESC`
+        ),
+        isOwner
+          ? pool.request().query(
+              `SELECT DISTINCT nv.MaNhanVien, nv.HoTen
+               FROM dbo.CALAMVIEC clv
+               INNER JOIN dbo.NHANVIEN nv ON clv.MaNhanVien = nv.MaNhanVien
+               WHERE clv.TrangThaiChotCa <> N'Không giữ két'
+               ORDER BY nv.HoTen`
+            )
+          : Promise.resolve(null),
+      ]);
       const availableMonths = (monthsRes.recordset ?? []).map((r) => r.Thang).filter(Boolean);
-
-      let staffOptions = [];
-      if (isOwner) {
-        const staffRes = await pool.request().query(
-          `SELECT DISTINCT nv.MaNhanVien, nv.HoTen
-           FROM dbo.CALAMVIEC clv
-           INNER JOIN dbo.NHANVIEN nv ON clv.MaNhanVien = nv.MaNhanVien
-           ORDER BY nv.HoTen`
-        );
-        staffOptions = staffRes.recordset ?? [];
-      }
+      const staffOptions = staffRes?.recordset ?? [];
 
       return res.json({
         success: true,

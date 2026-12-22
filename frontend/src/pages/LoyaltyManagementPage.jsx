@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Award,
   CalendarClock,
@@ -97,43 +97,71 @@ export default function LoyaltyManagementPage() {
   const [confirmBooking, setConfirmBooking] = useState(null);
   const [bookingForm, setBookingForm] = useState(EMPTY_BOOKING_FORM);
 
-  const loadTabData = useCallback(async () => {
-    setLoading(true);
-    try {
-      if (tab === 'points') {
-        const list = await api.get('/loyalty/customers', {
-          params: { search: search.trim() || undefined },
-          forceRefresh: true,
-        });
-        setPointsList(list || []);
-      } else if (tab === 'vouchers') {
-        const list = await api.get('/loyalty/vouchers', { forceRefresh: true });
-        setVouchers(list || []);
-      } else if (tab === 'bookings') {
-        const [bRes, sRes, shRes] = await Promise.all([
-          api.get('/loyalty/bookings', { forceRefresh: true }),
-          services.length ? Promise.resolve(null) : api.get('/services'),
-          shippers.length ? Promise.resolve(null) : api.get('/deliveries/shippers'),
-        ]);
-        setBookings(bRes || []);
-        if (sRes) setServices(sRes || []);
-        if (shRes) setShippers(shRes || []);
-      } else if (tab === 'reviews') {
-        const list = await api.get('/loyalty/reviews', { forceRefresh: true });
-        setReviews(list || []);
+  const servicesLoadedRef = useRef(false);
+  const shippersLoadedRef = useRef(false);
+  const reqSeqRef = useRef(0);
+
+  const loadTabData = useCallback(
+    async (signal) => {
+      const abortSignal = signal instanceof AbortSignal ? signal : undefined;
+      const seq = ++reqSeqRef.current;
+      setLoading(true);
+      try {
+        if (tab === 'points') {
+          const list = await api.get('/loyalty/customers', {
+            params: { search: search.trim() || undefined },
+            forceRefresh: true,
+            signal: abortSignal,
+          });
+          if (seq !== reqSeqRef.current) return;
+          setPointsList(list || []);
+        } else if (tab === 'vouchers') {
+          const list = await api.get('/loyalty/vouchers', { forceRefresh: true, signal: abortSignal });
+          if (seq !== reqSeqRef.current) return;
+          setVouchers(list || []);
+        } else if (tab === 'bookings') {
+          const [bRes, sRes, shRes] = await Promise.allSettled([
+            api.get('/loyalty/bookings', { forceRefresh: true, signal: abortSignal }),
+            servicesLoadedRef.current ? Promise.resolve(null) : api.get('/services', { signal: abortSignal }),
+            shippersLoadedRef.current
+              ? Promise.resolve(null)
+              : api.get('/deliveries/shippers', { signal: abortSignal }),
+          ]);
+          if (seq !== reqSeqRef.current) return;
+          if (sRes.status === 'fulfilled' && sRes.value !== null) {
+            servicesLoadedRef.current = true;
+            setServices(sRes.value || []);
+          }
+          if (shRes.status === 'fulfilled' && shRes.value !== null) {
+            shippersLoadedRef.current = true;
+            setShippers(shRes.value || []);
+          }
+          if (bRes.status === 'rejected') throw bRes.reason;
+          setBookings(bRes.value || []);
+        } else if (tab === 'reviews') {
+          const list = await api.get('/loyalty/reviews', { forceRefresh: true, signal: abortSignal });
+          if (seq !== reqSeqRef.current) return;
+          setReviews(list || []);
+        }
+      } catch (err) {
+        if (err?.name === 'AbortError' || seq !== reqSeqRef.current) return;
+        setBanner({ type: 'error', message: getErrorMessage(err) });
+      } finally {
+        if (seq === reqSeqRef.current) setLoading(false);
       }
-    } catch (err) {
-      setBanner({ type: 'error', message: getErrorMessage(err) });
-    } finally {
-      setLoading(false);
-    }
-  }, [tab, search, services.length, shippers.length]);
+    },
+    [tab, search]
+  );
 
   useEffect(() => {
+    const controller = new AbortController();
     const t = setTimeout(() => {
-      loadTabData();
+      loadTabData(controller.signal);
     }, 150);
-    return () => clearTimeout(t);
+    return () => {
+      clearTimeout(t);
+      controller.abort();
+    };
   }, [loadTabData]);
 
   const handleCreateVoucher = async (e) => {
@@ -313,7 +341,7 @@ export default function LoyaltyManagementPage() {
               Tạo mã giảm giá
             </button>
           )}
-          <button type="button" onClick={loadTabData} className="evo-btn-secondary px-3 py-2 text-xs">
+          <button type="button" onClick={() => loadTabData()} className="evo-btn-secondary px-3 py-2 text-xs">
             <RefreshCw aria-hidden="true" className="h-4 w-4" />
             Làm mới
           </button>

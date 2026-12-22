@@ -14,10 +14,7 @@ export function createRateLimiter({ windowMs = 60_000, max = 30, message } = {})
       lastCleanup = now;
     }
 
-    const ip =
-      String(req.headers['x-forwarded-for'] || req.ip || req.socket?.remoteAddress || 'unknown')
-        .split(',')[0]
-        .trim();
+    const ip = String(req.ip || req.socket?.remoteAddress || 'unknown').trim();
     const existing = buckets.get(ip) || [];
     const fresh = existing.filter((t) => now - t < windowMs);
 

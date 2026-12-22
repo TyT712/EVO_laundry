@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BarChart3,
   Clock,
@@ -69,35 +69,54 @@ export default function OwnerFinanceHrPage() {
     hoaHongMoiLuotShip: '0',
   });
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    try {
-      if (tab === 'pnl') {
-        const list = await api.get('/finance/pnl', { params: { year }, forceRefresh: true });
-        setPnl(list || []);
-      } else if (tab === 'expenses') {
-        const list = await api.get('/finance/expenses', { params: { month }, forceRefresh: true });
-        setExpenses(list || []);
-      } else if (tab === 'attendance') {
-        const list = await api.get('/finance/attendance', { params: { month }, forceRefresh: true });
-        setAttendance(list || []);
-      } else if (tab === 'payroll') {
-        const [pRes, cRes] = await Promise.all([
-          api.get('/finance/payroll', { params: { month }, forceRefresh: true }),
-          api.get('/finance/salary-configs', { forceRefresh: true }),
-        ]);
-        setPayroll(pRes || []);
-        setSalaryConfigs((cRes || []).filter((x) => x.VaiTro !== 'Chủ tiệm'));
+  const reqSeqRef = useRef(0);
+
+  const loadData = useCallback(
+    async (signal) => {
+      const abortSignal = signal instanceof AbortSignal ? signal : undefined;
+      const seq = ++reqSeqRef.current;
+      setLoading(true);
+      try {
+        if (tab === 'pnl') {
+          const list = await api.get('/finance/pnl', { params: { year }, forceRefresh: true, signal: abortSignal });
+          if (seq !== reqSeqRef.current) return;
+          setPnl(list || []);
+        } else if (tab === 'expenses') {
+          const list = await api.get('/finance/expenses', { params: { month }, forceRefresh: true, signal: abortSignal });
+          if (seq !== reqSeqRef.current) return;
+          setExpenses(list || []);
+        } else if (tab === 'attendance') {
+          const list = await api.get('/finance/attendance', { params: { month }, forceRefresh: true, signal: abortSignal });
+          if (seq !== reqSeqRef.current) return;
+          setAttendance(list || []);
+        } else if (tab === 'payroll') {
+          const [pRes, cRes] = await Promise.all([
+            api.get('/finance/payroll', { params: { month }, forceRefresh: true, signal: abortSignal }),
+            api.get('/finance/salary-configs', { forceRefresh: true, signal: abortSignal }),
+          ]);
+          if (seq !== reqSeqRef.current) return;
+          setPayroll(pRes || []);
+          setSalaryConfigs((cRes || []).filter((x) => x.VaiTro !== 'Chủ tiệm'));
+        }
+      } catch (err) {
+        if (err?.name === 'AbortError' || seq !== reqSeqRef.current) return;
+        setBanner({ type: 'error', message: getErrorMessage(err) });
+      } finally {
+        if (seq === reqSeqRef.current) setLoading(false);
       }
-    } catch (err) {
-      setBanner({ type: 'error', message: getErrorMessage(err) });
-    } finally {
-      setLoading(false);
-    }
-  }, [tab, year, month]);
+    },
+    [tab, year, month]
+  );
+
+  const loadDataRef = useRef(loadData);
+  useEffect(() => {
+    loadDataRef.current = loadData;
+  }, [loadData]);
 
   useEffect(() => {
-    loadData();
+    const controller = new AbortController();
+    loadData(controller.signal);
+    return () => controller.abort();
   }, [loadData]);
 
   const handleCreateExpense = async (e) => {
@@ -117,7 +136,7 @@ export default function OwnerFinanceHrPage() {
       setExpOpen(false);
       setExpForm(EMPTY_EXPENSE);
       setBanner({ type: 'success', message: 'Đã ghi nhận khoản chi phí.' });
-      await loadData();
+      await loadDataRef.current();
     } catch (err) {
       setBanner({ type: 'error', message: getErrorMessage(err) });
     } finally {
@@ -130,7 +149,7 @@ export default function OwnerFinanceHrPage() {
     try {
       await api.delete(`/finance/expenses/${maChiPhi}`);
       setBanner({ type: 'success', message: `Đã xóa khoản chi ${maChiPhi}.` });
-      await loadData();
+      await loadDataRef.current();
     } catch (err) {
       setBanner({ type: 'error', message: getErrorMessage(err) });
     }
@@ -157,7 +176,7 @@ export default function OwnerFinanceHrPage() {
         type: 'success',
         message: `Đã chi lương tháng ${payTarget.ThangNam} cho ${payTarget.HoTen}.`,
       });
-      await loadData();
+      await loadDataRef.current();
     } catch (err) {
       setBanner({ type: 'error', message: getErrorMessage(err) });
     } finally {
@@ -179,7 +198,7 @@ export default function OwnerFinanceHrPage() {
       });
       setCfgTarget(null);
       setBanner({ type: 'success', message: `Đã cập nhật cấu hình lương ${cfgTarget.HoTen}.` });
-      await loadData();
+      await loadDataRef.current();
     } catch (err) {
       setBanner({ type: 'error', message: getErrorMessage(err) });
     } finally {
@@ -218,7 +237,7 @@ export default function OwnerFinanceHrPage() {
               Ghi chi phí
             </button>
           )}
-          <button type="button" onClick={loadData} className="evo-btn-secondary px-3 py-2 text-xs">
+          <button type="button" onClick={() => loadData()} className="evo-btn-secondary px-3 py-2 text-xs">
             <RefreshCw aria-hidden="true" className="h-4 w-4" />
             Làm mới
           </button>

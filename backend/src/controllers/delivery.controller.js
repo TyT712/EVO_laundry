@@ -497,6 +497,15 @@ export async function settleDeliveryCod(req, res, next) {
       });
     }
 
+    if (phuongThucThanhToan !== 'Tiền mặt') {
+      return res.status(400).json({
+        success: false,
+        code: 'VALIDATION_ERROR',
+        field: 'phuongThucThanhToan',
+        message: 'Quy tiền thu hộ COD vào két ca chỉ hỗ trợ phương thức Tiền mặt.',
+      });
+    }
+
     const pool = await getPool();
     const result = await pool
       .request()

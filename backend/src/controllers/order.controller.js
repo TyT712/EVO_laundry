@@ -1,4 +1,3 @@
-import crypto from 'node:crypto';
 import { getPool, sql } from '../config/db.js';
 import { handleControllerError } from '../middlewares/error.middleware.js';
 import { applyBookingVoucher } from './loyalty.controller.js';
@@ -91,12 +90,12 @@ export async function listOrders(req, res, next) {
         narrowConditions.length > 0 ? `WHERE ${narrowConditions.join(' AND ')}` : '';
       const narrowOrderBy =
         tab === 'Cần xử lý'
-          ? `ORDER BY CASE WHEN ${choCanExists} AND dg.TrangThaiDon NOT IN (N'Đã trả hàng', N'Đã hủy') THEN 0 ELSE 1 END, dg.ThoiDiemTao DESC`
-          : 'ORDER BY dg.ThoiDiemTao DESC';
+          ? `ORDER BY CASE WHEN ${choCanExists} AND dg.TrangThaiDon NOT IN (N'Đã trả hàng', N'Đã hủy') THEN 0 ELSE 1 END, dg.ThoiDiemTao DESC, dg.MaDonGiat DESC`
+          : 'ORDER BY dg.ThoiDiemTao DESC, dg.MaDonGiat DESC';
       const viewOrderBy =
         tab === 'Cần xử lý'
-          ? "ORDER BY CASE WHEN v.ConChoCanKg = 1 AND v.TrangThaiDon NOT IN (N'Đã trả hàng', N'Đã hủy') THEN 0 ELSE 1 END, v.ThoiDiemTao DESC"
-          : 'ORDER BY v.ThoiDiemTao DESC';
+          ? "ORDER BY CASE WHEN v.ConChoCanKg = 1 AND v.TrangThaiDon NOT IN (N'Đã trả hàng', N'Đã hủy') THEN 0 ELSE 1 END, v.ThoiDiemTao DESC, v.MaDonGiat DESC"
+          : 'ORDER BY v.ThoiDiemTao DESC, v.MaDonGiat DESC';
 
       const bindParams = (reqObj) => {
         for (const [name, type, value] of bindings) {
@@ -105,12 +104,36 @@ export async function listOrders(req, res, next) {
         return reqObj;
       };
 
-      const totalRes = await bindParams(pool.request()).query(
-        `SELECT COUNT(*) AS TotalFiltered
-         FROM dbo.vw_DonGiatSay_Nguon dg
-         ${searchJoin}
-         ${narrowWhere}`
-      );
+      const [totalRes, countRes] = await Promise.all([
+        bindParams(pool.request()).query(
+          `SELECT COUNT(*) AS TotalFiltered
+           FROM dbo.DONGIATSAY dg
+           ${searchJoin}
+           ${narrowWhere}`
+        ),
+        pool.request().query(
+          `SELECT
+              COUNT(*) AS totalAll,
+              SUM(CASE WHEN (w.ConChoCanKg = 1 AND dg.TrangThaiDon NOT IN (N'Đã trả hàng', N'Đã hủy')) OR dg.TrangThaiDon = N'Chờ trả hàng' THEN 1 ELSE 0 END) AS needAction,
+              SUM(CASE WHEN w.ConChoCanKg = 1 AND dg.TrangThaiDon NOT IN (N'Đã trả hàng', N'Đã hủy') THEN 1 ELSE 0 END) AS waitingWeight,
+              SUM(CASE WHEN dg.TrangThaiDon = N'Chờ trả hàng' THEN 1 ELSE 0 END) AS waitingPickup,
+              SUM(CASE WHEN dg.TrangThaiDon = N'Tiếp nhận' THEN 1 ELSE 0 END) AS received,
+              SUM(CASE WHEN dg.TrangThaiDon = N'Đang giặt' THEN 1 ELSE 0 END) AS washing,
+              SUM(CASE WHEN dg.TrangThaiDon = N'Đang sấy/là' THEN 1 ELSE 0 END) AS drying,
+              SUM(CASE WHEN dg.TrangThaiDon = N'Đã trả hàng' THEN 1 ELSE 0 END) AS returned,
+              SUM(CASE WHEN dg.TrangThaiDon = N'Đã hủy' THEN 1 ELSE 0 END) AS cancelled
+           FROM dbo.DONGIATSAY dg
+           OUTER APPLY (
+              SELECT TOP (1) 1 AS ConChoCanKg
+              FROM dbo.CHITIETDONGIAT ct
+              INNER JOIN dbo.vw_DichVu dv ON ct.MaDichVu = dv.MaDichVu
+              WHERE ct.MaDonGiat = dg.MaDonGiat
+                AND dv.DonViTinh = N'Kg'
+                AND ct.SoLuong = 0
+           ) w
+           ${dateFilter ? `WHERE ${dateFilter}` : ''}`
+        ),
+      ]);
       const total = Number(totalRes.recordset?.[0]?.TotalFiltered ?? 0);
 
       let items = [];
@@ -121,7 +144,7 @@ export async function listOrders(req, res, next) {
         const itemsRes = await itemsReq.query(
           `WITH PagedKeys AS (
               SELECT dg.MaDonGiat
-              FROM dbo.vw_DonGiatSay_Nguon dg
+              FROM dbo.DONGIATSAY dg
               ${searchJoin}
               ${narrowWhere}
               ${narrowOrderBy}
@@ -134,29 +157,6 @@ export async function listOrders(req, res, next) {
         );
         items = itemsRes.recordset ?? [];
       }
-
-      const countRes = await pool.request().query(
-        `SELECT
-            COUNT(*) AS totalAll,
-            SUM(CASE WHEN (w.ConChoCanKg = 1 AND dg.TrangThaiDon NOT IN (N'Đã trả hàng', N'Đã hủy')) OR dg.TrangThaiDon = N'Chờ trả hàng' THEN 1 ELSE 0 END) AS needAction,
-            SUM(CASE WHEN w.ConChoCanKg = 1 AND dg.TrangThaiDon NOT IN (N'Đã trả hàng', N'Đã hủy') THEN 1 ELSE 0 END) AS waitingWeight,
-            SUM(CASE WHEN dg.TrangThaiDon = N'Chờ trả hàng' THEN 1 ELSE 0 END) AS waitingPickup,
-            SUM(CASE WHEN dg.TrangThaiDon = N'Tiếp nhận' THEN 1 ELSE 0 END) AS received,
-            SUM(CASE WHEN dg.TrangThaiDon = N'Đang giặt' THEN 1 ELSE 0 END) AS washing,
-            SUM(CASE WHEN dg.TrangThaiDon = N'Đang sấy/là' THEN 1 ELSE 0 END) AS drying,
-            SUM(CASE WHEN dg.TrangThaiDon = N'Đã trả hàng' THEN 1 ELSE 0 END) AS returned,
-            SUM(CASE WHEN dg.TrangThaiDon = N'Đã hủy' THEN 1 ELSE 0 END) AS cancelled
-         FROM dbo.vw_DonGiatSay_Nguon dg
-         OUTER APPLY (
-            SELECT TOP (1) 1 AS ConChoCanKg
-            FROM dbo.CHITIETDONGIAT ct
-            INNER JOIN dbo.vw_DichVu dv ON ct.MaDichVu = dv.MaDichVu
-            WHERE ct.MaDonGiat = dg.MaDonGiat
-              AND dv.DonViTinh = N'Kg'
-              AND ct.SoLuong = 0
-         ) w
-         ${dateFilter ? `WHERE ${dateFilter}` : ''}`
-      );
       const c = countRes.recordset?.[0] ?? {};
 
       return res.json({
@@ -196,6 +196,8 @@ export async function listOrders(req, res, next) {
         );
       } else if (tab === 'Đang xử lý') {
         conditions.push("TrangThaiDon IN (N'Tiếp nhận', N'Đang giặt', N'Đang sấy/là')");
+      } else if (tab === 'Lịch sử') {
+        conditions.push("TrangThaiDon IN (N'Đã trả hàng', N'Đã hủy')");
       } else {
         request.input('TabStatus', sql.NVarChar(30), tab);
         conditions.push('TrangThaiDon = @TabStatus');
@@ -210,6 +212,14 @@ export async function listOrders(req, res, next) {
       conditions.push('TrangThaiThanhToan = @TrangThaiThanhToan');
     }
 
+    const unpagedDateFilters = new Map([
+      ['today', 'ThoiDiemTao >= CAST(SYSDATETIME() AS DATE)'],
+      ['7d', 'ThoiDiemTao >= DATEADD(DAY, -7, CAST(SYSDATETIME() AS DATE))'],
+      ['30d', 'ThoiDiemTao >= DATEADD(DAY, -30, CAST(SYSDATETIME() AS DATE))'],
+    ]);
+    const unpagedDateFilter = unpagedDateFilters.get(dateRange);
+    if (unpagedDateFilter) conditions.push(unpagedDateFilter);
+
     if (search && String(search).trim()) {
       request.input('Search', sql.NVarChar(120), `%${String(search).trim()}%`);
       conditions.push(
@@ -220,8 +230,8 @@ export async function listOrders(req, res, next) {
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
     const orderBy =
       tab === 'Cần xử lý'
-        ? "ORDER BY CASE WHEN ConChoCanKg = 1 AND TrangThaiDon NOT IN (N'Đã trả hàng', N'Đã hủy') THEN 0 ELSE 1 END, ThoiDiemTao DESC"
-        : 'ORDER BY ThoiDiemTao DESC';
+        ? "ORDER BY CASE WHEN ConChoCanKg = 1 AND TrangThaiDon NOT IN (N'Đã trả hàng', N'Đã hủy') THEN 0 ELSE 1 END, ThoiDiemTao DESC, MaDonGiat DESC"
+        : 'ORDER BY ThoiDiemTao DESC, MaDonGiat DESC';
 
     const result = await request.query(
       `SELECT * FROM dbo.vw_DonGiatSay_TongHop ${whereClause} ${orderBy}`
@@ -481,7 +491,6 @@ export async function createOrder(req, res, next) {
       null;
 
     let yeuCauGiaoNhanJson = null;
-    const deliveryFingerprintList = [];
     if (rawDeliveryInput !== null && rawDeliveryInput !== undefined) {
       const rawDeliveryList = Array.isArray(rawDeliveryInput)
         ? rawDeliveryInput
@@ -564,15 +573,6 @@ export async function createOrder(req, res, next) {
             ThoiGianHen: formatSqlWallClockIso(thoiGianHen),
             MaNhanVienShipper: maNhanVienShipper,
             ThuHoTienDon: parsedCod.value,
-            GhiChu: ghiChu,
-          });
-          deliveryFingerprintList.push({
-            LoaiLuot: loaiLuot,
-            DiaChiLayGiao: diaChiLayGiao,
-            SoDienThoaiNhan: soDienThoaiNhan,
-            ThoiGianHen: parsedHen.provided ? formatSqlWallClockIso(thoiGianHen) : null,
-            MaNhanVienShipper: maNhanVienShipper,
-            ThuHoTienDon: Boolean(parsedCod.value),
             GhiChu: ghiChu,
           });
         }

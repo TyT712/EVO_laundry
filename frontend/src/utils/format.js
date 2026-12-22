@@ -201,16 +201,6 @@ export function calcLineAmount(soLuong, donGia, mucGiaToiThieu, donViTinh) {
   return Math.round(qty * price);
 }
 
-export function getOverdueDays(thoiDiemTao) {
-  if (!thoiDiemTao) return 0;
-  const created = parseDateYmd(thoiDiemTao);
-  const today = parseDateYmd(new Date());
-  if (!created || !today) return 0;
-  const createdUtc = Date.UTC(created.year, created.month - 1, created.day);
-  const todayUtc = Date.UTC(today.year, today.month - 1, today.day);
-  return Math.max(0, Math.floor((todayUtc - createdUtc) / 86400000));
-}
-
 export function getOrderStatusBadge(status) {
   switch (status) {
     case 'Tiếp nhận':

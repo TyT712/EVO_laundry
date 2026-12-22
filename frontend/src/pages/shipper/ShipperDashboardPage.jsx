@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Clock, Coins, MapPin, Phone, RefreshCw, Truck, XCircle } from 'lucide-react';
 import { api, getErrorMessage } from '../../api/client';
 import StatusBanner from '../../components/StatusBanner';
@@ -163,30 +163,43 @@ export default function ShipperDashboardPage() {
   const [busyId, setBusyId] = useState('');
   const [banner, setBanner] = useState({ type: '', message: '' });
 
+  const reqSeqRef = useRef(0);
+
   const loadDeliveries = useCallback(
-    async (targetPage = 1, append = false) => {
+    async (targetPage = 1, append = false, signal = undefined) => {
+      const seq = ++reqSeqRef.current;
       setLoading(true);
       try {
         const d =
           (await api.get('/deliveries', {
             params: { paged: 1, group, page: targetPage, limit: 20 },
             forceRefresh: true,
+            signal,
           })) || {};
+        if (seq !== reqSeqRef.current) return;
         setItems((prev) => (append ? [...prev, ...(d.items || [])] : d.items || []));
         setPage(Number(d.page || targetPage));
         setHasMore(Boolean(d.hasMore));
         if (d.counts) setCounts(d.counts);
       } catch (err) {
+        if (err?.name === 'AbortError' || seq !== reqSeqRef.current) return;
         setBanner({ type: 'error', message: getErrorMessage(err) });
       } finally {
-        setLoading(false);
+        if (seq === reqSeqRef.current) setLoading(false);
       }
     },
     [group]
   );
 
+  const loadDeliveriesRef = useRef(loadDeliveries);
   useEffect(() => {
-    loadDeliveries(1, false);
+    loadDeliveriesRef.current = loadDeliveries;
+  }, [loadDeliveries]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    loadDeliveries(1, false, controller.signal);
+    return () => controller.abort();
   }, [loadDeliveries]);
 
   const updateStatus = async (item, trangThaiMoi) => {
@@ -198,7 +211,7 @@ export default function ShipperDashboardPage() {
         type: 'success',
         message: `${item.MaYeuCauGiaoNhan} → ${trangThaiMoi}`,
       });
-      await loadDeliveries(1, false);
+      await loadDeliveriesRef.current(1, false);
     } catch (err) {
       setBanner({ type: 'error', message: getErrorMessage(err) });
     } finally {

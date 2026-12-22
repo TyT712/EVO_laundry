@@ -52,7 +52,6 @@ export default function AppLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const isOwner = user?.VaiTro === 'Chủ tiệm';
-  const ownerPath = /^\/owner(?:\/|$)/.test(location.pathname) ? location.pathname : null;
   const [ownerBadges, setOwnerBadges] = useState(null);
 
   useEffect(() => {
@@ -70,13 +69,21 @@ export default function AppLayout() {
     };
 
     const handleBadgesUpdated = () => refreshBadges(true);
-    refreshBadges(Boolean(ownerPath));
+    const handleWindowFocus = () => refreshBadges(false);
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') refreshBadges(false);
+    };
+    refreshBadges(false);
     window.addEventListener('evo:owner-badges-updated', handleBadgesUpdated);
+    window.addEventListener('focus', handleWindowFocus);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => {
       latestRequest += 1;
       window.removeEventListener('evo:owner-badges-updated', handleBadgesUpdated);
+      window.removeEventListener('focus', handleWindowFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [isOwner, ownerPath, user?.MaNhanVien]);
+  }, [isOwner, user?.MaNhanVien]);
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [currentShift, setCurrentShift] = useState(null);
@@ -158,7 +165,7 @@ export default function AppLayout() {
   const loadCurrentShift = async () => {
     if (!canSearchPhone) return;
     try {
-      const data = await api.get('/api/shifts/current');
+      const data = await api.get('/shifts/current');
       const activeShift = Array.isArray(data) ? data[0] ?? null : data ?? null;
       setCurrentShift(activeShift);
       setShiftLoadError(false);
@@ -180,14 +187,17 @@ export default function AppLayout() {
     if (!canSearchPhone || trimmed.length < 3) {
       setSearchResults([]);
       setSearchTotal(0);
+      setSearching(false);
       return;
     }
 
+    const controller = new AbortController();
     const timer = setTimeout(async () => {
       setSearching(true);
       try {
         const res = await api.get(
-          `/api/orders/search-phone?sdt=${encodeURIComponent(trimmed)}&limit=8`
+          `/orders/search-phone?sdt=${encodeURIComponent(trimmed)}&limit=8`,
+          { signal: controller.signal }
         );
         const items = Array.isArray(res)
           ? res.slice(0, 8)
@@ -198,15 +208,19 @@ export default function AppLayout() {
         setSearchResults(items);
         setSearchTotal(total);
         setSearchOpen(true);
-      } catch {
+      } catch (err) {
+        if (err?.name === 'AbortError') return;
         setSearchResults([]);
         setSearchTotal(0);
       } finally {
-        setSearching(false);
+        if (!controller.signal.aborted) setSearching(false);
       }
     }, 280);
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [phoneQuery, canSearchPhone]);
 
   const ownerNav = [

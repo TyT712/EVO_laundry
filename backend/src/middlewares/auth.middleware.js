@@ -23,7 +23,7 @@ export async function authenticate(req, res, next) {
 
   let decoded;
   try {
-    decoded = jwt.verify(token, getJwtSecret());
+    decoded = jwt.verify(token, getJwtSecret(), { algorithms: ['HS256'] });
   } catch {
     return res.status(401).json({
       success: false,
@@ -32,7 +32,15 @@ export async function authenticate(req, res, next) {
     });
   }
 
-  const maNhanVien = String(decoded.MaNhanVien || decoded.sub || '').trim();
+  if (decoded.VaiTro === 'Khách hàng' || decoded.tokenType === 'customer') {
+    return res.status(401).json({
+      success: false,
+      code: 'AUTH_INVALID_TOKEN',
+      message: 'Token khách hàng không được phép truy cập hệ thống nội bộ.',
+    });
+  }
+
+  const maNhanVien = String(decoded.MaNhanVien || '').trim();
   if (!maNhanVien) {
     return res.status(401).json({
       success: false,

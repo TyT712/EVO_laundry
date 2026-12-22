@@ -38,17 +38,24 @@ export default function OverdueClearanceWorkspace({ isOwner = false }) {
   });
   const [busy, setBusy] = useState(false);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
+  const loadStatic = useCallback(async () => {
     try {
-      const [ov, cl, curShift] = await Promise.all([
-        api.get(`/api/overdue?filter=${filter}`, { forceRefresh: true }),
-        api.get('/api/overdue/clearances', { forceRefresh: true }),
-        api.get('/api/shifts/current', { forceRefresh: true }),
+      const [cl, curShift] = await Promise.all([
+        api.get('/overdue/clearances', { forceRefresh: true }),
+        api.get('/shifts/current', { forceRefresh: true }),
       ]);
-      setOverdue(ov || []);
       setClearances(cl || []);
       setActiveShift(Array.isArray(curShift) ? curShift[0] ?? null : curShift ?? null);
+    } catch (err) {
+      setBanner({ type: 'error', message: err.message });
+    }
+  }, []);
+
+  const loadOverdue = useCallback(async () => {
+    setLoading(true);
+    try {
+      const ov = await api.get(`/overdue?filter=${filter}`, { forceRefresh: true });
+      setOverdue(ov || []);
     } catch (err) {
       setBanner({ type: 'error', message: err.message });
     } finally {
@@ -56,13 +63,21 @@ export default function OverdueClearanceWorkspace({ isOwner = false }) {
     }
   }, [filter]);
 
+  const loadData = useCallback(async () => {
+    await Promise.all([loadOverdue(), loadStatic()]);
+  }, [loadOverdue, loadStatic]);
+
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    loadStatic();
+  }, [loadStatic]);
+
+  useEffect(() => {
+    loadOverdue();
+  }, [loadOverdue]);
 
   const openHistory = async (maDonGiat) => {
     try {
-      const res = await api.get(`/api/overdue/${maDonGiat}/history`, { forceRefresh: true });
+      const res = await api.get(`/overdue/${maDonGiat}/history`, { forceRefresh: true });
       setHistory(res);
     } catch (err) {
       setBanner({ type: 'error', message: err.message });
@@ -74,10 +89,14 @@ export default function OverdueClearanceWorkspace({ isOwner = false }) {
     if (!contactTarget) return;
     setBusy(true);
     try {
-      await api.post(`/api/overdue/${contactTarget.MaDonGiat}/contacts`, contactForm);
+      await api.post(`/overdue/${contactTarget.MaDonGiat}/contacts`, contactForm);
       setContactTarget(null);
-      await loadData();
-      if (history?.summary?.MaDonGiat === contactTarget.MaDonGiat) await openHistory(contactTarget.MaDonGiat);
+      await Promise.all([
+        loadOverdue(),
+        history?.summary?.MaDonGiat === contactTarget.MaDonGiat
+          ? openHistory(contactTarget.MaDonGiat)
+          : Promise.resolve(),
+      ]);
       setBanner({ type: 'success', message: 'Đã ghi nhận liên hệ nhắc khách.' });
     } catch (err) {
       setBanner({ type: 'error', message: err.message });
@@ -91,7 +110,7 @@ export default function OverdueClearanceWorkspace({ isOwner = false }) {
     if (!extTarget) return;
     setBusy(true);
     try {
-      await api.post(`/api/overdue/${extTarget.MaDonGiat}/extensions`, {
+      await api.post(`/overdue/${extTarget.MaDonGiat}/extensions`, {
         ...extForm,
         trangThaiThanhToan: 'Đã thanh toán',
         maCaLamViec: extForm.phuongThucThanhToan === 'Tiền mặt' ? activeShift?.MaCaLamViec || null : null,
@@ -110,12 +129,14 @@ export default function OverdueClearanceWorkspace({ isOwner = false }) {
   const handlePayPendingExt = async (maGiaHan, pttt) => {
     setBusy(true);
     try {
-      await api.patch(`/api/overdue/extensions/${maGiaHan}/pay`, {
+      await api.patch(`/overdue/extensions/${maGiaHan}/pay`, {
         phuongThucThanhToan: pttt,
         maCaLamViec: pttt === 'Tiền mặt' ? activeShift?.MaCaLamViec || null : null,
       });
-      await loadData();
-      if (history?.summary?.MaDonGiat) await openHistory(history.summary.MaDonGiat);
+      await Promise.all([
+        loadData(),
+        history?.summary?.MaDonGiat ? openHistory(history.summary.MaDonGiat) : Promise.resolve(),
+      ]);
       window.dispatchEvent(new Event('evo:shift-updated'));
       setBanner({ type: 'success', message: 'Đã thu phí gia hạn lưu kho.' });
     } catch (err) {
@@ -130,7 +151,7 @@ export default function OverdueClearanceWorkspace({ isOwner = false }) {
     if (!clearTarget) return;
     setBusy(true);
     try {
-      await api.post(`/api/overdue/${clearTarget.MaDonGiat}/clear`, {
+      await api.post(`/overdue/${clearTarget.MaDonGiat}/clear`, {
         hinhThucXuLy: clearForm.hinhThucXuLy,
         moTaDoTon: clearForm.moTaDoTon,
         giaThanhLy: clearForm.hinhThucXuLy === 'Bán thanh lý' ? Number(clearForm.giaThanhLy || 0) : 0,

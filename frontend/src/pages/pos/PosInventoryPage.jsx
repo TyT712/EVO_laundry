@@ -27,22 +27,24 @@ export default function PosInventoryPage() {
     setLoading(true);
     try {
       const [mats, usg, imps, sups] = await Promise.all([
-        api.get('/api/inventory/materials', { forceRefresh: true }),
-        api.get('/api/inventory/usage', { forceRefresh: true }),
-        api.get('/api/inventory/imports?paged=1&limit=20', { forceRefresh: true }),
-        api.get('/api/inventory/suppliers'),
+        api.get('/inventory/materials', { forceRefresh: true }),
+        api.get('/inventory/usage', { forceRefresh: true }),
+        api.get('/inventory/imports?paged=1&limit=20', { forceRefresh: true }),
+        api.get('/inventory/suppliers'),
       ]);
       setMaterials(mats || []);
       setUsage(usg || []);
       setImports(imps?.items || []);
       setSuppliers(sups || []);
-      if (sups?.length && !impSupplier) setImpSupplier(sups[0].MaNhaCungCap);
+      if (sups?.length) {
+        setImpSupplier((prev) => prev || sups[0].MaNhaCungCap);
+      }
     } catch (err) {
       setBanner({ type: 'error', message: err.message });
     } finally {
       setLoading(false);
     }
-  }, [impSupplier]);
+  }, []);
 
   useEffect(() => {
     loadData();
@@ -83,13 +85,14 @@ export default function PosInventoryPage() {
     }
     setBusy(true);
     try {
-      await api.post('/api/inventory/imports', {
+      await api.post('/inventory/imports', {
         maNhaCungCap: impSupplier,
         items: validLines,
       });
       setImpOpen(false);
       setImpLines([{ maVatTu: '', soLuongNhap: '5', donGiaNhap: '' }]);
       await loadData();
+      window.dispatchEvent(new Event('evo:owner-badges-updated'));
       setBanner({ type: 'success', message: 'Đã lập phiếu nhập chờ duyệt.' });
     } catch (err) {
       setBanner({ type: 'error', message: err.message });

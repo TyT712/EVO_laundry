@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Building2,
   Edit3,
@@ -55,8 +55,11 @@ export default function CustomersPage() {
   const [historyData, setHistoryData] = useState(null);
   const [historyLoading, setHistoryLoading] = useState(false);
 
+  const reqSeqRef = useRef(0);
+
   const loadCustomers = useCallback(
-    async (targetPage = 1, append = false) => {
+    async (targetPage = 1, append = false, signal = undefined) => {
+      const seq = ++reqSeqRef.current;
       setLoading(true);
       try {
         const data = (await api.get('/customers', {
@@ -68,26 +71,33 @@ export default function CustomersPage() {
             search: search.trim() || undefined,
           },
           forceRefresh: true,
+          signal,
         })) || {};
+        if (seq !== reqSeqRef.current) return;
         setItems((prev) => (append ? [...prev, ...(data.items || [])] : data.items || []));
         setTotal(Number(data.total || 0));
         setPage(Number(data.page || targetPage));
         setHasMore(Boolean(data.hasMore));
         if (data.stats) setStats(data.stats);
       } catch (err) {
+        if (err?.name === 'AbortError' || seq !== reqSeqRef.current) return;
         setBanner({ type: 'error', message: getErrorMessage(err) });
       } finally {
-        setLoading(false);
+        if (seq === reqSeqRef.current) setLoading(false);
       }
     },
     [filter, search]
   );
 
   useEffect(() => {
+    const controller = new AbortController();
     const t = setTimeout(() => {
-      loadCustomers(1, false);
+      loadCustomers(1, false, controller.signal);
     }, 180);
-    return () => clearTimeout(t);
+    return () => {
+      clearTimeout(t);
+      controller.abort();
+    };
   }, [loadCustomers]);
 
   const openCreate = () => {
