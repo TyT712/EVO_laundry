@@ -25,7 +25,11 @@ $logPrefix = Join-Path ([IO.Path]::GetTempPath()) ('evo-demo-' + [Guid]::NewGuid
 try {
     $cloudflared = Get-Command cloudflared -CommandType Application -ErrorAction SilentlyContinue |
         Select-Object -First 1
-    if (-not $cloudflared) {
+    $cloudflaredPath = if ($cloudflared) { $cloudflared.Source } else {
+        @("$env:ProgramFiles\cloudflared\cloudflared.exe", "${env:ProgramFiles(x86)}\cloudflared\cloudflared.exe") |
+            Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    }
+    if (-not $cloudflaredPath) {
         throw 'cloudflared is missing. Run: winget install --id Cloudflare.cloudflared -e. Then reopen PowerShell.'
     }
 
@@ -95,7 +99,7 @@ try {
 
     Write-Host 'Starting Cloudflare Quick Tunnel...'
     $tunnelLogs = @("$logPrefix-tunnel.out.log", "$logPrefix-tunnel.err.log")
-    $tunnel = Start-Process -FilePath $cloudflared.Source -ArgumentList @('tunnel', '--url', $localUrl, '--no-autoupdate') `
+    $tunnel = Start-Process -FilePath $cloudflaredPath -ArgumentList @('tunnel', '--url', $localUrl, '--no-autoupdate') `
         -WindowStyle Hidden -PassThru -RedirectStandardOutput $tunnelLogs[0] -RedirectStandardError $tunnelLogs[1]
     $deadline = [DateTime]::UtcNow.AddSeconds(30)
     $tunnelUrl = $null
