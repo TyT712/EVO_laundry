@@ -1,15 +1,17 @@
 import { Router } from 'express';
 import {
-  closeShift,
-  getCashDrawer,
   getCurrentShifts,
   listShiftCatalog,
   listShifts,
+} from '../controllers/shift.controller.js';
+import {
+  closeShift,
+  getCashDrawer,
   openShift,
   reconcileShift,
   reopenShift,
   updateCashDrawer,
-} from '../controllers/shift.controller.js';
+} from '../controllers/shiftDrawer.controller.js';
 import { authenticate } from '../middlewares/auth.middleware.js';
 import { authorize } from '../middlewares/rbac.middleware.js';
 

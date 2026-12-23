@@ -5,7 +5,7 @@ import Modal from './Modal';
 import MoneyInput from './MoneyInput';
 import { EmptyState, PageLoader } from './PageState';
 import StatusBanner from './StatusBanner';
-import { formatCurrency, formatDate, formatDateTime } from '../utils/format';
+import { formatCurrency, formatDate, formatDateTime, getHueDateString } from '../utils/format';
 
 export default function OverdueClearanceWorkspace({ isOwner = false }) {
   const [tab, setTab] = useState('overdue');
@@ -21,12 +21,12 @@ export default function OverdueClearanceWorkspace({ isOwner = false }) {
   const [contactForm, setContactForm] = useState({ kenhLienHe: 'Gọi điện', ketQuaLienHe: 'Không nghe máy', ghiChu: '' });
 
   const [extTarget, setExtTarget] = useState(null);
-  const [extForm, setExtForm] = useState({
-    tuNgay: new Date().toISOString().slice(0, 10),
-    denNgay: new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10),
+  const [extForm, setExtForm] = useState(() => ({
+    tuNgay: getHueDateString(),
+    denNgay: getHueDateString(14),
     phuongThucThanhToan: 'Tiền mặt',
     ghiChu: '',
-  });
+  }));
 
   const [clearTarget, setClearTarget] = useState(null);
   const [clearForm, setClearForm] = useState({
@@ -113,7 +113,7 @@ export default function OverdueClearanceWorkspace({ isOwner = false }) {
       await api.post(`/overdue/${extTarget.MaDonGiat}/extensions`, {
         ...extForm,
         trangThaiThanhToan: 'Đã thanh toán',
-        maCaLamViec: extForm.phuongThucThanhToan === 'Tiền mặt' ? activeShift?.MaCaLamViec || null : null,
+        maCaLamViec: activeShift?.MaCaLamViec || null,
       });
       setExtTarget(null);
       await loadData();
@@ -131,7 +131,7 @@ export default function OverdueClearanceWorkspace({ isOwner = false }) {
     try {
       await api.patch(`/overdue/extensions/${maGiaHan}/pay`, {
         phuongThucThanhToan: pttt,
-        maCaLamViec: pttt === 'Tiền mặt' ? activeShift?.MaCaLamViec || null : null,
+        maCaLamViec: activeShift?.MaCaLamViec || null,
       });
       await Promise.all([
         loadData(),
@@ -156,10 +156,7 @@ export default function OverdueClearanceWorkspace({ isOwner = false }) {
         moTaDoTon: clearForm.moTaDoTon,
         giaThanhLy: clearForm.hinhThucXuLy === 'Bán thanh lý' ? Number(clearForm.giaThanhLy || 0) : 0,
         phuongThucThanhToan: clearForm.hinhThucXuLy === 'Bán thanh lý' ? clearForm.phuongThucThanhToan : null,
-        maCaLamViec:
-          clearForm.hinhThucXuLy === 'Bán thanh lý' && clearForm.phuongThucThanhToan === 'Tiền mặt'
-            ? activeShift?.MaCaLamViec || null
-            : null,
+        maCaLamViec: clearForm.hinhThucXuLy === 'Bán thanh lý' ? activeShift?.MaCaLamViec || null : null,
         ghiChu: clearForm.ghiChu.trim() || null,
       });
       setClearTarget(null);

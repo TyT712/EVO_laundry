@@ -1,6 +1,7 @@
 import { getPool, sql } from '../config/db.js';
 import { handleControllerError } from '../middlewares/error.middleware.js';
-import { formatBookingMeta, normalizePromoCode, parseBookingMeta, withBookingMeta } from './portal.controller.js';
+import { applyBookingVoucher } from '../services/voucher.service.js';
+import { formatBookingMeta, normalizePromoCode, parseBookingMeta, withBookingMeta } from '../utils/domainTags.js';
 import {
   generateCode,
   nowHueSqlDate,
@@ -393,31 +394,6 @@ export async function processOnlineBooking(req, res, next) {
   } catch (err) {
     return handleControllerError(err, res, next);
   }
-}
-
-export async function applyBookingVoucher(pool, maDonGiat, maCode, maNhanVien) {
-  const result = await pool.request()
-    .input('MaDonGiat', sql.VarChar(20), maDonGiat)
-    .input('MaCode', sql.VarChar(30), maCode)
-    .input('MaNhanVienThucHien', sql.VarChar(20), maNhanVien)
-    .query(`SET XACT_ABORT ON;
-       BEGIN TRY
-         BEGIN TRANSACTION;
-         IF EXISTS (
-           SELECT 1 FROM dbo.DONGIATSAY WITH (UPDLOCK, HOLDLOCK)
-           WHERE MaDonGiat = @MaDonGiat AND MaKhuyenMai IS NULL
-             AND TrangThaiThanhToan = N'Chưa thanh toán'
-             AND TrangThaiDon NOT IN (N'Đã hủy', N'Đã trả hàng')
-         )
-           EXEC dbo.sp_ApDungKhuyenMaiChoDon
-             @MaDonGiat = @MaDonGiat, @MaCode = @MaCode, @MaNhanVienThucHien = @MaNhanVienThucHien;
-         COMMIT TRANSACTION;
-       END TRY
-       BEGIN CATCH
-         IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
-         THROW;
-       END CATCH;`);
-  return result.recordset?.[0] ?? null;
 }
 
 export async function listCustomerReviews(req, res, next) {

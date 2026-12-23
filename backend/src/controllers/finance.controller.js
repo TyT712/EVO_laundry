@@ -1,4 +1,4 @@
-import { getPool, sql } from '../config/db.js';
+import { getPool, queryWithSessionContext, sql } from '../config/db.js';
 import { handleControllerError } from '../middlewares/error.middleware.js';
 import { generateCode, parseStrictNumber, toNullableString } from '../utils/helpers.js';
 
@@ -128,21 +128,25 @@ export async function listAttendance(req, res, next) {
     const maNhanVien = isOwner ? toNullableString(req.query.maNhanVien) : req.user.MaNhanVien;
 
     const pool = await getPool();
-    const request = pool.request();
+    const hasMonth = month && /^\d{4}-\d{2}$/.test(month);
     const conds = [];
 
     if (maNhanVien) {
-      request.input('MaNhanVien', sql.VarChar(20), maNhanVien);
       conds.push('MaNhanVien = @MaNhanVien');
     }
-    if (month && /^\d{4}-\d{2}$/.test(month)) {
-      request.input('MonthPrefix', sql.Char(7), month);
+    if (hasMonth) {
       conds.push('CONVERT(CHAR(7), NgayLamViec, 120) = @MonthPrefix');
     }
 
     const whereSql = conds.length > 0 ? `WHERE ${conds.join(' AND ')}` : '';
-    const result = await request.query(
-      `SELECT TOP 200 * FROM dbo.vw_ChamCongCa ${whereSql} ORDER BY NgayLamViec DESC, GioBatDau DESC`
+    const result = await queryWithSessionContext(
+      pool,
+      req.user.MaNhanVien,
+      `SELECT TOP 200 * FROM dbo.vw_ChamCongCa ${whereSql} ORDER BY NgayLamViec DESC, GioBatDau DESC`,
+      (request) => {
+        if (maNhanVien) request.input('MaNhanVien', sql.VarChar(20), maNhanVien);
+        if (hasMonth) request.input('MonthPrefix', sql.Char(7), month);
+      }
     );
 
     return res.json({
@@ -278,21 +282,25 @@ export async function listPayroll(req, res, next) {
     const maNhanVien = isOwner ? toNullableString(req.query.maNhanVien) : req.user.MaNhanVien;
 
     const pool = await getPool();
-    const request = pool.request();
+    const hasMonth = month && /^\d{4}-\d{2}$/.test(month);
     const conds = [];
 
-    if (month && /^\d{4}-\d{2}$/.test(month)) {
-      request.input('ThangNam', sql.Char(7), month);
+    if (hasMonth) {
       conds.push('ThangNam = @ThangNam');
     }
     if (maNhanVien) {
-      request.input('MaNhanVien', sql.VarChar(20), maNhanVien);
       conds.push('MaNhanVien = @MaNhanVien');
     }
     const whereSql = conds.length > 0 ? `WHERE ${conds.join(' AND ')}` : '';
 
-    const result = await request.query(
-      `SELECT * FROM dbo.vw_BangLuongThang ${whereSql} ORDER BY ThangNam DESC, MaNhanVien ASC`
+    const result = await queryWithSessionContext(
+      pool,
+      req.user.MaNhanVien,
+      `SELECT * FROM dbo.vw_BangLuongThang ${whereSql} ORDER BY ThangNam DESC, MaNhanVien ASC`,
+      (request) => {
+        if (hasMonth) request.input('ThangNam', sql.Char(7), month);
+        if (maNhanVien) request.input('MaNhanVien', sql.VarChar(20), maNhanVien);
+      }
     );
 
     return res.json({

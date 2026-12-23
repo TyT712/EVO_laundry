@@ -37,6 +37,16 @@ function getHueParts(date) {
   };
 }
 
+export function getHueDateString(offsetDays = 0) {
+  const { yearStr, monthStr, dayStr } = getHueParts(new Date(Date.now() + offsetDays * 86400000));
+  return `${yearStr}-${monthStr}-${dayStr}`;
+}
+
+export function getHueMonthString() {
+  const { yearStr, monthStr } = getHueParts(new Date());
+  return `${yearStr}-${monthStr}`;
+}
+
 /**
  * Tách phần ngày lịch (YYYY, MM, DD) ổn định cho các cột SQL DATE (NgayBaoCao, NgayLamViec)
  * không phụ thuộc múi giờ máy khách.

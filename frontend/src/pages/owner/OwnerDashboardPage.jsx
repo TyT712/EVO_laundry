@@ -31,7 +31,10 @@ const compactNumber = new Intl.NumberFormat('vi-VN', {
 });
 
 function dateKey(date) {
-  return date.toISOString().slice(0, 10);
+  const year = String(date.getUTCFullYear()).padStart(4, '0');
+  const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(date.getUTCDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }
 
 function dayLabel(key) {

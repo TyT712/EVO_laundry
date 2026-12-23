@@ -1,8 +1,12 @@
-import crypto from 'node:crypto';
-import jwt from 'jsonwebtoken';
 import { getPool, sql } from '../config/db.js';
-import { getJwtSecret } from '../config/env.js';
 import { handleControllerError } from '../middlewares/error.middleware.js';
+import {
+  formatBookingMeta,
+  maskAddress,
+  maskPhone,
+  maskReviewName,
+  normalizePromoCode,
+} from '../utils/domainTags.js';
 import {
   generateCode,
   nowHueSqlDate,
@@ -10,64 +14,6 @@ import {
   parseStrictSqlDate,
   toNullableString,
 } from '../utils/helpers.js';
-
-// Lưu OTP tạm trong RAM (TTL 5 phút, tối đa 5 lần nhập sai) — không lưu plaintext OTP trong DB
-const otpStore = new Map();
-const OTP_TTL_MS = 5 * 60 * 1000;
-const OTP_MAX_ATTEMPTS = 5;
-
-function maskPhone(phone) {
-  const s = String(phone || '').trim();
-  if (s.length < 7) return s ? '***' : 'Khách vãng lai';
-  return `${s.slice(0, 4)}***${s.slice(-3)}`;
-}
-
-function maskAddress(addr) {
-  const s = String(addr || '').trim();
-  if (!s) return null;
-  const parts = s.split(',').map((p) => p.trim()).filter(Boolean);
-  if (parts.length >= 2) {
-    return `***, ${parts.slice(-1)[0]}`;
-  }
-  return 'TP. Huế';
-}
-
-function hashOtp(phone, code) {
-  return crypto
-    .createHmac('sha256', getJwtSecret())
-    .update(`${phone}:${code}`)
-    .digest('hex');
-}
-
-export function authenticateCustomer(req, res, next) {
-  const authHeader = req.headers.authorization || '';
-  if (!authHeader.startsWith('Bearer ')) {
-    return res.status(401).json({
-      success: false,
-      code: 'CUSTOMER_AUTH_REQUIRED',
-      message: 'Vui lòng xác thực OTP khách hàng để xem hồ sơ cá nhân.',
-    });
-  }
-  try {
-    const token = authHeader.slice(7).trim();
-    const decoded = jwt.verify(token, getJwtSecret(), { algorithms: ['HS256'] });
-    if (decoded?.VaiTro !== 'Khách hàng' || !decoded?.MaKhachHang) {
-      return res.status(403).json({
-        success: false,
-        code: 'INVALID_CUSTOMER_TOKEN',
-        message: 'Phiên đăng nhập không phải tài khoản khách hàng.',
-      });
-    }
-    req.customer = decoded;
-    return next();
-  } catch {
-    return res.status(401).json({
-      success: false,
-      code: 'CUSTOMER_TOKEN_EXPIRED',
-      message: 'Phiên tra cứu khách hàng đã hết hạn. Vui lòng xác thực lại OTP.',
-    });
-  }
-}
 
 export async function listPublicServices(req, res, next) {
   try {
@@ -85,15 +31,6 @@ export async function listPublicServices(req, res, next) {
   } catch (err) {
     return handleControllerError(err, res, next);
   }
-}
-
-function maskReviewName(name) {
-  const words = name?.trim() ? name.trim().split(/\s+/u) : [];
-  if (words.length === 0) return 'Khách hàng EVO';
-  const initial = (word) => [...word][0];
-  if (words.length === 1) return `${initial(words[0])}***`;
-  if (words.length === 2) return `${words[0]} ${initial(words[1])}***`;
-  return [words[0], ...words.slice(1, -1).map((word) => `${initial(word)}.`), words.at(-1)].join(' ');
 }
 
 export async function listPublicReviews(req, res, next) {
@@ -155,46 +92,6 @@ export async function listPublicPromos(req, res, next) {
   } catch (err) {
     return handleControllerError(err, res, next);
   }
-}
-
-export function parseBookingMeta(ghiChu) {
-  const [, services, promo, note] =
-    /^(?:\[DV:([^\]\r\n]+)\][ \t]*)?(?:\[KM:([^\]\r\n]+)\])?([\s\S]*)$/.exec(ghiChu?.trim() ?? '');
-  const dichVuKhachChon = [];
-  for (const item of services?.split(',') ?? []) {
-    const [MaDichVu, quantity, extra] = item.split(':');
-    const SoLuong = Number(quantity);
-    if (MaDichVu && quantity && extra === undefined && Number.isFinite(SoLuong) && SoLuong >= 0) {
-      dichVuKhachChon.push({ MaDichVu, SoLuong });
-    }
-  }
-  return { dichVuKhachChon, maCodeKhuyenMai: promo ?? null, ghiChuSach: note.trim() };
-}
-
-export function withBookingMeta(booking) {
-  if (!booking) return null;
-  const { dichVuKhachChon, maCodeKhuyenMai, ghiChuSach } = parseBookingMeta(booking.GhiChu);
-  return { ...booking, DichVuKhachChon: dichVuKhachChon, MaCodeKhuyenMai: maCodeKhuyenMai, GhiChuSach: ghiChuSach };
-}
-
-export function formatBookingMeta(services, promo, note) {
-  const serviceTag = services.length
-    ? `[DV:${services.map(({ MaDichVu, SoLuong }) => `${MaDichVu}:${SoLuong}`).join(',')}]`
-    : '';
-  const prefix = serviceTag + (promo ? `[KM:${promo}]` : '');
-  if (prefix.length > 400) return null;
-  // Các tag đầu ghi chú được dành riêng cho dữ liệu do backend tạo.
-  const cleanNote = (note ?? '')
-    .replace(/\[KM_DATLICH:[^\]\r\n]*\]/g, '')
-    .trim()
-    .replace(/^(?:\[(?:DV|KM):[^\]\r\n]*\]\s*)+/, '');
-  return [prefix, cleanNote].filter(Boolean).join(' ').slice(0, 400);
-}
-
-export function normalizePromoCode(value) {
-  if (typeof value !== 'string') return null;
-  const code = value.trim().toUpperCase();
-  return /^[^\[\]\r\n]{1,30}$/.test(code) ? code : null;
 }
 
 async function checkPublicPromo(pool, maCode, checkTime) {
@@ -271,18 +168,13 @@ export async function trackOrderByToken(req, res, next) {
     }
 
     const pool = await getPool();
-    const orderRes = await pool
+    const result = await pool
       .request()
       .input('MaTraCuu', sql.VarChar(32), maTraCuu)
-      .query(
-        `SELECT v.*,
-                dbo.fn_TinhPhiLuuKho(v.MaDonGiat, CAST(SYSDATETIME() AS DATE)) AS PhiLuuKhoDuKien,
-                (SELECT MAX(g.DenNgay) FROM dbo.GIAHANLUUKHO g WHERE g.MaDonGiat = v.MaDonGiat AND g.TrangThaiThanhToan = N'Đã thanh toán') AS GiaHanDenNgay
-         FROM dbo.vw_DonGiatSay_TongHop v
-         WHERE v.MaTraCuu = @MaTraCuu`
-      );
+      .execute('dbo.sp_TraCuuDonTheoMaTraCuu');
 
-    const row = orderRes.recordset?.[0];
+    const [orderRows = [], items = [], reviewRows = [], deliveries = [], extensions = []] = result.recordsets ?? [];
+    const row = orderRows[0];
     if (!row) {
       return res.status(404).json({
         success: false,
@@ -290,39 +182,6 @@ export async function trackOrderByToken(req, res, next) {
         message: 'Không tìm thấy đơn giặt phù hợp với mã tra cứu này.',
       });
     }
-
-    const [itemsRes, reviewRes, deliveriesRes, extensionsRes] = await Promise.all([
-      pool
-        .request()
-        .input('MaDonGiat', sql.VarChar(20), row.MaDonGiat)
-        .query(
-          `SELECT MaDichVu, NhomDichVu, TenDichVu, DonViTinh, SoLuong, DonGiaApDung, MucGiaToiThieuApDung, ThanhTien, GhiChuTinhGia
-           FROM dbo.vw_ChiTietDonGiat_ThanhTien
-           WHERE MaDonGiat = @MaDonGiat`
-        ),
-      pool
-        .request()
-        .input('MaDonGiat', sql.VarChar(20), row.MaDonGiat)
-        .query('SELECT MaDanhGia, SoSao, TheNhanXet, NhanXet, ThoiDiemDanhGia FROM dbo.DANHGIADICHVU WHERE MaDonGiat = @MaDonGiat'),
-      pool
-        .request()
-        .input('MaDonGiat', sql.VarChar(20), row.MaDonGiat)
-        .query(
-          `SELECT LoaiLuot, ThoiGianHen, PhiGiaoNhan, TrangThaiGiaoNhan, ThoiDiemCapNhat
-           FROM dbo.YEUCAUGIAONHAN
-           WHERE MaDonGiat = @MaDonGiat
-           ORDER BY ThoiDiemCapNhat DESC`
-        ),
-      pool
-        .request()
-        .input('MaDonGiat', sql.VarChar(20), row.MaDonGiat)
-        .query(
-          `SELECT MaGiaHan, TuNgay, DenNgay, SoTuanTinhPhi, PhiLuuKho, TrangThaiThanhToan, KenhYeuCau, ThoiDiemTao
-           FROM dbo.vw_GiaHanLuuKho
-           WHERE MaDonGiat = @MaDonGiat
-           ORDER BY ThoiDiemTao DESC`
-        ),
-    ]);
 
     return res.json({
       success: true,
@@ -352,10 +211,10 @@ export async function trackOrderByToken(req, res, next) {
           PhiLuuKhoDuKien: Number(row.PhiLuuKhoDuKien ?? 0),
           GiaHanDenNgay: row.GiaHanDenNgay,
         },
-        items: itemsRes.recordset ?? [],
-        deliveries: deliveriesRes.recordset ?? [],
-        extensions: extensionsRes.recordset ?? [],
-        review: reviewRes.recordset?.[0] ?? null,
+        items,
+        deliveries,
+        extensions,
+        review: reviewRows[0] ?? null,
       },
     });
   } catch (err) {
@@ -460,149 +319,6 @@ export async function requestStorageExtensionPublic(req, res, next) {
     return res.status(201).json({
       success: true,
       data: result.recordset?.[0] ?? null,
-    });
-  } catch (err) {
-    return handleControllerError(err, res, next);
-  }
-}
-
-export async function requestCustomerOtp(req, res, next) {
-  try {
-    const phone = String(req.body.soDienThoai ?? req.body.SoDienThoai ?? '').trim();
-    if (!/^0\d{8,10}$/.test(phone)) {
-      return res.status(400).json({
-        success: false,
-        code: 'INVALID_PHONE',
-        message: 'Số điện thoại không đúng định dạng Việt Nam.',
-      });
-    }
-
-    const pool = await getPool();
-    const custRes = await pool
-      .request()
-      .input('SoDienThoai', sql.VarChar(15), phone)
-      .query('SELECT MaKhachHang, HoTen FROM dbo.KHACHHANG WHERE SoDienThoai = @SoDienThoai');
-
-    const cust = custRes.recordset?.[0];
-    const otpCode = String(crypto.randomInt(100000, 999999));
-
-    if (cust) {
-      otpStore.set(phone, {
-        hash: hashOtp(phone, otpCode),
-        maKhachHang: cust.MaKhachHang,
-        expiresAt: Date.now() + OTP_TTL_MS,
-        attempts: 0,
-      });
-    }
-
-    const isProd = process.env.NODE_ENV === 'production';
-    return res.json({
-      success: true,
-      message: 'Nếu số điện thoại tồn tại trên hệ thống, mã OTP 6 chữ số đã được gửi.',
-      data: {
-        expiresInSeconds: OTP_TTL_MS / 1000,
-        ...(isProd || !cust ? {} : { demoOtp: otpCode }),
-      },
-    });
-  } catch (err) {
-    return handleControllerError(err, res, next);
-  }
-}
-
-export async function verifyCustomerOtp(req, res, next) {
-  try {
-    const phone = String(req.body.soDienThoai ?? req.body.SoDienThoai ?? '').trim();
-    const otp = String(req.body.otp ?? req.body.maOtp ?? '').trim();
-    const entry = otpStore.get(phone);
-
-    if (!entry || entry.expiresAt < Date.now()) {
-      otpStore.delete(phone);
-      return res.status(401).json({
-        success: false,
-        code: 'OTP_INVALID_OR_EXPIRED',
-        message: 'Mã OTP không chính xác hoặc đã hết hạn.',
-      });
-    }
-
-    entry.attempts += 1;
-    if (entry.attempts > OTP_MAX_ATTEMPTS) {
-      otpStore.delete(phone);
-      return res.status(429).json({
-        success: false,
-        code: 'OTP_MAX_ATTEMPTS',
-        message: 'Bạn đã nhập sai OTP quá nhiều lần. Vui lòng yêu cầu mã mới.',
-      });
-    }
-
-    const expected = Buffer.from(entry.hash, 'hex');
-    const actual = Buffer.from(hashOtp(phone, otp), 'hex');
-    if (expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) {
-      return res.status(401).json({
-        success: false,
-        code: 'OTP_INVALID_OR_EXPIRED',
-        message: 'Mã OTP không chính xác hoặc đã hết hạn.',
-      });
-    }
-
-    otpStore.delete(phone);
-    const token = jwt.sign(
-      {
-        sub: entry.maKhachHang,
-        MaKhachHang: entry.maKhachHang,
-        VaiTro: 'Khách hàng',
-      },
-      getJwtSecret(),
-      { algorithm: 'HS256', expiresIn: '2h' }
-    );
-
-    return res.json({
-      success: true,
-      data: {
-        token,
-        maKhachHang: entry.maKhachHang,
-      },
-    });
-  } catch (err) {
-    return handleControllerError(err, res, next);
-  }
-}
-
-export async function getCustomerPortalMe(req, res, next) {
-  try {
-    const maKhachHang = req.customer.MaKhachHang;
-    const pool = await getPool();
-
-    const [profileRes, ordersRes] = await Promise.all([
-      pool
-        .request()
-        .input('MaKhachHang', sql.VarChar(20), maKhachHang)
-        .query(
-          `SELECT MaKhachHang, HoTen, SoDienThoai, DiaChi, LoaiKhachHang, DiemTichLuy,
-                  CAST(DiemTichLuy * 10 AS DECIMAL(14, 0)) AS GiaTriDoiToiDa
-           FROM dbo.KHACHHANG
-           WHERE MaKhachHang = @MaKhachHang`
-        ),
-      pool
-        .request()
-        .input('MaKhachHang', sql.VarChar(20), maKhachHang)
-        .query(
-          `SELECT TOP 30
-              MaDonGiat, MaTraCuu, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraDo,
-              TrangThaiDon, TrangThaiThanhToan, PhuongThucThanhToan,
-              MaCodeKhuyenMai, TongTienDichVu, TongPhiGiaoNhan,
-              SoTienGiamKhuyenMai, DiemSuDung, SoTienGiamTuDiem, TongTienThanhToan
-           FROM dbo.vw_DonGiatSay_TongHop
-           WHERE MaKhachHang = @MaKhachHang
-           ORDER BY ThoiDiemTao DESC`
-        ),
-    ]);
-
-    return res.json({
-      success: true,
-      data: {
-        profile: profileRes.recordset?.[0] ?? null,
-        orders: ordersRes.recordset ?? [],
-      },
     });
   } catch (err) {
     return handleControllerError(err, res, next);

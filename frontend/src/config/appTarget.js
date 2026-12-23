@@ -2,6 +2,13 @@ const OWNER = 'Chủ tiệm';
 const POS = 'Nhân viên tại quầy';
 const SHIPPER = 'Nhân viên giao hàng';
 
+export const CUSTOMER_META = {
+  title: 'EVO Laundry Huế — Giặt Sấy Chuyên Nghiệp & Tra Cứu Đơn',
+  subtitle: 'Tra cứu đơn và đặt lịch giặt sấy',
+  allowedRoles: [],
+  themeColor: '#0E7490',
+};
+
 export const TARGET_META = {
   all: {
     title: 'EVO Laundry — Hệ thống Quản lý Giặt Sấy & POS',
@@ -9,12 +16,7 @@ export const TARGET_META = {
     allowedRoles: [OWNER, POS, SHIPPER],
     themeColor: '#EEF4FA',
   },
-  customer: {
-    title: 'EVO Laundry Huế — Giặt Sấy Chuyên Nghiệp & Tra Cứu Đơn',
-    subtitle: 'Tra cứu đơn và đặt lịch giặt sấy',
-    allowedRoles: [],
-    themeColor: '#0E7490',
-  },
+  customer: CUSTOMER_META,
   owner: {
     title: 'EVO Laundry — Cổng Quản Trị Chủ Tiệm',
     subtitle: 'Quản trị cửa hàng',
@@ -37,7 +39,7 @@ export const TARGET_META = {
 
 export function normalizeAppTarget(value) {
   const target = String(value ?? '').trim().toLowerCase();
-  return Object.hasOwn(TARGET_META, target) ? target : 'all';
+  return ['customer', 'owner', 'pos', 'shipper'].includes(target) ? target : 'all';
 }
 
 export const APP_TARGET = normalizeAppTarget(import.meta.env?.VITE_APP_TARGET);

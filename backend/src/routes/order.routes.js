@@ -3,7 +3,6 @@ import {
   createOrder,
   getOrderDetail,
   listOrders,
-  listOverdueOrders,
   payOrder,
   searchOrdersByPhone,
   updateOrderStatus,
@@ -18,7 +17,6 @@ router.use(authenticate, authorize('Chủ tiệm', 'Nhân viên tại quầy'));
 
 router.get('/', listOrders);
 router.get('/search-phone', searchOrdersByPhone);
-router.get('/overdue', listOverdueOrders);
 router.get('/:maDonGiat', getOrderDetail);
 router.post('/', createOrder);
 router.patch('/:maDonGiat/weight', updateOrderWeight);

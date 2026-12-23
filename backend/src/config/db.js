@@ -69,6 +69,24 @@ export async function getPool() {
   return poolPromise;
 }
 
+export async function queryWithSessionContext(pool, maNhanVien, querySql, configureRequest = null) {
+  const req = pool.request();
+  req.input('__SessionMaNV', sql.VarChar(20), maNhanVien ?? null);
+  configureRequest?.(req);
+
+  return req.query(`
+    BEGIN TRY
+      EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = @__SessionMaNV;
+      ${querySql};
+      EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = NULL;
+    END TRY
+    BEGIN CATCH
+      EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = NULL;
+      THROW;
+    END CATCH;
+  `);
+}
+
 export async function warmUpPool() {
   try {
     const pool = await getPool();

@@ -1,4 +1,4 @@
-import { API_BASE_URL } from '../config/appTarget.js';
+import { API_BASE_URL, APP_TARGET } from '../config/appTarget.js';
 
 const TOKEN_KEY = 'evo_laundry_token';
 const USER_KEY = 'evo_laundry_user';
@@ -9,6 +9,7 @@ const getCache = new Map();
 let cacheEpoch = 0;
 
 export function getStoredToken() {
+  if (APP_TARGET === 'customer') return null;
   return localStorage.getItem(TOKEN_KEY);
 }
 

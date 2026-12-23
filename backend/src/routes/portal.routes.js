@@ -1,18 +1,20 @@
 import { Router } from 'express';
 import {
-  authenticateCustomer,
   createOnlineBooking,
-  getCustomerPortalMe,
   listPublicPromos,
   listPublicReviews,
   listPublicServices,
-  requestCustomerOtp,
   requestStorageExtensionPublic,
   submitOrderReview,
   trackOrderByToken,
   validatePublicPromo,
-  verifyCustomerOtp,
 } from '../controllers/portal.controller.js';
+import {
+  getCustomerPortalMe,
+  requestCustomerOtp,
+  verifyCustomerOtp,
+} from '../controllers/portalAuth.controller.js';
+import { authenticateCustomer } from '../middlewares/auth.middleware.js';
 import { createRateLimiter } from '../middlewares/rateLimit.middleware.js';
 
 const router = Router();

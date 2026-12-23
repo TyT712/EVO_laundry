@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
@@ -10,11 +11,21 @@ export default defineConfig(({ mode }) => {
 
   return {
     define: { 'import.meta.env.VITE_APP_TARGET': JSON.stringify(appTarget) },
+    publicDir: appTarget === 'customer' ? false : undefined,
     plugins: [
       react(),
       tailwindcss(),
       {
         name: 'evo-target-html',
+        generateBundle() {
+          if (appTarget === 'customer') {
+            this.emitFile({
+              type: 'asset',
+              fileName: '_redirects',
+              source: readFileSync(new URL('./public/_redirects', import.meta.url)),
+            });
+          }
+        },
         transformIndexHtml(html) {
           return {
             html: html

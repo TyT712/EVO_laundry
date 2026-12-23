@@ -347,7 +347,7 @@ export async function clearOverdueOrder(req, res, next) {
       .input('GiaThanhLy', sql.Decimal(12, 0), hinhThucXuLy === 'Bán thanh lý' ? giaParsed.value : 0)
       .input('PhuongThucThanhToan', sql.NVarChar(30), hinhThucXuLy === 'Bán thanh lý' ? phuongThucThanhToan : null)
       .input('MaChuTiem', sql.VarChar(20), req.user.MaNhanVien)
-      .input('MaCaLamViec', sql.VarChar(20), hinhThucXuLy === 'Bán thanh lý' && phuongThucThanhToan === 'Tiền mặt' ? maCaLamViec : null)
+      .input('MaCaLamViec', sql.VarChar(20), hinhThucXuLy === 'Bán thanh lý' ? maCaLamViec : null)
       .input('GhiChu', sql.NVarChar(300), ghiChu)
       .execute('dbo.sp_XuLyThanhLyDoTon');
 

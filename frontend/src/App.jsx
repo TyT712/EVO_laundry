@@ -9,7 +9,7 @@ import {
 import ErrorBoundary from './components/ErrorBoundary';
 import { PageLoader } from './components/PageState';
 import { AuthProvider, getDefaultRouteByRole, useAuth } from './context/AuthContext';
-import { APP_TARGET, TARGET_META, targetPath } from './config/appTarget';
+import { APP_TARGET, CUSTOMER_META, TARGET_META, targetPath } from './config/appTarget';
 
 function withSuspense(load, label) {
   const Component = lazy(load);
@@ -59,6 +59,9 @@ const routeTitles = import.meta.env.VITE_APP_TARGET === 'customer'
   : staffRouteTitles();
 
 const CUSTOMER_PATH = /^\/(?:portal\/?|(?:portal\/)?track\/[^/]+\/?)?$/i;
+const defaultTitle = import.meta.env.VITE_APP_TARGET === 'customer'
+  ? CUSTOMER_META.title
+  : TARGET_META[APP_TARGET].title;
 
 function RouteTitleManager() {
   const { pathname } = useLocation();
@@ -69,10 +72,10 @@ function RouteTitleManager() {
     const customerPage = (APP_TARGET === 'customer' || APP_TARGET === 'all') && CUSTOMER_PATH.test(pathname);
     const matched = routeTitles.find(({ prefix }) => pathname === prefix || pathname.startsWith(prefix + '/'));
     const pageTitle = customerPage
-      ? TARGET_META.customer.title
+      ? CUSTOMER_META.title
       : matched
       ? `${matched.title} | EVO Laundry`
-      : TARGET_META[APP_TARGET].title;
+      : defaultTitle;
     document.title = pageTitle;
 
     if (isFirstRender.current) {
