@@ -83,7 +83,7 @@ try {
             $env:PORT = $previousPort
         }
 
-        $deadline = [DateTime]::UtcNow.AddSeconds(20)
+        $deadline = [DateTime]::UtcNow.AddSeconds(45)
         $healthy = $false
         while ([DateTime]::UtcNow -lt $deadline -and -not $backend.HasExited) {
             if (Test-ApiHealth "$localUrl/api/health") {

@@ -1,10 +1,7 @@
 name = "evo-laundry-api"
-main = "worker.js"
 compatibility_date = "2026-01-01"
+pages_build_output_dir = "pages_dist"
 
-# Uncomment the following lines and fill in the KV namespace ID before deploying.
-# [[kv_namespaces]]
-# binding = "TUNNEL_KV"
-# id = "YOUR_KV_NAMESPACE_ID"
-
-# Set the Worker secret with: npx wrangler secret put PROXY_ADMIN_SECRET
+[[kv_namespaces]]
+binding = "TUNNEL_KV"
+id = "6e86d8e23f66467ab40a7e4fb2680b0b"

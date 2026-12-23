@@ -26,3 +26,5 @@ scripts/daily-bot/logs/
 scripts/daily-bot/sql/
 scripts/daily-bot/state.json
 scripts/deploy/logs/
+scripts/deploy/cloudflare-api-proxy/pages_dist/
+.wrangler/

@@ -32,18 +32,32 @@ while ([DateTime]::UtcNow -lt $sqlDeadline) {
     Start-Sleep -Seconds 2
 }
 
+function Test-InternetReady {
+    $tcp = New-Object System.Net.Sockets.TcpClient
+    try {
+        $iar = $tcp.BeginConnect('1.1.1.1', 443, $null, $null)
+        if ($iar.AsyncWaitHandle.WaitOne(3000, $false) -and $tcp.Connected) {
+            $tcp.EndConnect($iar)
+            return $true
+        }
+        return $false
+    } catch {
+        return $false
+    } finally {
+        $tcp.Close()
+    }
+}
+
 while ((Get-Date) -lt $endDateValue) {
     try {
-        # Đợi có kết nối mạng ra Cloudflare trước khi khởi động tunnel
-        $online = Test-NetConnection -ComputerName '1.1.1.1' -Port 443 -InformationLevel Quiet -WarningAction SilentlyContinue
-        if (-not $online) {
+        if (-not (Test-InternetReady)) {
             Write-Log "Network unavailable; retrying in ${RestartDelaySeconds}s..."
             Start-Sleep -Seconds $RestartDelaySeconds
             continue
         }
 
         Write-Log "Launching start_demo_tunnel.ps1..."
-        & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $launcher -BackendPort $BackendPort 2>&1 |
+        & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $launcher -BackendPort $BackendPort *>&1 |
             ForEach-Object { Write-Log ([string]$_) }
         Write-Log "start_demo_tunnel.ps1 exited with code $LASTEXITCODE."
     } catch {
