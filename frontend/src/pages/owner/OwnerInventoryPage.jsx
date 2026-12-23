@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Building2,
   Check,
@@ -39,31 +39,57 @@ export default function OwnerInventoryPage() {
   const [impSupplier, setImpSupplier] = useState('');
   const [impItems, setImpItems] = useState([{ maVatTu: '', soLuongNhap: '5', donGiaNhap: '150000' }]);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
+  const loadStatic = useCallback(async () => {
     try {
-      const [mRes, iRes, sRes] = await Promise.all([
+      const [mRes, sRes] = await Promise.all([
         api.get('/inventory/materials', { forceRefresh: true }),
-        api.get('/inventory/imports', {
-          params: { paged: 1, status: importStatus, limit: 30 },
-          forceRefresh: true,
-        }),
         api.get('/inventory/suppliers', { forceRefresh: true }),
       ]);
       setMaterials(mRes || []);
-      setImports(iRes?.items || []);
-      if (iRes?.counts) setImportCounts(iRes.counts);
       setSuppliers(sRes || []);
     } catch (err) {
       setBanner({ type: 'error', message: getErrorMessage(err) });
-    } finally {
-      setLoading(false);
     }
-  }, [importStatus]);
+  }, []);
+
+  const reqSeqRef = useRef(0);
+
+  const loadImports = useCallback(
+    async (signal) => {
+      const seq = ++reqSeqRef.current;
+      setLoading(true);
+      try {
+        const iRes = await api.get('/inventory/imports', {
+          params: { paged: 1, status: importStatus, limit: 30 },
+          forceRefresh: true,
+          signal,
+        });
+        if (seq !== reqSeqRef.current) return;
+        setImports(iRes?.items || []);
+        if (iRes?.counts) setImportCounts(iRes.counts);
+      } catch (err) {
+        if (err?.name === 'AbortError' || seq !== reqSeqRef.current) return;
+        setBanner({ type: 'error', message: getErrorMessage(err) });
+      } finally {
+        if (seq === reqSeqRef.current) setLoading(false);
+      }
+    },
+    [importStatus]
+  );
+
+  const loadData = useCallback(async () => {
+    await Promise.all([loadStatic(), loadImports()]);
+  }, [loadStatic, loadImports]);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    loadStatic();
+  }, [loadStatic]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    loadImports(controller.signal);
+    return () => controller.abort();
+  }, [loadImports]);
 
   const handleCreateMaterial = async (e) => {
     e.preventDefault();

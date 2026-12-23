@@ -6,9 +6,12 @@ import { generateCode, toNullableString } from '../utils/helpers.js';
 const ADMIN_CACHE_TTL_MS = 20_000;
 const adminCache = new Map();
 const inflightAdminQueries = new Map();
+let adminCacheEpoch = 0;
 
 export function invalidateAdminCache() {
+  adminCacheEpoch += 1;
   adminCache.clear();
+  inflightAdminQueries.clear();
 }
 
 function shouldBypassCache(req) {
@@ -32,46 +35,25 @@ async function getCachedAdminData(key, req, loader) {
     return inflightAdminQueries.get(inflightKey);
   }
 
+  const startEpoch = adminCacheEpoch;
   const promise = loader()
     .then((data) => {
-      adminCache.set(key, {
-        data,
-        expiresAt: Date.now() + ADMIN_CACHE_TTL_MS,
-      });
+      if (startEpoch === adminCacheEpoch) {
+        adminCache.set(key, {
+          data,
+          expiresAt: Date.now() + ADMIN_CACHE_TTL_MS,
+        });
+      }
       return data;
     })
     .finally(() => {
-      inflightAdminQueries.delete(inflightKey);
+      if (inflightAdminQueries.get(inflightKey) === promise) {
+        inflightAdminQueries.delete(inflightKey);
+      }
     });
 
   inflightAdminQueries.set(inflightKey, promise);
   return promise;
-}
-
-export async function listCustomers(req, res, next) {
-  try {
-    const pool = await getPool();
-    const result = await pool.request().query(
-      `SELECT
-          kh.MaKhachHang,
-          kh.HoTen,
-          kh.SoDienThoai,
-          kh.DiaChi,
-          kh.GhiChu,
-          COUNT(dg.MaDonGiat) AS SoDonDaGui
-       FROM dbo.KHACHHANG kh
-       LEFT JOIN dbo.vw_DonGiatSay_Nguon dg ON kh.MaKhachHang = dg.MaKhachHang
-       GROUP BY kh.MaKhachHang, kh.HoTen, kh.SoDienThoai, kh.DiaChi, kh.GhiChu
-       ORDER BY kh.MaKhachHang DESC`
-    );
-
-    return res.json({
-      success: true,
-      data: result.recordset ?? [],
-    });
-  } catch (err) {
-    return handleControllerError(err, res, next);
-  }
 }
 
 export async function getDashboard(req, res, next) {
@@ -81,9 +63,8 @@ export async function getDashboard(req, res, next) {
       const result = await pool.request().query(
         `SELECT
             ISNULL((
-              SELECT SUM(ISNULL(tt.TongTienThanhToan, 0))
+              SELECT SUM(ISNULL(dg.TongTienThanhToan, 0))
               FROM dbo.vw_DonGiatSay_Nguon dg
-              OUTER APPLY dbo.fn_TinhTienDonGiat_ITVF(dg.MaDonGiat) tt
               WHERE dg.TrangThaiThanhToan = N'Đã thanh toán'
                 AND dg.ThoiDiemThanhToan >= CAST(SYSDATETIME() AS DATE)
                 AND dg.ThoiDiemThanhToan < DATEADD(DAY, 1, CAST(SYSDATETIME() AS DATE))

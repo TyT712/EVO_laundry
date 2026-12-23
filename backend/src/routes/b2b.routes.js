@@ -1,15 +1,17 @@
 import { Router } from 'express';
 import {
-  closeB2BStatement,
   createB2BContract,
-  createB2BOrder,
   getB2BContractDetail,
-  getB2BStatementDetail,
   listB2BContracts,
-  listB2BStatements,
-  payB2BStatement,
   updateB2BContract,
 } from '../controllers/b2b.controller.js';
+import {
+  closeB2BStatement,
+  createB2BOrder,
+  getB2BStatementDetail,
+  listB2BStatements,
+  payB2BStatement,
+} from '../controllers/b2bBilling.controller.js';
 import { authenticate } from '../middlewares/auth.middleware.js';
 import { authorize } from '../middlewares/rbac.middleware.js';
 

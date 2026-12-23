@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
   Clock,
@@ -56,8 +56,12 @@ export default function PosDeliveriesPage() {
   const [editShipper, setEditShipper] = useState('');
   const [editNote, setEditNote] = useState('');
 
+  const shippersLoadedRef = useRef(false);
+  const reqSeqRef = useRef(0);
+
   const loadData = useCallback(
     async (targetPage = 1, append = false) => {
+      const seq = ++reqSeqRef.current;
       setLoading(true);
       try {
         const params = {
@@ -66,26 +70,45 @@ export default function PosDeliveriesPage() {
           limit: 25,
           ...(tab === 'pendingCod' ? { pendingCod: 1 } : { group: tab }),
         };
-        const [dRes, shRes, shiftRes] = await Promise.all([
+        const [dRes, shRes, shiftRes] = await Promise.allSettled([
           api.get('/deliveries', { params, forceRefresh: true }),
-          shippers.length ? Promise.resolve(null) : api.get('/deliveries/shippers'),
-          api.get('/shifts/current', { forceRefresh: true }).catch(() => []),
+          shippersLoadedRef.current ? Promise.resolve(null) : api.get('/deliveries/shippers'),
+          append ? Promise.resolve(null) : api.get('/shifts/current', { forceRefresh: true }),
         ]);
-        const d = dRes || {};
+        if (seq !== reqSeqRef.current) return;
+        if (shRes.status === 'fulfilled' && shRes.value !== null) {
+          shippersLoadedRef.current = true;
+          setShippers(shRes.value || []);
+        }
+        if (!append) {
+          setCurrentShift(
+            shiftRes.status === 'fulfilled'
+              ? Array.isArray(shiftRes.value)
+                ? shiftRes.value[0] || null
+                : shiftRes.value || null
+              : null
+          );
+        }
+        if (dRes.status === 'rejected') throw dRes.reason;
+        const d = dRes.value || {};
         setItems((prev) => (append ? [...prev, ...(d.items || [])] : d.items || []));
         setPage(Number(d.page || targetPage));
         setHasMore(Boolean(d.hasMore));
         if (d.counts) setCounts(d.counts);
-        if (shRes) setShippers(shRes || []);
-        setCurrentShift(Array.isArray(shiftRes) ? shiftRes[0] || null : shiftRes || null);
       } catch (err) {
+        if (seq !== reqSeqRef.current) return;
         setBanner({ type: 'error', message: getErrorMessage(err) });
       } finally {
-        setLoading(false);
+        if (seq === reqSeqRef.current) setLoading(false);
       }
     },
-    [tab, shippers.length]
+    [tab]
   );
+
+  const loadDataRef = useRef(loadData);
+  useEffect(() => {
+    loadDataRef.current = loadData;
+  }, [loadData]);
 
   useEffect(() => {
     loadData(1, false);
@@ -114,7 +137,7 @@ export default function PosDeliveriesPage() {
         type: 'success',
         message: `Đã cập nhật ${editTarget.MaYeuCauGiaoNhan} → ${editStatus}.`,
       });
-      await loadData(1, false);
+      await loadDataRef.current(1, false);
     } catch (err) {
       setBanner({ type: 'error', message: getErrorMessage(err) });
     } finally {
@@ -137,7 +160,8 @@ export default function PosDeliveriesPage() {
         type: 'success',
         message: `Đã quy COD ${formatCurrency(item.SoTienCanThuHo)} (${item.MaDonGiat}) vào ${currentShift.TenCa}.`,
       });
-      await loadData(1, false);
+      await loadDataRef.current(1, false);
+      window.dispatchEvent(new Event('evo:shift-updated'));
     } catch (err) {
       setBanner({ type: 'error', message: getErrorMessage(err) });
     } finally {

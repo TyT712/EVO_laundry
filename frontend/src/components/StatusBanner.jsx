@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { AlertCircle, CheckCircle2 } from 'lucide-react';
+import { AlertCircle, CheckCircle2, X } from 'lucide-react';
 
 export default function StatusBanner({
   type = 'success',
@@ -7,6 +7,7 @@ export default function StatusBanner({
   autoScroll = true,
   autoFocus = false,
   className = '',
+  onClose,
 }) {
   const bannerRef = useRef(null);
 
@@ -47,7 +48,17 @@ export default function StatusBanner({
       ) : (
         <CheckCircle2 aria-hidden="true" className="h-4 w-4 shrink-0" />
       )}
-      <span>{message}</span>
+      <span className="flex-1">{message}</span>
+      {onClose && (
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Đóng thông báo"
+          className="ml-2 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg hover:bg-black/5 cursor-pointer"
+        >
+          <X aria-hidden="true" className="h-3.5 w-3.5" />
+        </button>
+      )}
     </div>
   );
 }

@@ -181,10 +181,6 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    -- Cho phép tắt ghi log đại trà khi nạp seed lịch sử nếu bật tường minh
-    IF TRY_CAST(SESSION_CONTEXT(N'SkipAuditLog') AS INT) = 1
-        RETURN;
-
     DECLARE @MaNVContext VARCHAR(20) = TRY_CAST(SESSION_CONTEXT(N'MaNhanVien') AS VARCHAR(20));
 
     IF NOT EXISTS (SELECT 1 FROM deleted)
@@ -257,13 +253,15 @@ BEGIN
         INNER JOIN inserted i ON d.MaCaLamViec = i.MaCaLamViec
         WHERE d.TrangThaiChotCa = N'Đã chốt ca'
           AND i.TrangThaiChotCa = N'Đang mở'
-    ) AND ISNULL(@AllowReopen, 0) <> 1
+    ) AND NOT (
+        ISNULL(@AllowReopen, 0) = 1
+        AND (ISNULL(IS_ROLEMEMBER(N'Role_ChuTiem'), 0) = 1 OR ISNULL(IS_MEMBER(N'db_owner'), 0) = 1)
+    )
     BEGIN
         IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
         THROW 50041, N'Không thể mở lại ca đã chốt trực tiếp. Vui lòng sử dụng chức năng Mở lại ca của Chủ tiệm.', 1;
     END;
 
-    DECLARE @AllowSeedBackfill INT = TRY_CAST(SESSION_CONTEXT(N'AllowSeedBackfill') AS INT);
     IF EXISTS (
         SELECT 1
         FROM deleted d
@@ -273,7 +271,7 @@ BEGIN
               ISNULL(d.SoTienTheoSo, 0) <> ISNULL(i.SoTienTheoSo, 0)
               OR ISNULL(d.SoTienThucNhan, -1) <> ISNULL(i.SoTienThucNhan, -1)
           )
-    ) AND ISNULL(@AllowSeedBackfill, 0) <> 1
+    )
     BEGIN
         IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
         THROW 50042, N'Không thể chỉnh sửa số tiền của ca làm việc đã đối soát.', 1;

@@ -1,0 +1,354 @@
+import { AlertTriangle, Banknote, Printer, Scale, Tag, Truck, X } from 'lucide-react';
+import Modal from '../../components/Modal';
+import { PageLoader } from '../../components/PageState';
+import {
+  formatCurrency,
+  formatDateTime,
+  getDeliveryStatusBadge,
+  getOrderStatusBadge,
+  getPaymentStatusBadge,
+} from '../../utils/format';
+
+const NEXT_STATUS = {
+  'Tiếp nhận': 'Đang giặt',
+  'Đang giặt': 'Đang sấy/là',
+  'Đang sấy/là': 'Chờ trả hàng',
+  'Chờ trả hàng': 'Đã trả hàng',
+};
+
+export default function PosOrderDetailPanel({
+  detail,
+  detailLoading,
+  setDetail,
+  weightMap,
+  setWeightMap,
+  handleSaveWeight,
+  handleStatusChange,
+  vouchers,
+  voucherCode,
+  setVoucherCode,
+  handleApplyVoucher,
+  setPayOpen,
+  setDiemSuDung,
+  setPrintOpen,
+  setDelOpen,
+  setDelForm,
+  handleSettleCod,
+  setIncOpen,
+  busy,
+}) {
+  const ord = detail?.order;
+
+  return (
+    <Modal
+      open={Boolean(detail || detailLoading)}
+      onClose={() => setDetail(null)}
+      title={ord ? `Đơn ${ord.MaDonGiat}` : 'Chi tiết đơn'}
+      maxWidth="max-w-3xl"
+    >
+      {detailLoading || !ord ? (
+        <PageLoader label="Đang tải chi tiết…" />
+      ) : (
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-soft pb-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${getOrderStatusBadge(ord.TrangThaiDon)}`}>
+                {ord.TrangThaiDon}
+              </span>
+              <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${getPaymentStatusBadge(ord.TrangThaiThanhToan)}`}>
+                {ord.TrangThaiThanhToan}
+                {ord.PhuongThucThanhToan ? ` · ${ord.PhuongThucThanhToan}` : ''}
+              </span>
+              {ord.MaTraCuu && (
+                <span className="font-mono text-xs text-slate-500">QR: {ord.MaTraCuu}</span>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => setPrintOpen(true)} className="evo-btn-secondary py-1.5 px-3 text-xs">
+                <Printer className="h-3.5 w-3.5" />
+                In K80
+              </button>
+              {NEXT_STATUS[ord.TrangThaiDon] && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => handleStatusChange(NEXT_STATUS[ord.TrangThaiDon])}
+                  className="evo-btn-primary py-1.5 px-3 text-xs"
+                >
+                  → {NEXT_STATUS[ord.TrangThaiDon]}
+                </button>
+              )}
+              {ord.TrangThaiThanhToan === 'Chưa thanh toán' &&
+                ord.TrangThaiDon !== 'Đã hủy' &&
+                !ord.MaHopDong && (
+                  <button
+                    type="button"
+                    disabled={busy || Boolean(ord.ConChoCanKg)}
+                    onClick={() => {
+                      setDiemSuDung(0);
+                      setPayOpen(true);
+                    }}
+                    className="evo-btn-gradient py-1.5 px-3 text-xs"
+                  >
+                    <Banknote className="h-3.5 w-3.5" />
+                    Thu tiền
+                  </button>
+                )}
+              {ord.TrangThaiThanhToan === 'Chưa thanh toán' &&
+                !['Đã trả hàng', 'Đã hủy'].includes(ord.TrangThaiDon) && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => handleStatusChange('Đã hủy')}
+                    className="evo-btn-danger py-1.5 px-3 text-xs"
+                  >
+                    Hủy đơn
+                  </button>
+                )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+            <div>
+              <p className="text-slate-500">Khách hàng</p>
+              <p className="font-bold text-ink">{ord.TenKhachHang}</p>
+            </div>
+            <div>
+              <p className="text-slate-500">SĐT / Điểm</p>
+              <p className="font-semibold text-ink tabular-nums">
+                {ord.SoDienThoaiKhach ? `${ord.SoDienThoaiKhach} · ${ord.DiemTichLuyHienTai}đ` : 'Khách vãng lai'}
+              </p>
+            </div>
+            <div>
+              <p className="text-slate-500">Nhận lúc</p>
+              <p className="font-semibold text-ink tabular-nums">{formatDateTime(ord.ThoiDiemTao)}</p>
+            </div>
+            <div>
+              <p className="text-slate-500">Hẹn trả</p>
+              <p className="font-semibold text-ink tabular-nums">{formatDateTime(ord.ThoiGianHenTra)}</p>
+            </div>
+          </div>
+
+          {/* Dịch vụ & Cân sau giặt */}
+          <div className="rounded-xl border border-border-soft overflow-hidden">
+            <table className="min-w-full divide-y divide-border-soft text-xs">
+              <thead className="bg-surface-subtle text-slate-600">
+                <tr>
+                  <th className="px-3 py-2 text-left">Dịch vụ</th>
+                  <th className="px-3 py-2 text-right">Đơn giá</th>
+                  <th className="px-3 py-2 text-right">Số lượng</th>
+                  <th className="px-3 py-2 text-right">Thành tiền</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border-soft">
+                {(detail.items || []).map((it) => {
+                  const editableKg =
+                    it.DonViTinh === 'Kg' &&
+                    ord.TrangThaiThanhToan !== 'Đã thanh toán' &&
+                    !['Đã trả hàng', 'Đã hủy'].includes(ord.TrangThaiDon);
+                  return (
+                    <tr key={it.MaDichVu}>
+                      <td className="px-3 py-2 font-semibold text-ink">
+                        {it.TenDichVu}
+                        {it.MucGiaToiThieuApDung > 0 && (
+                          <span className="ml-1.5 text-[11px] font-normal text-slate-500">
+                            (Sàn {formatCurrency(it.MucGiaToiThieuApDung)})
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2 text-right tabular-nums">
+                        {formatCurrency(it.DonGiaApDung)}/{it.DonViTinh}
+                      </td>
+                      <td className="px-3 py-2 text-right">
+                        {editableKg ? (
+                          <div className="inline-flex items-center gap-1.5">
+                            <input
+                              type="number"
+                              step="0.1"
+                              min="0.1"
+                              value={weightMap[it.MaDichVu] ?? ''}
+                              onChange={(e) =>
+                                setWeightMap((prev) => ({ ...prev, [it.MaDichVu]: e.target.value }))
+                              }
+                              className="evo-input w-20 py-1 px-2 text-right text-xs tabular-nums"
+                            />
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => handleSaveWeight(it.MaDichVu)}
+                              className="evo-btn-primary py-1 px-2 text-xs"
+                            >
+                              <Scale className="h-3 w-3" />
+                              Lưu
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="tabular-nums font-semibold">
+                            {it.SoLuong} {it.DonViTinh}
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2 text-right font-bold tabular-nums">
+                        {formatCurrency(it.ThanhTien)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Tổng tiền & Khuyến mãi */}
+          <div className="flex flex-col sm:flex-row justify-between gap-4 rounded-xl bg-surface-subtle p-3.5 text-xs">
+            {ord.TrangThaiThanhToan === 'Chưa thanh toán' && !ord.MaHopDong && !ord.ConChoCanKg ? (
+              <div className="flex items-center gap-2">
+                <Tag className="h-4 w-4 text-primary shrink-0" />
+                <select
+                  value={voucherCode}
+                  onChange={(e) => setVoucherCode(e.target.value)}
+                  className="evo-input py-1.5 text-xs w-44"
+                >
+                  <option value="">Chọn mã giảm giá</option>
+                  {vouchers.map((v) => (
+                    <option key={v.MaKhuyenMai} value={v.MaCode}>
+                      {v.MaCode} — {v.LoaiGiam === 'Phần trăm' ? `${v.GiaTriGiam}%` : formatCurrency(v.GiaTriGiam)}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  disabled={busy || !voucherCode}
+                  onClick={() => handleApplyVoucher(voucherCode)}
+                  className="evo-btn-secondary py-1.5 px-2.5 text-xs"
+                >
+                  Áp mã
+                </button>
+                {ord.MaKhuyenMai && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      setVoucherCode('');
+                      handleApplyVoucher(null);
+                    }}
+                    className="evo-icon-btn text-slate-500 hover:text-danger-ink"
+                    title="Gỡ mã"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div />
+            )}
+
+            <div className="space-y-1 text-right tabular-nums min-w-[200px]">
+              <div className="flex justify-between gap-4">
+                <span className="text-slate-600">Dịch vụ:</span>
+                <span className="font-semibold">{formatCurrency(ord.TongTienDichVu)}</span>
+              </div>
+              {Number(ord.TongPhiGiaoNhan) > 0 && (
+                <div className="flex justify-between gap-4">
+                  <span className="text-slate-600">Giao nhận:</span>
+                  <span className="font-semibold">{formatCurrency(ord.TongPhiGiaoNhan)}</span>
+                </div>
+              )}
+              {Number(ord.SoTienGiamKhuyenMai) > 0 && (
+                <div className="flex justify-between gap-4 text-emerald-ink">
+                  <span>Khuyến mãi ({ord.MaCodeKhuyenMai}):</span>
+                  <span>-{formatCurrency(ord.SoTienGiamKhuyenMai)}</span>
+                </div>
+              )}
+              {Number(ord.SoTienGiamTuDiem) > 0 && (
+                <div className="flex justify-between gap-4 text-emerald-ink">
+                  <span>Đổi {ord.DiemSuDung} điểm:</span>
+                  <span>-{formatCurrency(ord.SoTienGiamTuDiem)}</span>
+                </div>
+              )}
+              <div className="flex justify-between gap-4 border-t border-border-subtle pt-1 text-sm font-extrabold text-ink">
+                <span>Phải thu:</span>
+                <span className="text-primary">{formatCurrency(ord.TongTienThanhToan)}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Giao nhận & Sự cố */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="rounded-xl border border-border-soft p-3 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold uppercase text-slate-600 flex items-center gap-1.5">
+                  <Truck className="h-3.5 w-3.5" /> Giao nhận ({detail.deliveries?.length || 0})
+                </span>
+                {ord.TrangThaiDon !== 'Đã hủy' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDelForm({
+                        loaiLuot: 'Giao trả tận nơi',
+                        diaChiLayGiao: ord.DiaChiKhach || '',
+                        soDienThoaiNhan: ord.SoDienThoaiKhach || '',
+                        maNhanVienShipper: '',
+                        thuHoTienDon: ord.TrangThaiThanhToan === 'Chưa thanh toán',
+                      });
+                      setDelOpen(true);
+                    }}
+                    className="text-xs font-semibold text-primary hover:underline cursor-pointer"
+                  >
+                    + Tạo lượt
+                  </button>
+                )}
+              </div>
+              {(detail.deliveries || []).map((d) => (
+                <div key={d.MaYeuCauGiaoNhan} className="rounded-lg bg-surface-subtle p-2 text-xs space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold">{d.LoaiLuot}</span>
+                    <span className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${getDeliveryStatusBadge(d.TrangThaiGiaoNhan)}`}>
+                      {d.TrangThaiGiaoNhan}
+                    </span>
+                  </div>
+                  <p className="text-slate-600">{d.TenNhanVienGiaoHang || 'Chưa phân công'}</p>
+                  {d.TrangThaiGiaoNhan === 'Giao thành công' &&
+                    ord.TrangThaiThanhToan === 'Chưa thanh toán' &&
+                    Number(d.SoTienCanThuHo) > 0 && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => handleSettleCod(d.MaYeuCauGiaoNhan)}
+                        className="evo-btn-primary py-1 px-2.5 text-xs mt-1"
+                      >
+                        Quy COD {formatCurrency(d.SoTienCanThuHo)} vào ca
+                      </button>
+                    )}
+                </div>
+              ))}
+            </div>
+
+            <div className="rounded-xl border border-border-soft p-3 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold uppercase text-slate-600 flex items-center gap-1.5">
+                  <AlertTriangle className="h-3.5 w-3.5" /> Sự cố ({detail.incidents?.length || 0})
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setIncOpen(true)}
+                  className="text-xs font-semibold text-primary hover:underline cursor-pointer"
+                >
+                  + Báo sự cố
+                </button>
+              </div>
+              {(detail.incidents || []).map((sc) => (
+                <div key={sc.MaSuCo} className="rounded-lg bg-surface-subtle p-2 text-xs">
+                  <div className="flex justify-between font-semibold">
+                    <span>{sc.HangMucHuHong}</span>
+                    <span className="tabular-nums text-danger-ink">{formatCurrency(sc.MucTienBoiThuong)}</span>
+                  </div>
+                  <p className="text-slate-500 mt-0.5">{sc.TrangThaiXuLy}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </Modal>
+  );
+}

@@ -77,7 +77,9 @@ export default function OwnerShiftsPage() {
             },
             forceRefresh: true,
           }),
-          api.get('/shifts/cash-drawer', { forceRefresh: true }).catch(() => null),
+          append
+            ? Promise.resolve(null)
+            : api.get('/shifts/cash-drawer', { forceRefresh: true }).catch(() => null),
         ]);
         const data = d || {};
         setShifts((prev) => (append ? [...prev, ...(data.items || [])] : data.items || []));
@@ -128,6 +130,7 @@ export default function OwnerShiftsPage() {
       setReopenReason('');
       setBanner({ type: 'success', message: `Đã mở lại ca ${reopenTarget.MaCaLamViec}.` });
       await loadShifts(1, false);
+      window.dispatchEvent(new Event('evo:shift-updated'));
     } catch (err) {
       setBanner({ type: 'error', message: getErrorMessage(err) });
     } finally {

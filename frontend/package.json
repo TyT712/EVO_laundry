@@ -6,7 +6,16 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "dev:customer": "node scripts/run-target.mjs dev customer",
+    "dev:owner": "node scripts/run-target.mjs dev owner",
+    "dev:pos": "node scripts/run-target.mjs dev pos",
+    "dev:shipper": "node scripts/run-target.mjs dev shipper",
+    "build:customer": "node scripts/run-target.mjs build customer",
+    "build:owner": "node scripts/run-target.mjs build owner",
+    "build:pos": "node scripts/run-target.mjs build pos",
+    "build:shipper": "node scripts/run-target.mjs build shipper",
+    "build:all": "node scripts/run-target.mjs build all-targets"
   },
   "keywords": [],
   "author": "",

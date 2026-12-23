@@ -93,9 +93,11 @@ export async function login(req, res, next) {
       sub: staff.MaNhanVien,
       MaNhanVien: staff.MaNhanVien,
       VaiTro: staff.VaiTro,
+      tokenType: 'staff',
     };
 
     const token = jwt.sign(tokenPayload, getJwtSecret(), {
+      algorithm: 'HS256',
       expiresIn: getJwtExpiresIn(),
     });
 

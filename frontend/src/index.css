@@ -76,10 +76,6 @@
     @apply inline-flex items-center justify-center gap-1.5 rounded-xl border border-border-subtle bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-sky-50 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-60 transition-colors cursor-pointer;
   }
 
-  .evo-btn-amber {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-ink px-4 py-2 text-sm font-bold text-white hover:bg-[#92400E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-ink/50 disabled:opacity-60 transition-colors cursor-pointer;
-  }
-
   .evo-btn-danger {
     @apply inline-flex items-center justify-center gap-1.5 rounded-xl bg-danger-ink px-4 py-2 text-sm font-bold text-white hover:bg-[#9F1239] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger-ink/50 disabled:opacity-60 transition-colors cursor-pointer;
   }
@@ -88,20 +84,8 @@
     @apply inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-primary to-cyan-ink px-4 py-2.5 text-sm font-bold text-white shadow-sm shadow-sky-900/20 hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:opacity-60 transition-[filter] cursor-pointer;
   }
 
-  .evo-btn-success {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-ink px-4 py-2 text-sm font-bold text-white hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-ink/50 disabled:opacity-60 transition-colors cursor-pointer;
-  }
-
-  .evo-btn-sky {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-xl border border-sky-300 bg-sky-50 px-3.5 py-2 text-sm font-semibold text-primary hover:bg-sky-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-60 transition-colors cursor-pointer;
-  }
-
   .evo-icon-btn {
     @apply inline-flex items-center justify-center min-h-[40px] min-w-[40px] rounded-xl p-2 text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer;
-  }
-
-  .evo-table-scroll {
-    @apply overflow-auto max-h-[70vh] overscroll-contain focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary;
   }
 }
 
@@ -186,7 +170,7 @@ dialog.evo-drawer::backdrop {
   backdrop-filter: blur(4px);
 }
 
-/* Quy tắc in phiếu biên nhận / dán giỏ khổ K80 (80mm) */
+/* Quy tắc in phiếu biên nhận K80 (80mm) và bảng kê đối soát B2B khổ A4 */
 @media print {
   body * {
     visibility: hidden !important;
@@ -196,11 +180,22 @@ dialog.evo-drawer::backdrop {
     display: none !important;
   }
 
-  dialog.evo-dialog {
+  dialog.evo-dialog,
+  dialog.evo-dialog[open] {
+    position: static !important;
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
     background: transparent !important;
     border: none !important;
     box-shadow: none !important;
     padding: 0 !important;
+  }
+
+  .no-print,
+  .no-print * {
+    display: none !important;
+    visibility: hidden !important;
   }
 
   #k80-receipt-print,
@@ -224,8 +219,29 @@ dialog.evo-drawer::backdrop {
     line-height: 1.35 !important;
   }
 
+  .print-area,
+  .print-area * {
+    visibility: visible !important;
+  }
+
+  .print-area {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    padding: 10mm !important;
+    margin: 0 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+
   @page {
-    size: 80mm auto;
+    size: auto;
     margin: 0;
   }
 }

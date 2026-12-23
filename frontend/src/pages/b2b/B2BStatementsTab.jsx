@@ -1,0 +1,92 @@
+import { CreditCard, Printer } from 'lucide-react';
+import { formatCurrency, formatDate } from '../../utils/format';
+
+export default function B2BStatementsTab({
+  statements,
+  loading,
+  openStatementDetail,
+  openPayStatement,
+}) {
+  return (
+    <div className="evo-card overflow-x-auto">
+      <table className="w-full text-left text-sm">
+        <thead className="border-b border-border-subtle bg-surface-subtle text-xs font-bold uppercase text-slate-500">
+          <tr>
+            <th className="px-3 py-2.5">Mã bảng kê</th>
+            <th className="px-3 py-2.5">Đối tác</th>
+            <th className="px-3 py-2.5">Kỳ đối soát</th>
+            <th className="px-3 py-2.5">Hạn TT</th>
+            <th className="px-3 py-2.5 text-right">Tổng phải thu</th>
+            <th className="px-3 py-2.5">Trạng thái</th>
+            <th className="px-3 py-2.5 text-right">Thao tác</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-border-subtle">
+          {statements.map((st) => (
+            <tr key={st.MaBangKe} className="hover:bg-surface-subtle/60">
+              <td className="px-3 py-2.5 font-mono text-xs font-bold text-primary">
+                {st.MaBangKe}
+              </td>
+              <td className="px-3 py-2.5">
+                <div className="font-semibold text-ink">{st.TenDonVi}</div>
+                <div className="text-xs text-slate-500">{st.SoHopDong}</div>
+              </td>
+              <td className="px-3 py-2.5 text-xs tabular-nums text-slate-600">
+                {formatDate(st.TuNgay)} – {formatDate(st.DenNgay)}
+              </td>
+              <td className="px-3 py-2.5 text-xs tabular-nums">
+                <div>{formatDate(st.HanThanhToan)}</div>
+                {Number(st.SoNgayQuaHan) > 0 && (
+                  <div className="font-bold text-danger-ink">Quá hạn {st.SoNgayQuaHan} ngày</div>
+                )}
+              </td>
+              <td className="px-3 py-2.5 text-right font-bold tabular-nums text-ink">
+                {formatCurrency(st.TongPhaiThu)}
+              </td>
+              <td className="px-3 py-2.5">
+                <span
+                  className={`inline-block rounded-full border px-2 py-0.5 text-xs font-semibold ${
+                    st.TrangThaiThanhToan === 'Đã thanh toán'
+                      ? 'border-emerald-300 bg-emerald-50 text-emerald-ink'
+                      : 'border-amber-300 bg-amber-50 text-amber-ink'
+                  }`}
+                >
+                  {st.TrangThaiThanhToan}
+                </span>
+              </td>
+              <td className="px-3 py-2.5 text-right">
+                <div className="inline-flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => openStatementDetail(st.MaBangKe)}
+                    className="evo-btn-secondary px-2.5 py-1 text-xs"
+                  >
+                    <Printer aria-hidden="true" className="h-3.5 w-3.5" />
+                    Chi tiết / In
+                  </button>
+                  {st.TrangThaiThanhToan !== 'Đã thanh toán' && (
+                    <button
+                      type="button"
+                      onClick={() => openPayStatement(st)}
+                      className="evo-btn-primary px-2.5 py-1 text-xs"
+                    >
+                      <CreditCard aria-hidden="true" className="h-3.5 w-3.5" />
+                      Thu tiền
+                    </button>
+                  )}
+                </div>
+              </td>
+            </tr>
+          ))}
+          {!loading && statements.length === 0 && (
+            <tr>
+              <td colSpan={7} className="px-3 py-8 text-center text-sm text-slate-500">
+                Chưa có bảng kê công nợ.
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+    </div>
+  );
+}

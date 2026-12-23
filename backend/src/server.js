@@ -2,7 +2,7 @@ import zlib from 'node:zlib';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import express from 'express';
-import { warmUpPool } from './config/db.js';
+import { closePool, warmUpPool } from './config/db.js';
 import { getCorsOrigins, getJwtSecret } from './config/env.js';
 import { invalidateAdminCache } from './controllers/admin.controller.js';
 import { healthCheck } from './controllers/auth.controller.js';
@@ -33,12 +33,34 @@ const app = express();
 // R11: Chuẩn hóa toàn bộ trường Date trả từ SQL Server sang ISO-8601 +07:00 (giờ TP. Huế)
 app.set('json replacer', storeDateJsonReplacer);
 
-// R12: Cấu hình CORS theo danh sách origin cho phép (mặc định phục vụ localhost/dev, cấu hình qua CORS_ORIGINS)
-const allowedOrigins = new Set(getCorsOrigins());
+// R12: Chỉ bật trust proxy khi triển khai sau reverse proxy đáng tin cậy (VD: TRUST_PROXY=1 hoặc loopback)
+const rawTrustProxy = String(process.env.TRUST_PROXY || '').trim();
+if (rawTrustProxy) {
+  const numHops = Number(rawTrustProxy);
+  app.set(
+    'trust proxy',
+    rawTrustProxy === 'true'
+      ? true
+      : rawTrustProxy === 'false'
+      ? false
+      : Number.isInteger(numHops) && numHops >= 0
+      ? numHops
+      : rawTrustProxy
+  );
+}
+
+// R12: Cấu hình CORS theo danh sách origin cho phép — fail-fast nếu dùng wildcard '*' cùng credentials: true
+const rawCorsOrigins = getCorsOrigins();
+if (rawCorsOrigins.includes('*')) {
+  throw new Error(
+    'Cấu hình CORS_ORIGINS không được chứa wildcard "*" khi credentials: true. Vui lòng liệt kê rõ danh sách origin được phép.'
+  );
+}
+const allowedOrigins = new Set(rawCorsOrigins);
 app.use(
   cors({
     origin(origin, callback) {
-      if (!origin || allowedOrigins.has(origin) || allowedOrigins.has('*')) {
+      if (!origin || allowedOrigins.has(origin)) {
         return callback(null, true);
       }
       const err = new Error('Origin không được phép truy cập API.');
@@ -128,9 +150,18 @@ app.use(errorHandler);
 
 const PORT = Number(process.env.PORT || 5000);
 
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
   console.log(`EVO Laundry Backend API listening on http://localhost:${PORT}`);
   warmUpPool();
 });
+
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  process.on(signal, () => {
+    server.close(async () => {
+      await closePool().catch(() => {});
+      process.exit(0);
+    });
+  });
+}
 
 export default app;

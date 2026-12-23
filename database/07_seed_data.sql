@@ -8,9 +8,12 @@ GO
 SET NOCOUNT ON;
 SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
+SET XACT_ABORT ON;
 GO
 
-EXEC sys.sp_set_session_context @key = N'SkipAuditLog', @value = 1;
+-- Khôi phục trạng thái trigger nếu quá trình nạp seed bị rollback.
+BEGIN TRANSACTION;
+DISABLE TRIGGER dbo.trg_DonGiatSay_NhatKyThaoTac ON dbo.DONGIATSAY;
 EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = 'NV001';
 GO
 
@@ -13322,7 +13325,7 @@ WHERE kh.LoaiKhachHang = N'Cá nhân'
 GO
 
 -- Đồng bộ chính xác SoTienTheoSo & SoTienThucNhan các ca đã chốt/đối soát theo vw_DoiSoatCaLamViec (4 nguồn thu tiền mặt)
-EXEC sys.sp_set_session_context @key = N'AllowSeedBackfill', @value = 1;
+DISABLE TRIGGER dbo.trg_CaLamViec_BaoVeTrangThai ON dbo.CALAMVIEC;
 UPDATE clv
 SET clv.SoTienTheoSo = ds.DoanhThuTienMatTinhToan,
     clv.SoTienThucNhan = CASE
@@ -13335,7 +13338,7 @@ SET clv.SoTienTheoSo = ds.DoanhThuTienMatTinhToan,
 FROM dbo.CALAMVIEC clv
 INNER JOIN dbo.vw_DoiSoatCaLamViec ds ON ds.MaCaLamViec = clv.MaCaLamViec
 WHERE clv.TrangThaiChotCa IN (N'Đã chốt ca', N'Đã đối soát');
-EXEC sys.sp_set_session_context @key = N'AllowSeedBackfill', @value = 0;
+ENABLE TRIGGER dbo.trg_CaLamViec_BaoVeTrangThai ON dbo.CALAMVIEC;
 GO
 
 -- Đổ tự động phiếu chi trả lương thực tế cho 11 tháng đầu năm (2026-01 -> 2026-11) từ vw_BangLuongThang
@@ -13360,6 +13363,7 @@ WHERE bl.ThangNam BETWEEN '2026-01' AND '2026-11'
   AND bl.TongThucLinh > 0;
 GO
 
-EXEC sys.sp_set_session_context @key = N'SkipAuditLog', @value = 0;
+ENABLE TRIGGER dbo.trg_DonGiatSay_NhatKyThaoTac ON dbo.DONGIATSAY;
+COMMIT TRANSACTION;
 PRINT N'==> [07] Đã nạp thành công bộ dữ liệu mẫu thực tế EVO Laundry (TP. Huế) phủ kín 26/26 bảng tới ngày 2026-12-18.';
 GO

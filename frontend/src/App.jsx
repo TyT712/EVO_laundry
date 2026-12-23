@@ -6,33 +6,13 @@ import {
   RouterProvider,
   useLocation,
 } from 'react-router-dom';
-import AppLayout from './components/AppLayout';
 import ErrorBoundary from './components/ErrorBoundary';
 import { PageLoader } from './components/PageState';
 import { AuthProvider, getDefaultRouteByRole, useAuth } from './context/AuthContext';
-import LoginPage from './pages/LoginPage';
+import { APP_TARGET, CUSTOMER_META, TARGET_META, targetPath } from './config/appTarget';
 
-const OwnerDashboardPage = lazy(() => import('./pages/owner/OwnerDashboardPage'));
-const OwnerServicesPage = lazy(() => import('./pages/owner/OwnerServicesPage'));
-const OwnerInventoryPage = lazy(() => import('./pages/owner/OwnerInventoryPage'));
-const OwnerIncidentsOverduePage = lazy(() => import('./pages/owner/OwnerIncidentsOverduePage'));
-const OwnerShiftsPage = lazy(() => import('./pages/owner/OwnerShiftsPage'));
-const OwnerFinanceHrPage = lazy(() => import('./pages/owner/OwnerFinanceHrPage'));
-const OwnerStaffAuditPage = lazy(() => import('./pages/owner/OwnerStaffAuditPage'));
-const CustomersPage = lazy(() => import('./pages/CustomersPage'));
-const PosOrdersPage = lazy(() => import('./pages/pos/PosOrdersPage'));
-const PosCreateOrderPage = lazy(() => import('./pages/pos/PosCreateOrderPage'));
-const PosDeliveriesPage = lazy(() => import('./pages/pos/PosDeliveriesPage'));
-const PosShiftsPage = lazy(() => import('./pages/pos/PosShiftsPage'));
-const PosInventoryPage = lazy(() => import('./pages/pos/PosInventoryPage'));
-const PosClearancePage = lazy(() => import('./pages/pos/PosClearancePage'));
-const LoyaltyManagementPage = lazy(() => import('./pages/LoyaltyManagementPage'));
-const B2BManagementPage = lazy(() => import('./pages/B2BManagementPage'));
-const StaffAttendancePage = lazy(() => import('./pages/StaffAttendancePage'));
-const CustomerPortalPage = lazy(() => import('./pages/portal/CustomerPortalPage'));
-const ShipperDashboardPage = lazy(() => import('./pages/shipper/ShipperDashboardPage'));
-
-function withSuspense(Component, label) {
+function withSuspense(load, label) {
+  const Component = lazy(load);
   return (
     <Suspense fallback={<PageLoader label={label} />}>
       <Component />
@@ -41,7 +21,6 @@ function withSuspense(Component, label) {
 }
 
 const ROUTE_TITLES = [
-  { prefix: '/portal', title: 'Cổng Khách hàng' },
   { prefix: '/login', title: 'Đăng nhập' },
   { prefix: '/owner/loyalty', title: 'Ưu đãi & Đặt lịch' },
   { prefix: '/owner/b2b', title: 'Hợp đồng B2B' },
@@ -67,16 +46,36 @@ const ROUTE_TITLES = [
   { prefix: '/shipper', title: 'Lịch giao nhận' },
 ];
 
+function staffRouteTitles() {
+  if (APP_TARGET === 'all') return ROUTE_TITLES;
+  const prefix = `/${APP_TARGET}`;
+  return ROUTE_TITLES
+    .filter((route) => route.prefix === '/login' || route.prefix === prefix || route.prefix.startsWith(prefix + '/'))
+    .map((route) => ({ ...route, prefix: targetPath(route.prefix) }));
+}
+
+const routeTitles = import.meta.env.VITE_APP_TARGET === 'customer'
+  ? []
+  : staffRouteTitles();
+
+const CUSTOMER_PATH = /^\/(?:portal\/?|(?:portal\/)?track\/[^/]+\/?)?$/i;
+const defaultTitle = import.meta.env.VITE_APP_TARGET === 'customer'
+  ? CUSTOMER_META.title
+  : TARGET_META[APP_TARGET].title;
+
 function RouteTitleManager() {
   const { pathname } = useLocation();
   const isFirstRender = useRef(true);
   const [routeAnnouncement, setRouteAnnouncement] = useState('');
 
   useEffect(() => {
-    const matched = ROUTE_TITLES.find((r) => pathname.startsWith(r.prefix));
-    const pageTitle = matched
+    const customerPage = (APP_TARGET === 'customer' || APP_TARGET === 'all') && CUSTOMER_PATH.test(pathname);
+    const matched = routeTitles.find(({ prefix }) => pathname === prefix || pathname.startsWith(prefix + '/'));
+    const pageTitle = customerPage
+      ? CUSTOMER_META.title
+      : matched
       ? `${matched.title} | EVO Laundry`
-      : 'EVO Laundry — Hệ thống Quản lý Giặt Sấy & POS';
+      : defaultTitle;
     document.title = pageTitle;
 
     if (isFirstRender.current) {
@@ -84,7 +83,8 @@ function RouteTitleManager() {
       return;
     }
 
-    setRouteAnnouncement(matched ? matched.title : 'EVO Laundry');
+    setRouteAnnouncement(customerPage ? 'Cổng Khách hàng' : matched?.title ?? 'EVO Laundry');
+    if (customerPage && /^\/(?:portal\/)?track\//i.test(pathname)) return;
     window.scrollTo({ top: 0, behavior: 'auto' });
 
     const raf = requestAnimationFrame(() => {
@@ -101,11 +101,32 @@ function RouteTitleManager() {
 }
 
 function RootShell() {
+  const [installPrompt, setInstallPrompt] = useState(null);
+
+  useEffect(() => {
+    if (import.meta.env.VITE_APP_TARGET !== 'shipper') return;
+
+    // The browser can offer installation while the shipper is still on the login page.
+    function captureInstallPrompt(event) {
+      event.preventDefault();
+      setInstallPrompt(event);
+    }
+    function clearInstallPrompt() {
+      setInstallPrompt(null);
+    }
+    window.addEventListener('beforeinstallprompt', captureInstallPrompt);
+    window.addEventListener('appinstalled', clearInstallPrompt);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', captureInstallPrompt);
+      window.removeEventListener('appinstalled', clearInstallPrompt);
+    };
+  }, []);
+
   return (
     <>
       <RouteTitleManager />
       <ErrorBoundary>
-        <Outlet />
+        <Outlet context={{ installPrompt, setInstallPrompt }} />
       </ErrorBoundary>
     </>
   );
@@ -113,17 +134,19 @@ function RootShell() {
 
 function ProtectedRoute({ allowedRoles, children }) {
   const { user, loading } = useAuth();
+  const { pathname, search, hash } = useLocation();
 
   if (loading) {
     return <PageLoader fullScreen label="Đang tải phiên đăng nhập…" />;
   }
 
   if (!user) {
-    return <Navigate to="/login" replace />;
+    const state = APP_TARGET === 'all' ? undefined : { returnTo: pathname + search + hash };
+    return <Navigate to="/login" replace state={state} />;
   }
 
   if (allowedRoles && !allowedRoles.includes(user.VaiTro)) {
-    return <Navigate to={getDefaultRouteByRole(user.VaiTro)} replace />;
+    return <Navigate to={APP_TARGET === 'all' ? getDefaultRouteByRole(user.VaiTro) : '/'} replace />;
   }
 
   return children;
@@ -138,89 +161,100 @@ function HomeRedirect() {
   return <Navigate to={getDefaultRouteByRole(user.VaiTro)} replace />;
 }
 
-// P2: Dùng Data Router (createBrowserRouter) để hỗ trợ useBlocker thống nhất trên toàn bộ điều hướng (menu, Back, Link)
-const router = createBrowserRouter([
-  {
-    element: <RootShell />,
-    children: [
-      { path: '/login', element: <LoginPage /> },
+function customerRoutes() {
+  const landing = withSuspense(
+    () => import('./pages/portal/CustomerLandingPage'),
+    'Đang tải Cổng Khách hàng…',
+  );
+  return ['/', '/track/:maTraCuu', '/portal', '/portal/track/:maTraCuu']
+    .map((path) => ({ path, element: landing }));
+}
+
+function staffRoutes() {
+  const target = import.meta.env.VITE_APP_TARGET;
+  return [
+    { path: '/login', element: withSuspense(() => import('./pages/LoginPage'), 'Đang tải đăng nhập…') },
+    ...(target === 'all' ? customerRoutes() : []),
+    ...(target === 'all' || target === 'owner' ? [
       {
-        path: '/portal',
-        element: withSuspense(CustomerPortalPage, 'Đang tải Cổng Khách hàng…'),
-      },
-      {
-        path: '/portal/track/:maTraCuu',
-        element: withSuspense(CustomerPortalPage, 'Đang tải thông tin đơn giặt…'),
-      },
-      { path: '/', element: <HomeRedirect /> },
-      {
-        path: '/owner',
+        path: targetPath('/owner'),
         element: (
-          <ProtectedRoute allowedRoles={['Chủ tiệm']}>
-            <AppLayout />
+          <ProtectedRoute allowedRoles={TARGET_META.owner.allowedRoles}>
+            {withSuspense(() => import('./components/AppLayout'), 'Đang tải giao diện…')}
           </ProtectedRoute>
         ),
         children: [
-          { index: true, element: withSuspense(OwnerDashboardPage, 'Đang tải tổng quan quản trị…') },
-          { path: 'customers', element: withSuspense(CustomersPage, 'Đang tải danh sách khách hàng…') },
-          { path: 'services', element: withSuspense(OwnerServicesPage, 'Đang tải bảng giá dịch vụ…') },
-          { path: 'inventory', element: withSuspense(OwnerInventoryPage, 'Đang tải kho vật tư…') },
-          { path: 'incidents', element: withSuspense(OwnerIncidentsOverduePage, 'Đang tải sự cố & đồ quá hạn…') },
-          { path: 'shifts', element: withSuspense(OwnerShiftsPage, 'Đang tải đối soát ca…') },
-          { path: 'loyalty', element: withSuspense(LoyaltyManagementPage, 'Đang tải thành viên & ưu đãi…') },
-          { path: 'b2b', element: withSuspense(B2BManagementPage, 'Đang tải hợp đồng & công nợ B2B…') },
-          { path: 'finance', element: withSuspense(OwnerFinanceHrPage, 'Đang tải tài chính P&L & lương…') },
-          { path: 'staff', element: withSuspense(OwnerStaffAuditPage, 'Đang tải nhân sự & nhật ký…') },
+          { index: true, element: withSuspense(() => import('./pages/owner/OwnerDashboardPage'), 'Đang tải tổng quan quản trị…') },
+          { path: 'customers', element: withSuspense(() => import('./pages/CustomersPage'), 'Đang tải danh sách khách hàng…') },
+          { path: 'services', element: withSuspense(() => import('./pages/owner/OwnerServicesPage'), 'Đang tải bảng giá dịch vụ…') },
+          { path: 'inventory', element: withSuspense(() => import('./pages/owner/OwnerInventoryPage'), 'Đang tải kho vật tư…') },
+          { path: 'incidents', element: withSuspense(() => import('./pages/owner/OwnerIncidentsOverduePage'), 'Đang tải sự cố & đồ quá hạn…') },
+          { path: 'shifts', element: withSuspense(() => import('./pages/owner/OwnerShiftsPage'), 'Đang tải đối soát ca…') },
+          { path: 'loyalty', element: withSuspense(() => import('./pages/LoyaltyManagementPage'), 'Đang tải thành viên & ưu đãi…') },
+          { path: 'b2b', element: withSuspense(() => import('./pages/B2BManagementPage'), 'Đang tải hợp đồng & công nợ B2B…') },
+          { path: 'finance', element: withSuspense(() => import('./pages/owner/OwnerFinanceHrPage'), 'Đang tải tài chính P&L & lương…') },
+          { path: 'staff', element: withSuspense(() => import('./pages/owner/OwnerStaffAuditPage'), 'Đang tải nhân sự & nhật ký…') },
         ],
-      },
+      }
+    ] : []),
+    ...(target === 'all' || target === 'pos' ? [
       {
-        path: '/pos',
+        path: targetPath('/pos'),
         element: (
-          <ProtectedRoute allowedRoles={['Nhân viên tại quầy', 'Chủ tiệm']}>
-            <AppLayout />
+          <ProtectedRoute allowedRoles={TARGET_META.pos.allowedRoles}>
+            {withSuspense(() => import('./components/AppLayout'), 'Đang tải giao diện…')}
           </ProtectedRoute>
         ),
         children: [
-          { index: true, element: withSuspense(PosOrdersPage, 'Đang tải đơn giặt POS…') },
-          { path: 'new', element: withSuspense(PosCreateOrderPage, 'Đang tải màn hình lập đơn…') },
-          { path: 'deliveries', element: withSuspense(PosDeliveriesPage, 'Đang tải giao nhận & COD…') },
-          { path: 'customers', element: withSuspense(CustomersPage, 'Đang tải danh sách khách hàng…') },
-          { path: 'shifts', element: withSuspense(PosShiftsPage, 'Đang tải quản lý ca…') },
-          { path: 'inventory', element: withSuspense(PosInventoryPage, 'Đang tải kho vật tư…') },
-          { path: 'clearance', element: withSuspense(PosClearancePage, 'Đang tải đồ quá hạn…') },
-          { path: 'loyalty', element: withSuspense(LoyaltyManagementPage, 'Đang tải ưu đãi & đặt lịch…') },
-          { path: 'b2b', element: withSuspense(B2BManagementPage, 'Đang tải hợp đồng B2B…') },
+          { index: true, element: withSuspense(() => import('./pages/pos/PosOrdersPage'), 'Đang tải đơn giặt POS…') },
+          { path: 'new', element: withSuspense(() => import('./pages/pos/PosCreateOrderPage'), 'Đang tải màn hình lập đơn…') },
+          { path: 'deliveries', element: withSuspense(() => import('./pages/pos/PosDeliveriesPage'), 'Đang tải giao nhận & COD…') },
+          { path: 'customers', element: withSuspense(() => import('./pages/CustomersPage'), 'Đang tải danh sách khách hàng…') },
+          { path: 'shifts', element: withSuspense(() => import('./pages/pos/PosShiftsPage'), 'Đang tải quản lý ca…') },
+          { path: 'inventory', element: withSuspense(() => import('./pages/pos/PosInventoryPage'), 'Đang tải kho vật tư…') },
+          { path: 'clearance', element: withSuspense(() => import('./pages/pos/PosClearancePage'), 'Đang tải đồ quá hạn…') },
+          { path: 'loyalty', element: withSuspense(() => import('./pages/LoyaltyManagementPage'), 'Đang tải ưu đãi & đặt lịch…') },
+          { path: 'b2b', element: withSuspense(() => import('./pages/B2BManagementPage'), 'Đang tải hợp đồng B2B…') },
           {
             path: 'attendance',
             element: (
               <ProtectedRoute allowedRoles={['Nhân viên tại quầy']}>
-                {withSuspense(StaffAttendancePage, 'Đang tải chấm công & lương…')}
+                {withSuspense(() => import('./pages/StaffAttendancePage'), 'Đang tải chấm công & lương…')}
               </ProtectedRoute>
             ),
           },
         ],
-      },
+      }
+    ] : []),
+    ...(target === 'all' || target === 'shipper' ? [
       {
-        path: '/shipper',
+        path: targetPath('/shipper'),
         element: (
-          <ProtectedRoute allowedRoles={['Nhân viên giao hàng']}>
-            <AppLayout />
+          <ProtectedRoute allowedRoles={TARGET_META.shipper.allowedRoles}>
+            {withSuspense(() => import('./components/ShipperMobileLayout'), 'Đang tải giao diện…')}
           </ProtectedRoute>
         ),
         children: [
-          { index: true, element: withSuspense(ShipperDashboardPage, 'Đang tải lịch giao nhận…') },
-          { path: 'attendance', element: withSuspense(StaffAttendancePage, 'Đang tải chấm công & lương…') },
+          { index: true, element: withSuspense(() => import('./pages/shipper/ShipperDashboardPage'), 'Đang tải lịch giao nhận…') },
+          { path: 'attendance', element: withSuspense(() => import('./pages/StaffAttendancePage'), 'Đang tải chấm công & lương…') },
         ],
-      },
-      { path: '*', element: <HomeRedirect /> },
-    ],
+      }
+    ] : []),
+    { path: '*', element: target === 'all' ? <HomeRedirect /> : <Navigate to="/" replace /> },
+  ];
+}
+
+// Data Router supports useBlocker across links and browser history.
+const router = createBrowserRouter([
+  {
+    element: <RootShell />,
+    children: import.meta.env.VITE_APP_TARGET === 'customer'
+      ? [...customerRoutes(), { path: '*', element: <Navigate to="/" replace /> }]
+      : staffRoutes(),
   },
 ]);
 
 export default function App() {
-  return (
-    <AuthProvider>
-      <RouterProvider router={router} />
-    </AuthProvider>
-  );
+  const app = <RouterProvider router={router} />;
+  return import.meta.env.VITE_APP_TARGET === 'customer' ? app : <AuthProvider>{app}</AuthProvider>;
 }

@@ -1,9 +1,10 @@
+import { targetPath } from '../config/appTarget';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Clock, LogIn, LogOut, RefreshCw, Wallet } from 'lucide-react';
 import { api, getErrorMessage } from '../api/client';
 import StatusBanner from '../components/StatusBanner';
-import { formatCurrency, formatDate, formatDateTime, getRealtimeShift } from '../utils/format';
+import { formatCurrency, formatDate, formatDateTime, getHueMonthString, getRealtimeShift } from '../utils/format';
 
 const SHIFTS = [
   { maCa: 'CA_SANG', label: 'Ca sáng (07:00–12:00)' },
@@ -12,8 +13,7 @@ const SHIFTS = [
 ];
 
 export default function StaffAttendancePage() {
-  const defaultMonth = new Date().toISOString().slice(0, 7);
-  const [month, setMonth] = useState(defaultMonth);
+  const [month, setMonth] = useState(getHueMonthString);
   const [selectedShift, setSelectedShift] = useState(() => getRealtimeShift().maCa);
   const [attendance, setAttendance] = useState([]);
   const [payroll, setPayroll] = useState([]);
@@ -119,7 +119,7 @@ export default function StaffAttendancePage() {
                 </div>
               </div>
               {activeSession.TrangThaiChotCa === 'Đang mở' ? (
-                <Link to="/pos/shifts" className="evo-btn-primary px-4 py-2 text-sm">
+                <Link to={targetPath('/pos/shifts')} className="evo-btn-primary px-4 py-2 text-sm">
                   Chốt ca
                   <ArrowRight aria-hidden="true" className="h-4 w-4" />
                 </Link>

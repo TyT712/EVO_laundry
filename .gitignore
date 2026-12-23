@@ -9,6 +9,7 @@ build/
 .env
 .env.local
 .env.*.local
+scripts/deploy/.env.deploy
 
 # Logs
 *.log

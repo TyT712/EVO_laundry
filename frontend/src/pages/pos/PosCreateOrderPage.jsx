@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { targetPath } from '../../config/appTarget';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Plus, Printer, Trash2, Truck } from 'lucide-react';
 import { api } from '../../api/client';
 import { PageLoader } from '../../components/PageState';
@@ -15,16 +16,18 @@ import {
 
 export default function PosCreateOrderPage() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [services, setServices] = useState([]);
   const [shippers, setShippers] = useState([]);
-  const [customers, setCustomers] = useState([]);
+  const [matchedCustomer, setMatchedCustomer] = useState(null);
   const [loading, setLoading] = useState(true);
   const [activeGroup, setActiveGroup] = useState('Áo quần');
 
   const [hoTenKhach, setHoTenKhach] = useState('');
-  const [soDienThoaiKhach, setSoDienThoaiKhach] = useState('');
+  const [soDienThoaiKhach, setSoDienThoaiKhach] = useState(() => searchParams.get('phone') || '');
   const [diaChiKhach, setDiaChiKhach] = useState('');
+  const autofilledRef = useRef({ phone: '', hoTen: '', diaChi: '' });
   const [thoiGianHenTra, setThoiGianHenTra] = useState(() =>
     toLocalDateTimeInputValue(new Date(Date.now() + 24 * 60 * 60 * 1000))
   );
@@ -44,16 +47,11 @@ export default function PosCreateOrderPage() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([
-      api.get('/api/services'),
-      api.get('/api/deliveries/shippers'),
-      api.get('/api/customers?paged=1&limit=100'),
-    ])
-      .then(([svcs, shps, custData]) => {
+    Promise.all([api.get('/services'), api.get('/deliveries/shippers')])
+      .then(([svcs, shps]) => {
         if (!active) return;
         setServices(svcs || []);
         setShippers(shps || []);
-        setCustomers(custData?.items || []);
       })
       .catch((err) => {
         if (active) setBanner({ type: 'error', message: err.message });
@@ -66,6 +64,67 @@ export default function PosCreateOrderPage() {
     };
   }, []);
 
+  useEffect(() => {
+    const queryPhone = searchParams.get('phone');
+    if (queryPhone) {
+      setSoDienThoaiKhach(queryPhone);
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
+
+  const clearAutofilledFields = () => {
+    const prevAuto = autofilledRef.current;
+    if (!prevAuto.phone) return;
+    setHoTenKhach((prev) => (prev === prevAuto.hoTen ? '' : prev));
+    setDiaChiKhach((prev) => (prev === prevAuto.diaChi ? '' : prev));
+    autofilledRef.current = { phone: '', hoTen: '', diaChi: '' };
+  };
+
+  useEffect(() => {
+    const phone = soDienThoaiKhach.trim();
+    if (autofilledRef.current.phone && autofilledRef.current.phone !== phone) {
+      clearAutofilledFields();
+    }
+    if (phone.length < 8) {
+      setMatchedCustomer(null);
+      return undefined;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const res = await api.get('/customers', {
+          params: { paged: 1, limit: 10, search: phone },
+          signal: controller.signal,
+        });
+        const items = Array.isArray(res) ? res : res?.items || [];
+        const found = items.find((c) => String(c.SoDienThoai || '').trim() === phone) || null;
+        setMatchedCustomer(found);
+        const prevAuto = autofilledRef.current;
+        if (found) {
+          if (prevAuto.phone !== phone) {
+            const nextName = found.HoTen || '';
+            const nextAddr = found.DiaChi || '';
+            setHoTenKhach((prev) => (!prev || prev === prevAuto.hoTen ? nextName : prev));
+            setDiaChiKhach((prev) => (!prev || prev === prevAuto.diaChi ? nextAddr : prev));
+            autofilledRef.current = { phone, hoTen: nextName, diaChi: nextAddr };
+          }
+        } else {
+          clearAutofilledFields();
+        }
+      } catch (err) {
+        if (err?.name !== 'AbortError') {
+          setMatchedCustomer(null);
+          clearAutofilledFields();
+        }
+      }
+    }, 220);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [soDienThoaiKhach]);
+
   const groups = useMemo(() => {
     const set = new Set(services.map((s) => s.NhomDichVu));
     return Array.from(set);
@@ -76,19 +135,12 @@ export default function PosCreateOrderPage() {
     [services, activeGroup]
   );
 
-  const matchedCustomer = useMemo(() => {
-    const phone = soDienThoaiKhach.trim();
-    if (phone.length < 8) return null;
-    return customers.find((c) => c.SoDienThoai === phone) || null;
-  }, [soDienThoaiKhach, customers]);
-
   const handlePhoneChange = (val) => {
-    setSoDienThoaiKhach(val);
-    const found = customers.find((c) => c.SoDienThoai === val.trim());
-    if (found) {
-      setHoTenKhach(found.HoTen || '');
-      if (found.DiaChi) setDiaChiKhach(found.DiaChi);
+    if (autofilledRef.current.phone && autofilledRef.current.phone !== val.trim()) {
+      clearAutofilledFields();
+      setMatchedCustomer(null);
     }
+    setSoDienThoaiKhach(val);
   };
 
   const addService = (svc) => {
@@ -220,7 +272,7 @@ export default function PosCreateOrderPage() {
               In K80 ({createdOrder.order.MaDonGiat})
             </button>
           )}
-          <button type="button" onClick={() => navigate('/pos')} className="evo-btn-secondary">
+          <button type="button" onClick={() => navigate(targetPath('/pos'))} className="evo-btn-secondary">
             Danh sách đơn
           </button>
         </div>

@@ -402,20 +402,15 @@ export async function approveImport(req, res, next) {
     const { maPhieuNhap } = req.params;
     const pool = await getPool();
 
-    await pool
+    const result = await pool
       .request()
       .input('MaPhieuNhap', sql.VarChar(20), maPhieuNhap)
       .input('MaChuTiem', sql.VarChar(20), req.user.MaNhanVien)
       .execute('dbo.sp_DuyetPhieuNhapVatTu');
 
-    const check = await pool
-      .request()
-      .input('MaPhieuNhap', sql.VarChar(20), maPhieuNhap)
-      .query('SELECT * FROM dbo.PHIEUNHAPVATTU WHERE MaPhieuNhap = @MaPhieuNhap');
-
     return res.json({
       success: true,
-      data: check.recordset?.[0] ?? null,
+      data: result.recordset?.[0] ?? null,
     });
   } catch (err) {
     return handleControllerError(err, res, next);
@@ -427,20 +422,15 @@ export async function cancelImport(req, res, next) {
     const { maPhieuNhap } = req.params;
     const pool = await getPool();
 
-    await pool
+    const result = await pool
       .request()
       .input('MaPhieuNhap', sql.VarChar(20), maPhieuNhap)
       .input('MaChuTiem', sql.VarChar(20), req.user.MaNhanVien)
       .execute('dbo.sp_HuyPhieuNhapVatTu');
 
-    const check = await pool
-      .request()
-      .input('MaPhieuNhap', sql.VarChar(20), maPhieuNhap)
-      .query('SELECT * FROM dbo.PHIEUNHAPVATTU WHERE MaPhieuNhap = @MaPhieuNhap');
-
     return res.json({
       success: true,
-      data: check.recordset?.[0] ?? null,
+      data: result.recordset?.[0] ?? null,
     });
   } catch (err) {
     return handleControllerError(err, res, next);

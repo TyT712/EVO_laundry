@@ -23,7 +23,7 @@ export async function authenticate(req, res, next) {
 
   let decoded;
   try {
-    decoded = jwt.verify(token, getJwtSecret());
+    decoded = jwt.verify(token, getJwtSecret(), { algorithms: ['HS256'] });
   } catch {
     return res.status(401).json({
       success: false,
@@ -32,7 +32,15 @@ export async function authenticate(req, res, next) {
     });
   }
 
-  const maNhanVien = String(decoded.MaNhanVien || decoded.sub || '').trim();
+  if (decoded.VaiTro === 'Khách hàng' || decoded.tokenType === 'customer') {
+    return res.status(401).json({
+      success: false,
+      code: 'AUTH_INVALID_TOKEN',
+      message: 'Token khách hàng không được phép truy cập hệ thống nội bộ.',
+    });
+  }
+
+  const maNhanVien = String(decoded.MaNhanVien || '').trim();
   if (!maNhanVien) {
     return res.status(401).json({
       success: false,
@@ -81,5 +89,35 @@ export async function authenticate(req, res, next) {
     return next();
   } catch (err) {
     return next(err);
+  }
+}
+
+export function authenticateCustomer(req, res, next) {
+  const authHeader = req.headers.authorization || '';
+  if (!authHeader.startsWith('Bearer ')) {
+    return res.status(401).json({
+      success: false,
+      code: 'CUSTOMER_AUTH_REQUIRED',
+      message: 'Vui lòng xác thực OTP khách hàng để xem hồ sơ cá nhân.',
+    });
+  }
+  try {
+    const token = authHeader.slice(7).trim();
+    const decoded = jwt.verify(token, getJwtSecret(), { algorithms: ['HS256'] });
+    if (decoded?.VaiTro !== 'Khách hàng' || !decoded?.MaKhachHang) {
+      return res.status(403).json({
+        success: false,
+        code: 'INVALID_CUSTOMER_TOKEN',
+        message: 'Phiên đăng nhập không phải tài khoản khách hàng.',
+      });
+    }
+    req.customer = decoded;
+    return next();
+  } catch {
+    return res.status(401).json({
+      success: false,
+      code: 'CUSTOMER_TOKEN_EXPIRED',
+      message: 'Phiên tra cứu khách hàng đã hết hạn. Vui lòng xác thực lại OTP.',
+    });
   }
 }

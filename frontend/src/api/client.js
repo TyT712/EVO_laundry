@@ -1,11 +1,15 @@
+import { API_BASE_URL, APP_TARGET } from '../config/appTarget.js';
+
 const TOKEN_KEY = 'evo_laundry_token';
 const USER_KEY = 'evo_laundry_user';
 const DEFAULT_GET_CACHE_TTL_MS = 30_000;
 
 const inflightGets = new Map();
 const getCache = new Map();
+let cacheEpoch = 0;
 
 export function getStoredToken() {
+  if (APP_TARGET === 'customer') return null;
   return localStorage.getItem(TOKEN_KEY);
 }
 
@@ -13,22 +17,18 @@ function makeCacheKey(url, token = getStoredToken()) {
   return `${token || 'anon'}::${url}`;
 }
 
-export function getCachedGet(url, maxAgeMs = Infinity) {
-  const entry = getCache.get(makeCacheKey(url));
-  if (!entry) return null;
-  if (Date.now() - entry.timestamp > maxAgeMs) return null;
-  return entry.data;
-}
-
 export function invalidateGetCache(prefix) {
+  cacheEpoch += 1;
   if (!prefix) {
     getCache.clear();
+    inflightGets.clear();
     return;
   }
+  const normalizedPrefix = normalizeApiUrl(prefix);
   for (const key of getCache.keys()) {
     const idx = key.indexOf('::');
     const url = idx >= 0 ? key.slice(idx + 2) : key;
-    if (url.startsWith(prefix)) {
+    if (url.startsWith(normalizedPrefix)) {
       getCache.delete(key);
     }
   }
@@ -69,9 +69,11 @@ function withRefreshParam(url) {
 }
 
 function normalizeApiUrl(url, params) {
-  let out = url.startsWith('/api/') || url === '/api' || /^https?:\/\//i.test(url)
-    ? url
-    : `/api${url.startsWith('/') ? url : `/${url}`}`;
+  let out = url;
+  if (!/^https?:\/\//i.test(url)) {
+    const path = url.startsWith('/') ? url : `/${url}`;
+    out = `${API_BASE_URL}${/^\/api(?:[/?#]|$)/.test(path) ? path : `/api${path}`}`;
+  }
   if (params && typeof params === 'object') {
     const qs = new URLSearchParams();
     for (const [k, v] of Object.entries(params)) {
@@ -87,13 +89,25 @@ function normalizeApiUrl(url, params) {
   return out;
 }
 
+function apiPathname(url) {
+  const origin = typeof window !== 'undefined' && window.location?.origin
+    ? window.location.origin
+    : 'http://localhost';
+  return new URL(url, origin).pathname;
+}
+
+function isPortalRequest(url) {
+  return /\/api\/portal(?:\/|$)/.test(apiPathname(url));
+}
+
 export function getErrorMessage(err) {
   if (!err) return 'Đã có lỗi xảy ra.';
   return err?.message || 'Đã có lỗi xảy ra.';
 }
 
 async function performRequest(fetchUrl, fetchOptions) {
-  const token = getStoredToken();
+  const isPortalUrl = isPortalRequest(fetchUrl);
+  const token = isPortalUrl ? null : getStoredToken();
   const headers = {
     'Content-Type': 'application/json',
     ...(fetchOptions.headers || {}),
@@ -111,7 +125,10 @@ async function performRequest(fetchUrl, fetchOptions) {
   let json = null;
   try {
     json = await res.json();
-  } catch {
+  } catch (err) {
+    if (err?.name === 'AbortError' || fetchOptions.signal?.aborted) {
+      throw err;
+    }
     throw new Error(
       res.ok
         ? 'Phản hồi từ máy chủ không đúng định dạng JSON.'
@@ -121,9 +138,10 @@ async function performRequest(fetchUrl, fetchOptions) {
 
   if (!res.ok || !json?.success) {
     if (
+      import.meta.env.VITE_APP_TARGET !== 'customer' &&
       res.status === 401 &&
-      !fetchUrl.includes('/api/auth/login') &&
-      !fetchUrl.includes('/api/portal/')
+      !/\/api\/auth\/login\/?$/.test(apiPathname(fetchUrl)) &&
+      !isPortalUrl
     ) {
       clearStoredAuth();
       window.dispatchEvent(
@@ -151,7 +169,10 @@ export async function request(url, options = {}) {
 
   const resolvedUrl = normalizeApiUrl(url, params);
   const method = (fetchOptions.method || 'GET').toUpperCase();
-  const token = fetchOptions.headers?.Authorization || getStoredToken();
+  const isPortalUrl = isPortalRequest(resolvedUrl);
+  const token = fetchOptions.headers?.Authorization || (isPortalUrl ? null : getStoredToken());
+  const refreshUrl = method === 'GET' ? withRefreshParam(resolvedUrl) : resolvedUrl;
+  const fetchUrl = method === 'GET' && forceRefresh ? refreshUrl : resolvedUrl;
 
   if (method === 'GET' && !fetchOptions.signal) {
     const cacheKey = makeCacheKey(resolvedUrl, token);
@@ -163,16 +184,21 @@ export async function request(url, options = {}) {
       }
     }
 
-    const fetchUrl = forceRefresh ? withRefreshParam(resolvedUrl) : resolvedUrl;
+    const refreshInflightKey = makeCacheKey(refreshUrl, token);
     const inflightKey = makeCacheKey(fetchUrl, token);
 
+    // Nếu đã có cùng request forceRefresh đang bay, GET thường cũng dùng chung để tránh bắn đúp
+    if (!forceRefresh && inflightGets.has(refreshInflightKey)) {
+      return inflightGets.get(refreshInflightKey);
+    }
     if (inflightGets.has(inflightKey)) {
       return inflightGets.get(inflightKey);
     }
 
+    const startEpoch = cacheEpoch;
     const promise = performRequest(fetchUrl, fetchOptions)
       .then((data) => {
-        if (!skipCache) {
+        if (!skipCache && startEpoch === cacheEpoch) {
           getCache.set(cacheKey, {
             data,
             timestamp: Date.now(),
@@ -181,14 +207,16 @@ export async function request(url, options = {}) {
         return data;
       })
       .finally(() => {
-        inflightGets.delete(inflightKey);
+        if (inflightGets.get(inflightKey) === promise) {
+          inflightGets.delete(inflightKey);
+        }
       });
 
     inflightGets.set(inflightKey, promise);
     return promise;
   }
 
-  const data = await performRequest(resolvedUrl, fetchOptions);
+  const data = await performRequest(fetchUrl, fetchOptions);
   if (method !== 'GET') {
     invalidateGetCache();
   }
@@ -209,12 +237,11 @@ export const api = {
       method: 'PATCH',
       body: body !== undefined ? JSON.stringify(body) : undefined,
     }),
-  put: (url, body) =>
+  put: (url, body, options = {}) =>
     request(url, {
+      ...options,
       method: 'PUT',
       body: body !== undefined ? JSON.stringify(body) : undefined,
     }),
-  delete: (url) => request(url, { method: 'DELETE' }),
+  delete: (url, options = {}) => request(url, { ...options, method: 'DELETE' }),
 };
-
-export default request;

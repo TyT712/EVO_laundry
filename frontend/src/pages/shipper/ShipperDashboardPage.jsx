@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, Clock, Coins, MapPin, Phone, RefreshCw, Truck, XCircle } from 'lucide-react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { CheckCircle2, Clock, Coins, MapPin, Navigation, Phone, RefreshCw, Truck, XCircle } from 'lucide-react';
 import { api, getErrorMessage } from '../../api/client';
 import StatusBanner from '../../components/StatusBanner';
 import {
@@ -8,11 +8,15 @@ import {
   getDeliveryStatusBadge,
 } from '../../utils/format';
 
+const AUTO_REFRESH_COOLDOWN_MS = 15_000;
+
 function DeliveryCard({ item, group, busyId, onUpdateStatus, priority = false }) {
   const cod = Number(item.SoTienCanThuHo || 0);
   const isBusy = busyId === item.MaYeuCauGiaoNhan;
   const b2bType = item.LoaiDoiTacB2B || 'Doanh nghiệp';
   const displayName = (item.LaDonB2B && item.TenDonViB2B) || item.TenKhachHang;
+  const address = item.DiaChiLayGiao?.trim();
+  const mapsQuery = address && (/huế/iu.test(address.normalize('NFC')) ? address : `${address}, TP. Huế`);
 
   return (
     <div
@@ -62,13 +66,28 @@ function DeliveryCard({ item, group, busyId, onUpdateStatus, priority = false })
       )}
 
       <div className="space-y-1.5 text-sm">
-        <a
-          href={`tel:${item.SoDienThoaiNhan}`}
-          className="inline-flex items-center gap-2 font-bold text-primary hover:underline tabular-nums"
-        >
-          <Phone aria-hidden="true" className="h-4 w-4" />
-          {item.SoDienThoaiNhan}
-        </a>
+        <div className="flex flex-wrap gap-2">
+          {item.SoDienThoaiNhan && (
+            <a href={`tel:${item.SoDienThoaiNhan}`} className="evo-btn-secondary min-h-[44px] flex-1 px-2">
+              <Phone aria-hidden="true" className="size-4 shrink-0" />
+              <span className="text-center leading-tight">
+                Gọi khách
+                <span className="block text-xs tabular-nums">{item.SoDienThoaiNhan}</span>
+              </span>
+            </a>
+          )}
+          {mapsQuery && (
+            <a
+              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapsQuery)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="evo-btn-secondary min-h-[44px] flex-1 px-2"
+            >
+              <Navigation aria-hidden="true" className="size-4 shrink-0" />
+              Chỉ đường
+            </a>
+          )}
+        </div>
         <div className="flex items-start gap-2 text-slate-700">
           <MapPin aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
           <span>{item.DiaChiLayGiao}</span>
@@ -163,31 +182,62 @@ export default function ShipperDashboardPage() {
   const [busyId, setBusyId] = useState('');
   const [banner, setBanner] = useState({ type: '', message: '' });
 
+  const reqSeqRef = useRef(0);
+  const lastRefreshAtRef = useRef(0);
+
   const loadDeliveries = useCallback(
-    async (targetPage = 1, append = false) => {
+    async (targetPage = 1, append = false, signal = undefined) => {
+      const seq = ++reqSeqRef.current;
+      lastRefreshAtRef.current = Date.now();
       setLoading(true);
       try {
         const d =
           (await api.get('/deliveries', {
             params: { paged: 1, group, page: targetPage, limit: 20 },
             forceRefresh: true,
+            signal,
           })) || {};
+        if (seq !== reqSeqRef.current) return;
         setItems((prev) => (append ? [...prev, ...(d.items || [])] : d.items || []));
         setPage(Number(d.page || targetPage));
         setHasMore(Boolean(d.hasMore));
         if (d.counts) setCounts(d.counts);
       } catch (err) {
+        if (err?.name === 'AbortError' || seq !== reqSeqRef.current) return;
         setBanner({ type: 'error', message: getErrorMessage(err) });
       } finally {
-        setLoading(false);
+        if (seq === reqSeqRef.current) setLoading(false);
       }
     },
     [group]
   );
 
+  const loadDeliveriesRef = useRef(loadDeliveries);
   useEffect(() => {
-    loadDeliveries(1, false);
+    loadDeliveriesRef.current = loadDeliveries;
   }, [loadDeliveries]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    loadDeliveries(1, false, controller.signal);
+    return () => controller.abort();
+  }, [loadDeliveries]);
+
+  const refreshWhenVisible = useEffectEvent(() => {
+    if (document.visibilityState !== 'visible' || loading || busyId || page !== 1) return;
+    if (Date.now() - lastRefreshAtRef.current < AUTO_REFRESH_COOLDOWN_MS) return;
+    loadDeliveriesRef.current(1, false);
+  });
+
+  useEffect(() => {
+    const handleReturn = () => refreshWhenVisible();
+    window.addEventListener('focus', handleReturn);
+    document.addEventListener('visibilitychange', handleReturn);
+    return () => {
+      window.removeEventListener('focus', handleReturn);
+      document.removeEventListener('visibilitychange', handleReturn);
+    };
+  }, []);
 
   const updateStatus = async (item, trangThaiMoi) => {
     setBusyId(item.MaYeuCauGiaoNhan);
@@ -198,7 +248,7 @@ export default function ShipperDashboardPage() {
         type: 'success',
         message: `${item.MaYeuCauGiaoNhan} → ${trangThaiMoi}`,
       });
-      await loadDeliveries(1, false);
+      await loadDeliveriesRef.current(1, false);
     } catch (err) {
       setBanner({ type: 'error', message: getErrorMessage(err) });
     } finally {
