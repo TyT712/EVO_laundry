@@ -1,3 +1,4 @@
+import { APP_TARGET, POS_URL, posPath, targetPath } from '../config/appTarget';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -129,8 +130,8 @@ export default function AppLayout() {
     };
   }, [mobileMenuOpen]);
 
-  const canSearchPhone =
-    user?.VaiTro === 'Chủ tiệm' || user?.VaiTro === 'Nhân viên tại quầy';
+  const canSearchPhone = (APP_TARGET !== 'owner' || Boolean(POS_URL)) &&
+    (user?.VaiTro === 'Chủ tiệm' || user?.VaiTro === 'Nhân viên tại quầy');
   const [phoneQuery, setPhoneQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [searchTotal, setSearchTotal] = useState(0);
@@ -260,7 +261,9 @@ export default function AppLayout() {
     { to: '/shipper/attendance', label: 'Chấm công & Lương', icon: Clock },
   ];
 
-  const activeSpace = location.pathname.startsWith('/pos') ? 'pos' : 'owner';
+  const activeSpace = APP_TARGET === 'all'
+    ? (location.pathname.startsWith('/pos') ? 'pos' : 'owner')
+    : APP_TARGET;
 
   const currentNavItems = isOwner
     ? activeSpace === 'pos'
@@ -269,6 +272,15 @@ export default function AppLayout() {
     : user?.VaiTro === 'Nhân viên tại quầy'
     ? posNav
     : shipperNav;
+
+  const openPos = (path) => {
+    const destination = posPath(path);
+    if (APP_TARGET === 'owner' && POS_URL) {
+      window.location.assign(destination);
+    } else {
+      navigate(destination);
+    }
+  };
 
   const handleLogout = () => {
     logout();
@@ -319,7 +331,7 @@ export default function AppLayout() {
               </button>
 
               <NavLink
-                to={logoTarget}
+                to={targetPath(logoTarget)}
                 aria-label="EVO Laundry — Trang chủ"
                 className="flex items-center gap-2.5 shrink-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
@@ -337,7 +349,7 @@ export default function AppLayout() {
               </NavLink>
 
               {/* Bộ chuyển phân hệ cho Chủ tiệm */}
-              {isOwner && (
+              {isOwner && APP_TARGET === 'all' && (
                 <div className="hidden lg:inline-flex items-center rounded-xl bg-canvas p-0.5 border border-border-subtle">
                   {[
                     { id: 'owner', label: 'Quản trị', to: '/owner' },
@@ -345,7 +357,7 @@ export default function AppLayout() {
                   ].map((sp) => (
                     <Link
                       key={sp.id}
-                      to={sp.to}
+                      to={targetPath(sp.to)}
                       className={`rounded-lg px-3 py-1 text-xs font-semibold transition-colors ${
                         activeSpace === sp.id
                           ? 'bg-white text-primary shadow-xs'
@@ -409,7 +421,7 @@ export default function AppLayout() {
                         const chosen = searchResults[activeIdx];
                         if (chosen) {
                           setSearchOpen(false);
-                          navigate(`/pos?order=${encodeURIComponent(chosen.MaDonGiat)}`);
+                          openPos(`/pos?order=${encodeURIComponent(chosen.MaDonGiat)}`);
                         }
                       } else if (e.key === 'Escape') {
                         e.preventDefault();
@@ -471,7 +483,7 @@ export default function AppLayout() {
                             onClick={() => {
                               const cleanedPhone = phoneQuery.trim();
                               setSearchOpen(false);
-                              navigate(`/pos/new?phone=${encodeURIComponent(cleanedPhone)}`);
+                              openPos(`/pos/new?phone=${encodeURIComponent(cleanedPhone)}`);
                             }}
                             className="evo-btn-primary min-h-[36px] px-3.5 py-1.5 text-xs"
                           >
@@ -496,7 +508,7 @@ export default function AppLayout() {
                             onMouseEnter={() => setActiveIdx(idx)}
                             onClick={() => {
                               setSearchOpen(false);
-                              navigate(`/pos?order=${encodeURIComponent(order.MaDonGiat)}`);
+                              openPos(`/pos?order=${encodeURIComponent(order.MaDonGiat)}`);
                             }}
                             className={`w-full text-left px-3 py-2.5 rounded-xl transition-colors cursor-pointer ${
                               idx === activeIdx
@@ -541,7 +553,7 @@ export default function AppLayout() {
                             onClick={() => {
                               const trimmed = phoneQuery.trim();
                               setSearchOpen(false);
-                              navigate(`/pos?search=${encodeURIComponent(trimmed)}`);
+                              openPos(`/pos?search=${encodeURIComponent(trimmed)}`);
                             }}
                             className="w-full rounded-xl px-3 py-2 text-center text-xs font-semibold text-primary hover:bg-sky-50 cursor-pointer"
                           >
@@ -556,7 +568,7 @@ export default function AppLayout() {
 
               {canSearchPhone && (
                 <Link
-                  to="/pos/shifts"
+                  to={posPath('/pos/shifts')}
                   title={
                     shiftLoadError
                       ? 'Không thể tải trạng thái ca hiện tại từ máy chủ. Bấm để kiểm tra tại trang Mở & Chốt ca.'
@@ -650,7 +662,7 @@ export default function AppLayout() {
               return (
                 <NavLink
                   key={item.to}
-                  to={item.to}
+                  to={targetPath(item.to)}
                   end={item.end}
                   className={({ isActive }) =>
                     `inline-flex items-center gap-1.5 rounded-full px-2.5 xl:px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
@@ -738,7 +750,7 @@ export default function AppLayout() {
               </button>
             </div>
 
-            {isOwner && (
+            {isOwner && APP_TARGET === 'all' && (
               <div className="grid grid-cols-2 gap-1 p-3 border-b border-border-soft">
                 {[
                   { id: 'owner', label: 'Quản trị', to: '/owner' },
@@ -746,7 +758,7 @@ export default function AppLayout() {
                 ].map((sp) => (
                   <Link
                     key={sp.id}
-                    to={sp.to}
+                    to={targetPath(sp.to)}
                     onClick={() => setMobileMenuOpen(false)}
                     className={`rounded-lg py-1.5 text-center text-xs font-semibold ${
                       activeSpace === sp.id
@@ -763,7 +775,7 @@ export default function AppLayout() {
             {canSearchPhone && (
               <div className="px-3 pt-3">
                 <Link
-                  to="/pos/shifts"
+                  to={posPath('/pos/shifts')}
                   onClick={() => setMobileMenuOpen(false)}
                   className={`flex items-center justify-between rounded-xl border px-3 py-2 text-xs font-semibold ${
                     isShiftMismatch || (realtimeShift.isOperatingHours && !currentShift)
@@ -787,7 +799,7 @@ export default function AppLayout() {
                 return (
                   <NavLink
                     key={item.to}
-                    to={item.to}
+                    to={targetPath(item.to)}
                     end={item.end}
                     onClick={() => setMobileMenuOpen(false)}
                     className={({ isActive }) =>

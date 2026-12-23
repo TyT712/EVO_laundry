@@ -1,26 +1,32 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, Lock, LogIn, Sparkles, User, Zap } from 'lucide-react';
 import { getDefaultRouteByRole, useAuth } from '../context/AuthContext';
+import { APP_TARGET, CUSTOMER_PORTAL_URL, TARGET_META, isRoleAllowedForTarget, targetPath } from '../config/appTarget';
 
+const { title, subtitle, allowedRoles } = TARGET_META[APP_TARGET];
+const portalLinkClass = 'inline-flex items-center justify-center gap-1.5 text-xs font-bold text-primary hover:underline';
 const SHOW_DEMO_ACCOUNTS =
   import.meta.env.DEV && String(import.meta.env.VITE_ENABLE_DEMO_LOGIN || '').toLowerCase() === 'true';
 
 const QUICK_ACCOUNTS = [
   {
     label: 'Chủ tiệm',
+    role: 'Chủ tiệm',
     username: 'chutiem',
     password: import.meta.env.VITE_DEMO_PASSWORD || '123456',
     badge: 'bg-sky-50 text-primary border-sky-300',
   },
   {
     label: 'Nhân viên quầy',
+    role: 'Nhân viên tại quầy',
     username: 'nvquay01',
     password: import.meta.env.VITE_DEMO_PASSWORD || '123456',
     badge: 'bg-cyan-50 text-cyan-ink border-cyan-300',
   },
   {
     label: 'Giao hàng',
+    role: 'Nhân viên giao hàng',
     username: 'shipper01',
     password: import.meta.env.VITE_DEMO_PASSWORD || '123456',
     badge: 'bg-emerald-50 text-emerald-ink border-emerald-300',
@@ -28,8 +34,9 @@ const QUICK_ACCOUNTS = [
 ];
 
 export default function LoginPage() {
-  const { login } = useAuth();
+  const { login, logout } = useAuth();
   const navigate = useNavigate();
+  const { state } = useLocation();
 
   const [tenDangNhap, setTenDangNhap] = useState('');
   const [matKhau, setMatKhau] = useState('');
@@ -49,7 +56,15 @@ export default function LoginPage() {
     setSubmitting(true);
     try {
       const profile = await login(tenDangNhap.trim(), matKhau);
-      navigate(getDefaultRouteByRole(profile?.VaiTro), { replace: true });
+      if (!isRoleAllowedForTarget(profile?.VaiTro)) {
+        logout();
+        setError(`Cổng này yêu cầu vai trò ${allowedRoles.join(' hoặc ')}.`);
+        return;
+      }
+      const destination = APP_TARGET === 'all'
+        ? getDefaultRouteByRole(profile?.VaiTro)
+        : state?.returnTo || getDefaultRouteByRole(profile?.VaiTro);
+      navigate(destination, { replace: true });
     } catch (err) {
       setError(err.message || 'Đăng nhập thất bại. Vui lòng thử lại.');
     } finally {
@@ -71,8 +86,9 @@ export default function LoginPage() {
             <Sparkles aria-hidden="true" className="h-7 w-7" />
           </div>
           <h1 className="text-2xl font-extrabold tracking-tight text-ink">
-            EVO Laundry
+            {APP_TARGET === 'all' ? 'EVO Laundry' : title}
           </h1>
+          {APP_TARGET !== 'all' && <p className="mt-2 text-sm text-slate-600">{subtitle}</p>}
         </div>
 
         <div className="rounded-2xl border border-border-subtle bg-white p-6 sm:p-8 shadow-sm shadow-sky-900/5">
@@ -161,14 +177,15 @@ export default function LoginPage() {
             </button>
           </form>
 
-          <div className="mt-5 pt-4 border-t border-border-soft text-center">
-            <Link
-              to="/portal"
-              className="inline-flex items-center justify-center gap-1.5 text-xs font-bold text-primary hover:underline"
-            >
-              Cổng Khách hàng →
-            </Link>
-          </div>
+          {(APP_TARGET === 'all' || CUSTOMER_PORTAL_URL) && (
+            <div className="mt-5 pt-4 border-t border-border-soft text-center">
+              {APP_TARGET === 'all' ? (
+                <Link to={targetPath('/portal')} className={portalLinkClass}>Cổng Khách hàng →</Link>
+              ) : (
+                <a href={CUSTOMER_PORTAL_URL} className={portalLinkClass}>Cổng Khách hàng →</a>
+              )}
+            </div>
+          )}
 
           {SHOW_DEMO_ACCOUNTS && (
             <div className="mt-6 pt-5 border-t border-border-soft">
@@ -177,7 +194,7 @@ export default function LoginPage() {
                 <span>Đăng nhập nhanh (Chỉ bật trong chế độ Demo)</span>
               </div>
               <div className="grid grid-cols-1 gap-2">
-                {QUICK_ACCOUNTS.map((acc) => (
+                {QUICK_ACCOUNTS.filter((acc) => isRoleAllowedForTarget(acc.role)).map((acc) => (
                   <button
                     key={acc.username}
                     type="button"

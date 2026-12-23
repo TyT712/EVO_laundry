@@ -87,6 +87,54 @@ export async function listPublicServices(req, res, next) {
   }
 }
 
+function maskReviewName(name) {
+  const words = name?.trim() ? name.trim().split(/\s+/u) : [];
+  if (words.length === 0) return 'Khách hàng EVO';
+  const initial = (word) => [...word][0];
+  if (words.length === 1) return `${initial(words[0])}***`;
+  if (words.length === 2) return `${words[0]} ${initial(words[1])}***`;
+  return [words[0], ...words.slice(1, -1).map((word) => `${initial(word)}.`), words.at(-1)].join(' ');
+}
+
+export async function listPublicReviews(req, res, next) {
+  try {
+    const pool = await getPool();
+    const [summaryResult, itemsResult] = await Promise.all([
+      pool.request().query(
+        `SELECT COUNT(*) AS totalReviews,
+                CAST(ISNULL(AVG(CAST(SoSao AS DECIMAL(4,2))), 0) AS DECIMAL(4,2)) AS averageRating
+         FROM dbo.vw_DanhGiaDichVu`
+      ),
+      pool.request().query(
+        `SELECT TOP (6) MaDanhGia, TenKhachHang, SoSao, TheNhanXet, NhanXet, ThoiDiemDanhGia
+         FROM dbo.vw_DanhGiaDichVu
+         ORDER BY CASE WHEN SoSao >= 4 THEN 0 ELSE 1 END, ThoiDiemDanhGia DESC, MaDanhGia DESC`
+      ),
+    ]);
+    const row = summaryResult.recordset?.[0] ?? {};
+    const items = itemsResult.recordset.map((review) => ({
+      MaDanhGia: review.MaDanhGia,
+      TenKhachHangAnDanh: maskReviewName(review.TenKhachHang),
+      SoSao: review.SoSao,
+      TheNhanXet: review.TheNhanXet,
+      NhanXet: review.NhanXet,
+      ThoiDiemDanhGia: review.ThoiDiemDanhGia,
+    }));
+    return res.json({
+      success: true,
+      data: {
+        summary: {
+          totalReviews: Number(row.totalReviews ?? 0),
+          averageRating: Number(row.averageRating ?? 0),
+        },
+        items,
+      },
+    });
+  } catch (err) {
+    return handleControllerError(err, res, next);
+  }
+}
+
 export async function listPublicPromos(req, res, next) {
   try {
     const pool = await getPool();

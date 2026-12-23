@@ -6,10 +6,13 @@ import {
   getStoredUser,
   setStoredAuth,
 } from '../api/client';
+import { APP_TARGET, isRoleAllowedForTarget } from '../config/appTarget';
 
 const AuthContext = createContext(null);
+const IS_STANDALONE_STAFF = APP_TARGET !== 'all' && APP_TARGET !== 'customer';
 
 export function getDefaultRouteByRole(vaiTro) {
+  if (IS_STANDALONE_STAFF) return '/';
   switch (vaiTro) {
     case 'Chủ tiệm':
       return '/owner';
@@ -23,11 +26,20 @@ export function getDefaultRouteByRole(vaiTro) {
 }
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(() => getStoredUser());
-  const [loading, setLoading] = useState(() => Boolean(getStoredToken()) && !getStoredUser());
+  const [user, setUser] = useState(() => APP_TARGET === 'all' ? getStoredUser() : null);
+  const [loading, setLoading] = useState(
+    () => APP_TARGET !== 'customer' && Boolean(getStoredToken()) && (IS_STANDALONE_STAFF || !getStoredUser())
+  );
 
   useEffect(() => {
+    if (APP_TARGET === 'customer') return;
     const token = getStoredToken();
+    const storedUser = getStoredUser();
+    if (IS_STANDALONE_STAFF && (!token || (storedUser && !isRoleAllowedForTarget(storedUser.VaiTro)))) {
+      clearStoredAuth();
+      setLoading(false);
+      return;
+    }
     if (!token) {
       setLoading(false);
       return;
@@ -38,13 +50,17 @@ export function AuthProvider({ children }) {
       .get('/api/auth/me', { skipCache: true })
       .then((data) => {
         const profile = data?.user || data;
-        if (!cancelled && profile) {
+        if (cancelled || getStoredToken() !== token) return;
+        if (IS_STANDALONE_STAFF && !isRoleAllowedForTarget(profile?.VaiTro)) {
+          clearStoredAuth();
+          setUser(null);
+        } else if (profile) {
           setUser(profile);
           setStoredAuth(token, profile);
         }
       })
       .catch(() => {
-        if (!cancelled) {
+        if (!cancelled && getStoredToken() === token) {
           clearStoredAuth();
           setUser(null);
         }
@@ -70,6 +86,7 @@ export function AuthProvider({ children }) {
     const data = await api.post('/api/auth/login', { tenDangNhap, matKhau });
     const token = data?.token || data?.accessToken;
     const profile = data?.user || data;
+    if (IS_STANDALONE_STAFF && !isRoleAllowedForTarget(profile?.VaiTro)) return profile;
     setStoredAuth(token, profile);
     setUser(profile);
     return profile;

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Award,
   CalendarClock,
@@ -26,8 +26,16 @@ import {
   getPaymentStatusBadge,
   toLocalDateTimeInputValue,
 } from '../../utils/format';
+import {
+  formatPromoDiscount,
+  groupServices,
+  normalizeTrackingCode,
+  TrackingForm,
+  usePortalTrackingRoute,
+} from './portalShared';
 
 const CUSTOMER_TOKEN_KEY = 'evo_customer_token';
+const EMPTY_CATALOG = [];
 
 const getDefaultBookingForm = () => ({
   hoTenKhach: '',
@@ -38,15 +46,6 @@ const getDefaultBookingForm = () => ({
 });
 const IDLE_PROMO_CHECK = { status: 'idle', data: null, message: '', uocTinhGiam: 0 };
 
-const formatPromoDiscount = (promo) => {
-  if (!promo) return '';
-  return promo.LoaiGiam === 'Phần trăm'
-    ? `Giảm ${Number(promo.GiaTriGiam || 0)}%${
-        Number(promo.GiamToiDa || 0) > 0 ? ` (tối đa ${formatCurrency(promo.GiamToiDa)})` : ''
-      }`
-    : `Giảm ${formatCurrency(promo.GiaTriGiam)}`;
-};
-
 const TABS = [
   { id: 'track', label: 'Tra cứu đơn', icon: Search },
   { id: 'prices', label: 'Bảng giá & Ưu đãi', icon: Tag },
@@ -54,12 +53,24 @@ const TABS = [
   { id: 'account', label: 'Tài khoản', icon: User },
 ];
 
-export default function CustomerPortalPage() {
-  const { maTraCuu: paramTrackCode } = useParams();
-  const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const routeTrackCode = (paramTrackCode || searchParams.get('code') || '').trim().toUpperCase();
-  const [tab, setTab] = useState('track');
+export default function CustomerPortalPage({
+  embedded = false,
+  trackRefreshKey = 0,
+  externalTab = null,
+  onTabChange = null,
+  preloadedServices = null,
+  preloadedPromos = null,
+  skipInitialCatalogFetch = false,
+  bookingPromo = null,
+}) {
+  const { routeTrackCode, updateTrackingRoute } = usePortalTrackingRoute();
+  const [localTab, setLocalTab] = useState('track');
+  const tab = externalTab ?? localTab;
+  const setTab = (nextTab) => {
+    setLocalTab(nextTab);
+    onTabChange?.(nextTab);
+  };
+  const activateTracking = useEffectEvent(() => setTab('track'));
   const [banner, setBanner] = useState({ type: '', message: '' });
 
   // Tab 1: Track
@@ -78,8 +89,10 @@ export default function CustomerPortalPage() {
   });
 
   // Tab 2: Prices & Promos
-  const [services, setServices] = useState([]);
-  const [promos, setPromos] = useState([]);
+  const [fetchedServices, setServices] = useState(null);
+  const [fetchedPromos, setPromos] = useState(null);
+  const services = preloadedServices ?? fetchedServices ?? EMPTY_CATALOG;
+  const promos = preloadedPromos ?? fetchedPromos ?? EMPTY_CATALOG;
 
   // Tab 3: Booking
   const [bookForm, setBookForm] = useState(getDefaultBookingForm);
@@ -88,6 +101,7 @@ export default function CustomerPortalPage() {
   // Mã giảm giá khách chọn & kết quả kiểm tra từ POST /portal/promos/validate
   const [bookPromoCode, setBookPromoCode] = useState('');
   const [promoCheck, setPromoCheck] = useState(IDLE_PROMO_CHECK);
+  const promoCheckSeq = useRef(0);
 
   // Tab 4: Account (OTP)
   const [customerToken, setCustomerToken] = useState(
@@ -137,27 +151,46 @@ export default function CustomerPortalPage() {
   }, []);
 
   useEffect(() => {
-    if (routeTrackCode) {
-      setTab('track');
-      setTrackCode(routeTrackCode);
-      fetchTrack(routeTrackCode);
-    } else {
+    if (!routeTrackCode) {
       trackAbortRef.current?.abort();
       trackSeqRef.current += 1;
       setTrackCode('');
       setTrackData(null);
       setTracking(false);
+      return;
     }
-  }, [routeTrackCode, fetchTrack]);
 
+    activateTracking();
+    setTrackCode(routeTrackCode);
+    setTrackData(null);
+    let current = true;
+    queueMicrotask(() => {
+      if (current) fetchTrack(routeTrackCode);
+    });
+    return () => {
+      current = false;
+      trackAbortRef.current?.abort();
+      trackSeqRef.current += 1;
+    };
+  }, [routeTrackCode, trackRefreshKey, fetchTrack]);
+
+  const needsServices = !skipInitialCatalogFetch && preloadedServices === null;
+  const needsPromos = !skipInitialCatalogFetch && preloadedPromos === null;
   useEffect(() => {
-    Promise.all([api.get('/portal/services'), api.get('/portal/promos')])
-      .then(([sRes, pRes]) => {
-        setServices(sRes || []);
-        setPromos(pRes || []);
-      })
-      .catch(() => {});
-  }, []);
+    let current = true;
+    if (needsServices) {
+      api.get('/portal/services').then(
+        (data) => { if (current) setServices(data ?? EMPTY_CATALOG); },
+        () => { if (current) setServices(EMPTY_CATALOG); },
+      );
+    }
+    if (needsPromos) {
+      api.get('/portal/promos').then((data) => {
+        if (current) setPromos(data ?? EMPTY_CATALOG);
+      }).catch(() => {});
+    }
+    return () => { current = false; };
+  }, [needsServices, needsPromos]);
 
   const fetchMe = useCallback(async (token) => {
     if (!token) {
@@ -183,16 +216,12 @@ export default function CustomerPortalPage() {
     }
   }, [tab, customerToken, fetchMe]);
 
-  const handleTrackSubmit = (e) => {
-    e.preventDefault();
-    const clean = trackCode.trim().toUpperCase();
-    if (!clean) return;
-    if (clean === routeTrackCode) {
-      fetchTrack(clean);
-    } else if (paramTrackCode) {
-      navigate(`/portal/track/${encodeURIComponent(clean)}`);
+  const submitTrackingCode = (code) => {
+    if (!code) return;
+    if (code === routeTrackCode) {
+      fetchTrack(code);
     } else {
-      setSearchParams({ code: clean });
+      updateTrackingRoute(code);
     }
   };
 
@@ -244,15 +273,7 @@ export default function CustomerPortalPage() {
     }
   };
 
-  const serviceGroups = useMemo(() => {
-    const map = new Map();
-    for (const s of services) {
-      const group = s.NhomDichVu || 'Khác';
-      if (!map.has(group)) map.set(group, []);
-      map.get(group).push(s);
-    }
-    return Array.from(map.entries()).map(([nhom, items]) => ({ nhom, items }));
-  }, [services]);
+  const serviceGroups = useMemo(() => groupServices(services), [services]);
 
   const selectedServiceEntries = useMemo(
     () =>
@@ -295,6 +316,7 @@ export default function CustomerPortalPage() {
   };
 
   const validatePromoCode = async (rawCode) => {
+    const seq = ++promoCheckSeq.current;
     const code = String(rawCode ?? '').trim().toUpperCase();
     setBookPromoCode(code);
     if (!code) {
@@ -307,6 +329,7 @@ export default function CustomerPortalPage() {
         maCode: code,
         ...(estimatedTotal > 0 ? { tongTienDuKien: estimatedTotal } : {}),
       });
+      if (seq !== promoCheckSeq.current) return;
       if (res?.valid) {
         setPromoCheck({
           status: 'valid',
@@ -323,6 +346,7 @@ export default function CustomerPortalPage() {
         });
       }
     } catch (err) {
+      if (seq !== promoCheckSeq.current) return;
       setPromoCheck({
         status: 'invalid',
         data: null,
@@ -333,6 +357,7 @@ export default function CustomerPortalPage() {
   };
 
   const clearPromo = () => {
+    promoCheckSeq.current += 1;
     setBookPromoCode('');
     setPromoCheck(IDLE_PROMO_CHECK);
   };
@@ -342,6 +367,13 @@ export default function CustomerPortalPage() {
     setBanner({ type: '', message: '' });
     await validatePromoCode(promo.MaCode);
   };
+
+  const applyBookingPromo = useEffectEvent((promo) => {
+    void startBookingWithPromo(promo);
+  });
+  useEffect(() => {
+    if (bookingPromo) applyBookingPromo(bookingPromo);
+  }, [bookingPromo]);
 
   const startBookingWithService = (svc) => {
     setSelectedServices((prev) => ({
@@ -383,8 +415,7 @@ export default function CustomerPortalPage() {
       });
       setBookForm(getDefaultBookingForm());
       setSelectedServices({});
-      setBookPromoCode('');
-      setPromoCheck(IDLE_PROMO_CHECK);
+      clearPromo();
       setBanner({
         type: 'success',
         message: `Đã gửi lịch đặt ${created?.MaDatLich || ''}${
@@ -444,31 +475,18 @@ export default function CustomerPortalPage() {
     setMeData(null);
   };
 
-  return (
-    <div className="min-h-screen bg-canvas">
-      <header className="sticky top-0 z-20 border-b border-border-subtle bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-white">
-              <Sparkles aria-hidden="true" className="h-5 w-5" />
-            </div>
-            <span className="text-base font-extrabold tracking-tight text-ink">EVO Laundry</span>
-          </div>
-          <Link to="/login" className="evo-btn-secondary px-3 py-1.5 text-xs">
-            <LogIn aria-hidden="true" className="h-3.5 w-3.5" />
-            Nhân viên
-          </Link>
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-5xl px-4 py-6 space-y-5">
+  const Content = embedded ? 'div' : 'main';
+  const content = (
+    <>
+      <Content className={embedded ? 'min-w-0 space-y-5' : 'mx-auto max-w-5xl space-y-5 px-4 py-6'}>
         <div className="flex flex-wrap gap-1.5 border-b border-border-subtle pb-2.5">
-          {TABS.map((t) => {
+          {TABS.filter((item) => !embedded || item.id !== 'prices').map((t) => {
             const Icon = t.icon;
             return (
               <button
                 key={t.id}
                 type="button"
+                aria-pressed={tab === t.id}
                 onClick={() => {
                   setTab(t.id);
                   setBanner({ type: '', message: '' });
@@ -491,19 +509,12 @@ export default function CustomerPortalPage() {
         {/* TAB 1: TRA CỨU */}
         {tab === 'track' && (
           <div className="space-y-4">
-            <form onSubmit={handleTrackSubmit} className="evo-card p-4 flex flex-wrap gap-2">
-              <input
-                type="text"
-                value={trackCode}
-                onChange={(e) => setTrackCode(e.target.value)}
-                placeholder="Nhập mã tra cứu trên phiếu giặt"
-                className="evo-input flex-1 font-mono text-sm uppercase"
-              />
-              <button type="submit" disabled={tracking} className="evo-btn-primary px-5 py-2 text-sm">
-                <Search aria-hidden="true" className="h-4 w-4" />
-                {tracking ? 'Đang tìm...' : 'Tra cứu'}
-              </button>
-            </form>
+            <TrackingForm
+              value={trackCode}
+              onChange={setTrackCode}
+              onTrack={submitTrackingCode}
+              busy={tracking}
+            />
 
             {trackData?.order && (
               <div className="evo-card p-5 space-y-4">
@@ -788,7 +799,9 @@ export default function CustomerPortalPage() {
               </div>
               {serviceGroups.length === 0 ? (
                 <p className="rounded-xl border border-dashed border-border-subtle p-3 text-xs text-slate-500">
-                  Đang tải danh sách dịch vụ...
+                  {preloadedServices === null && fetchedServices === null
+                    ? 'Đang tải danh sách dịch vụ...'
+                    : 'Hiện chưa có danh sách dịch vụ để đặt lịch.'}
                 </p>
               ) : (
                 <div className="space-y-3">
@@ -1180,16 +1193,10 @@ export default function CustomerPortalPage() {
                             <button
                               type="button"
                               onClick={() => {
-                                const code = String(o.MaTraCuu || '').trim().toUpperCase();
+                                const code = normalizeTrackingCode(o.MaTraCuu);
                                 setTrackCode(code);
                                 setTab('track');
-                                if (code === routeTrackCode) {
-                                  fetchTrack(code);
-                                } else if (paramTrackCode) {
-                                  navigate(`/portal/track/${encodeURIComponent(code)}`);
-                                } else {
-                                  setSearchParams({ code });
-                                }
+                                submitTrackingCode(code);
                               }}
                               className="evo-btn-secondary px-2.5 py-1 text-xs"
                             >
@@ -1205,7 +1212,7 @@ export default function CustomerPortalPage() {
             )}
           </div>
         )}
-      </main>
+      </Content>
 
       <Modal open={reviewOpen} onClose={() => !busy && setReviewOpen(false)} title="Đánh giá dịch vụ" maxWidth="max-w-md">
         <form onSubmit={handleSubmitReview} className="p-5 space-y-3.5">
@@ -1291,6 +1298,29 @@ export default function CustomerPortalPage() {
           </div>
         </form>
       </Modal>
+    </>
+  );
+
+  if (embedded) return content;
+  return (
+    <div className="min-h-screen bg-canvas">
+      <header className="sticky top-0 z-20 border-b border-border-subtle bg-white/95 backdrop-blur">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-white">
+              <Sparkles aria-hidden="true" className="h-5 w-5" />
+            </div>
+            <span className="text-base font-extrabold tracking-tight text-ink">EVO Laundry</span>
+          </div>
+          {import.meta.env.VITE_APP_TARGET === 'all' && (
+            <Link to="/login" className="evo-btn-secondary px-3 py-1.5 text-xs">
+              <LogIn aria-hidden="true" className="h-3.5 w-3.5" />
+              Nhân viên
+            </Link>
+          )}
+        </div>
+      </header>
+      {content}
     </div>
   );
 }

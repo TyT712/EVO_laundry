@@ -1,3 +1,4 @@
+import { targetPath } from '../../config/appTarget';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Plus, Printer, Trash2, Truck } from 'lucide-react';
@@ -271,7 +272,7 @@ export default function PosCreateOrderPage() {
               In K80 ({createdOrder.order.MaDonGiat})
             </button>
           )}
-          <button type="button" onClick={() => navigate('/pos')} className="evo-btn-secondary">
+          <button type="button" onClick={() => navigate(targetPath('/pos'))} className="evo-btn-secondary">
             Danh sách đơn
           </button>
         </div>

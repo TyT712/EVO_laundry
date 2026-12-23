@@ -1,3 +1,4 @@
+import { CUSTOMER_PORTAL_URL } from '../config/appTarget';
 import { Printer } from 'lucide-react';
 import Modal from './Modal';
 import { formatCurrency, formatDateTime } from '../utils/format';
@@ -175,7 +176,7 @@ export default function ReceiptPrintModal({ open, onClose, order, items = [], de
                   {order.MaTraCuu}
                 </p>
                 <p className="text-[9px] text-slate-700 break-all">
-                  /portal/track/{order.MaTraCuu}
+                  {`${CUSTOMER_PORTAL_URL || '/portal'}/track/${order.MaTraCuu}`}
                 </p>
               </div>
             )}

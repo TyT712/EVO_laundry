@@ -1,0 +1,16 @@
+{
+  "name": "EVO Shipper",
+  "short_name": "EVO Shipper",
+  "lang": "vi",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#EEF4FA",
+  "theme_color": "#047857",
+  "icons": [
+    { "src": "/icons/shipper-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icons/shipper-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icons/shipper-icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

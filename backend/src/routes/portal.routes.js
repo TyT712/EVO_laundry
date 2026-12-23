@@ -4,6 +4,7 @@ import {
   createOnlineBooking,
   getCustomerPortalMe,
   listPublicPromos,
+  listPublicReviews,
   listPublicServices,
   requestCustomerOtp,
   requestStorageExtensionPublic,
@@ -30,6 +31,7 @@ const writeLimiter = createRateLimiter({
 
 // Bảng giá niêm yết & Mã khuyến mãi công khai
 router.get('/services', lookupLimiter, listPublicServices);
+router.get('/reviews', lookupLimiter, listPublicReviews);
 router.get('/promos', lookupLimiter, listPublicPromos);
 router.post('/promos/validate', lookupLimiter, validatePublicPromo);
 

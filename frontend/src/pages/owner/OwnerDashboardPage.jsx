@@ -1,3 +1,4 @@
+import { APP_TARGET, POS_URL, posPath, targetPath } from '../../config/appTarget';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Archive, DollarSign, LayoutDashboard, Package, RefreshCw, ShoppingBag } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -451,17 +452,19 @@ export default function OwnerDashboardPage() {
           </p>
         </div>
 
-        <Link to="/pos" className="evo-card p-4 transition hover:border-primary/50">
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
-            <span>Đơn đang xử lý</span>
-            <ShoppingBag aria-hidden="true" className="h-4 w-4 text-primary" />
-          </div>
-          <p className="mt-1.5 text-2xl font-extrabold text-primary tabular-nums">
-            {kpi?.SoDonDangXuLy ?? 0}
-          </p>
-        </Link>
+        {(APP_TARGET === 'all' || POS_URL) && (
+          <Link to={posPath('/pos')} className="evo-card p-4 transition hover:border-primary/50">
+            <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
+              <span>Đơn đang xử lý</span>
+              <ShoppingBag aria-hidden="true" className="h-4 w-4 text-primary" />
+            </div>
+            <p className="mt-1.5 text-2xl font-extrabold text-primary tabular-nums">
+              {kpi?.SoDonDangXuLy ?? 0}
+            </p>
+          </Link>
+        )}
 
-        <Link to="/owner/inventory" className="evo-card p-4 transition hover:border-amber-400">
+        <Link to={targetPath('/owner/inventory')} className="evo-card p-4 transition hover:border-amber-400">
           <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
             <span>Vật tư cảnh báo</span>
             <Package aria-hidden="true" className="h-4 w-4 text-amber-ink" />
@@ -471,7 +474,7 @@ export default function OwnerDashboardPage() {
           </p>
         </Link>
 
-        <Link to="/owner/incidents" className="evo-card p-4 transition hover:border-rose-400">
+        <Link to={targetPath('/owner/incidents')} className="evo-card p-4 transition hover:border-rose-400">
           <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
             <span>Đồ tồn quá hạn</span>
             <Archive aria-hidden="true" className="h-4 w-4 text-danger-ink" />

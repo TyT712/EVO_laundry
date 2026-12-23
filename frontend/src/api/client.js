@@ -1,3 +1,5 @@
+import { API_BASE_URL } from '../config/appTarget.js';
+
 const TOKEN_KEY = 'evo_laundry_token';
 const USER_KEY = 'evo_laundry_user';
 const DEFAULT_GET_CACHE_TTL_MS = 30_000;
@@ -66,9 +68,11 @@ function withRefreshParam(url) {
 }
 
 function normalizeApiUrl(url, params) {
-  let out = url.startsWith('/api/') || url === '/api' || /^https?:\/\//i.test(url)
-    ? url
-    : `/api${url.startsWith('/') ? url : `/${url}`}`;
+  let out = url;
+  if (!/^https?:\/\//i.test(url)) {
+    const path = url.startsWith('/') ? url : `/${url}`;
+    out = `${API_BASE_URL}${/^\/api(?:[/?#]|$)/.test(path) ? path : `/api${path}`}`;
+  }
   if (params && typeof params === 'object') {
     const qs = new URLSearchParams();
     for (const [k, v] of Object.entries(params)) {
@@ -84,13 +88,24 @@ function normalizeApiUrl(url, params) {
   return out;
 }
 
+function apiPathname(url) {
+  const origin = typeof window !== 'undefined' && window.location?.origin
+    ? window.location.origin
+    : 'http://localhost';
+  return new URL(url, origin).pathname;
+}
+
+function isPortalRequest(url) {
+  return /\/api\/portal(?:\/|$)/.test(apiPathname(url));
+}
+
 export function getErrorMessage(err) {
   if (!err) return 'Đã có lỗi xảy ra.';
   return err?.message || 'Đã có lỗi xảy ra.';
 }
 
 async function performRequest(fetchUrl, fetchOptions) {
-  const isPortalUrl = fetchUrl.startsWith('/api/portal/') || fetchUrl === '/api/portal';
+  const isPortalUrl = isPortalRequest(fetchUrl);
   const token = isPortalUrl ? null : getStoredToken();
   const headers = {
     'Content-Type': 'application/json',
@@ -122,9 +137,10 @@ async function performRequest(fetchUrl, fetchOptions) {
 
   if (!res.ok || !json?.success) {
     if (
+      import.meta.env.VITE_APP_TARGET !== 'customer' &&
       res.status === 401 &&
-      !fetchUrl.includes('/api/auth/login') &&
-      !fetchUrl.includes('/api/portal/')
+      !/\/api\/auth\/login\/?$/.test(apiPathname(fetchUrl)) &&
+      !isPortalUrl
     ) {
       clearStoredAuth();
       window.dispatchEvent(
@@ -152,7 +168,7 @@ export async function request(url, options = {}) {
 
   const resolvedUrl = normalizeApiUrl(url, params);
   const method = (fetchOptions.method || 'GET').toUpperCase();
-  const isPortalUrl = resolvedUrl.startsWith('/api/portal/') || resolvedUrl === '/api/portal';
+  const isPortalUrl = isPortalRequest(resolvedUrl);
   const token = fetchOptions.headers?.Authorization || (isPortalUrl ? null : getStoredToken());
   const refreshUrl = method === 'GET' ? withRefreshParam(resolvedUrl) : resolvedUrl;
   const fetchUrl = method === 'GET' && forceRefresh ? refreshUrl : resolvedUrl;

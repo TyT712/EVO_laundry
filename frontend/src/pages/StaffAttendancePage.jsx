@@ -1,3 +1,4 @@
+import { targetPath } from '../config/appTarget';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Clock, LogIn, LogOut, RefreshCw, Wallet } from 'lucide-react';
@@ -119,7 +120,7 @@ export default function StaffAttendancePage() {
                 </div>
               </div>
               {activeSession.TrangThaiChotCa === 'Đang mở' ? (
-                <Link to="/pos/shifts" className="evo-btn-primary px-4 py-2 text-sm">
+                <Link to={targetPath('/pos/shifts')} className="evo-btn-primary px-4 py-2 text-sm">
                   Chốt ca
                   <ArrowRight aria-hidden="true" className="h-4 w-4" />
                 </Link>

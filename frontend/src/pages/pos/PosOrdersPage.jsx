@@ -1,3 +1,4 @@
+import { targetPath } from '../../config/appTarget';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
@@ -383,7 +384,7 @@ export default function PosOrdersPage() {
               className="evo-input pl-9 w-56"
             />
           </div>
-          <Link to="/pos/new" className="evo-btn-gradient">
+          <Link to={targetPath('/pos/new')} className="evo-btn-gradient">
             <Plus className="h-4 w-4" />
             Lập đơn
           </Link>
