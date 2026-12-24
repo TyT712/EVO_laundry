@@ -1,3 +1,5 @@
+import DeliveryTimeline from '../../components/DeliveryTimeline';
+import { useWorkspaceTab } from '../../components/WorkspaceNav';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
@@ -21,6 +23,7 @@ const TABS = [
   { id: 'pending', label: 'Chờ giao' },
   { id: 'pendingCod', label: 'Chờ quy COD' },
   { id: 'done', label: 'Hoàn thành' },
+  { id: 'failed', label: 'Giao thất bại' },
   { id: 'all', label: 'Tất cả' },
 ];
 
@@ -28,13 +31,18 @@ const DELIVERY_STATUSES = [
   'Chờ điều phối',
   'Đã nhận lượt',
   'Đang thực hiện',
+  'Đã lấy đồ',
   'Giao thành công',
   'Giao thất bại',
   'Đã hủy',
 ];
 
 export default function PosDeliveriesPage() {
-  const [tab, setTab] = useState('pending');
+  const [tab, select] = useWorkspaceTab(TABS.map(({ id, label }) => [id, label]));
+  const [timeline, setTimeline] = useState(null);
+  const [batch, setBatch] = useState([]);
+  const [batchOpen, setBatchOpen] = useState(false);
+  const [editError, setEditError] = useState('');
   const [items, setItems] = useState([]);
   const [counts, setCounts] = useState({
     pending: 0,
@@ -68,7 +76,7 @@ export default function PosDeliveriesPage() {
           paged: 1,
           page: targetPage,
           limit: 25,
-          ...(tab === 'pendingCod' ? { pendingCod: 1 } : { group: tab }),
+          ...(tab === 'pendingCod' ? { pendingCod: 1 } : tab === 'failed' ? { status: 'Giao thất bại' } : { group: tab }),
         };
         const [dRes, shRes, shiftRes] = await Promise.allSettled([
           api.get('/deliveries', { params, forceRefresh: true }),
@@ -111,12 +119,15 @@ export default function PosDeliveriesPage() {
   }, [loadData]);
 
   useEffect(() => {
+    setBatch([]);
     loadData(1, false);
   }, [loadData]);
 
   const openEdit = (item) => {
+    setEditError('');
     setEditTarget(item);
-    setEditStatus(item.TrangThaiGiaoNhan);
+    setEditStatus(({ 'Chờ điều phối': 'Đã nhận lượt', 'Đã nhận lượt': 'Đang thực hiện', 'Đã lấy đồ': 'Giao thành công' })[item.TrangThaiGiaoNhan] ||
+      (item.LoaiLuot === 'Lấy đồ tận nơi' ? 'Đã lấy đồ' : 'Giao thành công'));
     setEditShipper(item.MaNhanVienGiaoHang || '');
     setEditNote(item.GhiChu || '');
   };
@@ -124,13 +135,20 @@ export default function PosDeliveriesPage() {
   const handleSaveEdit = async (e) => {
     e.preventDefault();
     if (!editTarget) return;
+    const details = Object.fromEntries(new FormData(e.currentTarget));
+    setEditError('');
     setBusy(true);
     setBanner({ type: '', message: '' });
     try {
       await api.patch(`/deliveries/${editTarget.MaYeuCauGiaoNhan}/status`, {
         trangThaiMoi: editStatus,
-        maNhanVienShipper: editShipper || null,
+        maNhanVienShipper: editShipper && editShipper !== editTarget.MaNhanVienGiaoHang ? editShipper : null,
         ghiChu: editNote.trim() || null,
+        lyDoThatBai: details.lyDoThatBai || null,
+        thoiGianHenLaiDeXuat: details.thoiGianHenLaiDeXuat || null,
+        soTuiNhan: details.soTuiNhan ? Number(details.soTuiNhan) : null,
+        ghiChuBanGiao: details.ghiChuBanGiao || null,
+        xacNhanDaThuCOD: details.xacNhanDaThuCOD === 'on',
       });
       setEditTarget(null);
       setBanner({
@@ -139,7 +157,7 @@ export default function PosDeliveriesPage() {
       });
       await loadDataRef.current(1, false);
     } catch (err) {
-      setBanner({ type: 'error', message: getErrorMessage(err) });
+      setEditError(getErrorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -158,8 +176,9 @@ export default function PosDeliveriesPage() {
       });
       setBanner({
         type: 'success',
-        message: `Đã quy COD ${formatCurrency(item.SoTienCanThuHo)} (${item.MaDonGiat}) vào ${currentShift.TenCa}.`,
+        message: `Đã quy COD ${formatCurrency((item.SoTienThuHo ?? item.SoTienCanThuHo))} (${item.MaDonGiat}) vào ${currentShift.TenCa}.`,
       });
+      setBatch([]);
       await loadDataRef.current(1, false);
       window.dispatchEvent(new Event('evo:shift-updated'));
     } catch (err) {
@@ -169,10 +188,29 @@ export default function PosDeliveriesPage() {
     }
   };
 
+  async function settleBatch() {
+    if (!currentShift || batch.length < 2) return;
+    setBusy(true);
+    setEditError('');
+    try {
+      await api.post('/deliveries/settle-cod-batch', {
+        maYeuCauGiaoNhans: batch.map((item) => item.MaYeuCauGiaoNhan),
+        maCaLamViec: currentShift.MaCaLamViec,
+        phuongThucThanhToan: 'Tiền mặt',
+      });
+      setBanner({ type: 'success', message: 'Đã thu hồi COD ' + batch.length + ' lượt.' });
+      setBatch([]);
+      setBatchOpen(false);
+      await loadDataRef.current(1, false);
+    } catch (error) { setEditError(error.message); }
+    finally { setBusy(false); }
+  }
+
   const tabCount = (id) => {
     if (id === 'pending') return counts.pending;
     if (id === 'pendingCod') return counts.pendingCod;
     if (id === 'done') return counts.done;
+    if (id === 'failed') return null;
     return counts.all;
   };
 
@@ -194,6 +232,10 @@ export default function PosDeliveriesPage() {
       </div>
 
       <StatusBanner type={banner.type} message={banner.message} />
+      {tab === 'pendingCod' && <div className="flex flex-wrap items-center gap-2">
+        <p>Chọn từ hai lượt của cùng một Shipper để thu hồi gộp.</p>
+        <button className="evo-btn-primary" disabled={busy || batch.length < 2 || !currentShift} onClick={() => { setEditError(''); setBatchOpen(true); }}>Thu hồi COD gộp ({batch.length})</button>
+      </div>}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <div className="evo-card p-3.5">
@@ -219,14 +261,15 @@ export default function PosDeliveriesPage() {
           <button
             key={t.id}
             type="button"
-            onClick={() => setTab(t.id)}
+            aria-pressed={tab === t.id}
+            onClick={() => select(t.id)}
             className={`rounded-lg px-3.5 py-2 text-xs font-bold transition ${
               tab === t.id
                 ? 'bg-primary text-white'
                 : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
             }`}
           >
-            {t.label} ({tabCount(t.id)})
+            {t.label}{tabCount(t.id) != null ? ' (' + tabCount(t.id) + ')' : ''}
           </button>
         ))}
       </div>
@@ -246,14 +289,14 @@ export default function PosDeliveriesPage() {
           </thead>
           <tbody className="divide-y divide-border-subtle">
             {items.map((item) => {
-              const cod = Number(item.SoTienCanThuHo || 0);
+              const cod = Number((item.SoTienThuHo ?? item.SoTienCanThuHo) || 0);
               const canSettleCod =
                 item.TrangThaiGiaoNhan === 'Giao thành công' &&
-                item.TrangThaiThanhToan === 'Chưa thanh toán' &&
+                !item.MaCaThuHoiCOD &&
                 cod > 0;
               const isTerminal =
                 item.TrangThaiGiaoNhan === 'Giao thành công' ||
-                item.TrangThaiGiaoNhan === 'Đã hủy';
+                ['Đã hủy', 'Giao thất bại'].includes(item.TrangThaiGiaoNhan);
 
               return (
                 <tr
@@ -324,9 +367,18 @@ export default function PosDeliveriesPage() {
                     >
                       {item.TrangThaiGiaoNhan}
                     </span>
+                    {item.LyDoThatBai && <p className="mt-1 text-xs">{item.LyDoThatBai}</p>}
+                    {item.ThoiGianHenLaiDeXuat && <p className="text-xs">Hẹn lại {formatDateTime(item.ThoiGianHenLaiDeXuat)}</p>}
                   </td>
                   <td className="px-3 py-2.5 text-right">
                     <div className="inline-flex items-center gap-1.5">
+                      <button type="button" className="evo-btn-secondary px-2 py-1 text-xs" onClick={() => setTimeline(item.MaYeuCauGiaoNhan)}>Lịch sử</button>
+                      {tab === 'pendingCod' && canSettleCod && item.MaNhanVienGiaoHang && <label className="flex items-center gap-1 text-xs">
+                        <input type="checkbox" checked={batch.some((row) => row.MaYeuCauGiaoNhan === item.MaYeuCauGiaoNhan)}
+                          disabled={busy || (batch.length > 0 && batch[0].MaNhanVienGiaoHang !== item.MaNhanVienGiaoHang)}
+                          onChange={(event) => setBatch((current) => event.target.checked ? [...current, item] : current.filter((row) => row.MaYeuCauGiaoNhan !== item.MaYeuCauGiaoNhan))} />
+                        Chọn gộp
+                      </label>}
                       {canSettleCod && (
                         <button
                           type="button"
@@ -380,6 +432,17 @@ export default function PosDeliveriesPage() {
         </div>
       )}
 
+      <Modal open={Boolean(timeline)} title="Lịch sử giao nhận" onClose={() => setTimeline(null)}>
+        {timeline && <div className="p-4"><DeliveryTimeline id={timeline} /></div>}
+      </Modal>
+      <Modal open={batchOpen} title="Xác nhận thu hồi COD gộp" onClose={() => setBatchOpen(false)} closeDisabled={busy}>
+        <div className="space-y-3 p-4">
+          <StatusBanner type="error" message={editError} />
+          <p>{batch[0]?.TenNhanVienGiaoHang} · {batch.length} lượt · {formatCurrency(batch.reduce((sum, row) => sum + Number(row.SoTienThuHo), 0))}</p>
+          <p>Tiền mặt · {currentShift?.MaCaLamViec}</p>
+          <button className="evo-btn-primary" disabled={busy} onClick={settleBatch}>Xác nhận đã nhận tiền</button>
+        </div>
+      </Modal>
       <Modal
         open={Boolean(editTarget)}
         onClose={() => !busy && setEditTarget(null)}
@@ -387,6 +450,16 @@ export default function PosDeliveriesPage() {
         maxWidth="max-w-md"
       >
         <form onSubmit={handleSaveEdit} className="p-5 space-y-3.5">
+          <StatusBanner type="error" message={editError} />
+          {editStatus === 'Giao thất bại' && <>
+            <label className="block">Lý do thất bại<input className="evo-input" name="lyDoThatBai" required maxLength={255} /></label>
+            <label className="block">Giờ hẹn lại<input className="evo-input" type="datetime-local" name="thoiGianHenLaiDeXuat" /></label>
+          </>}
+          {editStatus === 'Đã lấy đồ' && <>
+            <label className="block">Số túi nhận<input className="evo-input" name="soTuiNhan" type="number" min="1" required /></label>
+            <label className="block">Tình trạng bàn giao<input className="evo-input" name="ghiChuBanGiao" maxLength={255} /></label>
+          </>}
+          {editStatus === 'Giao thành công' && editTarget?.SoTienThuHo > 0 && <label className="block"><input type="checkbox" name="xacNhanDaThuCOD" required /> Đã thu đủ COD</label>}
           <div>
             <label className="mb-1 block text-xs font-bold text-slate-700">Shipper</label>
             <select

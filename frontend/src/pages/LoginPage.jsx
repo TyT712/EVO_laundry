@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, Lock, LogIn, Sparkles, User, Zap } from 'lucide-react';
 import { getDefaultRouteByRole, useAuth } from '../context/AuthContext';
-import { APP_TARGET, CUSTOMER_PORTAL_URL, TARGET_META, isRoleAllowedForTarget, targetPath } from '../config/appTarget';
+import { APP_TARGET, CUSTOMER_PORTAL_URL, TARGET_META, isRoleAllowedForTarget } from '../config/appTarget';
 
 const { title, subtitle, allowedRoles } = TARGET_META[APP_TARGET];
 const portalLinkClass = 'inline-flex items-center justify-center gap-1.5 text-xs font-bold text-primary hover:underline';
@@ -61,9 +61,10 @@ export default function LoginPage() {
         setError(`Cổng này yêu cầu vai trò ${allowedRoles.join(' hoặc ')}.`);
         return;
       }
-      const destination = APP_TARGET === 'all'
-        ? getDefaultRouteByRole(profile?.VaiTro)
-        : state?.returnTo || getDefaultRouteByRole(profile?.VaiTro);
+      const requested = state?.returnTo;
+      const destination = typeof requested === 'string' && requested.startsWith('/') && !requested.startsWith('//') && !requested.includes('\\')
+        ? requested
+        : getDefaultRouteByRole(profile?.VaiTro);
       navigate(destination, { replace: true });
     } catch (err) {
       setError(err.message || 'Đăng nhập thất bại. Vui lòng thử lại.');
@@ -180,7 +181,7 @@ export default function LoginPage() {
           {(APP_TARGET === 'all' || CUSTOMER_PORTAL_URL) && (
             <div className="mt-5 pt-4 border-t border-border-soft text-center">
               {APP_TARGET === 'all' ? (
-                <Link to={targetPath('/portal')} className={portalLinkClass}>Cổng Khách hàng →</Link>
+                <Link to={'/'} className={portalLinkClass}>Cổng Khách hàng →</Link>
               ) : (
                 <a href={CUSTOMER_PORTAL_URL} className={portalLinkClass}>Cổng Khách hàng →</a>
               )}

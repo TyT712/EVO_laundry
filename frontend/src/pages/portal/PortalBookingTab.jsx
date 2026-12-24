@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { Check, Minus, Plus, Tag, X } from 'lucide-react';
 import { formatCurrency, formatDate } from '../../utils/format';
 import { formatPromoDiscount } from './portalShared';
 
 export default function PortalBookingTab({
+  addresses,
   bookForm,
   setBookForm,
   servicesLoading,
@@ -22,8 +24,14 @@ export default function PortalBookingTab({
   handleBookingSubmit,
   busy,
 }) {
+  const [step, setStep] = useState(1);
   return (
-    <form onSubmit={handleBookingSubmit} className="evo-card mx-auto max-w-2xl p-5 space-y-4">
+    <form onSubmit={(event) => {
+      event.preventDefault();
+      if (step === 1) setStep(2);
+      else if (step === 2 && selectedServiceEntries.length) setStep(3);
+      else if (step === 3) handleBookingSubmit(event);
+    }} className="evo-card mx-auto max-w-2xl p-5 space-y-4">
       <div>
         <h2 className="text-base font-extrabold text-ink">Đặt lịch lấy đồ tận nơi</h2>
         <p className="text-xs text-slate-500">
@@ -31,6 +39,8 @@ export default function PortalBookingTab({
         </p>
       </div>
 
+      <p className="font-bold text-primary">Bước {step}/3 · {['Liên hệ và lịch hẹn', 'Chọn dịch vụ', 'Ưu đãi và xác nhận'][step - 1]}</p>
+      <fieldset hidden={step !== 1} disabled={step !== 1} className="space-y-3">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
           <label className="mb-1 block text-xs font-bold text-slate-700">Họ tên *</label>
@@ -54,6 +64,9 @@ export default function PortalBookingTab({
         </div>
       </div>
 
+      {addresses.length > 0 && <label className="block">Sổ địa chỉ TP. Huế<select className="evo-select" value={addresses.find((address) => address.DiaChiChiTiet === bookForm.diaChiLayDo)?.MaDiaChi || ''} onChange={(event) => setBookForm({ ...bookForm, diaChiLayDo: addresses.find((address) => address.MaDiaChi === event.target.value)?.DiaChiChiTiet || '' })}>
+        <option value="">Nhập địa chỉ khác</option>{addresses.map((address) => <option key={address.MaDiaChi} value={address.MaDiaChi}>{address.NhanDiaChi} · {address.DiaChiChiTiet}</option>)}
+      </select></label>}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
           <label className="mb-1 block text-xs font-bold text-slate-700">
@@ -81,7 +94,8 @@ export default function PortalBookingTab({
         </div>
       </div>
 
-      <div>
+      </fieldset>
+      <div hidden={step !== 2}>
         <div className="mb-1.5 flex items-center justify-between gap-2">
           <label className="block text-xs font-bold text-slate-700">Dịch vụ cần đặt *</label>
           <span className="text-[11px] font-semibold text-slate-500">
@@ -105,7 +119,8 @@ export default function PortalBookingTab({
                   {g.items.map((s) => {
                     const picked = Object.hasOwn(selectedServices, s.MaDichVu);
                     const qty = Number(selectedServices[s.MaDichVu] || 0);
-                    return (
+                    const [step, setStep] = useState(1);
+  return (
                       <div
                         key={s.MaDichVu}
                         className={`rounded-xl border p-2.5 transition ${
@@ -186,7 +201,7 @@ export default function PortalBookingTab({
         )}
       </div>
 
-      {selectedServiceEntries.length > 0 && (
+      {step === 3 && selectedServiceEntries.length > 0 && (
         <div className="space-y-1.5 rounded-xl border border-sky-200 bg-sky-50/70 p-3">
           <div className="text-xs font-bold text-primary">
             Tóm tắt dịch vụ đã chọn ({selectedServiceEntries.length})
@@ -219,6 +234,7 @@ export default function PortalBookingTab({
         </div>
       )}
 
+      <fieldset hidden={step !== 3} disabled={step !== 3} className="space-y-3">
       <div className="space-y-2.5 rounded-xl border border-border-subtle bg-surface-subtle p-3">
         <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
           <Tag aria-hidden="true" className="h-3.5 w-3.5 text-primary" />
@@ -229,7 +245,8 @@ export default function PortalBookingTab({
           <div className="flex flex-wrap gap-1.5">
             {promos.map((p) => {
               const active = bookPromoCode === p.MaCode;
-              return (
+              const [step, setStep] = useState(1);
+  return (
                 <button
                   key={p.MaKhuyenMai}
                   type="button"
@@ -340,8 +357,10 @@ export default function PortalBookingTab({
         />
       </div>
 
-      <button type="submit" disabled={busy} className="evo-btn-primary w-full py-2.5 text-sm">
-        {busy
+      </fieldset>
+      {step > 1 && <button type="button" className="evo-btn-secondary" onClick={() => setStep(step - 1)}>Quay lại</button>}
+      <button type="submit" disabled={busy || (step === 2 && !selectedServiceEntries.length)} className="evo-btn-primary w-full py-2.5 text-sm">
+        {step < 3 ? 'Tiếp tục' : busy
           ? 'Đang gửi...'
           : validPromoCode
           ? `Gửi yêu cầu đặt lịch (kèm mã ${validPromoCode})`

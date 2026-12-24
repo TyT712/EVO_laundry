@@ -1,13 +1,31 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, Archive, RefreshCw } from 'lucide-react';
+import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { api, getErrorMessage } from '../../api/client';
 import Modal from '../../components/Modal';
-import OverdueClearanceWorkspace from '../../components/OverdueClearanceWorkspace';
+import { useSearchParams } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
 import StatusBanner from '../../components/StatusBanner';
 import { formatCurrency, formatDateTime } from '../../utils/format';
 
-export default function OwnerIncidentsOverduePage() {
-  const [tab, setTab] = useState('incidents');
+export default function IncidentsPage() {
+  const { user } = useAuth();
+  const owner = user.VaiTro === 'Chủ tiệm';
+  const [params, setParams] = useSearchParams();
+  const pending = params.get('status') === 'pending';
+  const [create, setCreate] = useState(false);
+  const [createError, setCreateError] = useState('');
+  async function createIncident(event) {
+    event.preventDefault();
+    const values = Object.fromEntries(new FormData(event.currentTarget));
+    setSaving(true);
+    setCreateError('');
+    try {
+      await api.post('/incidents', { ...values, mucTienBoiThuong: Number(values.mucTienBoiThuong) });
+      setCreate(false);
+      await loadIncidents();
+    } catch (error) { setCreateError(error.message); }
+    finally { setSaving(false); }
+  }
   const [incidents, setIncidents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [banner, setBanner] = useState({ type: '', message: '' });
@@ -30,8 +48,8 @@ export default function OwnerIncidentsOverduePage() {
   }, []);
 
   useEffect(() => {
-    if (tab === 'incidents') loadIncidents();
-  }, [tab, loadIncidents]);
+    loadIncidents();
+  }, [loadIncidents]);
 
   const handleUpdate = async (e) => {
     e.preventDefault();
@@ -43,7 +61,6 @@ export default function OwnerIncidentsOverduePage() {
         trangThaiMoi: nextStatus,
         mucTienBoiThuong: Number(amount || 0),
       });
-      window.dispatchEvent(new Event('evo:owner-badges-updated'));
       setTarget(null);
       setBanner({ type: 'success', message: `Đã cập nhật sự cố ${target.MaSuCo} → ${nextStatus}.` });
       await loadIncidents();
@@ -59,42 +76,23 @@ export default function OwnerIncidentsOverduePage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <AlertTriangle aria-hidden="true" className="h-5 w-5 text-primary" />
-          <h1 className="text-xl font-extrabold text-ink">Sự cố & Đồ tồn quá hạn</h1>
+          <h1 className="text-xl font-extrabold text-ink">Sự cố & Bồi thường</h1>
         </div>
-        {tab === 'incidents' && (
+        <div className="flex flex-wrap gap-2">
+          <button className="evo-btn-primary" onClick={() => { setCreateError(''); setCreate(true); }}>Lập sự cố</button>
           <button type="button" onClick={loadIncidents} className="evo-btn-secondary px-3 py-2 text-xs">
             <RefreshCw aria-hidden="true" className="h-4 w-4" />
             Làm mới
           </button>
-        )}
+        </div>
       </div>
 
       <StatusBanner type={banner.type} message={banner.message} />
 
-      <div className="flex gap-1.5 border-b border-border-subtle pb-2">
-        <button
-          type="button"
-          onClick={() => setTab('incidents')}
-          className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition ${
-            tab === 'incidents' ? 'bg-primary text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-          }`}
-        >
-          <AlertTriangle aria-hidden="true" className="h-4 w-4" />
-          Sự cố bồi thường ({incidents.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab('overdue')}
-          className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition ${
-            tab === 'overdue' ? 'bg-primary text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-          }`}
-        >
-          <Archive aria-hidden="true" className="h-4 w-4" />
-          Đồ quá hạn & Thanh lý
-        </button>
+      <div className="flex gap-2">
+        <button className="evo-btn-secondary" aria-pressed={!pending} onClick={() => setParams({})}>Tất cả</button>
+        <button className="evo-btn-secondary" aria-pressed={pending} onClick={() => setParams({ tab: 'incidents', status: 'pending' })}>Chờ duyệt</button>
       </div>
-
-      {tab === 'incidents' ? (
         <div className="evo-card overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-border-subtle bg-surface-subtle text-xs font-bold uppercase text-slate-500">
@@ -108,7 +106,7 @@ export default function OwnerIncidentsOverduePage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border-subtle">
-              {incidents.map((sc) => (
+              {incidents.filter((sc) => !pending || sc.TrangThaiXuLy === 'Chờ duyệt').map((sc) => (
                 <tr key={sc.MaSuCo} className="hover:bg-surface-subtle/60">
                   <td className="px-3 py-2.5">
                     <div className="font-mono text-xs font-bold text-primary">{sc.MaSuCo}</div>
@@ -146,7 +144,7 @@ export default function OwnerIncidentsOverduePage() {
                     </span>
                   </td>
                   <td className="px-3 py-2.5 text-right">
-                    {(sc.TrangThaiXuLy === 'Chờ duyệt' || sc.TrangThaiXuLy === 'Đã duyệt') && (
+                    {owner && (sc.TrangThaiXuLy === 'Chờ duyệt' || sc.TrangThaiXuLy === 'Đã duyệt') && (
                       <button
                         type="button"
                         onClick={() => {
@@ -174,9 +172,16 @@ export default function OwnerIncidentsOverduePage() {
             </tbody>
           </table>
         </div>
-      ) : (
-        <OverdueClearanceWorkspace isOwner />
-      )}
+      <Modal open={create} title="Lập sự cố" closeDisabled={saving} onClose={() => setCreate(false)}>
+        <form className="space-y-3 p-5" onSubmit={createIncident}>
+          <StatusBanner type="error" message={createError} />
+          <label className="block">Mã đơn giặt<input className="evo-input" name="maDonGiat" required maxLength={20} defaultValue={params.get('order') || ''} /></label>
+          <label className="block">Hạng mục hư hỏng<input className="evo-input" name="hangMucHuHong" required maxLength={100} /></label>
+          <label className="block">Nguyên nhân<textarea className="evo-input" name="moTaNguyenNhan" required maxLength={500} /></label>
+          <label className="block">Bồi thường đề xuất<input className="evo-input" name="mucTienBoiThuong" type="number" min="0" defaultValue="0" /></label>
+          <button className="evo-btn-primary" disabled={saving}>Lưu sự cố</button>
+        </form>
+      </Modal>
 
       <Modal
         open={Boolean(target)}

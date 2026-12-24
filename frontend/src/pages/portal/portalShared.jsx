@@ -1,7 +1,5 @@
 import { useId } from 'react';
 import { Search } from 'lucide-react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { targetPath } from '../../config/appTarget';
 import { formatCurrency } from '../../utils/format';
 
 export function groupServices(services) {
@@ -24,23 +22,6 @@ export function formatPromoDiscount(promo) {
 }
 
 export const normalizeTrackingCode = (code) => String(code ?? '').trim().toUpperCase();
-
-export function usePortalTrackingRoute() {
-  const { maTraCuu } = useParams();
-  const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const routeTrackCode = normalizeTrackingCode(maTraCuu || searchParams.get('code'));
-
-  function updateTrackingRoute(code) {
-    if (maTraCuu) {
-      navigate(targetPath(`/portal/track/${encodeURIComponent(code)}`));
-    } else {
-      setSearchParams({ code });
-    }
-  }
-
-  return { routeTrackCode, updateTrackingRoute };
-}
 
 export function TrackingForm({ value, onChange, onTrack, busy = false, showLabel = false }) {
   const id = useId();

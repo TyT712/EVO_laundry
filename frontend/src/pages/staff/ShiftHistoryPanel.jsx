@@ -26,7 +26,7 @@ const DRAWER_ACTION_OPTIONS = [
   { value: 'Điều chỉnh', label: 'Chốt lại số dư két' },
 ];
 
-export default function OwnerShiftsPage() {
+export default function ShiftHistoryPanel({ reconcile }) {
   const [shifts, setShifts] = useState([]);
   const [stats, setStats] = useState({
     totalAll: 0,
@@ -77,7 +77,7 @@ export default function OwnerShiftsPage() {
             },
             forceRefresh: true,
           }),
-          append
+          append || !reconcile
             ? Promise.resolve(null)
             : api.get('/shifts/cash-drawer', { forceRefresh: true }).catch(() => null),
         ]);
@@ -96,7 +96,7 @@ export default function OwnerShiftsPage() {
         setLoading(false);
       }
     },
-    [status, month, maNhanVien]
+    [status, month, maNhanVien, reconcile]
   );
 
   useEffect(() => {
@@ -194,7 +194,7 @@ export default function OwnerShiftsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <ClipboardCheck aria-hidden="true" className="h-5 w-5 text-primary" />
-          <h1 className="text-xl font-extrabold text-ink">Đối soát ca làm việc</h1>
+          <h1 className="text-xl font-extrabold text-ink">{reconcile ? 'Đối soát ca làm việc' : 'Lịch sử ca'}</h1>
         </div>
         <button
           type="button"
@@ -209,6 +209,7 @@ export default function OwnerShiftsPage() {
       <StatusBanner type={banner.type} message={banner.message} />
 
       {/* Quản lý két tiền mặt */}
+      {reconcile && (
       <section className="evo-card p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -322,6 +323,7 @@ export default function OwnerShiftsPage() {
           </div>
         )}
       </section>
+      )}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="evo-card p-3.5">
@@ -489,7 +491,7 @@ export default function OwnerShiftsPage() {
                     </span>
                   </td>
                   <td className="px-3 py-2.5 text-right">
-                    {s.TrangThaiChotCa === 'Đã chốt ca' && (
+                    {reconcile && s.TrangThaiChotCa === 'Đã chốt ca' && (
                       <div className="inline-flex items-center gap-1.5">
                         <button
                           type="button"

@@ -17,16 +17,10 @@ export const TARGET_META = {
     themeColor: '#EEF4FA',
   },
   customer: CUSTOMER_META,
-  owner: {
-    title: 'EVO Laundry — Cổng Quản Trị Chủ Tiệm',
-    subtitle: 'Quản trị cửa hàng',
-    allowedRoles: [OWNER],
-    themeColor: '#0369A1',
-  },
-  pos: {
-    title: 'EVO Laundry — Quầy Thu Ngân POS',
-    subtitle: 'Tiếp nhận đơn giặt và thu ngân',
-    allowedRoles: [POS, OWNER],
+  staff: {
+    title: 'EVO Laundry — Hệ thống nội bộ',
+    subtitle: 'Vận hành cửa hàng',
+    allowedRoles: [OWNER, POS],
     themeColor: '#075985',
   },
   shipper: {
@@ -39,7 +33,7 @@ export const TARGET_META = {
 
 export function normalizeAppTarget(value) {
   const target = String(value ?? '').trim().toLowerCase();
-  return ['customer', 'owner', 'pos', 'shipper'].includes(target) ? target : 'all';
+  return ['customer', 'staff', 'shipper'].includes(target) ? target : 'all';
 }
 
 export const APP_TARGET = normalizeAppTarget(import.meta.env?.VITE_APP_TARGET);
@@ -47,7 +41,6 @@ export const APP_TARGET = normalizeAppTarget(import.meta.env?.VITE_APP_TARGET);
 const trimUrl = (value) => (value ?? '').trim().replace(/\/+$/, '');
 export const API_BASE_URL = trimUrl(import.meta.env?.VITE_API_BASE_URL);
 export const CUSTOMER_PORTAL_URL = trimUrl(import.meta.env?.VITE_CUSTOMER_URL);
-export const POS_URL = trimUrl(import.meta.env?.VITE_POS_URL);
 
 export function isRoleAllowedForTarget(vaiTro) {
   return TARGET_META[APP_TARGET].allowedRoles.includes(vaiTro);
@@ -55,18 +48,10 @@ export function isRoleAllowedForTarget(vaiTro) {
 
 export function targetPath(canonicalPath) {
   if (APP_TARGET === 'all') return canonicalPath;
-  const prefix = APP_TARGET === 'customer' ? '/portal' : `/${APP_TARGET}`;
+  const prefix = APP_TARGET === 'staff' ? '/app' : `/${APP_TARGET}`;
   if (!canonicalPath.startsWith(prefix)) return canonicalPath;
   const suffix = canonicalPath.slice(prefix.length);
   if (suffix.startsWith('/')) return suffix;
   if (!suffix || /^[?#]/.test(suffix)) return `/${suffix}`;
   return canonicalPath;
-}
-
-export function posPath(canonicalPath) {
-  if (APP_TARGET === 'owner' && POS_URL) {
-    const suffix = canonicalPath.slice('/pos'.length);
-    return `${POS_URL}${suffix.startsWith('/') ? suffix : `/${suffix}`}`;
-  }
-  return targetPath(canonicalPath);
 }

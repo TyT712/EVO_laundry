@@ -272,8 +272,11 @@ export default function PosCreateOrderPage() {
               In K80 ({createdOrder.order.MaDonGiat})
             </button>
           )}
-          <button type="button" onClick={() => navigate(targetPath('/pos'))} className="evo-btn-secondary">
+          <button type="button" onClick={() => navigate(targetPath('/app/orders'))} className="evo-btn-secondary">
             Danh sách đơn
+          </button>
+          <button type="button" onClick={() => navigate(targetPath('/app/b2b'))} className="evo-btn-secondary">
+            Hợp đồng & Đơn lô B2B
           </button>
         </div>
       </div>

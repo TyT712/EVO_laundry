@@ -1,17 +1,32 @@
-import { CalendarClock, Download, LogOut, Truck } from 'lucide-react';
+import { CalendarClock, Download, History, LogOut, Truck, Wallet } from 'lucide-react';
 import { NavLink, Outlet, useNavigate, useOutletContext } from 'react-router-dom';
 import { targetPath } from '../config/appTarget';
+import { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
+import { useApiData } from '../api/useApiData';
+import { getHueDateString, getHueMonthString, getRealtimeShift } from '../utils/format';
 import { useAuth } from '../context/AuthContext';
 
 const tabs = [
-  { path: '/shipper', label: 'Lịch giao', icon: Truck, end: true },
-  { path: '/shipper/attendance', label: 'Chấm công & Lương', icon: CalendarClock },
+  { path: '/shipper', label: 'Nhiệm vụ', icon: Truck, end: true },
+  { path: '/shipper/cod', label: 'Tiền COD', icon: Wallet },
+  { path: '/shipper/history', label: 'Lịch sử', icon: History },
+  { path: '/shipper/profile', label: 'Cá nhân', icon: CalendarClock },
 ];
 
 export default function ShipperMobileLayout() {
   const { user, logout } = useAuth();
   const { installPrompt, setInstallPrompt } = useOutletContext();
   const navigate = useNavigate();
+  const [revision, setRevision] = useState(0);
+  const { pathname } = useLocation();
+  const { data } = useApiData('/finance/attendance?month=' + getHueMonthString(), revision);
+  const current = data?.find((row) => row.MaCa === getRealtimeShift().maCa && String(row.NgayLamViec).slice(0, 10) === getHueDateString() && !row.GioRa);
+  useEffect(() => {
+    const refresh = () => setRevision((value) => value + 1);
+    window.addEventListener('evo:data-changed', refresh);
+    return () => window.removeEventListener('evo:data-changed', refresh);
+  }, [pathname]);
 
   async function installApp() {
     setInstallPrompt(null);
@@ -45,6 +60,7 @@ export default function ShipperMobileLayout() {
             <p className="mt-0.5 truncate text-sm font-semibold" title={user?.HoTen}>{user?.HoTen}</p>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
+            <NavLink to={targetPath('/shipper/profile')} className="evo-btn-secondary px-2 text-xs">{current ? 'Đã vào ca' : data ? 'Chưa vào ca' : 'Chấm công'}</NavLink>
             {installPrompt && (
               <button type="button" onClick={installApp} className="evo-btn-secondary min-h-[44px] px-2 text-xs text-emerald-ink">
                 <Download aria-hidden="true" className="size-4" />
@@ -69,7 +85,7 @@ export default function ShipperMobileLayout() {
       </main>
 
       <nav aria-label="Điều hướng giao nhận" className="fixed bottom-0 inset-x-0 z-30 border-t border-border-subtle bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
-        <div className="mx-auto grid max-w-2xl grid-cols-2 gap-1 px-3 sm:px-4">
+        <div className="mx-auto grid max-w-2xl grid-cols-4 gap-1 px-3 sm:px-4">
           {tabs.map(({ path, label, icon: Icon, end }) => (
             <NavLink
               key={path}

@@ -2,10 +2,10 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const [command, target, ...args] = process.argv.slice(2);
-const appTargets = ['customer', 'owner', 'pos', 'shipper'];
+const appTargets = ['all', 'staff', 'shipper', 'customer'];
 if (!['dev', 'build', 'preview'].includes(command) ||
-    !['all', 'all-targets', ...appTargets].includes(target)) {
-  console.error('Usage: node scripts/run-target.mjs <dev|build|preview> <all|all-targets|customer|owner|pos|shipper>');
+    !['all-targets', ...appTargets].includes(target)) {
+  console.error('Usage: node scripts/run-target.mjs <dev|build|preview> <all|all-targets|staff|shipper|customer>');
   process.exit(1);
 }
 

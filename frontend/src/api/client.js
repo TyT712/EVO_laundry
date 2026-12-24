@@ -105,7 +105,7 @@ export function getErrorMessage(err) {
   return err?.message || 'Đã có lỗi xảy ra.';
 }
 
-async function performRequest(fetchUrl, fetchOptions) {
+async function performRequest(fetchUrl, fetchOptions, includeEnvelope = false) {
   const isPortalUrl = isPortalRequest(fetchUrl);
   const token = isPortalUrl ? null : getStoredToken();
   const headers = {
@@ -121,6 +121,8 @@ async function performRequest(fetchUrl, fetchOptions) {
     ...fetchOptions,
     headers,
   });
+
+  if (res.status === 204) return null;
 
   let json = null;
   try {
@@ -155,7 +157,7 @@ async function performRequest(fetchUrl, fetchOptions) {
     throw apiErr;
   }
 
-  return json.data;
+  return includeEnvelope ? json : json.data;
 }
 
 export async function request(url, options = {}) {
@@ -164,6 +166,7 @@ export async function request(url, options = {}) {
     cacheTtlMs = DEFAULT_GET_CACHE_TTL_MS,
     skipCache = false,
     params = null,
+    includeEnvelope = false,
     ...fetchOptions
   } = options;
 
@@ -174,7 +177,7 @@ export async function request(url, options = {}) {
   const refreshUrl = method === 'GET' ? withRefreshParam(resolvedUrl) : resolvedUrl;
   const fetchUrl = method === 'GET' && forceRefresh ? refreshUrl : resolvedUrl;
 
-  if (method === 'GET' && !fetchOptions.signal) {
+  if (method === 'GET' && !fetchOptions.signal && !includeEnvelope) {
     const cacheKey = makeCacheKey(resolvedUrl, token);
 
     if (!forceRefresh && !skipCache) {
@@ -216,9 +219,10 @@ export async function request(url, options = {}) {
     return promise;
   }
 
-  const data = await performRequest(fetchUrl, fetchOptions);
+  const data = await performRequest(fetchUrl, fetchOptions, includeEnvelope);
   if (method !== 'GET') {
     invalidateGetCache();
+    if (!isPortalUrl) window.dispatchEvent(new Event('evo:data-changed'));
   }
   return data;
 }

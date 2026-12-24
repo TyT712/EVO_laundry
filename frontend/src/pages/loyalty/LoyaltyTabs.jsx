@@ -5,9 +5,6 @@ export function LoyaltyTabs({
   tab,
   loading,
   isOwner,
-  search,
-  setSearch,
-  pointsList,
   vouchers,
   bookings,
   reviews,
@@ -18,66 +15,6 @@ export function LoyaltyTabs({
 }) {
   return (
     <>
-      {tab === 'points' && (
-        <div className="evo-card p-4 space-y-3">
-          <div className="relative w-full sm:w-80">
-            <Search
-              aria-hidden="true"
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-            />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Tìm tên, SĐT, mã khách..."
-              className="evo-input pl-9 text-sm"
-            />
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-border-subtle bg-surface-subtle text-xs font-bold uppercase text-slate-500">
-                <tr>
-                  <th className="px-3 py-2.5">Mã KH</th>
-                  <th className="px-3 py-2.5">Khách hàng</th>
-                  <th className="px-3 py-2.5">SĐT</th>
-                  <th className="px-3 py-2.5 text-right">Điểm hiện tại</th>
-                  <th className="px-3 py-2.5 text-right">Quy đổi tối đa</th>
-                  <th className="px-3 py-2.5 text-right">Số đơn</th>
-                  <th className="px-3 py-2.5 text-right">Điểm đã dùng</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border-subtle">
-                {pointsList.map((c) => (
-                  <tr key={c.MaKhachHang} className="hover:bg-surface-subtle/60">
-                    <td className="px-3 py-2.5 font-mono text-xs text-slate-600">{c.MaKhachHang}</td>
-                    <td className="px-3 py-2.5 font-semibold text-ink">{c.HoTen}</td>
-                    <td className="px-3 py-2.5 tabular-nums">{c.SoDienThoai}</td>
-                    <td className="px-3 py-2.5 text-right font-bold text-primary tabular-nums">
-                      {Number(c.DiemTichLuy || 0).toLocaleString('vi-VN')}
-                    </td>
-                    <td className="px-3 py-2.5 text-right font-semibold text-emerald-ink tabular-nums">
-                      {formatCurrency(c.GiaTriDoiToiDa)}
-                    </td>
-                    <td className="px-3 py-2.5 text-right tabular-nums">{c.TongSoDon || 0}</td>
-                    <td className="px-3 py-2.5 text-right tabular-nums text-slate-600">
-                      {Number(c.TongDiemDaDung || 0).toLocaleString('vi-VN')}
-                    </td>
-                  </tr>
-                ))}
-                {!loading && pointsList.length === 0 && (
-                  <tr>
-                    <td colSpan={7} className="px-3 py-8 text-center text-sm text-slate-500">
-                      Không có dữ liệu.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
       {tab === 'vouchers' && (
         <div className="evo-card overflow-x-auto">
           <table className="w-full text-left text-sm">

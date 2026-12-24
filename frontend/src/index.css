@@ -224,8 +224,24 @@ dialog.evo-drawer::backdrop {
     visibility: visible !important;
   }
 
-  .print-area {
+  dialog.evo-dialog[open]:has(.print-area) {
+    page: evo-a4;
     position: absolute !important;
+    inset: 0 auto auto 0 !important;
+    width: 100% !important;
+  }
+
+  dialog.evo-dialog[open]:has(.print-area) > div,
+  dialog.evo-dialog[open]:has(.print-area) > div > div {
+    max-width: none !important;
+    max-height: none !important;
+    overflow: visible !important;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+
+  .print-area {
+    position: static !important;
     left: 0 !important;
     top: 0 !important;
     width: 100% !important;
@@ -240,8 +256,21 @@ dialog.evo-drawer::backdrop {
     border: none !important;
   }
 
+  @page evo-a4 {
+    size: A4 portrait;
+    margin: 0;
+  }
+
   @page {
     size: auto;
     margin: 0;
+  }
+}
+
+@media (max-width: 639px) {
+  dialog.evo-dialog.evo-bottom-sheet[open] {
+    align-items: flex-end;
+    padding: 0;
+    padding-bottom: env(safe-area-inset-bottom);
   }
 }

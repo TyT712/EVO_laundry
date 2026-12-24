@@ -1,6 +1,7 @@
 import { CalendarClock, Star } from 'lucide-react';
+import StatusBanner from '../../components/StatusBanner';
 import Modal from '../../components/Modal';
-import { formatCurrency, formatDateTime, getOrderStatusBadge, getPaymentStatusBadge } from '../../utils/format';
+import { formatCurrency, formatDateTime, getHueDateString, getOrderStatusBadge, getPaymentStatusBadge } from '../../utils/format';
 import { TrackingForm } from './portalShared';
 
 export default function PortalTrackTab({
@@ -11,7 +12,12 @@ export default function PortalTrackTab({
   trackData,
   setReviewOpen,
   setExtOpen,
+  setDeliveryOpen,
 }) {
+  const order = trackData?.order;
+  const daysInStore = order?.ThoiDiemTao ? (Date.parse(getHueDateString()) - Date.parse(order.ThoiDiemTao.slice(0, 10))) / 86400000 : 0;
+  const isStored = order && !order.ThoiDiemTraDo && !['Đã hủy', 'Đã trả hàng'].includes(order.TrangThaiDon);
+  const hasActiveReturn = trackData?.deliveries?.some((item) => item.LoaiLuot === 'Giao trả tận nơi' && !['Đã hủy', 'Giao thất bại'].includes(item.TrangThaiGiaoNhan));
   return (
     <div className="space-y-4">
       <TrackingForm
@@ -27,9 +33,6 @@ export default function PortalTrackTab({
             <div>
               <div className="font-mono text-sm font-extrabold text-primary">
                 {trackData.order.MaDonGiat}
-              </div>
-              <div className="mt-0.5 text-base font-bold text-ink">
-                {trackData.order.TenKhachHang} · {trackData.order.SoDienThoaiChe}
               </div>
               <div className="text-xs text-slate-500 tabular-nums">
                 Tạo: {formatDateTime(trackData.order.ThoiDiemTao)} · Hẹn trả:{' '}
@@ -54,6 +57,16 @@ export default function PortalTrackTab({
             </div>
           </div>
 
+          {trackData.order.TrangThaiDon !== 'Đã hủy' && <ol className="grid gap-2 text-sm sm:grid-cols-5">
+            {['Tiếp nhận', 'Đang giặt', 'Đang sấy/là', 'Chờ trả hàng', 'Đã trả hàng'].map((label, index) => {
+              const stage = ['Tiếp nhận', 'Đang giặt', 'Đang sấy/là', 'Chờ trả hàng', 'Đã trả hàng'].indexOf(trackData.order.TrangThaiDon);
+              return <li key={label} aria-current={stage === index ? 'step' : undefined} className={stage >= index ? 'rounded-lg bg-sky-100 p-2 font-bold text-primary' : 'rounded-lg bg-canvas p-2'}>{label}</li>;
+            })}
+          </ol>}
+          {trackData.deliveries?.map((item) => <p className="text-sm" key={item.MaYeuCauGiaoNhan || item.LoaiLuot + item.ThoiGianHen}>{item.LoaiLuot} · {item.TrangThaiGiaoNhan} · {formatDateTime(item.ThoiGianHen)}</p>)}
+          {isStored && daysInStore >= 10 && <p className="rounded-lg bg-amber-50 p-3 text-amber-ink">Đã lưu tại tiệm {daysInStore} ngày. {order.PhiLuuKhoDuKien > 0 && 'Phí lưu kho dự kiến ' + formatCurrency(order.PhiLuuKhoDuKien)}</p>}
+          {trackData.order.GiaHanDenNgay && <p>Hạn lưu kho {formatDateTime(trackData.order.GiaHanDenNgay)}</p>}
+          {trackData.order.PhuongThucThanhToan && <p>Phương thức: {trackData.order.PhuongThucThanhToan}</p>}
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="border-b border-border-subtle bg-surface-subtle text-xs font-bold uppercase text-slate-500">
@@ -132,6 +145,8 @@ export default function PortalTrackTab({
           )}
 
           <div className="flex flex-wrap gap-2">
+            {isStored && (order.TrangThaiDon === 'Chờ trả hàng' || daysInStore >= 10) && !hasActiveReturn &&
+              <button type="button" className="evo-btn-primary" onClick={() => setDeliveryOpen(true)}>Đặt giao trả tận nơi (20.000đ)</button>}
             {trackData.order.TrangThaiDon === 'Đã trả hàng' && !trackData.review && (
               <button
                 type="button"
@@ -171,18 +186,22 @@ export function PortalTrackModals({
   extForm,
   setExtForm,
   handleSubmitExtension,
+  error,
   busy,
 }) {
   return (
     <>
       <Modal open={reviewOpen} onClose={() => !busy && setReviewOpen(false)} title="Đánh giá dịch vụ" maxWidth="max-w-md">
         <form onSubmit={handleSubmitReview} className="p-5 space-y-3.5">
+          <StatusBanner type="error" message={error} />
           <div>
             <label className="mb-1 block text-xs font-bold text-slate-700">Số sao</label>
             <div className="flex gap-2">
               {[1, 2, 3, 4, 5].map((n) => (
                 <button
                   key={n}
+                  aria-label={n + ' sao'}
+                  aria-pressed={reviewForm.soSao === n}
                   type="button"
                   onClick={() => setReviewForm({ ...reviewForm, soSao: n })}
                   className={`flex-1 rounded-xl border py-2 text-lg font-bold transition ${
@@ -218,6 +237,7 @@ export function PortalTrackModals({
 
       <Modal open={extOpen} onClose={() => !busy && setExtOpen(false)} title="Gia hạn lưu kho" maxWidth="max-w-md">
         <form onSubmit={handleSubmitExtension} className="p-5 space-y-3.5">
+          <StatusBanner type="error" message={error} />
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="mb-1 block text-xs font-bold text-slate-700">Từ ngày *</label>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Award, CalendarClock, Plus, RefreshCw, Star, Tag } from 'lucide-react';
+import { Award, Plus, RefreshCw, Star, Tag } from 'lucide-react';
 import { api, getErrorMessage } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import StatusBanner from '../components/StatusBanner';
@@ -8,9 +8,7 @@ import { LoyaltyTabs } from './loyalty/LoyaltyTabs';
 import { ConfirmBookingModal, CreateVoucherModal } from './loyalty/LoyaltyModals';
 
 const TABS = [
-  { id: 'points', label: 'Điểm tích lũy', icon: Award },
   { id: 'vouchers', label: 'Mã giảm giá', icon: Tag },
-  { id: 'bookings', label: 'Đặt lịch online', icon: CalendarClock },
   { id: 'reviews', label: 'Đánh giá', icon: Star },
 ];
 
@@ -58,16 +56,15 @@ function pickFallbackService(booking, serviceList) {
   return kgService?.MaDichVu || serviceList[0]?.MaDichVu || 'DV_AQ_GS';
 }
 
-export default function LoyaltyManagementPage() {
+export default function LoyaltyManagementPage({ bookingsOnly = false }) {
   const { user } = useAuth();
   const isOwner = user?.VaiTro === 'Chủ tiệm';
 
-  const [tab, setTab] = useState('points');
+  const [marketingTab, setTab] = useState('vouchers');
+  const tab = bookingsOnly ? 'bookings' : marketingTab;
   const [loading, setLoading] = useState(false);
   const [banner, setBanner] = useState({ type: '', message: '' });
 
-  const [search, setSearch] = useState('');
-  const [pointsList, setPointsList] = useState([]);
   const [vouchers, setVouchers] = useState([]);
   const [bookings, setBookings] = useState([]);
   const [reviews, setReviews] = useState([]);
@@ -91,15 +88,7 @@ export default function LoyaltyManagementPage() {
       const seq = ++reqSeqRef.current;
       setLoading(true);
       try {
-        if (tab === 'points') {
-          const list = await api.get('/loyalty/customers', {
-            params: { search: search.trim() || undefined },
-            forceRefresh: true,
-            signal: abortSignal,
-          });
-          if (seq !== reqSeqRef.current) return;
-          setPointsList(list || []);
-        } else if (tab === 'vouchers') {
+        if (tab === 'vouchers') {
           const list = await api.get('/loyalty/vouchers', { forceRefresh: true, signal: abortSignal });
           if (seq !== reqSeqRef.current) return;
           setVouchers(list || []);
@@ -134,7 +123,7 @@ export default function LoyaltyManagementPage() {
         if (seq === reqSeqRef.current) setLoading(false);
       }
     },
-    [tab, search]
+    [tab]
   );
 
   useEffect(() => {
@@ -206,7 +195,7 @@ export default function LoyaltyManagementPage() {
     setBookingForm({
       items,
       thoiGianHenTra: toLocalDateTimeInputValue(new Date(Date.now() + 24 * 3600000)),
-      maShipperLayDo: shippers[0]?.MaNhanVien || '',
+      maShipperLayDo: '',
       maCodeKhuyenMai: b.MaCodeKhuyenMai || '',
       ghiChu: b.GhiChuSach ?? b.GhiChu ?? '',
     });
@@ -312,7 +301,7 @@ export default function LoyaltyManagementPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <Award aria-hidden="true" className="h-5 w-5 text-primary" />
-          <h1 className="text-xl font-extrabold text-ink">Ưu đãi & Đặt lịch</h1>
+          <h1 className="text-xl font-extrabold text-ink">{bookingsOnly ? 'Đặt lịch Online' : 'Khuyến mãi & Đánh giá'}</h1>
         </div>
         <div className="flex items-center gap-2">
           {tab === 'vouchers' && isOwner && (
@@ -335,7 +324,7 @@ export default function LoyaltyManagementPage() {
       <StatusBanner type={banner.type} message={banner.message} />
 
       <div className="flex flex-wrap gap-1.5 border-b border-border-subtle pb-2">
-        {TABS.map((t) => {
+        {!bookingsOnly && TABS.map((t) => {
           const Icon = t.icon;
           const active = tab === t.id;
           return (
@@ -360,9 +349,6 @@ export default function LoyaltyManagementPage() {
         tab={tab}
         loading={loading}
         isOwner={isOwner}
-        search={search}
-        setSearch={setSearch}
-        pointsList={pointsList}
         vouchers={vouchers}
         bookings={bookings}
         reviews={reviews}

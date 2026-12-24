@@ -16,6 +16,7 @@ export default function StaffAttendancePage() {
   const [month, setMonth] = useState(getHueMonthString);
   const [selectedShift, setSelectedShift] = useState(() => getRealtimeShift().maCa);
   const [attendance, setAttendance] = useState([]);
+  const [currentAttendance, setCurrentAttendance] = useState([]);
   const [payroll, setPayroll] = useState([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -24,11 +25,14 @@ export default function StaffAttendancePage() {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [attRes, payRes] = await Promise.all([
+      const currentMonth = getHueMonthString();
+      const [attRes, payRes, currentRes] = await Promise.all([
         api.get('/finance/attendance', { params: { month }, forceRefresh: true }),
         api.get('/finance/payroll', { params: { month }, forceRefresh: true }),
+        month === currentMonth ? null : api.get('/finance/attendance', { params: { month: currentMonth }, forceRefresh: true }),
       ]);
       setAttendance(attRes || []);
+      setCurrentAttendance(currentRes ?? attRes ?? []);
       setPayroll(payRes || []);
     } catch (err) {
       setBanner({ type: 'error', message: getErrorMessage(err) });
@@ -41,7 +45,7 @@ export default function StaffAttendancePage() {
     loadData();
   }, [loadData]);
 
-  const activeSession = attendance.find((a) => !a.GioRa);
+  const activeSession = currentAttendance.find((a) => a.GioVao && !a.GioRa);
 
   const handleCheckIn = async () => {
     setBusy(true);
@@ -119,7 +123,7 @@ export default function StaffAttendancePage() {
                 </div>
               </div>
               {activeSession.TrangThaiChotCa === 'Đang mở' ? (
-                <Link to={targetPath('/pos/shifts')} className="evo-btn-primary px-4 py-2 text-sm">
+                <Link to={targetPath('/app/shifts')} className="evo-btn-primary px-4 py-2 text-sm">
                   Chốt ca
                   <ArrowRight aria-hidden="true" className="h-4 w-4" />
                 </Link>

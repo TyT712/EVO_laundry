@@ -176,7 +176,7 @@ export default function ReceiptPrintModal({ open, onClose, order, items = [], de
                   {order.MaTraCuu}
                 </p>
                 <p className="text-[9px] text-slate-700 break-all">
-                  {`${CUSTOMER_PORTAL_URL || '/portal'}/track/${order.MaTraCuu}`}
+                  {`${CUSTOMER_PORTAL_URL}/track/${order.MaTraCuu}`}
                 </p>
               </div>
             )}
