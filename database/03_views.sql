@@ -53,6 +53,7 @@ SELECT
     km.MaCode AS MaCodeKhuyenMai,
     km.TenChuongTrinh AS TenChuongTrinhKhuyenMai,
     dg.GhiChu,
+    dg.ViTriKeLuuKho,
     kh.MaKhachHang,
     kh.HoTen AS TenKhachHang,
     kh.SoDienThoai AS SoDienThoaiKhach,
@@ -95,7 +96,7 @@ FROM dbo.VATTU vt;
 GO
 
 -- 4. View Cảnh báo đồ tồn quá hạn 3 lớp (6 mốc + phí lưu kho + 3 ngày liên hệ trong NHATKYTHAOTAC + thanh lý)
-CREATE OR ALTER VIEW dbo.vw_CanhBaoDoTonQuaHan
+CREATE OR ALTER VIEW dbo.vw_DonGiatQuaHan_3Lop
 AS
 SELECT
     dg.MaDonGiat,
@@ -118,18 +119,28 @@ SELECT
     ISNULL(lh.DaXacNhanBoDo, CAST(0 AS BIT)) AS DaXacNhanBoDo,
     tl.MaThanhLy,
     tl.HinhThucXuLy,
-    tl.GiaThanhLy,
+    dg.ViTriKeLuuKho,
+    CASE WHEN DATEDIFF(DAY, dg.ThoiDiemTao, SYSDATETIME()) > 365 THEN 3
+         WHEN DATEDIFF(DAY, dg.ThoiDiemTao, SYSDATETIME()) > 30 THEN 2 ELSE 1 END AS TangRuiRo,
+    CAST(CASE WHEN EXISTS (SELECT 1 FROM dbo.GIAHANLUUKHO g
+        WHERE g.MaDonGiat = dg.MaDonGiat AND g.TrangThaiThanhToan = N'Chờ thanh toán') THEN 1 ELSE 0 END AS BIT) AS CoGiaHanChoThu,
+    tl.GiaThanhLy, tl.GiaNiemYet, tl.TrangThaiKe2Hand, tl.TieuDeCongKhai, tl.ThoiDiemBan,
     tl.ThoiDiemXuLy,
     CAST(
         CASE
             WHEN tl.MaThanhLy IS NULL
-                 AND DATEDIFF(DAY, dg.ThoiDiemTao, SYSDATETIME()) >= 365
+                 AND DATEDIFF(DAY, dg.ThoiDiemTao, SYSDATETIME()) > 365
                  AND (gh.GiaHanDenNgay IS NULL OR gh.GiaHanDenNgay < CAST(SYSDATETIME() AS DATE))
                  AND (ISNULL(lh.SoNgayLienHeKhacNhau, 0) >= 3 OR ISNULL(lh.DaXacNhanBoDo, 0) = 1)
                 THEN 1
             ELSE 0
         END AS BIT
-    ) AS DuDieuKienXuLy
+    ) AS DuDieuKienThanhLy,
+    CAST(CASE WHEN DATEDIFF(DAY, dg.ThoiDiemTao, SYSDATETIME()) > 365 THEN 1 ELSE 0 END AS BIT) AS Qua365Ngay,
+    CAST(CASE WHEN gh.GiaHanDenNgay IS NULL OR gh.GiaHanDenNgay < CAST(SYSDATETIME() AS DATE)
+        THEN 1 ELSE 0 END AS BIT) AS DaHetHanGiaHan,
+    CAST(CASE WHEN ISNULL(lh.SoNgayLienHeKhacNhau, 0) >= 3 OR lh.DaXacNhanBoDo = 1
+        THEN 1 ELSE 0 END AS BIT) AS DuDieuKienLienHe
 FROM dbo.vw_DonGiatSay_Nguon dg
 INNER JOIN dbo.KHACHHANG kh ON dg.MaKhachHang = kh.MaKhachHang
 LEFT JOIN dbo.THANHLYDOTON tl ON tl.MaDonGiat = dg.MaDonGiat
@@ -156,7 +167,13 @@ WHERE dg.ThoiDiemTraDo IS NULL
   AND DATEDIFF(DAY, dg.ThoiDiemTao, SYSDATETIME()) >= 10;
 GO
 
--- 5. View Đối soát Ca làm việc & Chênh lệch két tiền mặt (4 nguồn thu tiền mặt chuẩn 26 bảng)
+CREATE OR ALTER VIEW dbo.vw_CanhBaoDoTonQuaHan
+AS
+SELECT q.*, q.DuDieuKienThanhLy AS DuDieuKienXuLy
+FROM dbo.vw_DonGiatQuaHan_3Lop q;
+GO
+
+-- 5. View Đối soát Ca làm việc & Chênh lệch két tiền mặt (4 nguồn thu tiền mặt)
 CREATE OR ALTER VIEW dbo.vw_DoiSoatCaLamViec
 AS
 SELECT
@@ -223,7 +240,7 @@ OUTER APPLY (
         CAST(ISNULL(SUM(CASE WHEN t.PhuongThucThanhToan = N'Chuyển khoản' THEN t.GiaThanhLy ELSE 0 END), 0) AS DECIMAL(14, 0)) AS ChuyenKhoanThanhLy
     FROM dbo.THANHLYDOTON t
     WHERE t.MaCaLamViec = clv.MaCaLamViec
-      AND t.HinhThucXuLy = N'Bán thanh lý'
+      AND t.TrangThaiKe2Hand = N'Đã bán'
 ) tl
 OUTER APPLY (
     SELECT
@@ -257,6 +274,9 @@ SELECT
     yc.TrangThaiGiaoNhan,
     yc.ThoiDiemCapNhat,
     yc.GhiChu,
+    yc.SoTienThuHo, yc.MaCaThuHoiCOD, yc.ThoiDiemThuHoiCOD,
+    yc.SoTuiNhan, yc.GhiChuBanGiao, yc.LyDoThatBai, yc.ThoiGianHenLaiDeXuat,
+    yc.ThoiDiemLayDo, yc.ThoiDiemBanGiaoQuay,
     yc.MaNhanVien AS MaNhanVienGiaoHang,
     nv.HoTen AS TenNhanVienGiaoHang,
     CAST(CASE WHEN b2b.MaHopDong IS NOT NULL THEN 1 ELSE 0 END AS BIT) AS LaDonB2B,
@@ -545,12 +565,12 @@ WITH DongTaiChinh AS (
 
     -- 4. Doanh thu bán thanh lý đồ tồn
     SELECT
-        CAST(tl.ThoiDiemXuLy AS DATE),
+        CAST(tl.ThoiDiemBan AS DATE),
         0, 0, 0, 0, 0, 0, 0,
         CAST(tl.GiaThanhLy AS DECIMAL(14, 0)),
         0, 0
     FROM dbo.THANHLYDOTON tl
-    WHERE tl.HinhThucXuLy = N'Bán thanh lý'
+    WHERE tl.TrangThaiKe2Hand = N'Đã bán'
       AND tl.GiaThanhLy > 0
 
     UNION ALL
@@ -639,10 +659,10 @@ WITH DongPnL AS (
 
     -- 4. Doanh thu Bán thanh lý đồ tồn
     SELECT
-        CONVERT(CHAR(7), tl.ThoiDiemXuLy, 120),
+        CONVERT(CHAR(7), tl.ThoiDiemBan, 120),
         0, 0, 0, CAST(tl.GiaThanhLy AS DECIMAL(14, 0)), 0, 0, 0, 0
     FROM dbo.THANHLYDOTON tl
-    WHERE tl.HinhThucXuLy = N'Bán thanh lý'
+    WHERE tl.TrangThaiKe2Hand = N'Đã bán'
       AND tl.GiaThanhLy > 0
 
     UNION ALL
@@ -723,4 +743,42 @@ FROM TongHop;
 GO
 
 PRINT N'==> [03] Đã tạo thành công hệ thống Views tổng hợp POS, đối soát ca, đồ tồn 3 lớp, B2B, bảng lương động và P&L tháng.';
+GO
+
+CREATE OR ALTER VIEW dbo.vw_Ke2HandCongKhai
+AS
+SELECT MaThanhLy, TieuDeCongKhai, MoTaCongKhai, TinhTrangDo, GiaNiemYet,
+       TrangThaiKe2Hand, ThoiDiemXuLy, ThoiDiemBan
+FROM dbo.THANHLYDOTON
+WHERE TrangThaiKe2Hand IN (N'Đang bán', N'Đã bán');
+GO
+
+CREATE OR ALTER VIEW dbo.vw_LuotGiaoNhanChoNhan
+AS
+SELECT yc.MaYeuCauGiaoNhan, yc.LoaiLuot, N'TP. Huế' AS KhuVuc,
+       yc.ThoiGianHen, yc.ThoiDiemCapNhat, yc.TrangThaiGiaoNhan,
+       CONVERT(BIT, CASE WHEN b.MaHopDong IS NULL THEN 0 ELSE 1 END) AS LaDonB2B,
+       CONVERT(CHAR(5), TRY_CONVERT(TIME(0), SUBSTRING(slot.Tag, NULLIF(pos.SlotPos, 0) + pos.KeyLength, 5)), 108) AS KhungGioCoDinh
+FROM dbo.YEUCAUGIAONHAN yc
+JOIN dbo.DONGIATSAY dg ON dg.MaDonGiat = yc.MaDonGiat
+LEFT JOIN dbo.DONGIATB2B b ON b.MaDonGiat = dg.MaDonGiat
+LEFT JOIN dbo.HOPDONGB2B hd ON hd.MaHopDong = b.MaHopDong
+OUTER APPLY (SELECT NULLIF(CHARINDEX(N'[LICH_B2B:', hd.GhiChu), 0) AS StartPos) tagStart
+OUTER APPLY (SELECT SUBSTRING(hd.GhiChu, tagStart.StartPos,
+    NULLIF(CHARINDEX(N']', hd.GhiChu, tagStart.StartPos), 0) - tagStart.StartPos) AS Tag) slot
+OUTER APPLY (SELECT CASE WHEN yc.LoaiLuot = N'Lấy đồ tận nơi' THEN CHARINDEX(N'LAY=', slot.Tag)
+    ELSE CHARINDEX(N'GIAO=', slot.Tag) END AS SlotPos,
+    CASE WHEN yc.LoaiLuot = N'Lấy đồ tận nơi' THEN 4 ELSE 5 END AS KeyLength) pos
+WHERE yc.MaNhanVien IS NULL AND yc.TrangThaiGiaoNhan = N'Chờ điều phối'
+  AND dg.TrangThaiDon <> N'Đã hủy'
+  AND NOT EXISTS (SELECT 1 FROM dbo.THANHLYDOTON tl WHERE tl.MaDonGiat = dg.MaDonGiat);
+GO
+
+CREATE OR ALTER VIEW dbo.vw_LichSuGiaoNhan
+AS
+SELECT ls.*
+FROM dbo.LICHSUGIAONHAN ls
+JOIN dbo.YEUCAUGIAONHAN yc ON yc.MaYeuCauGiaoNhan = ls.MaYeuCauGiaoNhan
+WHERE IS_ROLEMEMBER(N'Role_NhanVienGiaoHang') <> 1
+   OR yc.MaNhanVien = TRY_CONVERT(VARCHAR(20), SESSION_CONTEXT(N'MaNhanVien'));
 GO

@@ -1,5 +1,5 @@
 -- ============================================================================
--- DỰ ÁN: EVO LAUNDRY — KIỂM THỬ CHUẨN HÓA 100% BCNF (26 BẢNG, 216 CỘT, 37 FK) & RBAC
+-- DỰ ÁN: EVO LAUNDRY — KIỂM THỬ CHUẨN HÓA 100% BCNF (29 BẢNG, 255 CỘT, 42 FK) & RBAC
 -- ============================================================================
 USE [EVO_Laundry];
 GO
@@ -7,19 +7,19 @@ SET NOCOUNT ON;
 SET XACT_ABORT ON;
 GO
 
-PRINT N'=== [TEST_BCNF] BẮT ĐẦU KIỂM THỬ CẤU TRÚC 26 BẢNG BCNF & PHÂN QUYỀN ===';
+PRINT N'=== [TEST_BCNF] BẮT ĐẦU KIỂM THỬ CẤU TRÚC 29 BẢNG BCNF & PHÂN QUYỀN ===';
 
--- 1. Kiểm tra chính xác 26 bảng, 216 cột, 37 khóa ngoại
+-- 1. Kiểm tra chính xác 29 bảng, 255 cột, 42 khóa ngoại
 DECLARE @TblCount INT = (SELECT COUNT(*) FROM sys.tables WHERE is_ms_shipped = 0);
 DECLARE @ColCount INT = (SELECT COUNT(*) FROM sys.columns c JOIN sys.tables t ON c.object_id = t.object_id WHERE t.is_ms_shipped = 0);
 DECLARE @FkCount  INT = (SELECT COUNT(*) FROM sys.foreign_keys);
 
-IF @TblCount <> 26 THROW 59001, N'FAIL: Số lượng bảng phải đúng 26.', 1;
-IF @ColCount <> 216 THROW 59002, N'FAIL: Tổng số cột phải đúng 216.', 1;
-IF @FkCount <> 37 THROW 59003, N'FAIL: Tổng số khóa ngoại phải đúng 37.', 1;
-PRINT N'[PASS] 1. Đúng chuẩn 26 bảng · 216 cột · 37 khóa ngoại.';
+IF @TblCount <> 29 THROW 59001, N'FAIL: Số lượng bảng phải đúng 29.', 1;
+IF @ColCount <> 255 THROW 59002, N'FAIL: Tổng số cột phải đúng 255.', 1;
+IF @FkCount <> 42 THROW 59003, N'FAIL: Tổng số khóa ngoại phải đúng 42.', 1;
+PRINT N'[PASS] 1. Đúng chuẩn 29 bảng · 255 cột · 42 khóa ngoại.';
 
--- 2. Kiểm tra phủ kín dữ liệu mẫu trên 26/26 bảng (> 0 dòng mỗi bảng)
+-- 2. Kiểm tra phủ kín dữ liệu mẫu trên 29/29 bảng (> 0 dòng mỗi bảng)
 DECLARE @EmptyTables NVARCHAR(MAX);
 SELECT @EmptyTables = STRING_AGG(t.name, N', ')
 FROM sys.tables t
@@ -33,7 +33,7 @@ BEGIN
     DECLARE @MsgEmpty NVARCHAR(500) = CONCAT(N'FAIL: Còn bảng rỗng chưa có dữ liệu mẫu: ', @EmptyTables);
     THROW 59004, @MsgEmpty, 1;
 END;
-PRINT N'[PASS] 2. Toàn bộ 26/26 bảng đều có dữ liệu mẫu hợp lệ (> 0 dòng).';
+PRINT N'[PASS] 2. Toàn bộ 29/29 bảng đều có dữ liệu mẫu hợp lệ (> 0 dòng).';
 
 -- 3. Kiểm tra không còn cột dư thừa / cột đã chuẩn hóa BCNF
 IF COL_LENGTH(N'dbo.DICHVU', N'DonViTinh') IS NOT NULL
@@ -113,6 +113,9 @@ ALTER ROLE [Role_NhanVienGiaoHang] ADD MEMBER [u_test_shipper];
 -- 7a. Nhân viên quầy chỉ thấy bảng lương của chính mình và bị chặn P&L / Chi phí
 EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = 'NV002';
 EXECUTE AS USER = 'u_test_quay';
+DECLARE @QuayBatch INT = HAS_PERMS_BY_NAME(N'dbo.sp_QuyTienThuHoVaoCaTheoLo', N'OBJECT', N'EXECUTE');
+DECLARE @QuaySale INT = HAS_PERMS_BY_NAME(N'dbo.sp_ChotBanKe2Hand', N'OBJECT', N'EXECUTE');
+DECLARE @QuayWithdraw INT = HAS_PERMS_BY_NAME(N'dbo.sp_GoNiemYetKe2Hand', N'OBJECT', N'EXECUTE');
 DECLARE @QuayOtherPay INT = (SELECT COUNT(*) FROM dbo.vw_BangLuongThang WHERE MaNhanVien <> 'NV002');
 DECLARE @QuayOwnPay   INT = (SELECT COUNT(*) FROM dbo.vw_BangLuongThang WHERE MaNhanVien = 'NV002');
 DECLARE @BlockedPnL BIT = 0;
@@ -138,6 +141,10 @@ END;
 -- 7b. Shipper chỉ thấy lượt giao & bảng lương của chính mình, bị chặn KHACHHANG
 EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = 'NV006';
 EXECUTE AS USER = 'u_test_shipper';
+DECLARE @ShipClaim INT = HAS_PERMS_BY_NAME(N'dbo.sp_NhanLuotGiaoNhan', N'OBJECT', N'EXECUTE');
+DECLARE @ShipPool INT = HAS_PERMS_BY_NAME(N'dbo.vw_LuotGiaoNhanChoNhan', N'OBJECT', N'SELECT');
+DECLARE @ShipBatch INT = HAS_PERMS_BY_NAME(N'dbo.sp_QuyTienThuHoVaoCaTheoLo', N'OBJECT', N'EXECUTE');
+DECLARE @ShipReps INT = HAS_PERMS_BY_NAME(N'dbo.DAIDIENB2B', N'OBJECT', N'SELECT');
 DECLARE @ShipOtherTrips INT = (SELECT COUNT(*) FROM dbo.vw_LichGiaoNhanShipper WHERE MaNhanVienGiaoHang <> 'NV006');
 DECLARE @ShipOwnPay     INT = (SELECT COUNT(*) FROM dbo.vw_BangLuongThang WHERE MaNhanVien = 'NV006');
 DECLARE @ShipOtherPay   INT = (SELECT COUNT(*) FROM dbo.vw_BangLuongThang WHERE MaNhanVien <> 'NV006');
@@ -157,6 +164,21 @@ IF @ShipOtherTrips <> 0 OR @ShipOtherPay <> 0 OR @ShipOwnPay = 0
     THROW 59015, N'FAIL: Role_NhanVienGiaoHang không cô lập đúng phạm vi giao nhận / phiếu lương.', 1;
 IF @BlockedCust <> 1
     THROW 59016, N'FAIL: Role_NhanVienGiaoHang vẫn đọc được bảng KHACHHANG!', 1;
+
+IF ISNULL(@ShipClaim, 0) <> 1 OR ISNULL(@ShipPool, 0) <> 1 OR ISNULL(@ShipBatch, 0) <> 0 OR ISNULL(@ShipReps, 0) <> 0
+    OR ISNULL(@QuayBatch, 0) <> 1 OR ISNULL(@QuaySale, 0) <> 1 OR ISNULL(@QuayWithdraw, 0) <> 0
+    THROW 59017, N'FAIL: Phân quyền claim, COD, đại diện hoặc bán Kệ 2hand không đúng.', 1;
+
+IF DATABASE_PRINCIPAL_ID(N'u_test_owner') IS NOT NULL DROP USER [u_test_owner];
+CREATE USER [u_test_owner] WITHOUT LOGIN;
+ALTER ROLE [Role_ChuTiem] ADD MEMBER [u_test_owner];
+EXECUTE AS USER = 'u_test_owner';
+DECLARE @OwnerReps INT = HAS_PERMS_BY_NAME(N'dbo.sp_LuuDaiDienB2B', N'OBJECT', N'EXECUTE');
+DECLARE @OwnerWithdraw INT = HAS_PERMS_BY_NAME(N'dbo.sp_GoNiemYetKe2Hand', N'OBJECT', N'EXECUTE');
+REVERT;
+DROP USER [u_test_owner];
+IF ISNULL(@OwnerReps, 0) <> 1 OR ISNULL(@OwnerWithdraw, 0) <> 1
+    THROW 59018, N'FAIL: Role_ChuTiem thiếu quyền quản lý đại diện hoặc gỡ niêm yết.', 1;
 
 PRINT N'[PASS] 7. Phân quyền 3 Database Roles & cô lập dữ liệu cá nhân hoạt động chính xác.';
 PRINT N'=== [TEST_BCNF] 100% PASS ===';

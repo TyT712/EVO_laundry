@@ -182,5 +182,21 @@ DENY EXECUTE ON dbo.sp_XacNhanThanhToanGiaHanLuuKho TO [Role_NhanVienGiaoHang];
 DENY EXECUTE ON dbo.sp_ChiTraLuongThang TO [Role_NhanVienGiaoHang];
 GO
 
-PRINT N'==> [06] Đã cấu hình phân quyền 3 Database Roles (Chủ tiệm, Nhân viên quầy, Nhân viên giao hàng) cho lược đồ 26 bảng.';
+PRINT N'==> [06] Đã cấu hình phân quyền 3 Database Roles (Chủ tiệm, Nhân viên quầy, Nhân viên giao hàng) cho lược đồ 29 bảng.';
+GO
+
+GRANT SELECT ON dbo.vw_Ke2HandCongKhai TO Role_NhanVienQuay;
+GRANT SELECT ON dbo.vw_LichSuGiaoNhan TO Role_NhanVienQuay, Role_NhanVienGiaoHang;
+GRANT EXECUTE ON dbo.sp_NhanLuotGiaoNhan TO Role_NhanVienGiaoHang;
+GRANT EXECUTE ON dbo.sp_QuyTienThuHoVaoCaTheoLo TO Role_NhanVienQuay;
+GRANT EXECUTE ON dbo.sp_ChotBanKe2Hand TO Role_NhanVienQuay;
+DENY SELECT, INSERT, UPDATE, DELETE ON dbo.LICHSUGIAONHAN TO Role_NhanVienQuay, Role_NhanVienGiaoHang;
+DENY SELECT, INSERT, UPDATE, DELETE ON dbo.SODIACHIKHACHHANG TO Role_NhanVienQuay, Role_NhanVienGiaoHang;
+DENY SELECT, INSERT, UPDATE, DELETE ON dbo.DAIDIENB2B TO Role_NhanVienQuay, Role_NhanVienGiaoHang;
+GO
+
+GRANT EXECUTE ON dbo.sp_CapNhatViTriKe TO Role_NhanVienQuay;
+GO
+GRANT SELECT ON dbo.vw_LuotGiaoNhanChoNhan TO Role_NhanVienQuay, Role_NhanVienGiaoHang;
+GRANT SELECT ON dbo.vw_DonGiatQuaHan_3Lop TO Role_NhanVienQuay;
 GO
