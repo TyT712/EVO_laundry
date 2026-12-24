@@ -311,3 +311,45 @@ export async function updateB2BContract(req, res, next) {
     return handleControllerError(err, res, next);
   }
 }
+
+export async function listB2BRepresentatives(req, res, next) {
+  try {
+    const pool = await getPool();
+    const result = await pool.request()
+      .input('MaHopDong', sql.VarChar(20), req.params.maHopDong)
+      .input('MaDaiDien', sql.VarChar(20), req.params.maDaiDien ?? null)
+      .query(`SELECT * FROM dbo.DAIDIENB2B WHERE MaHopDong = @MaHopDong
+        AND (@MaDaiDien IS NULL OR MaDaiDien = @MaDaiDien) ORDER BY NgayCapQuyen DESC, MaDaiDien`);
+    if (req.params.maDaiDien && !result.recordset.length) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy đại diện.' });
+    }
+    return res.json({ success: true, data: req.params.maDaiDien ? result.recordset[0] : result.recordset });
+  } catch (err) {
+    return handleControllerError(err, res, next);
+  }
+}
+
+export async function saveB2BRepresentative(req, res, next) {
+  try {
+    const create = req.method === 'POST';
+    const revoke = req.method === 'DELETE' || req.body?.trangThai === 'Đã thu hồi';
+    const name = toNullableString(req.body?.hoTen);
+    const phone = toNullableString(req.body?.soDienThoai);
+    if ((create && (revoke || !name || !phone)) || name?.length > 100 || (phone && !/^0\d{8,10}$/.test(phone))
+        || (!create && !revoke && !name && !phone)) {
+      return res.status(400).json({ success: false, message: 'Thông tin đại diện không hợp lệ.' });
+    }
+    const pool = await getPool();
+    const result = await pool.request()
+      .input('MaHopDong', sql.VarChar(20), req.params.maHopDong)
+      .input('MaDaiDien', sql.VarChar(20), create ? generateCode('DD') : req.params.maDaiDien)
+      .input('MaNhanVien', sql.VarChar(20), req.user.MaNhanVien)
+      .input('ThaoTac', sql.Char(1), revoke ? 'D' : create ? 'I' : 'U')
+      .input('HoTen', sql.NVarChar(100), revoke ? null : name)
+      .input('SoDienThoai', sql.VarChar(15), revoke ? null : phone)
+      .execute('dbo.sp_LuuDaiDienB2B');
+    return res.status(create ? 201 : 200).json({ success: true, data: result.recordset[0] });
+  } catch (err) {
+    return handleControllerError(err, res, next);
+  }
+}

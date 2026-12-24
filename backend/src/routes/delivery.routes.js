@@ -1,6 +1,9 @@
 import { Router } from 'express';
 import {
   createDelivery,
+  claimDelivery,
+  deliveryTimeline,
+  settleDeliveryCodBatch,
   listDeliveries,
   listShippers,
   settleDeliveryCod,
@@ -30,5 +33,9 @@ router.post(
   authorize('Chủ tiệm', 'Nhân viên tại quầy'),
   settleDeliveryCod
 );
+
+router.get('/:maYeuCau/timeline', deliveryTimeline);
+router.post('/:maYeuCau/claim', authorize('Nhân viên giao hàng'), claimDelivery);
+router.post('/settle-cod-batch', authorize('Chủ tiệm', 'Nhân viên tại quầy'), settleDeliveryCodBatch);
 
 export default router;

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const backendDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.E2E_PORT || 5057);
-const TARGET_DB = process.env.E2E_DB_NAME || 'EVO_Laundry_26_ApiTest';
+const TARGET_DB = process.env.E2E_DB_NAME || 'EVO_Laundry_29_ApiTest';
 const BASE_URL = `http://127.0.0.1:${PORT}`;
 
 function sleep(ms) {
@@ -21,7 +21,7 @@ async function api(endpoint, { method = 'GET', token, body, headers: extraHeader
     body: body === undefined ? undefined : JSON.stringify(body),
     signal: AbortSignal.timeout(15000),
   });
-  return { status: res.status, json: await res.json() };
+  return { status: res.status, json: res.status === 204 ? null : await res.json() };
 }
 
 async function waitForServer(proc, started) {
@@ -199,9 +199,15 @@ async function runE2E() {
       const done = await api('/api/deliveries/GN_TODAY_01/status', {
         method: 'PATCH',
         token: shipper2,
-        body: { trangThaiMoi: 'Giao thành công' },
+        body: { trangThaiMoi: 'Giao thành công', xacNhanDaThuCOD: true },
       });
       assert.equal(done.status, 200, JSON.stringify(done.json));
+
+      const direct = await api('/api/orders/DG_TODAY_08/pay', {
+        method: 'POST', token: staff2, body: { maCaLamViec: 'CLV_HOMNAY_C', phuongThucThanhToan: 'Tiền mặt' },
+      });
+      assert.equal(direct.status, 409, JSON.stringify(direct.json));
+      assert.equal(direct.json.code, 'SQL_50148');
 
       const cod = await api('/api/deliveries/GN_TODAY_01/settle-cod', {
         method: 'POST',
@@ -210,6 +216,38 @@ async function runE2E() {
       });
       assert.equal(cod.status, 200, JSON.stringify(cod.json));
       assert.equal(cod.json.data.TrangThaiThanhToan, 'Đã thanh toán');
+    });
+
+    await step('Shipper claim is atomic and batch COD settles both trips', async () => {
+      const other = await login('shipper01');
+      const claim = '/api/deliveries/GN_POOL_HUE_01/claim';
+      const candidates = [shipper2, other];
+      const claims = await Promise.all(candidates.map((token) => api(claim, { method: 'POST', token })));
+      assert.deepEqual(claims.map((response) => response.status).sort(), [200, 409]);
+      assert.ok(claims.find((response) => response.status === 200).json.data.DiaChiLayGiao);
+      const winner = candidates[claims.findIndex((response) => response.status === 200)];
+      const statusUrl = '/api/deliveries/GN_POOL_HUE_01/status';
+      for (const body of [{ trangThaiMoi: 'Đang thực hiện' }, { trangThaiMoi: 'Đã lấy đồ', soTuiNhan: 2 },
+        { trangThaiMoi: 'Giao thành công', ghiChuBanGiao: 'Bàn giao đủ hai túi' }]) {
+        const response = await api(statusUrl, { method: 'PATCH', token: winner, body });
+        assert.equal(response.status, 200, JSON.stringify(response.json));
+      }
+      const timeline = await api('/api/deliveries/GN_POOL_HUE_01/timeline', { token: winner });
+      assert.deepEqual(timeline.json.data.map((event) => event.TrangThaiSau), [
+        'Giao thành công', 'Đã lấy đồ', 'Đang thực hiện', 'Đã nhận lượt', 'Chờ điều phối',
+      ]);
+      const invalidBatch = await api('/api/deliveries/settle-cod-batch', {
+        method: 'POST', token: staff2,
+        body: { maYeuCauGiaoNhans: ['GN_COD_HUE_01', 'GN_COD_HUE_03'], maCaLamViec: 'CLV_HOMNAY_C' },
+      });
+      assert.equal(invalidBatch.status, 409, JSON.stringify(invalidBatch.json));
+      const batch = await api('/api/deliveries/settle-cod-batch', {
+        method: 'POST', token: staff2,
+        body: { maYeuCauGiaoNhans: ['GN_COD_HUE_01', 'GN_COD_HUE_02'], maCaLamViec: 'CLV_HOMNAY_C' },
+      });
+      assert.equal(batch.status, 200, JSON.stringify(batch.json));
+      assert.equal(batch.json.data.length, 2);
+      assert.ok(batch.json.data.every((trip) => trip.MaCaThuHoiCOD === 'CLV_HOMNAY_C'));
     });
 
     await step('4. Inventory 2-step approval & usage deduction + Incident 10x cap', async () => {
@@ -315,10 +353,47 @@ async function runE2E() {
       const me = await api('/api/portal/me', { token: otpVer.json.data.token });
       assert.equal(me.status, 200);
       assert.equal(me.json.data.profile.MaKhachHang, 'KH0001');
-      assert.ok(me.json.data.orders.length > 0);
+      assert.ok(me.json.data.orders.some((order) => order.services.length > 0));
+      const token = otpVer.json.data.token;
+      const addressRoute = '/api/portal/me/addresses';
+      const address = await api(addressRoute, {
+        method: 'POST', token, body: { nhanDiaChi: 'Nhà riêng', diaChiChiTiet: '15 Lê Lợi, TP. Huế', laMacDinh: true },
+      });
+      assert.equal(address.status, 201, JSON.stringify(address.json));
+      const addressUrl = `${addressRoute}/${address.json.data.MaDiaChi}`;
+      try {
+        const edit = await api(addressUrl, { method: 'PATCH', token, body: { nhanDiaChi: 'Nơi ở' } });
+        assert.equal(edit.status, 200);
+        assert.equal(edit.json.data.NhanDiaChi, 'Nơi ở');
+        const list = await api(addressRoute, { token });
+        assert.equal(list.json.data.filter((item) => item.LaMacDinh).length, 1);
+      } finally {
+        assert.equal((await api(addressUrl, { method: 'DELETE', token })).status, 204);
+      }
+
+      const ownBooking = await api('/api/portal/bookings', { method: 'POST', body: {
+        hoTenKhach: me.json.data.profile.HoTen, soDienThoai: kh1Phone,
+        diaChiLayDo: '15 Lê Lợi, TP. Huế', nhomDichVuDuKien: 'Áo quần',
+      } });
+      assert.equal(ownBooking.status, 201);
+      const cancel = (id) => api(`/api/portal/me/bookings/${id}/cancel`, {
+        method: 'POST', token, body: { lyDoHuy: 'Khách đổi lịch' },
+      });
+      assert.equal((await cancel(maDatLich)).status, 404);
+      const cancelled = await cancel(ownBooking.json.data.MaDatLich);
+      assert.equal(cancelled.status, 200, JSON.stringify(cancelled.json));
+      assert.equal(cancelled.json.data.NguoiHuy, 'Khách hàng');
+      assert.equal((await cancel(ownBooking.json.data.MaDatLich)).status, 409);
+
+      const delivery = await api(`/api/portal/track/${ov10.json.data.order.MaTraCuu}/request-delivery`, {
+        method: 'POST', body: { diaChi: '15 Lê Lợi, TP. Huế', soDienThoai: kh1Phone },
+      });
+      assert.equal(delivery.status, 201, JSON.stringify(delivery.json));
+      assert.equal(delivery.json.data.PhiGiaoNhan, 20000);
+      assert.equal('MaDonGiat' in delivery.json.data, false);
     });
 
-    await step('6. Overdue 3-layer protection (50281) & 1-step Owner clearance (THANHLYDOTON)', async () => {
+    await step('6. Overdue 3-layer protection, listing, and cash sale', async () => {
       // Blocked when < 3 distinct contact days
       const blk = await api('/api/overdue/DG_QH_1NAM_CHUADU/clear', {
         method: 'POST',
@@ -326,27 +401,33 @@ async function runE2E() {
         body: {
           hinhThucXuLy: 'Bán thanh lý',
           moTaDoTon: 'Thử thanh lý khi chưa đủ 3 ngày liên hệ',
-          giaThanhLy: 100000,
-          phuongThucThanhToan: 'Chuyển khoản',
+          giaNiemYet: 100000, tieuDeCongKhai: 'Lô áo', tinhTrangDo: 'Đã giặt sạch',
         },
       });
       assert.equal(blk.status, 409);
       assert.equal(blk.json.code, 'SQL_50281');
 
-      // Eligible order DG_QH_1NAM_SAN1 -> 1-step cash clearance succeeds
+      // Eligible order is listed before recording cash.
       const ok = await api('/api/overdue/DG_QH_1NAM_SAN1/clear', {
         method: 'POST',
         token: owner,
         body: {
           hinhThucXuLy: 'Bán thanh lý',
           moTaDoTon: 'Lô áo quần quá 1 năm thanh lý tại quầy',
-          giaThanhLy: 160000,
-          phuongThucThanhToan: 'Tiền mặt',
-          maCaLamViec: 'CLV_HOMNAY_C',
+          giaNiemYet: 160000, tieuDeCongKhai: 'Lô áo quần', tinhTrangDo: 'Đã giặt sạch',
         },
       });
       assert.equal(ok.status, 201, JSON.stringify(ok.json));
-      assert.equal(Number(ok.json.data.GiaThanhLy), 160000);
+      assert.equal(ok.json.data.TrangThaiKe2Hand, 'Đang bán');
+      assert.equal(Number(ok.json.data.GiaThanhLy), 0);
+      const sold = await api(`/api/overdue/clearances/${ok.json.data.MaThanhLy}/sell`, {
+        method: 'POST', token: staff2, body: {
+          giaThanhLy: 150000, phuongThucThanhToan: 'Tiền mặt', maCaLamViec: 'CLV_HOMNAY_C',
+        },
+      });
+      assert.equal(sold.status, 200, JSON.stringify(sold.json));
+      assert.equal(sold.json.data.TrangThaiKe2Hand, 'Đã bán');
+      assert.equal(Number(sold.json.data.GiaThanhLy), 150000);
     });
 
     await step('7. B2B discounted order -> Statement close -> 1-time lump-sum settlement', async () => {
