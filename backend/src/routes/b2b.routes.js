@@ -3,6 +3,8 @@ import {
   createB2BContract,
   getB2BContractDetail,
   listB2BContracts,
+  listB2BRepresentatives,
+  saveB2BRepresentative,
   updateB2BContract,
 } from '../controllers/b2b.controller.js';
 import {
@@ -33,5 +35,11 @@ router.get('/statements', listB2BStatements);
 router.get('/statements/:maBangKe', getB2BStatementDetail);
 router.post('/contracts/:maHopDong/statements', authorize('Chủ tiệm'), closeB2BStatement);
 router.post('/statements/:maBangKe/pay', payB2BStatement);
+
+const representatives = '/contracts/:maHopDong/representatives';
+const ownerOnly = authorize('Chủ tiệm');
+router.route(representatives).get(ownerOnly, listB2BRepresentatives).post(ownerOnly, saveB2BRepresentative);
+router.route(representatives + '/:maDaiDien')
+  .get(ownerOnly, listB2BRepresentatives).patch(ownerOnly, saveB2BRepresentative).delete(ownerOnly, saveB2BRepresentative);
 
 export default router;

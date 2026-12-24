@@ -1,3 +1,4 @@
+import B2BRepresentatives from './b2b/B2BRepresentatives';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Briefcase, FileSpreadsheet, Plus, RefreshCw } from 'lucide-react';
 import { api, getErrorMessage } from '../api/client';
@@ -368,8 +369,10 @@ export default function B2BManagementPage() {
           <FileSpreadsheet aria-hidden="true" className="h-4 w-4" />
           Bảng kê công nợ ({statements.length})
         </button>
+        {isOwner && <button type="button" className={tab === 'representatives' ? 'evo-btn-primary' : 'evo-btn-secondary'} onClick={() => setTab('representatives')}>Đại diện B2B</button>}
       </div>
 
+      {isOwner && tab === 'representatives' && <B2BRepresentatives contracts={contracts} />}
       {tab === 'contracts' && (
         <B2BContractsTab
           contracts={contracts}

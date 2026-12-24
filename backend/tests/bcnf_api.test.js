@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const backendDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.BCNF_API_PORT || 5056);
-const TARGET_DB = process.env.E2E_DB_NAME || 'EVO_Laundry_26_ApiTest';
+const TARGET_DB = process.env.E2E_DB_NAME || 'EVO_Laundry_29_ApiTest';
 const BASE_URL = `http://127.0.0.1:${PORT}`;
 
 function sleep(ms) {
@@ -102,6 +102,54 @@ async function run() {
     const staffToken = await login('nvquay01'); // NV002
     const shipperToken = await login('shipper02'); // NV006
 
+    await step('Pool has no PII, public 2hand uses safe fields, and B2B rights are live', async () => {
+      const pool = await read('/api/deliveries?scope=pool', shipperToken);
+      const trip = pool.find((row) => row.MaYeuCauGiaoNhan === 'GN_POOL_HUE_01');
+      assert.ok(trip);
+      assert.deepEqual(Object.keys(trip).sort(), [
+        'MaYeuCauGiaoNhan', 'LoaiLuot', 'KhuVuc', 'ThoiGianHen', 'LaUuTienKhungGioB2B', 'KhungGioCoDinh',
+      ].sort());
+      assert.equal((await apiRequest('/api/deliveries/GN_POOL_HUE_01/timeline', { token: shipperToken })).status, 404);
+      const listings = await read('/api/portal/2hand?status=Đang+bán');
+      assert.ok(listings.some((row) => row.MaThanhLy === 'TL_KE_HUE_01'));
+      assert.ok(listings.every((row) => !('MaDonGiat' in row) && !('MoTaDoTon' in row) && !('GiaThanhLy' in row)));
+
+      const soDienThoai = '0776045382';
+      const issued = await apiRequest('/api/portal/otp/request', { method: 'POST', body: { soDienThoai } });
+      const session = await apiRequest('/api/portal/otp/verify', {
+        method: 'POST', body: { soDienThoai, otp: issued.json.data.demoOtp },
+      });
+      assert.equal(session.status, 200);
+      const token = session.json.data.token;
+      const me = await read('/api/portal/me', token);
+      assert.equal(me.profile, null);
+      assert.deepEqual(me.b2b.contracts.map((contract) => contract.MaHopDong), ['HD_B2B_04']);
+      assert.ok(me.b2b.statementsSummary.length > 0);
+      const allowed = me.b2b.statementsSummary[0].MaBangKe;
+      await read(`/api/portal/me/b2b/statements/${allowed}`, token);
+      const staffStatements = await read('/api/b2b/statements', ownerToken);
+      const foreign = staffStatements.find((row) => row.MaHopDong !== 'HD_B2B_04');
+      assert.ok(foreign);
+      assert.equal((await apiRequest(`/api/portal/me/b2b/statements/${foreign.MaBangKe}`, { token })).status, 404);
+
+      const list = '/api/b2b/contracts/HD_B2B_04/representatives';
+      const active = (await read(list, ownerToken)).find((row) =>
+        row.SoDienThoai === soDienThoai && row.TrangThai === 'Đang hoạt động');
+      assert.ok(active);
+      const url = `${list}/${active.MaDaiDien}`;
+      assert.equal((await apiRequest(url, { method: 'DELETE', token: ownerToken })).status, 200);
+      try {
+        assert.equal((await apiRequest(`/api/portal/me/b2b/statements/${allowed}`, { token })).status, 404);
+        assert.equal((await read('/api/portal/me', token)).b2b, null);
+      } finally {
+        const grant = await apiRequest('/api/b2b/contracts/HD_B2B_04/representatives', {
+          method: 'POST', token: ownerToken, body: { soDienThoai, hoTen: 'Phan Hoài An' },
+        });
+        assert.equal(grant.status, 201);
+        assert.equal((await apiRequest(`/api/portal/me/b2b/statements/${allowed}`, { token })).status, 404);
+      }
+    });
+
     await step('Services & Service Groups read from NHOMDICHVU + vw_DichVu', async () => {
       const groups = await read('/api/services/groups', ownerToken);
       assert.equal(groups.length, 3);
@@ -110,7 +158,7 @@ async function run() {
       hasKeys(services[0], ['MaDichVu', 'NhomDichVu', 'DonViTinh', 'DonGiaNiemYet', 'MucGiaToiThieu']);
     });
 
-    await step('Orders & Customer views expose 26-table points, walk-in flag, and price floor snapshot', async () => {
+    await step('Orders & Customer views expose 29-table points, walk-in flag, and price floor snapshot', async () => {
       const paged = await read('/api/orders?paged=1&limit=10', staffToken);
       assert.ok(paged.items.length > 0);
       hasKeys(paged.items[0], [
@@ -124,7 +172,7 @@ async function run() {
       hasKeys(customers.items[0], ['MaKhachHang', 'HoTen', 'DiemTichLuy', 'LaKhachVangLai']);
     });
 
-    await step('Overdue 3-layer & 1-step THANHLYDOTON read models work cleanly', async () => {
+    await step('Overdue 3-layer & THANHLYDOTON listing and sale read models work cleanly', async () => {
       const overdue = await read('/api/overdue', ownerToken);
       assert.ok(overdue.length >= 6);
       hasKeys(overdue[0], ['MaDonGiat', 'SoNgayLuuTiem', 'SoNgayLienHeKhacNhau', 'DuDieuKienXuLy']);
@@ -151,7 +199,7 @@ async function run() {
 
     await step('B2B contracts (TyLeChietKhau) & statements (vw_BangKeCongNoB2B) work cleanly', async () => {
       const contracts = await read('/api/b2b/contracts', ownerToken);
-      assert.equal(contracts.length, 5);
+      assert.ok(contracts.length >= 10);
       hasKeys(contracts[0], ['MaHopDong', 'TyLeChietKhau', 'TongCongNoHienTai', 'HanMucConLai']);
       const stmts = await read('/api/b2b/statements', ownerToken);
       assert.ok(stmts.length >= 40);

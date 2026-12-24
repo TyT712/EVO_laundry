@@ -23,7 +23,7 @@ export async function listOverdueOrders(req, res, next) {
     } else if (filter === 'ACTIVE') {
       conds.push('MaThanhLy IS NULL');
     } else if (filter === 'OVER365') {
-      conds.push('SoNgayLuuTiem >= 365 AND MaThanhLy IS NULL');
+      conds.push('SoNgayLuuTiem > 365 AND MaThanhLy IS NULL');
     }
 
     const whereSql = conds.length > 0 ? `WHERE ${conds.join(' AND ')}` : '';
@@ -289,72 +289,68 @@ export async function payStorageExtension(req, res, next) {
 
 export async function clearOverdueOrder(req, res, next) {
   try {
-    const { maDonGiat } = req.params;
-    const maThanhLy =
-      toNullableString(req.body.maThanhLy ?? req.body.MaThanhLy) || generateCode('TL');
-    const hinhThucXuLy = toNullableString(req.body.hinhThucXuLy ?? req.body.HinhThucXuLy);
-    const moTaDoTon = String(req.body.moTaDoTon ?? req.body.MoTaDoTon ?? '').trim();
-    const rawGia = req.body.giaThanhLy ?? req.body.GiaThanhLy;
-    const giaParsed =
-      rawGia === undefined || rawGia === null || rawGia === ''
-        ? { valid: true, value: 0 }
-        : parseStrictNumber(rawGia);
-    const phuongThucThanhToan = toNullableString(
-      req.body.phuongThucThanhToan ?? req.body.PhuongThucThanhToan
-    );
-    const maCaLamViec = toNullableString(req.body.maCaLamViec ?? req.body.MaCaLamViec);
-    const ghiChu = toNullableString(req.body.ghiChu ?? req.body.GhiChu);
-
-    if (!hinhThucXuLy || !['Bán thanh lý', 'Từ thiện', 'Tiêu hủy'].includes(hinhThucXuLy)) {
-      return res.status(400).json({
-        success: false,
-        code: 'VALIDATION_ERROR',
-        field: 'hinhThucXuLy',
-        message: 'Hình thức xử lý chỉ chấp nhận Bán thanh lý, Từ thiện hoặc Tiêu hủy.',
-      });
+    const { hinhThucXuLy, moTaDoTon, giaNiemYet, tieuDeCongKhai, moTaCongKhai, tinhTrangDo, ghiChu } = req.body;
+    const listed = hinhThucXuLy === 'Bán thanh lý';
+    const title = toNullableString(tieuDeCongKhai);
+    const condition = toNullableString(tinhTrangDo);
+    const description = toNullableString(moTaCongKhai);
+    const internal = toNullableString(moTaDoTon);
+    const price = parseStrictNumber(giaNiemYet);
+    if (!['Bán thanh lý', 'Từ thiện', 'Tiêu hủy'].includes(hinhThucXuLy)
+        || !internal || internal.length > 200 || (listed && (!title || title.length > 150
+        || !condition || condition.length > 100 || description?.length > 255 || !Number.isInteger(price.value) || price.value < 1 || price.value > 999999999999))) {
+      return res.status(400).json({ success: false, message: 'Thông tin lô thanh lý không hợp lệ.' });
     }
-    if (!moTaDoTon) {
-      return res.status(400).json({
-        success: false,
-        code: 'VALIDATION_ERROR',
-        field: 'moTaDoTon',
-        message: 'Vui lòng nhập mô tả lô đồ tồn cần xử lý.',
-      });
-    }
-    if (!giaParsed.valid || giaParsed.value < 0) {
-      return res.status(400).json({
-        success: false,
-        code: 'VALIDATION_ERROR',
-        field: 'giaThanhLy',
-        message: 'Giá thanh lý phải là số không âm.',
-      });
-    }
-    if (hinhThucXuLy === 'Bán thanh lý' && (giaParsed.value <= 0 || !phuongThucThanhToan)) {
-      return res.status(400).json({
-        success: false,
-        code: 'VALIDATION_ERROR',
-        message: 'Hình thức Bán thanh lý yêu cầu GiaThanhLy > 0 và phương thức thanh toán.',
-      });
-    }
-
     const pool = await getPool();
-    const result = await pool
-      .request()
-      .input('MaThanhLy', sql.VarChar(20), maThanhLy)
-      .input('MaDonGiat', sql.VarChar(20), maDonGiat)
+    const result = await pool.request()
+      .input('MaThanhLy', sql.VarChar(20), generateCode('TL'))
+      .input('MaDonGiat', sql.VarChar(20), req.params.maDonGiat)
       .input('HinhThucXuLy', sql.NVarChar(30), hinhThucXuLy)
-      .input('MoTaDoTon', sql.NVarChar(200), moTaDoTon)
-      .input('GiaThanhLy', sql.Decimal(12, 0), hinhThucXuLy === 'Bán thanh lý' ? giaParsed.value : 0)
-      .input('PhuongThucThanhToan', sql.NVarChar(30), hinhThucXuLy === 'Bán thanh lý' ? phuongThucThanhToan : null)
+      .input('MoTaDoTon', sql.NVarChar(200), internal)
+      .input('GiaNiemYet', sql.Decimal(12, 0), listed ? price.value : null)
+      .input('TieuDeCongKhai', sql.NVarChar(150), listed ? title : null)
+      .input('MoTaCongKhai', sql.NVarChar(255), listed ? description : null)
+      .input('TinhTrangDo', sql.NVarChar(100), listed ? condition : null)
       .input('MaChuTiem', sql.VarChar(20), req.user.MaNhanVien)
-      .input('MaCaLamViec', sql.VarChar(20), hinhThucXuLy === 'Bán thanh lý' ? maCaLamViec : null)
-      .input('GhiChu', sql.NVarChar(300), ghiChu)
+      .input('GhiChu', sql.NVarChar(300), toNullableString(ghiChu))
       .execute('dbo.sp_XuLyThanhLyDoTon');
+    return res.status(201).json({ success: true, data: result.recordset[0] });
+  } catch (err) {
+    return handleControllerError(err, res, next);
+  }
+}
 
-    return res.status(201).json({
-      success: true,
-      data: result.recordset?.[0] ?? null,
-    });
+export async function sellClearance(req, res, next) {
+  try {
+    const { phuongThucThanhToan, maCaLamViec, giaThanhLy } = req.body;
+    const price = parseStrictNumber(giaThanhLy);
+    if ((price.provided && (!Number.isInteger(price.value) || price.value < 1 || price.value > 999999999999)) || !['Tiền mặt', 'Chuyển khoản'].includes(phuongThucThanhToan)
+        || (phuongThucThanhToan === 'Tiền mặt' && !maCaLamViec)) {
+      return res.status(400).json({ success: false, message: 'Thông tin chốt bán không hợp lệ.' });
+    }
+    const pool = await getPool();
+    const result = await pool.request()
+      .input('MaThanhLy', sql.VarChar(20), req.params.maThanhLy)
+      .input('MaNhanVien', sql.VarChar(20), req.user.MaNhanVien)
+      .input('PhuongThucThanhToan', sql.NVarChar(30), phuongThucThanhToan)
+      .input('MaCaLamViec', sql.VarChar(20), maCaLamViec ?? null)
+      .input('GiaThanhLy', sql.Decimal(12, 0), price.provided ? price.value : null)
+      .execute('dbo.sp_ChotBanKe2Hand');
+    return res.json({ success: true, data: result.recordset[0] });
+  } catch (err) {
+    return handleControllerError(err, res, next);
+  }
+}
+
+export async function withdrawClearance(req, res, next) {
+  try {
+    const pool = await getPool();
+    const result = await pool.request()
+      .input('MaThanhLy', sql.VarChar(20), req.params.maThanhLy)
+      .input('MaNhanVien', sql.VarChar(20), req.user.MaNhanVien)
+      .input('HinhThucXuLy', sql.NVarChar(30), req.body.hinhThucXuLy ?? null)
+      .execute('dbo.sp_GoNiemYetKe2Hand');
+    return res.json({ success: true, data: result.recordset[0] });
   } catch (err) {
     return handleControllerError(err, res, next);
   }

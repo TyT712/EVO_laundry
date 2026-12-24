@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import {
   clearOverdueOrder,
+  sellClearance,
+  withdrawClearance,
   extendStorage,
   getOverdueOrderHistory,
   listClearances,
@@ -20,6 +22,8 @@ router.get('/', listOverdueOrders);
 
 // Sổ biên bản xử lý đồ tồn quá 1 năm (THANHLYDOTON)
 router.get('/clearances', listClearances);
+router.post('/clearances/:maThanhLy/sell', sellClearance);
+router.patch('/clearances/:maThanhLy/withdraw', authorize('Chủ tiệm'), withdrawClearance);
 
 // Xác nhận thu tiền phiếu gia hạn lưu kho gửi từ Portal (Chờ thanh toán -> Đã thanh toán)
 router.patch('/extensions/:maGiaHan/pay', payStorageExtension);

@@ -1,6 +1,6 @@
 import { getPool, queryWithSessionContext, sql } from '../config/db.js';
 import { parseB2BSchedule } from '../utils/domainTags.js';
-import { toNullableString } from '../utils/helpers.js';
+import { parseStrictSqlDate, toNullableString } from '../utils/helpers.js';
 
 // ============================================================================
 // Ưu tiên Khung giờ giao nhận cố định của Hợp đồng B2B trên màn hình Shipper
@@ -54,7 +54,7 @@ function getSqlWallClockParts(value) {
 }
 
 function isDeliveryPendingStatus(trangThaiGiaoNhan) {
-  return ![DELIVERY_DONE_STATUS, DELIVERY_CANCELLED_STATUS].includes(trangThaiGiaoNhan);
+  return ![DELIVERY_DONE_STATUS, DELIVERY_CANCELLED_STATUS, 'Giao thất bại'].includes(trangThaiGiaoNhan);
 }
 
 /** Gắn thông tin khung giờ B2B + cờ ưu tiên (đang trong/gần khung giờ cố định ±60 phút) lên từng lượt giao nhận. */
@@ -63,7 +63,7 @@ function enrichDeliveryItem(item, nowParts = getHueNowParts()) {
 
   const schedule = parseB2BSchedule(item.GhiChuHopDong);
   const khungGioCoDinh =
-    item.LoaiLuot === 'Lấy đồ tận nơi' ? schedule.gioLayCoDinh : schedule.gioGiaoCoDinh;
+    item.KhungGioCoDinh ?? (item.LoaiLuot === 'Lấy đồ tận nơi' ? schedule.gioLayCoDinh : schedule.gioGiaoCoDinh);
   const isPending = isDeliveryPendingStatus(item.TrangThaiGiaoNhan);
   const laDonB2B = Boolean(item.LaDonB2B || item.MaHopDong);
 
@@ -154,7 +154,42 @@ function compareDeliveryPriority(a, b) {
 
 export async function fetchDeliveries(query, user) {
   const pool = await getPool();
-  const pendingCod = query.pendingCod === '1';
+  const pendingCod = query.pendingCod === '1' || query.codStatus === 'pending';
+  const poolScope = query.scope === 'pool';
+  const from = parseStrictSqlDate(query.fromDate);
+  const to = parseStrictSqlDate(query.toDate);
+  if (!from.valid || !to.valid || (from.provided && to.provided && from.value > to.value)
+    || (query.scope && !['mine', 'pool'].includes(query.scope))
+    || (query.codStatus && !['pending', 'settled'].includes(query.codStatus))
+    || (query.loaiLuot && !['Lấy đồ tận nơi', 'Giao trả tận nơi'].includes(query.loaiLuot))) {
+    throw Object.assign(new Error('Bộ lọc giao nhận không hợp lệ.'), { statusCode: 400 });
+  }
+  const commission = await pool.request().input('MaNV', sql.VarChar(20), user.MaNhanVien)
+    .query('SELECT HoaHongMoiLuotShip FROM dbo.NHANVIEN WHERE MaNhanVien = @MaNV');
+  const hoaHongMoiLuotShip = Number(commission.recordset[0]?.HoaHongMoiLuotShip ?? 0);
+
+  if (poolScope) {
+    const result = await pool.request()
+      .input('Loai', sql.NVarChar(30), query.loaiLuot ?? null)
+      .input('Tu', sql.Date, from.value ?? null).input('Den', sql.Date, to.value ?? null)
+      .query(`SELECT * FROM dbo.vw_LuotGiaoNhanChoNhan
+        WHERE (@Loai IS NULL OR LoaiLuot = @Loai)
+          AND (@Tu IS NULL OR ThoiGianHen >= @Tu)
+          AND (@Den IS NULL OR CAST(ThoiGianHen AS DATE) <= @Den)`);
+    const rows = query.codStatus || pendingCod ? [] : result.recordset.map((row) => enrichDeliveryItem(row));
+    rows.sort(compareDeliveryPriority);
+    const data = rows.map(({ MaYeuCauGiaoNhan, LoaiLuot, KhuVuc, ThoiGianHen, LaUuTienKhungGioB2B, KhungGioCoDinh }) =>
+      ({ MaYeuCauGiaoNhan, LoaiLuot, KhuVuc, ThoiGianHen, LaUuTienKhungGioB2B, KhungGioCoDinh }));
+    if (query.paged === '1') {
+      const page = Math.max(1, parseInt(query.page, 10) || 1);
+      const limit = Math.min(100, Math.max(1, parseInt(query.limit, 10) || 25));
+      const end = page * limit;
+      return { success: true, hoaHongMoiLuotShip, data: {
+        items: data.slice(end - limit, end), page, limit, total: data.length, hasMore: end < data.length,
+      } };
+    }
+    return { success: true, hoaHongMoiLuotShip, data: data.slice(0, Math.min(500, Math.max(1, parseInt(query.limit, 10) || 300))) };
+  }
   const includeCancelled = query.includeCancelled === '1';
   const statusFilter = toNullableString(query.status);
   const groupFilter = toNullableString(query.group); // 'pending' | 'done' | 'all'
@@ -162,12 +197,12 @@ export async function fetchDeliveries(query, user) {
   const nowParts = getHueNowParts();
 
   const doneSql = "TrangThaiGiaoNhan = N'Giao thành công'";
-  const pendingSql = "TrangThaiGiaoNhan NOT IN (N'Giao thành công', N'Đã hủy')";
+  const pendingSql = "TrangThaiGiaoNhan NOT IN (N'Giao thành công', N'Đã hủy', N'Giao thất bại')";
 
   const baseWhereClauses = [];
   const baseBindings = [];
 
-  if (user.VaiTro === 'Nhân viên giao hàng') {
+  if (user.VaiTro === 'Nhân viên giao hàng' || query.scope === 'mine') {
     // R06 & R03: Shipper chỉ thấy các lượt đã được phân công đích danh cho mình và không thuộc đơn đã hủy
     baseBindings.push(['MaNV', sql.VarChar(20), user.MaNhanVien]);
     baseWhereClauses.push('MaNhanVienGiaoHang = @MaNV');
@@ -176,9 +211,23 @@ export async function fetchDeliveries(query, user) {
     baseWhereClauses.push("TrangThaiDon <> N'Đã hủy'");
   }
 
+  if (query.loaiLuot) {
+    baseBindings.push(['LoaiLuot', sql.NVarChar(30), query.loaiLuot]);
+    baseWhereClauses.push('LoaiLuot = @LoaiLuot');
+  }
+  if (from.provided) {
+    baseBindings.push(['TuNgay', sql.Date, from.value]);
+    baseWhereClauses.push('ThoiGianHen >= @TuNgay');
+  }
+  if (to.provided) {
+    baseBindings.push(['DenNgay', sql.Date, to.value]);
+    baseWhereClauses.push('CAST(ThoiGianHen AS DATE) <= @DenNgay');
+  }
+  if (query.codStatus === 'settled') baseWhereClauses.push('MaCaThuHoiCOD IS NOT NULL');
+
   if (pendingCod) {
     baseWhereClauses.push(
-      "TrangThaiGiaoNhan = N'Giao thành công' AND TrangThaiThanhToan = N'Chưa thanh toán' AND SoTienCanThuHo > 0"
+      "TrangThaiGiaoNhan = N'Giao thành công' AND MaCaThuHoiCOD IS NULL AND SoTienThuHo > 0"
     );
   }
 
@@ -218,7 +267,7 @@ export async function fetchDeliveries(query, user) {
       baseWhereClauses.length > 0 ? `WHERE ${baseWhereClauses.join(' AND ')} ` : '';
 
     const pendingCodSql =
-      "TrangThaiGiaoNhan = N'Giao thành công' AND TrangThaiThanhToan = N'Chưa thanh toán' AND SoTienCanThuHo > 0";
+      "TrangThaiGiaoNhan = N'Giao thành công' AND MaCaThuHoiCOD IS NULL AND SoTienThuHo > 0";
 
     const countsRes = await queryWithSessionContext(
       pool,
@@ -289,6 +338,7 @@ export async function fetchDeliveries(query, user) {
 
     return {
       success: true,
+      hoaHongMoiLuotShip,
       data: {
         items,
         total,
@@ -320,6 +370,7 @@ export async function fetchDeliveries(query, user) {
     enriched.sort(compareDeliveryPriority);
     return {
       success: true,
+      hoaHongMoiLuotShip,
       data: enriched.slice(0, limit),
     };
   }
@@ -332,6 +383,7 @@ export async function fetchDeliveries(query, user) {
   );
   return {
     success: true,
+    hoaHongMoiLuotShip,
     data: (result.recordset ?? []).map((row) => enrichDeliveryItem(row, nowParts)),
   };
 }

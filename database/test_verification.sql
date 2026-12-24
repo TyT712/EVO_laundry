@@ -1,5 +1,5 @@
 -- ============================================================================
--- DỰ ÁN: EVO LAUNDRY — KIỂM THỬ TOÀN VẸN NGHIỆP VỤ GIAO DỊCH 26 BẢNG (E2E T-SQL)
+-- DỰ ÁN: EVO LAUNDRY — KIỂM THỬ TOÀN VẸN NGHIỆP VỤ GIAO DỊCH 29 BẢNG (E2E T-SQL)
 -- Lưu ý SQL Server: SP có ROLLBACK nội bộ nên test âm tính chạy ngoài transaction cha,
 -- test dương tính chạy trong BEGIN TRANSACTION ... ROLLBACK TRANSACTION độc lập.
 -- ============================================================================
@@ -9,7 +9,7 @@ SET NOCOUNT ON;
 SET XACT_ABORT ON;
 GO
 
-PRINT N'=== [TEST_VERIFICATION] BẮT ĐẦU 10 NHÓM KIỂM THỬ NGHIỆP VỤ 26 BẢNG ===';
+PRINT N'=== [TEST_VERIFICATION] BẮT ĐẦU 11 NHÓM KIỂM THỬ NGHIỆP VỤ 29 BẢNG ===';
 
 DECLARE @Hen DATETIME2(0) = DATEADD(HOUR, 6, SYSDATETIME());
 
@@ -129,10 +129,18 @@ PRINT N'[PASS] T04: Chặn tuyệt đối ghi nợ đối với khách lẻ B2C 
 -- T05: Shipper giao thành công & Quy tiền thu hộ COD vào ca đang mở
 -- ============================================================================
 BEGIN TRANSACTION;
-EXEC dbo.sp_CapNhatTrangThaiGiaoNhan @MaYeuCauGiaoNhan = 'GN_TODAY_01', @TrangThaiMoi = N'Giao thành công', @MaNhanVienThucHien = 'NV006';
+EXEC dbo.sp_CapNhatTrangThaiGiaoNhan @MaYeuCauGiaoNhan = 'GN_TODAY_01', @TrangThaiMoi = N'Giao thành công', @MaNhanVienThucHien = 'NV006', @XacNhanDaThuCOD = 1;
+DECLARE @CODCashBefore DECIMAL(14,0) = (SELECT DoanhThuTienMatTinhToan FROM dbo.vw_DoiSoatCaLamViec WHERE MaCaLamViec = 'CLV_HOMNAY_C');
+EXEC dbo.sp_QuyTienThuHoVaoCaTheoLo N'["GN_COD_HUE_01","GN_COD_HUE_02"]', 'CLV_HOMNAY_C', 'NV003';
 EXEC dbo.sp_QuyTienThuHoVaoCa @MaYeuCauGiaoNhan = 'GN_TODAY_01', @MaCaLamViec = 'CLV_HOMNAY_C', @MaNhanVienThucHien = 'NV003';
 IF (SELECT TrangThaiThanhToan FROM dbo.DONGIATSAY WHERE MaDonGiat = 'DG_TODAY_08') <> N'Đã thanh toán'
     THROW 59111, N'FAIL T05: Quy tiền COD vào ca không cập nhật trạng thái thanh toán đơn.', 1;
+IF (SELECT DoanhThuTienMatTinhToan FROM dbo.vw_DoiSoatCaLamViec WHERE MaCaLamViec = 'CLV_HOMNAY_C')
+    <> @CODCashBefore + 84600 + 84600 + 89700
+    THROW 59111, N'FAIL T05: COD phải cộng đúng một lần vào ca.', 1;
+IF NOT EXISTS (SELECT 1 FROM dbo.YEUCAUGIAONHAN WHERE MaYeuCauGiaoNhan = 'GN_TODAY_01'
+    AND MaCaThuHoiCOD = 'CLV_HOMNAY_C' AND ThoiDiemThuHoiCOD IS NOT NULL)
+    THROW 59111, N'FAIL T05: Thiếu thông tin thu hồi COD.', 1;
 ROLLBACK TRANSACTION;
 PRINT N'[PASS] T05: Luồng Shipper giao hàng & quy tiền mặt COD vào ca đang mở.';
 
@@ -173,14 +181,14 @@ IF @Err10x <> 50030 THROW 59114, N'FAIL T07: Trigger không chặn bồi thườ
 PRINT N'[PASS] T07: Trigger khóa cứng trần bồi thường 10 lần phí dịch vụ.';
 
 -- ============================================================================
--- T08: Đồ tồn 3 lớp bảo vệ (50281) & Thanh lý 1 bước bởi Chủ tiệm (THANHLYDOTON)
+-- T08: Đồ tồn 3 lớp bảo vệ (50281) & Niêm yết và chốt bán bởi Chủ tiệm (THANHLYDOTON)
 -- ============================================================================
 DECLARE @ErrClearBlock INT = 0;
 BEGIN TRY
     EXEC dbo.sp_XuLyThanhLyDoTon
         @MaThanhLy = 'TL_TEST_BLK', @MaDonGiat = 'DG_QH_1NAM_CHUADU',
         @HinhThucXuLy = N'Bán thanh lý', @MoTaDoTon = N'Test chặn chưa đủ 3 ngày liên hệ',
-        @GiaThanhLy = 100000, @PhuongThucThanhToan = N'Chuyển khoản', @MaChuTiem = 'NV001';
+        @GiaNiemYet = 100000, @TieuDeCongKhai = N'Lô chăn', @TinhTrangDo = N'Sạch', @MaChuTiem = 'NV001';
 END TRY
 BEGIN CATCH
     SET @ErrClearBlock = ERROR_NUMBER();
@@ -188,16 +196,25 @@ END CATCH;
 IF @ErrClearBlock <> 50281 THROW 59115, N'FAIL T08a: Trigger không chặn thanh lý đơn chưa đủ 3 ngày liên hệ (50281).', 1;
 
 BEGIN TRANSACTION;
+DECLARE @ThangBan CHAR(7) = CONVERT(CHAR(7), SYSDATETIME(), 120);
+DECLARE @PnLBefore DECIMAL(14,0) = ISNULL((SELECT DoanhThuThanhLy FROM dbo.vw_BaoCaoPnLThang WHERE ThangNam = @ThangBan), 0);
 DECLARE @CashBefore DECIMAL(14, 0) = (SELECT DoanhThuTienMatTinhToan FROM dbo.vw_DoiSoatCaLamViec WHERE MaCaLamViec = 'CLV_HOMNAY_C');
 EXEC dbo.sp_XuLyThanhLyDoTon
     @MaThanhLy = 'TL_TEST_OK', @MaDonGiat = 'DG_QH_1NAM_SAN1',
-    @HinhThucXuLy = N'Bán thanh lý', @MoTaDoTon = N'Áo quần thanh lý 1 bước',
-    @GiaThanhLy = 150000, @PhuongThucThanhToan = N'Tiền mặt', @MaChuTiem = 'NV001', @MaCaLamViec = 'CLV_HOMNAY_C';
+    @HinhThucXuLy = N'Bán thanh lý', @MoTaDoTon = N'Áo quần chốt bán',
+    @GiaNiemYet = 155000, @TieuDeCongKhai = N'Lô áo', @TinhTrangDo = N'Sạch', @MaChuTiem = 'NV001';
+IF (SELECT DoanhThuTienMatTinhToan FROM dbo.vw_DoiSoatCaLamViec WHERE MaCaLamViec = 'CLV_HOMNAY_C') <> @CashBefore
+    THROW 59116, N'FAIL T08b: Niêm yết không phải doanh thu.', 1;
+IF ISNULL((SELECT DoanhThuThanhLy FROM dbo.vw_BaoCaoPnLThang WHERE ThangNam = @ThangBan), 0) <> @PnLBefore
+    THROW 59116, N'FAIL T08b: Niêm yết không được ghi vào P&L.', 1;
+EXEC dbo.sp_ChotBanKe2Hand 'TL_TEST_OK', 'NV003', N'Tiền mặt', 'CLV_HOMNAY_C', 150000;
+IF (SELECT DoanhThuThanhLy FROM dbo.vw_BaoCaoPnLThang WHERE ThangNam = @ThangBan) <> @PnLBefore + 150000
+    THROW 59116, N'FAIL T08b: P&L phải ghi nhận thực thu theo tháng bán.', 1;
 DECLARE @CashAfter DECIMAL(14, 0) = (SELECT DoanhThuTienMatTinhToan FROM dbo.vw_DoiSoatCaLamViec WHERE MaCaLamViec = 'CLV_HOMNAY_C');
 IF @CashAfter <> @CashBefore + 150000
     THROW 59116, N'FAIL T08b: Tiền mặt bán thanh lý không tự động cộng vào két ca đang mở.', 1;
 ROLLBACK TRANSACTION;
-PRINT N'[PASS] T08: Khóa cứng 3 lớp đồ tồn (50281) & thanh lý 1 bước cộng thẳng vào két ca.';
+PRINT N'[PASS] T08: Khóa cứng 3 lớp đồ tồn (50281) & chốt bán cộng thẳng vào két ca.';
 
 -- ============================================================================
 -- T09: B2B — Chiết khấu hợp đồng, chốt bảng kê & tất toán 1 lần
@@ -250,5 +267,18 @@ IF (SELECT TrangThaiChiTra FROM dbo.vw_BangLuongThang WHERE ThangNam = '2026-12'
 ROLLBACK TRANSACTION;
 
 PRINT N'[PASS] T10: Bảng lương động 4 thành phần, chống chi lương trùng & báo cáo P&L 12 tháng.';
-PRINT N'=== [TEST_VERIFICATION] 10/10 NHÓM KIỂM THỬ 100% PASS ===';
+BEGIN TRANSACTION;
+EXEC dbo.sp_ChotVaBanGiaoCa 'CLV_HOMNAY_C', 0, 'NV003';
+EXEC dbo.sp_ChamCongVaoCa 'CC_TEST_PROMOTE', 'CA_CHIEU', 'NV003', '2025-04-13';
+UPDATE dbo.CALAMVIEC SET GioVao = '2025-04-13T12:04:23' WHERE MaCaLamViec = 'CC_TEST_PROMOTE';
+EXEC dbo.sp_MoCaLamViec 'CLV_TEST_PROMOTE', 'CA_CHIEU', 'NV003', '2025-04-13';
+IF NOT EXISTS (SELECT 1 FROM dbo.CALAMVIEC WHERE MaCaLamViec = 'CC_TEST_PROMOTE'
+    AND GioVao = '2025-04-13T12:04:23' AND TrangThaiChotCa = N'Đang mở')
+    THROW 59125, N'FAIL T11: Mở két phải dùng dòng chấm công và giữ giờ vào.', 1;
+EXEC dbo.sp_ChotVaBanGiaoCa 'CC_TEST_PROMOTE', 0, 'NV003';
+IF NOT EXISTS (SELECT 1 FROM dbo.CALAMVIEC WHERE MaCaLamViec = 'CC_TEST_PROMOTE' AND TrangThaiChotCa = N'Đã chốt ca')
+    THROW 59125, N'FAIL T11: Không chốt được ca đã promote.', 1;
+ROLLBACK TRANSACTION;
+PRINT N'[PASS] T11: Chấm công → mở két → chốt ca giữ giờ vào.';
+PRINT N'=== [TEST_VERIFICATION] 11/11 NHÓM KIỂM THỬ 100% PASS ===';
 GO

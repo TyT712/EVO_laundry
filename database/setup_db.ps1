@@ -3,6 +3,7 @@ param(
     [string]$DatabaseName = "EVO_Laundry",
     [switch]$SkipSeed,
     [switch]$ApplyObjectsOnly,
+    [switch]$Migrate,
     [switch]$RunVerification,
     [switch]$Force
 )
@@ -16,17 +17,17 @@ if ($DatabaseName -notmatch '^[A-Za-z0-9_]+$') {
 }
 
 # Bao ve CSDL chinh EVO_Laundry khoi thao tac xoa/tao lai ngoai y muon
-if ($DatabaseName -eq "EVO_Laundry" -and -not $ApplyObjectsOnly -and -not $Force) {
-    Write-Host "[AN TOAN] Script chuan bi XOA va TAO LAI CSDL chinh 'EVO_Laundry' (26 bang BCNF) tren $ServerInstance." -ForegroundColor Yellow
+if ($DatabaseName -eq "EVO_Laundry" -and -not $ApplyObjectsOnly -and -not $Migrate -and -not $Force) {
+    Write-Host "[AN TOAN] Script chuan bi XOA va TAO LAI CSDL chinh 'EVO_Laundry' (29 bang BCNF) tren $ServerInstance." -ForegroundColor Yellow
     Write-Host "  - De khoi tao moi CSDL chinh:      .\database\setup_db.ps1 -Force" -ForegroundColor Gray
     Write-Host "  - De cap nhat Function/View/SP:    .\database\setup_db.ps1 -ApplyObjectsOnly" -ForegroundColor Gray
-    Write-Host "  - De tao CSDL test co lap:         .\database\setup_db.ps1 -DatabaseName EVO_Laundry_26_Test -RunVerification" -ForegroundColor Cyan
+    Write-Host "  - De tao CSDL test co lap:         .\database\setup_db.ps1 -DatabaseName EVO_Laundry_29_Test -RunVerification" -ForegroundColor Cyan
     exit 2
 }
 
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 
-$sqlFiles = if ($ApplyObjectsOnly) {
+$sqlFiles = if ($ApplyObjectsOnly -or $Migrate) {
     @(
         "02_functions.sql",
         "03_views.sql",
@@ -47,6 +48,10 @@ $sqlFiles = if ($ApplyObjectsOnly) {
         $list += "07_seed_data.sql"
     }
     $list
+}
+
+if ($Migrate) {
+    $sqlFiles = @("migrations/role_flows_26_to_29.sql") + $sqlFiles
 }
 
 if ($RunVerification) {
@@ -75,7 +80,7 @@ function Resolve-SqlFile([string]$sourcePath, [string]$fileName) {
 
 try {
     Write-Host "==========================================================" -ForegroundColor Cyan
-    $modeLabel = if ($ApplyObjectsOnly) { "CAP NHAT DOI TUONG T-SQL (26 BANG)" } else { "KHOI TAO HE CO SO DU LIEU 26 BANG BCNF" }
+    $modeLabel = if ($ApplyObjectsOnly -or $Migrate) { "CAP NHAT DOI TUONG T-SQL (29 BANG)" } else { "KHOI TAO HE CO SO DU LIEU 29 BANG BCNF" }
     Write-Host " $modeLabel [$DatabaseName] TREN $ServerInstance" -ForegroundColor Cyan
     Write-Host "==========================================================" -ForegroundColor Cyan
 
@@ -99,7 +104,7 @@ try {
     }
 
     Write-Host "==========================================================" -ForegroundColor Green
-    Write-Host " HOAN TAT! CSDL [$DatabaseName] (26 bang BCNF) da san sang." -ForegroundColor Green
+    Write-Host " HOAN TAT! CSDL [$DatabaseName] (29 bang BCNF) da san sang." -ForegroundColor Green
     Write-Host "==========================================================" -ForegroundColor Green
 }
 finally {

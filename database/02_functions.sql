@@ -106,7 +106,7 @@ RETURN (
             CAST(ISNULL(SUM(yc.PhiGiaoNhan), 0) AS DECIMAL(14, 0)) AS TongPhiGiaoNhan
         FROM dbo.YEUCAUGIAONHAN yc
         WHERE yc.MaDonGiat = dg.MaDonGiat
-          AND yc.TrangThaiGiaoNhan <> N'Đã hủy'
+          AND yc.TrangThaiGiaoNhan NOT IN (N'Đã hủy', N'Giao thất bại')
     ) gn
     WHERE dg.MaDonGiat = @MaDonGiat
 );
@@ -161,7 +161,7 @@ WITH SCHEMABINDING
 AS
 BEGIN
     RETURN CASE
-        WHEN @SoNgayLuuTiem >= 365 THEN N'Quá 1 năm (>=365 ngày) - Đủ mốc xử lý thanh lý'
+        WHEN @SoNgayLuuTiem > 365 THEN N'Quá 1 năm (>365 ngày) - Đủ mốc xử lý thanh lý'
         WHEN @SoNgayLuuTiem >= 180 THEN N'Mốc 6 tháng (>=180 ngày) - Nhắc lần cuối'
         WHEN @SoNgayLuuTiem >= 150 THEN N'Mốc 5 tháng (>=150 ngày)'
         WHEN @SoNgayLuuTiem >= 90  THEN N'Mốc 3 tháng (>=90 ngày)'

@@ -1,4 +1,4 @@
-import { APP_TARGET, POS_URL, posPath, targetPath } from '../../config/appTarget';
+import { targetPath } from '../../config/appTarget';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Archive, DollarSign, LayoutDashboard, Package, RefreshCw, ShoppingBag } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -455,8 +455,7 @@ export default function OwnerDashboardPage() {
           </p>
         </div>
 
-        {(APP_TARGET === 'all' || POS_URL) && (
-          <Link to={posPath('/pos')} className="evo-card p-4 transition hover:border-primary/50">
+          <Link to={targetPath('/app/orders')} className="evo-card p-4 transition hover:border-primary/50">
             <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
               <span>Đơn đang xử lý</span>
               <ShoppingBag aria-hidden="true" className="h-4 w-4 text-primary" />
@@ -465,9 +464,8 @@ export default function OwnerDashboardPage() {
               {kpi?.SoDonDangXuLy ?? 0}
             </p>
           </Link>
-        )}
 
-        <Link to={targetPath('/owner/inventory')} className="evo-card p-4 transition hover:border-amber-400">
+        <Link to={targetPath('/app/inventory')} className="evo-card p-4 transition hover:border-amber-400">
           <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
             <span>Vật tư cảnh báo</span>
             <Package aria-hidden="true" className="h-4 w-4 text-amber-ink" />
@@ -477,7 +475,7 @@ export default function OwnerDashboardPage() {
           </p>
         </Link>
 
-        <Link to={targetPath('/owner/incidents')} className="evo-card p-4 transition hover:border-rose-400">
+        <Link to={targetPath('/app/overdue')} className="evo-card p-4 transition hover:border-rose-400">
           <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
             <span>Đồ tồn quá hạn</span>
             <Archive aria-hidden="true" className="h-4 w-4 text-danger-ink" />
@@ -488,6 +486,13 @@ export default function OwnerDashboardPage() {
         </Link>
       </div>
 
+      <section className="evo-card space-y-3 p-4">
+        <h2 className="font-bold">Việc cần duyệt</h2>
+        <div className="flex flex-wrap gap-2">
+          <Link className="evo-btn-secondary" to={targetPath('/app/inventory?tab=imports&status=pending')}>Phiếu nhập kho ({kpi?.SoPhieuNhapChoDuyet ?? 0})</Link>
+          <Link className="evo-btn-secondary" to={targetPath('/app/incidents?tab=incidents&status=pending')}>Sự cố ({kpi?.SoSuCoChoDuyet ?? 0})</Link>
+        </div>
+      </section>
       <section className="evo-card min-w-0 space-y-4 p-4" aria-labelledby="owner-revenue-heading">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="owner-revenue-heading" className="text-sm font-extrabold text-ink">Biểu đồ Doanh thu</h2>

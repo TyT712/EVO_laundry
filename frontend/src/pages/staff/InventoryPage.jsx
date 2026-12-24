@@ -1,3 +1,6 @@
+import { useSearchParams } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
+import { WorkspaceTabs, useWorkspaceTab } from '../../components/WorkspaceNav';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Building2,
@@ -15,12 +18,20 @@ import Modal from '../../components/Modal';
 import StatusBanner from '../../components/StatusBanner';
 import { formatCurrency, formatDateTime } from '../../utils/format';
 
-export default function OwnerInventoryPage() {
-  const [tab, setTab] = useState('materials');
+export default function InventoryPage() {
+  const { user } = useAuth();
+  const owner = user.VaiTro === 'Chủ tiệm';
+  const [params] = useSearchParams();
+  const tabs = [['materials', 'Tồn kho & Xuất dùng'], ['imports', 'Phiếu nhập kho']];
+  if (owner) tabs.push(['suppliers', 'Nhà cung cấp']);
+  const [tab, select] = useWorkspaceTab(tabs);
+  const [usage, setUsage] = useState([]);
   const [materials, setMaterials] = useState([]);
   const [imports, setImports] = useState([]);
   const [importCounts, setImportCounts] = useState({ all: 0, pending: 0, approved: 0, cancelled: 0 });
   const [importStatus, setImportStatus] = useState('ALL');
+  const pendingOnly = params.get('status') === 'pending';
+  useEffect(() => setImportStatus(pendingOnly ? 'Chờ duyệt' : 'ALL'), [pendingOnly]);
   const [suppliers, setSuppliers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -41,10 +52,12 @@ export default function OwnerInventoryPage() {
 
   const loadStatic = useCallback(async () => {
     try {
-      const [mRes, sRes] = await Promise.all([
+      const [mRes, sRes, usageRes] = await Promise.all([
         api.get('/inventory/materials', { forceRefresh: true }),
         api.get('/inventory/suppliers', { forceRefresh: true }),
+        api.get('/inventory/usage', { forceRefresh: true }),
       ]);
+      setUsage(usageRes || []);
       setMaterials(mRes || []);
       setSuppliers(sRes || []);
     } catch (err) {
@@ -173,7 +186,6 @@ export default function OwnerInventoryPage() {
           DonGiaNhap: Number(it.donGiaNhap),
         })),
       });
-      window.dispatchEvent(new Event('evo:owner-badges-updated'));
       setImpOpen(false);
       setTab('imports');
       setBanner({ type: 'success', message: 'Đã lập phiếu nhập vật tư (Chờ duyệt).' });
@@ -190,7 +202,6 @@ export default function OwnerInventoryPage() {
     setBanner({ type: '', message: '' });
     try {
       await api.post(`/inventory/imports/${maPhieuNhap}/${action}`);
-      window.dispatchEvent(new Event('evo:owner-badges-updated'));
       setBanner({
         type: 'success',
         message: `${action === 'approve' ? 'Đã duyệt' : 'Đã hủy'} phiếu ${maPhieuNhap}.`,
@@ -211,7 +222,7 @@ export default function OwnerInventoryPage() {
           <h1 className="text-xl font-extrabold text-ink">Kho vật tư</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {tab === 'materials' && (
+          {owner && tab === 'materials' && (
             <button type="button" onClick={() => setMatOpen(true)} className="evo-btn-primary px-3 py-2 text-xs">
               <Plus aria-hidden="true" className="h-4 w-4" />
               Thêm vật tư
@@ -238,38 +249,7 @@ export default function OwnerInventoryPage() {
 
       <StatusBanner type={banner.type} message={banner.message} />
 
-      <div className="flex flex-wrap gap-1.5 border-b border-border-subtle pb-2">
-        <button
-          type="button"
-          onClick={() => setTab('materials')}
-          className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition ${
-            tab === 'materials' ? 'bg-primary text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-          }`}
-        >
-          <Package aria-hidden="true" className="h-4 w-4" />
-          Tồn kho ({materials.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab('imports')}
-          className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition ${
-            tab === 'imports' ? 'bg-primary text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-          }`}
-        >
-          <FilePlus2 aria-hidden="true" className="h-4 w-4" />
-          Phiếu nhập ({importCounts.pending} chờ duyệt)
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab('suppliers')}
-          className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition ${
-            tab === 'suppliers' ? 'bg-primary text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-          }`}
-        >
-          <Building2 aria-hidden="true" className="h-4 w-4" />
-          Nhà cung cấp ({suppliers.length})
-        </button>
-      </div>
+      <WorkspaceTabs {...{ tabs, tab, select }} />
 
       {tab === 'materials' && (
         <div className="evo-card overflow-x-auto">
@@ -326,6 +306,11 @@ export default function OwnerInventoryPage() {
         </div>
       )}
 
+      {tab === 'materials' && <section className="evo-card space-y-2 p-4">
+        <h2 className="font-bold">Xuất dùng gần đây</h2>
+        {!usage.length && <p>Chưa có lượt xuất dùng.</p>}
+        {usage.slice(0, 20).map((item, index) => <p key={item.MaSuDung || index}>{item.TenVatTu || item.MaVatTu} · {item.SoLuongXuatDung} {item.DonViTinh}</p>)}
+      </section>}
       {tab === 'imports' && (
         <div className="space-y-3">
           <div className="flex flex-wrap gap-1.5">
@@ -395,7 +380,7 @@ export default function OwnerInventoryPage() {
                       </span>
                     </td>
                     <td className="px-3 py-2.5 text-right">
-                      {pn.TrangThaiDuyet === 'Chờ duyệt' ? (
+                      {owner && pn.TrangThaiDuyet === 'Chờ duyệt' ? (
                         <div className="inline-flex items-center gap-1.5">
                           <button
                             type="button"

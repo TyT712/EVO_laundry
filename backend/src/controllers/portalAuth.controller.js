@@ -27,31 +27,57 @@ export async function requestCustomerOtp(req, res, next) {
       });
     }
 
+    const isProd = process.env.NODE_ENV === 'production';
+    const smsUrl = process.env.PORTAL_OTP_SMS_URL;
+    const smsToken = process.env.PORTAL_OTP_SMS_TOKEN;
+    if (isProd && (!smsToken || !smsUrl?.startsWith('https://'))) {
+      return res.status(503).json({ success: false, message: 'Dịch vụ gửi OTP đang tạm gián đoạn.' });
+    }
+
     const pool = await getPool();
     const custRes = await pool
       .request()
       .input('SoDienThoai', sql.VarChar(15), phone)
-      .query('SELECT MaKhachHang, HoTen FROM dbo.KHACHHANG WHERE SoDienThoai = @SoDienThoai');
+      .query(`
+        SELECT MaKhachHang FROM dbo.KHACHHANG WHERE SoDienThoai = @SoDienThoai;
+        SELECT MaDaiDien, MaHopDong FROM dbo.DAIDIENB2B
+        WHERE SoDienThoai = @SoDienThoai AND TrangThai = N'Đang hoạt động';`);
 
     const cust = custRes.recordset?.[0];
-    const otpCode = String(crypto.randomInt(100000, 999999));
+    const otpCode = String(crypto.randomInt(100000, 1000000));
 
-    if (cust) {
+    const delegates = custRes.recordsets[1];
+    const eligible = Boolean(cust || delegates.length);
+    let delivered = eligible;
+    if (eligible && isProd) {
+      try {
+        const response = await fetch(smsUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${smsToken}` },
+          body: JSON.stringify({ to: phone, message: `EVO Laundry: Mã OTP của bạn là ${otpCode}, có hiệu lực 5 phút.` }),
+          signal: AbortSignal.timeout(5000),
+        });
+        delivered = response.ok;
+      } catch {
+        delivered = false;
+      }
+    }
+    if (delivered) {
       otpStore.set(phone, {
         hash: hashOtp(phone, otpCode),
-        maKhachHang: cust.MaKhachHang,
+        maKhachHang: cust?.MaKhachHang ?? null,
+        delegates,
         expiresAt: Date.now() + OTP_TTL_MS,
         attempts: 0,
       });
     }
 
-    const isProd = process.env.NODE_ENV === 'production';
     return res.json({
       success: true,
       message: 'Nếu số điện thoại tồn tại trên hệ thống, mã OTP 6 chữ số đã được gửi.',
       data: {
         expiresInSeconds: OTP_TTL_MS / 1000,
-        ...(isProd || !cust ? {} : { demoOtp: otpCode }),
+        ...(isProd || !eligible ? {} : { demoOtp: otpCode }),
       },
     });
   } catch (err) {
@@ -97,7 +123,11 @@ export async function verifyCustomerOtp(req, res, next) {
     otpStore.delete(phone);
     const token = jwt.sign(
       {
-        sub: entry.maKhachHang,
+        sub: entry.maKhachHang ?? phone,
+        tokenType: 'customer',
+        SoDienThoai: phone,
+        scopes: [...(entry.maKhachHang ? ['customer'] : []), ...(entry.delegates.length ? ['b2b:representative'] : [])],
+        representatives: entry.delegates,
         MaKhachHang: entry.maKhachHang,
         VaiTro: 'Khách hàng',
       },
@@ -110,48 +140,6 @@ export async function verifyCustomerOtp(req, res, next) {
       data: {
         token,
         maKhachHang: entry.maKhachHang,
-      },
-    });
-  } catch (err) {
-    return handleControllerError(err, res, next);
-  }
-}
-
-export async function getCustomerPortalMe(req, res, next) {
-  try {
-    const maKhachHang = req.customer.MaKhachHang;
-    const pool = await getPool();
-
-    const [profileRes, ordersRes] = await Promise.all([
-      pool
-        .request()
-        .input('MaKhachHang', sql.VarChar(20), maKhachHang)
-        .query(
-          `SELECT MaKhachHang, HoTen, SoDienThoai, DiaChi, LoaiKhachHang, DiemTichLuy,
-                  CAST(DiemTichLuy * 10 AS DECIMAL(14, 0)) AS GiaTriDoiToiDa
-           FROM dbo.KHACHHANG
-           WHERE MaKhachHang = @MaKhachHang`
-        ),
-      pool
-        .request()
-        .input('MaKhachHang', sql.VarChar(20), maKhachHang)
-        .query(
-          `SELECT TOP 30
-              MaDonGiat, MaTraCuu, ThoiDiemTao, ThoiGianHenTra, ThoiDiemTraDo,
-              TrangThaiDon, TrangThaiThanhToan, PhuongThucThanhToan,
-              MaCodeKhuyenMai, TongTienDichVu, TongPhiGiaoNhan,
-              SoTienGiamKhuyenMai, DiemSuDung, SoTienGiamTuDiem, TongTienThanhToan
-           FROM dbo.vw_DonGiatSay_TongHop
-           WHERE MaKhachHang = @MaKhachHang
-           ORDER BY ThoiDiemTao DESC`
-        ),
-    ]);
-
-    return res.json({
-      success: true,
-      data: {
-        profile: profileRes.recordset?.[0] ?? null,
-        orders: ordersRes.recordset ?? [],
       },
     });
   } catch (err) {

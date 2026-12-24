@@ -1,0 +1,4001 @@
+{
+  "generatedAt": "2026-12-24",
+  "summary": {
+    "totalCustomers": 500,
+    "b2cCount": 490,
+    "walkInCount": 54,
+    "b2bCount": 10,
+    "addressBookCount": 281,
+    "b2bRepsCount": 11
+  },
+  "services": [
+    {
+      "MaDichVu": "DV_AQ_GIAT",
+      "NhomDichVu": "Áo quần",
+      "DonViTinh": "Kg",
+      "TenDichVu": "Giặt áo quần",
+      "DonGiaNiemYet": 7000,
+      "MucGiaToiThieu": 25000
+    },
+    {
+      "MaDichVu": "DV_AQ_SAY",
+      "NhomDichVu": "Áo quần",
+      "DonViTinh": "Kg",
+      "TenDichVu": "Sấy áo quần",
+      "DonGiaNiemYet": 12000,
+      "MucGiaToiThieu": 30000
+    },
+    {
+      "MaDichVu": "DV_AQ_GS",
+      "NhomDichVu": "Áo quần",
+      "DonViTinh": "Kg",
+      "TenDichVu": "Giặt và Sấy áo quần",
+      "DonGiaNiemYet": 17000,
+      "MucGiaToiThieu": 50000
+    },
+    {
+      "MaDichVu": "DV_AQ_NHANH",
+      "NhomDichVu": "Áo quần",
+      "DonViTinh": "Kg",
+      "TenDichVu": "Giặt Sấy NHANH < 4H (Áo quần)",
+      "DonGiaNiemYet": 25000,
+      "MucGiaToiThieu": 60000
+    },
+    {
+      "MaDichVu": "DV_CG_GIAT",
+      "NhomDichVu": "Chăn ga",
+      "DonViTinh": "Kg",
+      "TenDichVu": "Giặt chăn ga",
+      "DonGiaNiemYet": 10000,
+      "MucGiaToiThieu": 30000
+    },
+    {
+      "MaDichVu": "DV_CG_SAY",
+      "NhomDichVu": "Chăn ga",
+      "DonViTinh": "Kg",
+      "TenDichVu": "Sấy chăn ga",
+      "DonGiaNiemYet": 15000,
+      "MucGiaToiThieu": 35000
+    },
+    {
+      "MaDichVu": "DV_CG_GS_MONG",
+      "NhomDichVu": "Chăn ga",
+      "DonViTinh": "Kg",
+      "TenDichVu": "Giặt và Sấy chăn ga mỏng",
+      "DonGiaNiemYet": 20000,
+      "MucGiaToiThieu": 50000
+    },
+    {
+      "MaDichVu": "DV_CG_GS_DAY",
+      "NhomDichVu": "Chăn ga",
+      "DonViTinh": "Kg",
+      "TenDichVu": "Giặt và Sấy chăn ga dày/ruột bông",
+      "DonGiaNiemYet": 25000,
+      "MucGiaToiThieu": 50000
+    },
+    {
+      "MaDichVu": "DV_CG_NHANH",
+      "NhomDichVu": "Chăn ga",
+      "DonViTinh": "Kg",
+      "TenDichVu": "Giặt Sấy NHANH < 4H (Chăn ga)",
+      "DonGiaNiemYet": 30000,
+      "MucGiaToiThieu": 60000
+    },
+    {
+      "MaDichVu": "DV_LH_SOMI",
+      "NhomDichVu": "Là hơi",
+      "DonViTinh": "Chiếc",
+      "TenDichVu": "Là hơi Áo sơ mi",
+      "DonGiaNiemYet": 15000,
+      "MucGiaToiThieu": 0
+    },
+    {
+      "MaDichVu": "DV_LH_PHONG",
+      "NhomDichVu": "Là hơi",
+      "DonViTinh": "Chiếc",
+      "TenDichVu": "Là hơi Áo phông",
+      "DonGiaNiemYet": 15000,
+      "MucGiaToiThieu": 0
+    },
+    {
+      "MaDichVu": "DV_LH_VEST",
+      "NhomDichVu": "Là hơi",
+      "DonViTinh": "Chiếc",
+      "TenDichVu": "Là hơi Áo vest / Áo khoác",
+      "DonGiaNiemYet": 30000,
+      "MucGiaToiThieu": 0
+    },
+    {
+      "MaDichVu": "DV_LH_QUAN",
+      "NhomDichVu": "Là hơi",
+      "DonViTinh": "Chiếc",
+      "TenDichVu": "Là hơi Quần vest / kaki / jeans",
+      "DonGiaNiemYet": 25000,
+      "MucGiaToiThieu": 0
+    },
+    {
+      "MaDichVu": "DV_LH_SHORT",
+      "NhomDichVu": "Là hơi",
+      "DonViTinh": "Chiếc",
+      "TenDichVu": "Là hơi Quần short",
+      "DonGiaNiemYet": 20000,
+      "MucGiaToiThieu": 0
+    }
+  ],
+  "staff": [
+    {
+      "MaNhanVien": "NV001",
+      "HoTen": "Nguyễn Văn Thắng",
+      "SoDienThoai": "0905482719",
+      "SoCCCD": "046099004729",
+      "TenDangNhap": "chutiem",
+      "VaiTro": "Chủ tiệm",
+      "LuongCoBan": 0,
+      "DonGiaMoiCa": 0,
+      "TyLeHoaHongDon": 0,
+      "HoaHongMoiLuotShip": 0
+    },
+    {
+      "MaNhanVien": "NV002",
+      "HoTen": "Lê Khánh Linh",
+      "SoDienThoai": "0935719462",
+      "SoCCCD": "046103008361",
+      "TenDangNhap": "nvquay01",
+      "VaiTro": "Nhân viên tại quầy",
+      "LuongCoBan": 1500000,
+      "DonGiaMoiCa": 150000,
+      "TyLeHoaHongDon": 1,
+      "HoaHongMoiLuotShip": 0
+    },
+    {
+      "MaNhanVien": "NV003",
+      "HoTen": "Trần Thị Cẩm Nhung",
+      "SoDienThoai": "0779384615",
+      "SoCCCD": "046104012947",
+      "TenDangNhap": "nvquay02",
+      "VaiTro": "Nhân viên tại quầy",
+      "LuongCoBan": 1500000,
+      "DonGiaMoiCa": 150000,
+      "TyLeHoaHongDon": 1,
+      "HoaHongMoiLuotShip": 0
+    },
+    {
+      "MaNhanVien": "NV004",
+      "HoTen": "Nguyễn Thúy Anh",
+      "SoDienThoai": "0983629174",
+      "SoCCCD": "046102005813",
+      "TenDangNhap": "shipper01",
+      "VaiTro": "Nhân viên giao hàng",
+      "LuongCoBan": 1000000,
+      "DonGiaMoiCa": 100000,
+      "TyLeHoaHongDon": 0,
+      "HoaHongMoiLuotShip": 8000
+    },
+    {
+      "MaNhanVien": "NV005",
+      "HoTen": "Đặng Nguyễn Như Quỳnh",
+      "SoDienThoai": "0914853296",
+      "SoCCCD": "046104009472",
+      "TenDangNhap": "nvquay03",
+      "VaiTro": "Nhân viên tại quầy",
+      "LuongCoBan": 1500000,
+      "DonGiaMoiCa": 150000,
+      "TyLeHoaHongDon": 1,
+      "HoaHongMoiLuotShip": 0
+    },
+    {
+      "MaNhanVien": "NV006",
+      "HoTen": "Phan Thị Thùy Linh",
+      "SoDienThoai": "0368491725",
+      "SoCCCD": "046103016284",
+      "TenDangNhap": "shipper02",
+      "VaiTro": "Nhân viên giao hàng",
+      "LuongCoBan": 1000000,
+      "DonGiaMoiCa": 100000,
+      "TyLeHoaHongDon": 0,
+      "HoaHongMoiLuotShip": 8000
+    }
+  ],
+  "materials": [
+    {
+      "MaVatTu": "VT001",
+      "TenVatTu": "Nước giặt công nghiệp OMO Pro (Can 10L)",
+      "DonViTinh": "Can",
+      "MucTonToiThieu": 5,
+      "DonGiaNhap": 145000,
+      "TargetTon": 8
+    },
+    {
+      "MaVatTu": "VT002",
+      "TenVatTu": "Nước xả vải Comfort Hương Ban Mai (Can 10L)",
+      "DonViTinh": "Can",
+      "MucTonToiThieu": 5,
+      "DonGiaNhap": 135000,
+      "TargetTon": 3
+    },
+    {
+      "MaVatTu": "VT003",
+      "TenVatTu": "Dung dịch tẩy điểm cổ áo & vết dầu mỡ (Chai 1L)",
+      "DonViTinh": "Chai",
+      "MucTonToiThieu": 4,
+      "DonGiaNhap": 48000,
+      "TargetTon": 7
+    },
+    {
+      "MaVatTu": "VT004",
+      "TenVatTu": "Túi nilon bọc đồ sạch có quai (Cuộn 100 túi)",
+      "DonViTinh": "Cuộn",
+      "MucTonToiThieu": 5,
+      "DonGiaNhap": 52000,
+      "TargetTon": 9
+    },
+    {
+      "MaVatTu": "VT005",
+      "TenVatTu": "Giấy in nhiệt phiếu K80 (Thùng 10 cuộn)",
+      "DonViTinh": "Thùng",
+      "MucTonToiThieu": 3,
+      "DonGiaNhap": 95000,
+      "TargetTon": 5
+    },
+    {
+      "MaVatTu": "VT006",
+      "TenVatTu": "Móc treo áo vest & sơ mi là hơi (Lốc 50 chiếc)",
+      "DonViTinh": "Lốc",
+      "MucTonToiThieu": 4,
+      "DonGiaNhap": 35000,
+      "TargetTon": 8
+    },
+    {
+      "MaVatTu": "VT007",
+      "TenVatTu": "Túi thơm treo tủ & giấy sấy thơm (Hộp 80 tờ)",
+      "DonViTinh": "Hộp",
+      "MucTonToiThieu": 4,
+      "DonGiaNhap": 65000,
+      "TargetTon": 2
+    }
+  ],
+  "suppliers": [
+    {
+      "MaNhaCungCap": "NCC01",
+      "TenNhaCungCap": "Công ty Hóa phẩm Giặt là Miền Trung (Huế)",
+      "SoDienThoai": "0905128394",
+      "DiaChi": "142 Phan Bội Châu, Trường An, TP. Huế",
+      "GhiChu": "Cung cấp nước giặt, nước xả, tẩy điểm định kỳ"
+    },
+    {
+      "MaNhaCungCap": "NCC02",
+      "TenNhaCungCap": "Cơ sở Bao bì & Giấy in K80 An Cựu",
+      "SoDienThoai": "0935249182",
+      "DiaChi": "89 An Dương Vương, An Cựu, TP. Huế",
+      "GhiChu": "Giao nhanh trong ngày tại nội thành Huế"
+    },
+    {
+      "MaNhaCungCap": "NCC03",
+      "TenNhaCungCap": "Tổng kho Phụ liệu Giặt sấy Sông Hương",
+      "SoDienThoai": "0914873521",
+      "DiaChi": "215 Trần Hưng Đạo, Phú Hòa, TP. Huế",
+      "GhiChu": "Móc áo vest, túi thơm và phụ kiện là hơi"
+    }
+  ],
+  "promos": [
+    {
+      "MaKhuyenMai": "KM001",
+      "MaCode": "THAPDIEM15",
+      "TenChuongTrinh": "Giảm 15% giờ thấp điểm (09:00–15:00)",
+      "LoaiGiam": "Phần trăm",
+      "GiaTriGiam": 15,
+      "GiamToiDa": 30000,
+      "DonToiThieu": 50000,
+      "GioBatDauApDung": "09:00:00",
+      "GioKetThucApDung": "15:00:00",
+      "NgayBatDau": "2026-01-01",
+      "NgayKetThuc": "2026-12-31",
+      "GioiHanLuot": 5000,
+      "TrangThai": "Đang áp dụng"
+    },
+    {
+      "MaKhuyenMai": "KM002",
+      "MaCode": "GIAM20K",
+      "TenChuongTrinh": "Giảm thẳng 20.000đ cho đơn từ 100.000đ",
+      "LoaiGiam": "Số tiền cố định",
+      "GiaTriGiam": 20000,
+      "GiamToiDa": null,
+      "DonToiThieu": 100000,
+      "GioBatDauApDung": null,
+      "GioKetThucApDung": null,
+      "NgayBatDau": "2026-01-01",
+      "NgayKetThuc": "2026-12-31",
+      "GioiHanLuot": 5000,
+      "TrangThai": "Đang áp dụng"
+    },
+    {
+      "MaKhuyenMai": "KM003",
+      "MaCode": "MUAMUAHUE10",
+      "TenChuongTrinh": "Ưu đãi mùa mưa Huế giảm 10% tối đa 25.000đ",
+      "LoaiGiam": "Phần trăm",
+      "GiaTriGiam": 10,
+      "GiamToiDa": 25000,
+      "DonToiThieu": 60000,
+      "GioBatDauApDung": null,
+      "GioKetThucApDung": null,
+      "NgayBatDau": "2026-09-01",
+      "NgayKetThuc": "2026-12-31",
+      "GioiHanLuot": 4000,
+      "TrangThai": "Đang áp dụng"
+    },
+    {
+      "MaKhuyenMai": "KM004",
+      "MaCode": "SINHVIENHUE",
+      "TenChuongTrinh": "Đồng hành sinh viên ĐH Huế giảm 12%",
+      "LoaiGiam": "Phần trăm",
+      "GiaTriGiam": 12,
+      "GiamToiDa": 20000,
+      "DonToiThieu": 50000,
+      "GioBatDauApDung": null,
+      "GioKetThucApDung": null,
+      "NgayBatDau": "2026-01-01",
+      "NgayKetThuc": "2026-12-31",
+      "GioiHanLuot": 5000,
+      "TrangThai": "Đang áp dụng"
+    },
+    {
+      "MaKhuyenMai": "KM005",
+      "MaCode": "TET2026HET",
+      "TenChuongTrinh": "Ưu đãi giặt chăn Tết Nguyên Đán 2026 (đã hết hạn)",
+      "LoaiGiam": "Phần trăm",
+      "GiaTriGiam": 20,
+      "GiamToiDa": 40000,
+      "DonToiThieu": 120000,
+      "GioBatDauApDung": null,
+      "GioKetThucApDung": null,
+      "NgayBatDau": "2026-01-15",
+      "NgayKetThuc": "2026-02-25",
+      "GioiHanLuot": 1500,
+      "TrangThai": "Đã kết thúc"
+    }
+  ],
+  "b2bPartners": [
+    {
+      "MaKhachHang": "KH_B2B_01",
+      "SoDienThoai": "0905518275",
+      "DiaChi": "51 Lê Lợi, Phú Hội, TP. Huế",
+      "MaHopDong": "HD_B2B_01",
+      "SoHopDong": "HD-2026/EVO-HGR",
+      "TenDonVi": "Khách sạn Hương Giang Riverside",
+      "LoaiDoiTac": "Khách sạn",
+      "NguoiDaiDien": "Trần Quang Huy",
+      "TyLeChietKhau": 18,
+      "ChuKyDoiSoat": "Hàng tháng",
+      "NgayChotSo": 25,
+      "HanMucCongNo": 30000000,
+      "NgayBatDau": "2026-01-01",
+      "NgayKetThuc": "2026-12-31",
+      "TrangThaiHopDong": "Đang hiệu lực",
+      "GhiChu": "Lấy đồ 08:00, giao trả trước 17:00 cùng ngày",
+      "GioLayCoDinh": "08:00:00",
+      "GioGiaoCoDinh": "17:00:00",
+      "MaShipperMacDinh": "NV004"
+    },
+    {
+      "MaKhachHang": "KH_B2B_02",
+      "SoDienThoai": "0914237499",
+      "DiaChi": "12 Nguyễn Văn Cừ, Vĩnh Ninh, TP. Huế",
+      "MaHopDong": "HD_B2B_02",
+      "SoHopDong": "HD-2026/EVO-ALBA",
+      "TenDonVi": "Alba Wellness & Spa Huế",
+      "LoaiDoiTac": "Spa",
+      "NguoiDaiDien": "Lê Thị Mỹ Duyên",
+      "TyLeChietKhau": 15,
+      "ChuKyDoiSoat": "Hàng tháng",
+      "NgayChotSo": 28,
+      "HanMucCongNo": 20000000,
+      "NgayBatDau": "2026-01-01",
+      "NgayKetThuc": "2026-12-31",
+      "TrangThaiHopDong": "Đang hiệu lực",
+      "GhiChu": "Giặt xả tinh dầu sả chanh riêng cho khăn spa",
+      "GioLayCoDinh": "09:00:00",
+      "GioGiaoCoDinh": "17:30:00",
+      "MaShipperMacDinh": "NV006"
+    },
+    {
+      "MaKhachHang": "KH_B2B_03",
+      "SoDienThoai": "0935417321",
+      "DiaChi": "28 Chu Văn An, Phú Hội, TP. Huế",
+      "MaHopDong": "HD_B2B_03",
+      "SoHopDong": "HD-2026/EVO-CODO",
+      "TenDonVi": "Cố Đô Garden Homestay",
+      "LoaiDoiTac": "Homestay",
+      "NguoiDaiDien": "Phan Đức Thành",
+      "TyLeChietKhau": 12,
+      "ChuKyDoiSoat": "Hàng tháng",
+      "NgayChotSo": 25,
+      "HanMucCongNo": 12000000,
+      "NgayBatDau": "2026-01-01",
+      "NgayKetThuc": "2026-12-31",
+      "TrangThaiHopDong": "Đang hiệu lực",
+      "GhiChu": "Ưu tiên giặt nhanh các ngày cuối tuần",
+      "GioLayCoDinh": "10:00:00",
+      "GioGiaoCoDinh": "18:00:00",
+      "MaShipperMacDinh": "NV004"
+    },
+    {
+      "MaKhachHang": "KH_B2B_04",
+      "SoDienThoai": "0983653740",
+      "DiaChi": "08 Bến Nghé, Phú Hội, TP. Huế",
+      "MaHopDong": "HD_B2B_04",
+      "SoHopDong": "HD-2026/EVO-SH",
+      "TenDonVi": "Nhà hàng Sông Hương Huế",
+      "LoaiDoiTac": "Nhà hàng",
+      "NguoiDaiDien": "Ngô Minh Châu",
+      "TyLeChietKhau": 10,
+      "ChuKyDoiSoat": "Hàng tháng",
+      "NgayChotSo": 28,
+      "HanMucCongNo": 15000000,
+      "NgayBatDau": "2026-02-01",
+      "NgayKetThuc": "2026-12-31",
+      "TrangThaiHopDong": "Đang hiệu lực",
+      "GhiChu": "Tẩy sạch vết dầu mỡ trên khăn trải bàn trắng",
+      "GioLayCoDinh": "08:30:00",
+      "GioGiaoCoDinh": "16:30:00",
+      "MaShipperMacDinh": "NV006"
+    },
+    {
+      "MaKhachHang": "KH_B2B_05",
+      "SoDienThoai": "0974538779",
+      "DiaChi": "104 Kim Long, Kim Long, TP. Huế",
+      "MaHopDong": "HD_B2B_05",
+      "SoHopDong": "HD-2025/EVO-HT",
+      "TenDonVi": "Spa Hoàng Thành Huế",
+      "LoaiDoiTac": "Spa",
+      "NguoiDaiDien": "Đặng Hoài Sơn",
+      "TyLeChietKhau": 10,
+      "ChuKyDoiSoat": "Hàng tháng",
+      "NgayChotSo": 25,
+      "HanMucCongNo": 10000000,
+      "NgayBatDau": "2025-06-01",
+      "NgayKetThuc": "2026-05-31",
+      "TrangThaiHopDong": "Hết hạn",
+      "GhiChu": "Đã hoàn tất đối soát và kết thúc hợp đồng",
+      "GioLayCoDinh": null,
+      "GioGiaoCoDinh": null,
+      "MaShipperMacDinh": null
+    },
+    {
+      "MaKhachHang": "KH_B2B_06",
+      "SoDienThoai": "0389277712",
+      "DiaChi": "05 Lê Lợi, Vĩnh Ninh, TP. Huế",
+      "MaHopDong": "HD_B2B_06",
+      "SoHopDong": "HD-2026/EVO-MORIN",
+      "TenDonVi": "Khách sạn Saigon Morin Boutique",
+      "LoaiDoiTac": "Khách sạn",
+      "NguoiDaiDien": "Nguyễn Tấn Dũng",
+      "TyLeChietKhau": 20,
+      "ChuKyDoiSoat": "Hàng tháng",
+      "NgayChotSo": 26,
+      "HanMucCongNo": 35000000,
+      "NgayBatDau": "2026-01-01",
+      "NgayKetThuc": "2026-12-31",
+      "TrangThaiHopDong": "Đang hiệu lực",
+      "GhiChu": "Giặt riêng đồ trắng bằng nhiệt độ chuẩn khách sạn 4 sao",
+      "GioLayCoDinh": "07:30:00",
+      "GioGiaoCoDinh": "16:30:00",
+      "MaShipperMacDinh": "NV004"
+    },
+    {
+      "MaKhachHang": "KH_B2B_07",
+      "SoDienThoai": "0777388472",
+      "DiaChi": "42 Nguyễn Sinh Cung, Vỹ Dạ, TP. Huế",
+      "MaHopDong": "HD_B2B_07",
+      "SoHopDong": "HD-2026/EVO-VYDA",
+      "TenDonVi": "Vỹ Dạ Garden Villa & Homestay",
+      "LoaiDoiTac": "Homestay",
+      "NguoiDaiDien": "Tôn Nữ Bảo Châu",
+      "TyLeChietKhau": 12,
+      "ChuKyDoiSoat": "Hàng tháng",
+      "NgayChotSo": 25,
+      "HanMucCongNo": 14000000,
+      "NgayBatDau": "2026-03-01",
+      "NgayKetThuc": "2026-12-31",
+      "TrangThaiHopDong": "Đang hiệu lực",
+      "GhiChu": "Sấy mức nhiệt vừa để giữ form vải linen",
+      "GioLayCoDinh": "10:30:00",
+      "GioGiaoCoDinh": "18:30:00",
+      "MaShipperMacDinh": "NV006"
+    },
+    {
+      "MaKhachHang": "KH_B2B_08",
+      "SoDienThoai": "0389527202",
+      "DiaChi": "18 Võ Thị Sáu, Phú Hội, TP. Huế",
+      "MaHopDong": "HD_B2B_08",
+      "SoHopDong": "HD-2026/EVO-SEN",
+      "TenDonVi": "Sen Spa & Trị Liệu Cố Đô",
+      "LoaiDoiTac": "Spa",
+      "NguoiDaiDien": "Hồ Minh Khôi",
+      "TyLeChietKhau": 14,
+      "ChuKyDoiSoat": "Hàng tháng",
+      "NgayChotSo": 28,
+      "HanMucCongNo": 16000000,
+      "NgayBatDau": "2026-04-01",
+      "NgayKetThuc": "2026-12-31",
+      "TrangThaiHopDong": "Đang hiệu lực",
+      "GhiChu": "Tẩy tinh dầu massage kỹ, gấp cuộn khăn theo bộ",
+      "GioLayCoDinh": "09:30:00",
+      "GioGiaoCoDinh": "17:00:00",
+      "MaShipperMacDinh": "NV004"
+    },
+    {
+      "MaKhachHang": "KH_B2B_09",
+      "SoDienThoai": "0356693294",
+      "DiaChi": "03 Kim Long, Kim Long, TP. Huế",
+      "MaHopDong": "HD_B2B_09",
+      "SoHopDong": "HD-2026/EVO-CDH",
+      "TenDonVi": "Nhà hàng Cung Đình Kim Long",
+      "LoaiDoiTac": "Nhà hàng",
+      "NguoiDaiDien": "Phạm Quốc Việt",
+      "TyLeChietKhau": 12,
+      "ChuKyDoiSoat": "Hàng tháng",
+      "NgayChotSo": 27,
+      "HanMucCongNo": 18000000,
+      "NgayBatDau": "2026-05-01",
+      "NgayKetThuc": "2026-12-31",
+      "TrangThaiHopDong": "Đang hiệu lực",
+      "GhiChu": "Là hơi áo dài lễ tân và khăn bàn tiệc cuối tuần",
+      "GioLayCoDinh": "08:00:00",
+      "GioGiaoCoDinh": "15:30:00",
+      "MaShipperMacDinh": "NV006"
+    },
+    {
+      "MaKhachHang": "KH_B2B_10",
+      "SoDienThoai": "0868860949",
+      "DiaChi": "74 Phạm Ngũ Lão, Phú Hội, TP. Huế",
+      "MaHopDong": "HD_B2B_10",
+      "SoHopDong": "HD-2026/EVO-HHB",
+      "TenDonVi": "Huế Heritage Boutique Hotel",
+      "LoaiDoiTac": "Khách sạn",
+      "NguoiDaiDien": "Lê Thanh Hải",
+      "TyLeChietKhau": 16,
+      "ChuKyDoiSoat": "Hàng tháng",
+      "NgayChotSo": 25,
+      "HanMucCongNo": 24000000,
+      "NgayBatDau": "2026-06-01",
+      "NgayKetThuc": "2026-12-31",
+      "TrangThaiHopDong": "Đang hiệu lực",
+      "GhiChu": "Đổi ga sáng thứ 2, 4, 6 và Chủ nhật",
+      "GioLayCoDinh": "08:30:00",
+      "GioGiaoCoDinh": "17:00:00",
+      "MaShipperMacDinh": "NV004"
+    }
+  ],
+  "b2cCustomers": [
+    {
+      "MaKhachHang": "KH0001",
+      "HoTen": "Phạm Minh Tuấn",
+      "SoDienThoai": "0988660703",
+      "DiaChi": "Số 18 Kiệt 42 Nguyễn Huệ, Vĩnh Ninh, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0002",
+      "HoTen": "Hoàng Thu Trang",
+      "SoDienThoai": "0974094532",
+      "DiaChi": "P502 Chung cư Aranya, Xuân Phú, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0003",
+      "HoTen": "Nguyễn Quốc Bảo",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0004",
+      "HoTen": "Lê Hoàng Nam",
+      "SoDienThoai": "0935597824",
+      "DiaChi": "Phòng 208 KTX Trường Bia, Trường An, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0005",
+      "HoTen": "Vũ Thị Mai",
+      "SoDienThoai": "0914798927",
+      "DiaChi": "88 Bà Triệu, Xuân Phú, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0006",
+      "HoTen": "Tôn Nữ Thảo Trang",
+      "SoDienThoai": "0905550882",
+      "DiaChi": "Số 12 Kiệt 36 Phan Bội Châu, Trường An, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0007",
+      "HoTen": "Đỗ Phúc Đăng",
+      "SoDienThoai": "0974256464",
+      "DiaChi": "13 Bà Triệu, Xuân Phú, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0008",
+      "HoTen": "Phan Anh Phúc",
+      "SoDienThoai": "0905335036",
+      "DiaChi": "84 Chu Văn An, Phú Hội, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0009",
+      "HoTen": "Huỳnh Hoài Khang",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0010",
+      "HoTen": "Đinh Xuân Hiếu",
+      "SoDienThoai": "0983876240",
+      "DiaChi": "P601 Chung cư Aranya, Xuân Phú, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0011",
+      "HoTen": "Phạm Anh Phong",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0012",
+      "HoTen": "Phạm Phương Trung",
+      "SoDienThoai": "0935866240",
+      "DiaChi": "Số 38 Kiệt 126 Hùng Vương, Phú Hội, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0013",
+      "HoTen": "Phan Đình Uyên",
+      "SoDienThoai": "0834156131",
+      "DiaChi": "Số 32 Kiệt 30 Phan Chu Trinh, Phước Vĩnh, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0014",
+      "HoTen": "Lý Phương Khoa",
+      "SoDienThoai": "0395206148",
+      "DiaChi": "Số 19 Kiệt 64 Nguyễn Sinh Cung, Vỹ Dạ, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0015",
+      "HoTen": "Đỗ Hữu Hùng",
+      "SoDienThoai": "0777767214",
+      "DiaChi": "P501 Chung cư Vicoland, Xuân Phú, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0016",
+      "HoTen": "Hoàng Đình Trung",
+      "SoDienThoai": "0945732182",
+      "DiaChi": "45 Hai Bà Trưng, Vĩnh Ninh, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0017",
+      "HoTen": "Ngô Gia Nghĩa",
+      "SoDienThoai": "0968707567",
+      "DiaChi": "Số 32 Kiệt 150 Nguyễn Huệ, Vĩnh Ninh, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0018",
+      "HoTen": "Dương Nhật Cường",
+      "SoDienThoai": "0905093495",
+      "DiaChi": "169 Nguyễn Khuyến, Phú Nhuận, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0019",
+      "HoTen": "Đặng Hoài Tiến",
+      "SoDienThoai": "0968931318",
+      "DiaChi": "245 Trần Hưng Đạo, Phú Hòa, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0020",
+      "HoTen": "Nguyễn Gia Long",
+      "SoDienThoai": "0934213815",
+      "DiaChi": "Số 22 Kiệt 9 Bà Triệu, Xuân Phú, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0021",
+      "HoTen": "Lý Anh Thịnh",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0022",
+      "HoTen": "Võ Khánh Vy",
+      "SoDienThoai": "0968829107",
+      "DiaChi": null,
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0023",
+      "HoTen": "Võ Kim Hương",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0024",
+      "HoTen": "Nguyễn Quốc Nghĩa",
+      "SoDienThoai": "0796237786",
+      "DiaChi": "210 Nguyễn Trường Tộ, Phước Vĩnh, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0025",
+      "HoTen": "Dương Bảo Châu",
+      "SoDienThoai": "0395532656",
+      "DiaChi": "Số 3 Kiệt 60 Nguyễn Trãi, Tây Lộc, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0026",
+      "HoTen": "Lý Diệu Vy",
+      "SoDienThoai": "0702285845",
+      "DiaChi": "175 Tố Hữu, Xuân Phú, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0027",
+      "HoTen": "Tôn Minh Lan",
+      "SoDienThoai": "0395467057",
+      "DiaChi": "Số 56 Kiệt 70 Phạm Văn Đồng, Vỹ Dạ, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0028",
+      "HoTen": "Đặng Bích Dung",
+      "SoDienThoai": "0906206956",
+      "DiaChi": "Số 50 Kiệt 14 An Dương Vương, An Cựu, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0029",
+      "HoTen": "Đinh Hoài Bình",
+      "SoDienThoai": "0983789619",
+      "DiaChi": "Phòng 410 KTX Trường Bia, Trường An, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0030",
+      "HoTen": "Phan Hoài Vân",
+      "SoDienThoai": "0846845714",
+      "DiaChi": "294 Trường Chinh, An Đông, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0031",
+      "HoTen": "Tôn Thất Trung Trí",
+      "SoDienThoai": "0356446108",
+      "DiaChi": "Lô C40 KQH Bàu Vá, Thủy Xuân, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0032",
+      "HoTen": "Lê Phúc Tiến",
+      "SoDienThoai": "0834432386",
+      "DiaChi": null,
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0033",
+      "HoTen": "Ngô Trung Nam",
+      "SoDienThoai": "0846255505",
+      "DiaChi": "Số 33 Kiệt 163 Yết Kiêu, Thuận Hòa, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0034",
+      "HoTen": "Ngô Trung Hoàng",
+      "SoDienThoai": "0905541928",
+      "DiaChi": "Lô C38 Khu đô thị An Cựu City, An Đông, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0035",
+      "HoTen": "Tôn Minh Nhung",
+      "SoDienThoai": "0906983879",
+      "DiaChi": "Số 55 Kiệt 24 Hoàng Quốc Việt, An Đông, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0036",
+      "HoTen": "Lý Thế Khánh",
+      "SoDienThoai": "0834328147",
+      "DiaChi": "198 Hùng Vương, Phú Hội, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0037",
+      "HoTen": "Ngô Thu Lam",
+      "SoDienThoai": "0934706745",
+      "DiaChi": "P204 Chung cư Aranya, Xuân Phú, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0038",
+      "HoTen": "Ngô Minh Huy",
+      "SoDienThoai": "0702284978",
+      "DiaChi": "Số 54 Kiệt 62 Hai Bà Trưng, Vĩnh Ninh, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0039",
+      "HoTen": "Tôn Thất Quốc Đăng",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0040",
+      "HoTen": "Phan Hoài Hùng",
+      "SoDienThoai": "0766792020",
+      "DiaChi": "P905 Chung cư Xuân Phú, Xuân Phú, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0041",
+      "HoTen": "Phan Quỳnh Lan",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0042",
+      "HoTen": "Ngô Ngọc Yến",
+      "SoDienThoai": "0368438814",
+      "DiaChi": "255 Điện Biên Phủ, Trường An, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0043",
+      "HoTen": "Tôn Nữ Thị Oanh",
+      "SoDienThoai": "0389709618",
+      "DiaChi": null,
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0044",
+      "HoTen": "Hồ Anh Vinh",
+      "SoDienThoai": "0945982340",
+      "DiaChi": "Số 41 Kiệt 9 Nguyễn Khuyến, Phú Nhuận, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0045",
+      "HoTen": "Ngô Mỹ Trinh",
+      "SoDienThoai": "0974585976",
+      "DiaChi": "Phòng 207 KTX ĐH Ngoại ngữ Huế, An Cựu, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0046",
+      "HoTen": "Đinh Diệu Hương",
+      "SoDienThoai": "0855488624",
+      "DiaChi": "Số 11 Kiệt 23 Tố Hữu, Xuân Phú, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0047",
+      "HoTen": "Trần Quỳnh Vy",
+      "SoDienThoai": "0983963278",
+      "DiaChi": null,
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0048",
+      "HoTen": "Trương Hoài Nhân",
+      "SoDienThoai": "0766798749",
+      "DiaChi": "Số 5 Kiệt 121 Phạm Văn Đồng, Vỹ Dạ, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0049",
+      "HoTen": "Bùi Quỳnh Quỳnh",
+      "SoDienThoai": "0777743933",
+      "DiaChi": "Số 56 Kiệt 95 Mai Thúc Loan, Thuận Thành, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0050",
+      "HoTen": "Lý Đình Thiện",
+      "SoDienThoai": "0886159771",
+      "DiaChi": "Số 28 Kiệt 112 Chu Văn An, Phú Hội, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0051",
+      "HoTen": "Đỗ Đức Mạnh",
+      "SoDienThoai": "0914273708",
+      "DiaChi": "Số 1 Kiệt 53 Đinh Tiên Hoàng, Thuận Thành, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0052",
+      "HoTen": "Bùi Đình Bình",
+      "SoDienThoai": "0945264623",
+      "DiaChi": null,
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0053",
+      "HoTen": "Phan Bảo Quỳnh",
+      "SoDienThoai": "0945743342",
+      "DiaChi": "141 Điện Biên Phủ, Trường An, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0054",
+      "HoTen": "Đoàn Bích Châu",
+      "SoDienThoai": "0935280571",
+      "DiaChi": null,
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0055",
+      "HoTen": "Lý Đình Nghĩa",
+      "SoDienThoai": "0834083862",
+      "DiaChi": "Số 33 Kiệt 177 An Dương Vương, An Cựu, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0056",
+      "HoTen": "Đinh Thanh Châu",
+      "SoDienThoai": "0389827282",
+      "DiaChi": "Số 37 Kiệt 63 Đinh Tiên Hoàng, Thuận Thành, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0057",
+      "HoTen": "Lê Quỳnh Nhung",
+      "SoDienThoai": "0974484821",
+      "DiaChi": "Phòng 303 KTX Đống Đa, Phú Nhuận, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0058",
+      "HoTen": "Tôn Nữ Thảo Quỳnh",
+      "SoDienThoai": "0914109163",
+      "DiaChi": null,
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0059",
+      "HoTen": "Dương Anh Khoa",
+      "SoDienThoai": "0389217377",
+      "DiaChi": "Số 46 Kiệt 134 Nguyễn Trãi, Tây Lộc, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0060",
+      "HoTen": "Vũ Kim Ngọc",
+      "SoDienThoai": "0974333111",
+      "DiaChi": "Số 49 Kiệt 87 Minh Mạng, Thủy Xuân, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0061",
+      "HoTen": "Đoàn Kim Trang",
+      "SoDienThoai": "0968724447",
+      "DiaChi": "Số 36 Kiệt 118 Nguyễn Huệ, Vĩnh Ninh, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0062",
+      "HoTen": "Tôn Thất Công Hải",
+      "SoDienThoai": "0935509709",
+      "DiaChi": "Số 19 Kiệt 70 Phan Chu Trinh, Phước Vĩnh, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0063",
+      "HoTen": "Đỗ Diệu Vy",
+      "SoDienThoai": "0886982150",
+      "DiaChi": "Số 18 Kiệt 182 Yết Kiêu, Thuận Hòa, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0064",
+      "HoTen": "Hoàng Kim Trang",
+      "SoDienThoai": "0974713279",
+      "DiaChi": "Số 54 Kiệt 88 Lê Quý Đôn, Phú Hội, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0065",
+      "HoTen": "Hồ Bảo Đăng",
+      "SoDienThoai": "0945436322",
+      "DiaChi": null,
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0066",
+      "HoTen": "Trương Anh Mạnh",
+      "SoDienThoai": "0834747534",
+      "DiaChi": "Số 39 Kiệt 91 Phạm Văn Đồng, Vỹ Dạ, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0067",
+      "HoTen": "Trần Minh Quyên",
+      "SoDienThoai": "0356515319",
+      "DiaChi": "Số 56 Kiệt 128 Ngự Bình, An Cựu, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0068",
+      "HoTen": "Đặng Thế Nguyên",
+      "SoDienThoai": "0983018951",
+      "DiaChi": "Số 50 Kiệt 152 Phùng Hưng, Thuận Thành, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0069",
+      "HoTen": "Đoàn Mỹ Ngọc",
+      "SoDienThoai": "0886392911",
+      "DiaChi": "Phòng 115 KTX Tây Lộc, Tây Lộc, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0070",
+      "HoTen": "Hoàng Minh Yến",
+      "SoDienThoai": "0846855178",
+      "DiaChi": "Số 27 Kiệt 158 Phạm Văn Đồng, Vỹ Dạ, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0071",
+      "HoTen": "Lý Văn Tú",
+      "SoDienThoai": "0766089002",
+      "DiaChi": null,
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0072",
+      "HoTen": "Ngô Phúc Phát",
+      "SoDienThoai": "0935524908",
+      "DiaChi": "Số 33 Kiệt 147 Lý Thường Kiệt, Phú Nhuận, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0073",
+      "HoTen": "Dương Minh Nguyên",
+      "SoDienThoai": "0846922297",
+      "DiaChi": "281 An Dương Vương, An Cựu, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0074",
+      "HoTen": "Hoàng Trung Hoàng",
+      "SoDienThoai": "0983409977",
+      "DiaChi": "Số 16 Kiệt 33 Điện Biên Phủ, Trường An, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0075",
+      "HoTen": "Hồ Trung Trí",
+      "SoDienThoai": "0777356303",
+      "DiaChi": null,
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0076",
+      "HoTen": "Dương Phúc Quang",
+      "SoDienThoai": "0855273248",
+      "DiaChi": "P410 Chung cư The Manor Crown, Xuân Phú, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0077",
+      "HoTen": "Nguyễn Hoài Tiên",
+      "SoDienThoai": "0702806483",
+      "DiaChi": "Phòng 518 KTX Đống Đa, Phú Nhuận, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0078",
+      "HoTen": "Bùi Khánh Thủy",
+      "SoDienThoai": "0945818554",
+      "DiaChi": "Số 43 Kiệt 149 Hùng Vương, Phú Hội, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0079",
+      "HoTen": "Huỳnh Nhật Tân",
+      "SoDienThoai": "0906772510",
+      "DiaChi": "P410 Chung cư Vicoland, Xuân Phú, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0080",
+      "HoTen": "Hoàng Minh Phương",
+      "SoDienThoai": "0702144087",
+      "DiaChi": "Phòng 308 KTX ĐH Y Dược Huế, Vĩnh Ninh, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0081",
+      "HoTen": "Đinh Mỹ Uyên",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0082",
+      "HoTen": "Đỗ Quỳnh Trâm",
+      "SoDienThoai": "0934678537",
+      "DiaChi": "Số 6 Kiệt 168 Minh Mạng, Thủy Xuân, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0083",
+      "HoTen": "Phan Hoài Nhung",
+      "SoDienThoai": "0702720454",
+      "DiaChi": "P509 Chung cư Aranya, Xuân Phú, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0084",
+      "HoTen": "Hồ Thảo My",
+      "SoDienThoai": "0766854636",
+      "DiaChi": "Số 4 Kiệt 36 Hoàng Quốc Việt, An Đông, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0085",
+      "HoTen": "Lý Văn Tú",
+      "SoDienThoai": "0913849310",
+      "DiaChi": "Số 19 Kiệt 16 Nguyễn Trãi, Tây Lộc, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0086",
+      "HoTen": "Tôn Công Kiệt",
+      "SoDienThoai": "0886863881",
+      "DiaChi": "239 Chu Văn An, Phú Hội, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0087",
+      "HoTen": "Đinh Văn Huy",
+      "SoDienThoai": "0395666725",
+      "DiaChi": null,
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0088",
+      "HoTen": "Hoàng Thanh Khoa",
+      "SoDienThoai": "0868058165",
+      "DiaChi": "177 Yết Kiêu, Thuận Hòa, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0089",
+      "HoTen": "Hoàng Thanh Quyên",
+      "SoDienThoai": "0834496626",
+      "DiaChi": "Số 52 Kiệt 37 Đặng Văn Ngữ, An Đông, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0090",
+      "HoTen": "Vũ Mỹ Thủy",
+      "SoDienThoai": "0766913036",
+      "DiaChi": null,
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0091",
+      "HoTen": "Dương Minh Thảo",
+      "SoDienThoai": "0935923142",
+      "DiaChi": "268 Lê Quý Đôn, Phú Hội, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0092",
+      "HoTen": "Hồ Bảo An",
+      "SoDienThoai": "0855412878",
+      "DiaChi": "Số 53 Kiệt 36 Đinh Tiên Hoàng, Thuận Thành, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0093",
+      "HoTen": "Tôn Thất Công Phong",
+      "SoDienThoai": "0906361057",
+      "DiaChi": "Số 5 Kiệt 100 Đinh Tiên Hoàng, Thuận Thành, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0094",
+      "HoTen": "Lý Hoài Ngọc",
+      "SoDienThoai": "0913483140",
+      "DiaChi": "272 Kim Long, Kim Long, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0095",
+      "HoTen": "Trần Xuân Việt",
+      "SoDienThoai": "0974613496",
+      "DiaChi": null,
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0096",
+      "HoTen": "Hoàng Thế Thiện",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0097",
+      "HoTen": "Hồ Thảo Hằng",
+      "SoDienThoai": "0868184949",
+      "DiaChi": "205 Điện Biên Phủ, Trường An, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0098",
+      "HoTen": "Tôn Gia Tiến",
+      "SoDienThoai": "0914984484",
+      "DiaChi": null,
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0099",
+      "HoTen": "Đinh Phúc Quân",
+      "SoDienThoai": "0945418520",
+      "DiaChi": "257 Minh Mạng, Thủy Xuân, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0100",
+      "HoTen": "Tôn Nữ Hoài Nhung",
+      "SoDienThoai": "0914965297",
+      "DiaChi": "Số 37 Kiệt 27 Nguyễn Trãi, Tây Lộc, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0101",
+      "HoTen": "Vũ Bảo Lam",
+      "SoDienThoai": "0796645031",
+      "DiaChi": "Phòng 502 KTX ĐH Y Dược Huế, Vĩnh Ninh, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0102",
+      "HoTen": "Trương Anh Tùng",
+      "SoDienThoai": "0777224443",
+      "DiaChi": "Số 14 Kiệt 54 Phan Bội Châu, Trường An, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0103",
+      "HoTen": "Đặng Văn Trung",
+      "SoDienThoai": "0777056958",
+      "DiaChi": "Số 12 Kiệt 153 Kim Long, Kim Long, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0104",
+      "HoTen": "Đoàn Hoài Dũng",
+      "SoDienThoai": "0974719995",
+      "DiaChi": null,
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0105",
+      "HoTen": "Trần Mỹ Huyền",
+      "SoDienThoai": "0702355680",
+      "DiaChi": null,
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0106",
+      "HoTen": "Nguyễn Minh Sơn",
+      "SoDienThoai": "0368702095",
+      "DiaChi": "Số 31 Kiệt 160 Hoàng Quốc Việt, An Đông, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0107",
+      "HoTen": "Ngô Bích Huyền",
+      "SoDienThoai": "0934146055",
+      "DiaChi": "Số 35 Kiệt 19 Trần Hưng Đạo, Phú Hòa, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0108",
+      "HoTen": "Huỳnh Khánh Ngân",
+      "SoDienThoai": "0934165582",
+      "DiaChi": "119 Phạm Ngũ Lão, Phú Hội, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0109",
+      "HoTen": "Ngô Phương Vy",
+      "SoDienThoai": "0855123355",
+      "DiaChi": "Số 41 Kiệt 120 Đống Đa, Phú Nhuận, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0110",
+      "HoTen": "Hoàng Khánh Nhung",
+      "SoDienThoai": "0974515227",
+      "DiaChi": null,
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0111",
+      "HoTen": "Tôn Thất Xuân Duy",
+      "SoDienThoai": "0855911614",
+      "DiaChi": "243 Bến Nghé, Phú Hội, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0112",
+      "HoTen": "Lý Thị Chi",
+      "SoDienThoai": "0796771471",
+      "DiaChi": "P207 Chung cư Vicoland, Xuân Phú, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0113",
+      "HoTen": "Tôn Gia Long",
+      "SoDienThoai": "0395944340",
+      "DiaChi": null,
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0114",
+      "HoTen": "Ngô Thị Nhung",
+      "SoDienThoai": "0945767684",
+      "DiaChi": null,
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0115",
+      "HoTen": "Lý Minh Sơn",
+      "SoDienThoai": "0702154557",
+      "DiaChi": "Phòng 418 KTX Đống Đa, Phú Nhuận, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0116",
+      "HoTen": "Lê Hoài Trí",
+      "SoDienThoai": "0834151204",
+      "DiaChi": "Số 39 Kiệt 103 Mai Thúc Loan, Thuận Thành, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0117",
+      "HoTen": "Đinh Văn Trí",
+      "SoDienThoai": "0906465505",
+      "DiaChi": null,
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0118",
+      "HoTen": "Phạm Hoài Ngọc",
+      "SoDienThoai": "0834272822",
+      "DiaChi": "Số 35 Kiệt 17 Bà Triệu, Xuân Phú, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0119",
+      "HoTen": "Võ Tường Thảo",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0120",
+      "HoTen": "Hoàng Quỳnh Lam",
+      "SoDienThoai": "0766502384",
+      "DiaChi": "P504 Chung cư Aranya, Xuân Phú, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0121",
+      "HoTen": "Tôn Nữ Khánh Trâm",
+      "SoDienThoai": "0766830640",
+      "DiaChi": "Số 40 Kiệt 151 Yết Kiêu, Thuận Hòa, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0122",
+      "HoTen": "Huỳnh Diệu Quỳnh",
+      "SoDienThoai": "0886858660",
+      "DiaChi": "Số 2 Kiệt 27 Lê Quý Đôn, Phú Hội, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0123",
+      "HoTen": "Dương Mỹ Ngọc",
+      "SoDienThoai": "0796309239",
+      "DiaChi": null,
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0124",
+      "HoTen": "Võ Thanh Ngọc",
+      "SoDienThoai": "0846256511",
+      "DiaChi": "181 Đặng Văn Ngữ, An Đông, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0125",
+      "HoTen": "Võ Văn Kiên",
+      "SoDienThoai": "0368691394",
+      "DiaChi": "Số 53 Kiệt 29 Bà Triệu, Xuân Phú, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0126",
+      "HoTen": "Đặng Nhật Cường",
+      "SoDienThoai": "0796585748",
+      "DiaChi": "Số 25 Kiệt 118 Nguyễn Sinh Cung, Vỹ Dạ, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0127",
+      "HoTen": "Trương Hoài Thủy",
+      "SoDienThoai": "0777674459",
+      "DiaChi": null,
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0128",
+      "HoTen": "Lý Phúc Việt",
+      "SoDienThoai": "0855928380",
+      "DiaChi": null,
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0129",
+      "HoTen": "Đỗ Văn Tân",
+      "SoDienThoai": "0905228502",
+      "DiaChi": "Số 55 Kiệt 183 Hai Bà Trưng, Vĩnh Ninh, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0130",
+      "HoTen": "Đinh Mỹ Thư",
+      "SoDienThoai": "0702235175",
+      "DiaChi": "Số 8 Kiệt 164 Kim Long, Kim Long, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0131",
+      "HoTen": "Đoàn Anh Nhân",
+      "SoDienThoai": "0855479718",
+      "DiaChi": "P203 Chung cư Aranya, Xuân Phú, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0132",
+      "HoTen": "Lê Thế Long",
+      "SoDienThoai": "0934659031",
+      "DiaChi": "129 Trần Hưng Đạo, Phú Hòa, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0133",
+      "HoTen": "Trương Kim Anh",
+      "SoDienThoai": "0934206575",
+      "DiaChi": "109 Phùng Hưng, Thuận Thành, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0134",
+      "HoTen": "Đỗ Văn Tiến",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0135",
+      "HoTen": "Lý Quỳnh Mai",
+      "SoDienThoai": "0846230428",
+      "DiaChi": "Số 5 Kiệt 188 Lê Quý Đôn, Phú Hội, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0136",
+      "HoTen": "Tôn Thất Xuân Thịnh",
+      "SoDienThoai": "0983906023",
+      "DiaChi": "Số 31 Kiệt 188 Nguyễn Trãi, Tây Lộc, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0137",
+      "HoTen": "Đoàn Phúc Nhân",
+      "SoDienThoai": "0834756861",
+      "DiaChi": "P203 Chung cư Đống Đa, Phú Nhuận, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0138",
+      "HoTen": "Dương Bảo Tâm",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0139",
+      "HoTen": "Phan Minh Sơn",
+      "SoDienThoai": "0983401651",
+      "DiaChi": "Lô B42 Khu đô thị An Cựu City, An Đông, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0140",
+      "HoTen": "Ngô Thanh Hoàng",
+      "SoDienThoai": "0905880629",
+      "DiaChi": null,
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0141",
+      "HoTen": "Đỗ Anh Nghĩa",
+      "SoDienThoai": "0868807729",
+      "DiaChi": null,
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0142",
+      "HoTen": "Đặng Kim Hằng",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0143",
+      "HoTen": "Nguyễn Anh Tú",
+      "SoDienThoai": "0702561899",
+      "DiaChi": "Số 16 Kiệt 118 Đặng Văn Ngữ, An Đông, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0144",
+      "HoTen": "Phan Nhật Long",
+      "SoDienThoai": "0945236854",
+      "DiaChi": "Số 13 Kiệt 198 Phan Chu Trinh, Phước Vĩnh, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0145",
+      "HoTen": "Hoàng Quốc Long",
+      "SoDienThoai": "0945015454",
+      "DiaChi": "Số 58 Kiệt 188 Phạm Ngũ Lão, Phú Hội, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0146",
+      "HoTen": "Lê Nhật Thắng",
+      "SoDienThoai": "0886150509",
+      "DiaChi": "Số 39 Kiệt 19 Lý Thường Kiệt, Phú Nhuận, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0147",
+      "HoTen": "Tôn Nữ Tường Oanh",
+      "SoDienThoai": "0945842663",
+      "DiaChi": "Số 57 Kiệt 79 Điện Biên Phủ, Trường An, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0148",
+      "HoTen": "Lý Thế Dũng",
+      "SoDienThoai": "0945503053",
+      "DiaChi": "Phòng 309 KTX Trường Bia, Trường An, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0149",
+      "HoTen": "Hoàng Văn Dũng",
+      "SoDienThoai": "0945309811",
+      "DiaChi": "91 Đinh Tiên Hoàng, Thuận Thành, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0150",
+      "HoTen": "Phan Hoài Thắng",
+      "SoDienThoai": "0906023759",
+      "DiaChi": "Số 3 Kiệt 119 Phùng Hưng, Thuận Thành, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0151",
+      "HoTen": "Lý Thu Quỳnh",
+      "SoDienThoai": "0934706159",
+      "DiaChi": "P706 Chung cư Vicoland, Xuân Phú, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0152",
+      "HoTen": "Trần Bảo Vân",
+      "SoDienThoai": "0855047774",
+      "DiaChi": null,
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0153",
+      "HoTen": "Nguyễn Nhật Trung",
+      "SoDienThoai": "0855821508",
+      "DiaChi": "285 Lê Quý Đôn, Phú Hội, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0154",
+      "HoTen": "Nguyễn Đức Bình",
+      "SoDienThoai": "0395080755",
+      "DiaChi": "Số 14 Kiệt 43 Bến Nghé, Phú Hội, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0155",
+      "HoTen": "Vũ Thanh Nhung",
+      "SoDienThoai": "0868866587",
+      "DiaChi": null,
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0156",
+      "HoTen": "Tôn Hoài Nga",
+      "SoDienThoai": "0945517507",
+      "DiaChi": "Số 14 Kiệt 130 Đống Đa, Phú Nhuận, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0157",
+      "HoTen": "Vũ Hoài Quỳnh",
+      "SoDienThoai": "0913909780",
+      "DiaChi": null,
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0158",
+      "HoTen": "Phạm Diệu Vy",
+      "SoDienThoai": "0913315338",
+      "DiaChi": "P301 Chung cư Đống Đa, Phú Nhuận, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0159",
+      "HoTen": "Bùi Thảo Anh",
+      "SoDienThoai": "0777581387",
+      "DiaChi": "Số 35 Kiệt 176 Điện Biên Phủ, Trường An, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0160",
+      "HoTen": "Phạm Thu Vân",
+      "SoDienThoai": "0846845207",
+      "DiaChi": null,
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0161",
+      "HoTen": "Phạm Anh Phúc",
+      "SoDienThoai": "0945215005",
+      "DiaChi": null,
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0162",
+      "HoTen": "Tôn Hoài Hiếu",
+      "SoDienThoai": "0846640456",
+      "DiaChi": "155 Hồ Đắc Di, An Cựu, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0163",
+      "HoTen": "Hoàng Mỹ Anh",
+      "SoDienThoai": "0905725762",
+      "DiaChi": "Số 10 Kiệt 107 Lê Quý Đôn, Phú Hội, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0164",
+      "HoTen": "Bùi Mỹ Trang",
+      "SoDienThoai": "0913462988",
+      "DiaChi": "Lô D10 KQH Bàu Vá, Thủy Xuân, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0165",
+      "HoTen": "Võ Quốc Hoàng",
+      "SoDienThoai": "0886121305",
+      "DiaChi": null,
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0166",
+      "HoTen": "Đoàn Mỹ Nga",
+      "SoDienThoai": "0934627725",
+      "DiaChi": "Số 46 Kiệt 180 Nguyễn Trãi, Tây Lộc, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0167",
+      "HoTen": "Hoàng Văn Phúc",
+      "SoDienThoai": "0934621302",
+      "DiaChi": "199 Hàn Mặc Tử, Vỹ Dạ, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0168",
+      "HoTen": "Tôn Thất Công Phát",
+      "SoDienThoai": "0846927814",
+      "DiaChi": "P810 Chung cư Vicoland, Xuân Phú, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0169",
+      "HoTen": "Đoàn Anh Hải",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0170",
+      "HoTen": "Vũ Hoài Thư",
+      "SoDienThoai": "0702485842",
+      "DiaChi": "Lô D5 KQH Kiểm Huệ, Xuân Phú, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0171",
+      "HoTen": "Bùi Phương Hương",
+      "SoDienThoai": "0905473308",
+      "DiaChi": "Phòng 506 KTX Trường Bia, Trường An, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0172",
+      "HoTen": "Dương Khánh Anh",
+      "SoDienThoai": "0974346147",
+      "DiaChi": "Số 10 Kiệt 112 Chu Văn An, Phú Hội, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0173",
+      "HoTen": "Đỗ Nhật Cường",
+      "SoDienThoai": "0974736750",
+      "DiaChi": "Số 8 Kiệt 55 Phạm Ngũ Lão, Phú Hội, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0174",
+      "HoTen": "Hoàng Diệu Chi",
+      "SoDienThoai": "0906040384",
+      "DiaChi": "Phòng 402 KTX ĐH Sư phạm Huế, Vĩnh Ninh, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0175",
+      "HoTen": "Phạm Phúc Phúc",
+      "SoDienThoai": "0777176283",
+      "DiaChi": "44 Tố Hữu, Xuân Phú, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0176",
+      "HoTen": "Tôn Nữ Hoài Giang",
+      "SoDienThoai": "0766943492",
+      "DiaChi": "Phòng 201 KTX Tây Lộc, Tây Lộc, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0177",
+      "HoTen": "Nguyễn Nhật Tâm",
+      "SoDienThoai": "0356100942",
+      "DiaChi": "239 Phan Chu Trinh, Phước Vĩnh, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0178",
+      "HoTen": "Đỗ Thị Oanh",
+      "SoDienThoai": "0796316900",
+      "DiaChi": "P412 Chung cư Aranya, Xuân Phú, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0179",
+      "HoTen": "Trần Phúc Tân",
+      "SoDienThoai": "0846609325",
+      "DiaChi": "Số 47 Kiệt 42 Nguyễn Khuyến, Phú Nhuận, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0180",
+      "HoTen": "Hoàng Xuân Long",
+      "SoDienThoai": "0886861449",
+      "DiaChi": null,
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0181",
+      "HoTen": "Phan Thu Tiên",
+      "SoDienThoai": "0935666371",
+      "DiaChi": "64 Hai Bà Trưng, Vĩnh Ninh, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0182",
+      "HoTen": "Trần Thu Linh",
+      "SoDienThoai": "0983394374",
+      "DiaChi": "Số 37 Kiệt 133 Bà Triệu, Xuân Phú, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0183",
+      "HoTen": "Huỳnh Bảo Oanh",
+      "SoDienThoai": "0766825534",
+      "DiaChi": "229 Chu Văn An, Phú Hội, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0184",
+      "HoTen": "Đặng Diệu Ngọc",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0185",
+      "HoTen": "Vũ Kim Nhi",
+      "SoDienThoai": "0356393765",
+      "DiaChi": "Số 12 Kiệt 164 Nguyễn Khuyến, Phú Nhuận, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0186",
+      "HoTen": "Phạm Đình Nam",
+      "SoDienThoai": "0945545676",
+      "DiaChi": "Phòng 411 KTX ĐH Sư phạm Huế, Vĩnh Ninh, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0187",
+      "HoTen": "Đinh Trung Huy",
+      "SoDienThoai": "0356883277",
+      "DiaChi": "Số 16 Kiệt 129 Hai Bà Trưng, Vĩnh Ninh, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0188",
+      "HoTen": "Phan Tường Trâm",
+      "SoDienThoai": "0389848302",
+      "DiaChi": "P611 Chung cư Aranya, Xuân Phú, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0189",
+      "HoTen": "Trần Anh Duy",
+      "SoDienThoai": "0906695731",
+      "DiaChi": null,
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0190",
+      "HoTen": "Võ Hoài Hân",
+      "SoDienThoai": "0868609655",
+      "DiaChi": "Số 12 Kiệt 11 Lê Duẩn, Phú Hòa, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0191",
+      "HoTen": "Đỗ Ngọc Oanh",
+      "SoDienThoai": "0868310166",
+      "DiaChi": "Phòng 115 KTX ĐH Sư phạm Huế, Vĩnh Ninh, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0192",
+      "HoTen": "Tôn Thất Gia Tân",
+      "SoDienThoai": "0796579657",
+      "DiaChi": "Số 10 Kiệt 39 Minh Mạng, Thủy Xuân, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0193",
+      "HoTen": "Tôn Diệu Châu",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0194",
+      "HoTen": "Tôn Thất Gia Phúc",
+      "SoDienThoai": "0934238754",
+      "DiaChi": "P1010 Chung cư Aranya, Xuân Phú, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0195",
+      "HoTen": "Nguyễn Diệu Phương",
+      "SoDienThoai": "0356661485",
+      "DiaChi": "Số 29 Kiệt 53 Nguyễn Huệ, Vĩnh Ninh, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0196",
+      "HoTen": "Huỳnh Bích Mai",
+      "SoDienThoai": "0356109812",
+      "DiaChi": "P1203 Chung cư Aranya, Xuân Phú, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0197",
+      "HoTen": "Huỳnh Bảo Lam",
+      "SoDienThoai": "0766875548",
+      "DiaChi": "234 Đinh Tiên Hoàng, Thuận Thành, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0198",
+      "HoTen": "Trương Công Tâm",
+      "SoDienThoai": "0846830020",
+      "DiaChi": "Số 46 Kiệt 9 Nguyễn Công Trứ, Phú Hội, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0199",
+      "HoTen": "Lý Đức Khoa",
+      "SoDienThoai": "0868599889",
+      "DiaChi": "158 Hồ Đắc Di, An Cựu, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0200",
+      "HoTen": "Đỗ Minh Châu",
+      "SoDienThoai": "0368808286",
+      "DiaChi": "Số 46 Kiệt 21 Phạm Văn Đồng, Vỹ Dạ, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0201",
+      "HoTen": "Hoàng Bảo Dung",
+      "SoDienThoai": "0868862178",
+      "DiaChi": "Số 33 Kiệt 35 Điện Biên Phủ, Trường An, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0202",
+      "HoTen": "Đỗ Hoài Uyên",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0203",
+      "HoTen": "Nguyễn Diệu Tiên",
+      "SoDienThoai": "0389007799",
+      "DiaChi": "Số 52 Kiệt 40 Hùng Vương, Phú Hội, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0204",
+      "HoTen": "Võ Minh Thiện",
+      "SoDienThoai": "0395920435",
+      "DiaChi": "Số 14 Kiệt 197 Nguyễn Huệ, Vĩnh Ninh, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0205",
+      "HoTen": "Hồ Khánh My",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0206",
+      "HoTen": "Ngô Mỹ Lam",
+      "SoDienThoai": "0934659750",
+      "DiaChi": null,
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0207",
+      "HoTen": "Dương Thế Nguyên",
+      "SoDienThoai": "0796444535",
+      "DiaChi": "Phòng 101 KTX ĐH Sư phạm Huế, Vĩnh Ninh, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0208",
+      "HoTen": "Nguyễn Hữu Trung",
+      "SoDienThoai": "0356422711",
+      "DiaChi": "Số 1 Kiệt 55 Chu Văn An, Phú Hội, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0209",
+      "HoTen": "Nguyễn Văn Hưng",
+      "SoDienThoai": "0368831138",
+      "DiaChi": "Số 1 Kiệt 35 Minh Mạng, Thủy Xuân, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0210",
+      "HoTen": "Tôn Nữ Hoài Hà",
+      "SoDienThoai": "0368860961",
+      "DiaChi": "Số 28 Kiệt 163 Mai Thúc Loan, Thuận Thành, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0211",
+      "HoTen": "Vũ Đức Hiếu",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0212",
+      "HoTen": "Phạm Phương Nhung",
+      "SoDienThoai": "0886491859",
+      "DiaChi": "Số 5 Kiệt 125 Trường Chinh, An Đông, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0213",
+      "HoTen": "Phan Công Vinh",
+      "SoDienThoai": "0796512727",
+      "DiaChi": null,
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0214",
+      "HoTen": "Đinh Hoài Vân",
+      "SoDienThoai": "0886322851",
+      "DiaChi": "Số 58 Kiệt 160 Bến Nghé, Phú Hội, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0215",
+      "HoTen": "Bùi Mỹ Trang",
+      "SoDienThoai": "0395755009",
+      "DiaChi": "Số 48 Kiệt 138 Lê Quý Đôn, Phú Hội, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0216",
+      "HoTen": "Lý Công Trí",
+      "SoDienThoai": "0945881552",
+      "DiaChi": "288 Nguyễn Khuyến, Phú Nhuận, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0217",
+      "HoTen": "Trương Thế Hưng",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0218",
+      "HoTen": "Huỳnh Thảo Vy",
+      "SoDienThoai": "0702740131",
+      "DiaChi": "Số 54 Kiệt 131 Ngự Bình, An Cựu, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0219",
+      "HoTen": "Huỳnh Anh Tâm",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0220",
+      "HoTen": "Tôn Thất Anh Thiện",
+      "SoDienThoai": "0766645625",
+      "DiaChi": "P303 Chung cư Vicoland, Xuân Phú, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0221",
+      "HoTen": "Ngô Xuân Mạnh",
+      "SoDienThoai": "0968379350",
+      "DiaChi": "Số 34 Kiệt 23 Lê Quý Đôn, Phú Hội, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0222",
+      "HoTen": "Đinh Nhật Kiệt",
+      "SoDienThoai": "0913364342",
+      "DiaChi": "Số 47 Kiệt 138 Nguyễn Sinh Cung, Vỹ Dạ, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0223",
+      "HoTen": "Tôn Nữ Khánh Tiên",
+      "SoDienThoai": "0968438839",
+      "DiaChi": "55 Chu Văn An, Phú Hội, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0224",
+      "HoTen": "Tôn Thất Thế Nghĩa",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0225",
+      "HoTen": "Vũ Nhật Nguyên",
+      "SoDienThoai": "0766826581",
+      "DiaChi": "P1209 Chung cư Aranya, Xuân Phú, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0226",
+      "HoTen": "Ngô Thanh Tiến",
+      "SoDienThoai": "0886249270",
+      "DiaChi": "Số 30 Kiệt 157 Duy Tân, An Cựu, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0227",
+      "HoTen": "Phan Thị Vân",
+      "SoDienThoai": "0834384509",
+      "DiaChi": "Số 2 Kiệt 109 Hai Bà Trưng, Vĩnh Ninh, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0228",
+      "HoTen": "Nguyễn Mỹ Nhung",
+      "SoDienThoai": "0935278388",
+      "DiaChi": null,
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0229",
+      "HoTen": "Phạm Minh Hương",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0230",
+      "HoTen": "Nguyễn Hoài Ngân",
+      "SoDienThoai": "0905535135",
+      "DiaChi": "Phòng 113 KTX ĐH Ngoại ngữ Huế, An Cựu, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0231",
+      "HoTen": "Huỳnh Đình Phong",
+      "SoDienThoai": "0906259846",
+      "DiaChi": "Lô D36 Khu đô thị An Cựu City, An Đông, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0232",
+      "HoTen": "Dương Văn Kiên",
+      "SoDienThoai": "0913818351",
+      "DiaChi": "Số 12 Kiệt 50 Mai Thúc Loan, Thuận Thành, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0233",
+      "HoTen": "Huỳnh Ngọc Lan",
+      "SoDienThoai": "0702396796",
+      "DiaChi": null,
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0234",
+      "HoTen": "Phan Trung Huy",
+      "SoDienThoai": "0796590718",
+      "DiaChi": "101 Hoàng Quốc Việt, An Đông, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0235",
+      "HoTen": "Nguyễn Xuân Đạt",
+      "SoDienThoai": "0834375307",
+      "DiaChi": "Số 46 Kiệt 10 Minh Mạng, Thủy Xuân, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0236",
+      "HoTen": "Hồ Minh Huy",
+      "SoDienThoai": "0935574351",
+      "DiaChi": "Phòng 509 KTX ĐH Y Dược Huế, Vĩnh Ninh, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0237",
+      "HoTen": "Ngô Bảo Nguyên",
+      "SoDienThoai": "0974876193",
+      "DiaChi": "Số 45 Kiệt 137 Lê Quý Đôn, Phú Hội, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0238",
+      "HoTen": "Trần Mỹ Dung",
+      "SoDienThoai": "0846823437",
+      "DiaChi": "Số 34 Kiệt 109 Mai Thúc Loan, Thuận Thành, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0239",
+      "HoTen": "Đỗ Hoài Thắng",
+      "SoDienThoai": "0766650329",
+      "DiaChi": null,
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0240",
+      "HoTen": "Nguyễn Quốc Tuấn",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0241",
+      "HoTen": "Đinh Anh Tâm",
+      "SoDienThoai": "0356344068",
+      "DiaChi": null,
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0242",
+      "HoTen": "Trần Hữu Tùng",
+      "SoDienThoai": "0945291952",
+      "DiaChi": "196 Hai Bà Trưng, Vĩnh Ninh, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0243",
+      "HoTen": "Bùi Thanh Vy",
+      "SoDienThoai": "0968416375",
+      "DiaChi": "Số 8 Kiệt 163 Chu Văn An, Phú Hội, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0244",
+      "HoTen": "Phạm Khánh Vân",
+      "SoDienThoai": "0702685638",
+      "DiaChi": "Số 21 Kiệt 108 Đặng Văn Ngữ, An Đông, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0245",
+      "HoTen": "Huỳnh Ngọc Thảo",
+      "SoDienThoai": "0906803155",
+      "DiaChi": "Số 48 Kiệt 136 Trường Chinh, An Đông, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0246",
+      "HoTen": "Võ Công Tú",
+      "SoDienThoai": "0914312089",
+      "DiaChi": "Số 7 Kiệt 58 Nguyễn Công Trứ, Phú Hội, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0247",
+      "HoTen": "Bùi Hữu Mạnh",
+      "SoDienThoai": "0834789844",
+      "DiaChi": "114 Bến Nghé, Phú Hội, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0248",
+      "HoTen": "Lê Trung Cường",
+      "SoDienThoai": "0777674920",
+      "DiaChi": "Số 28 Kiệt 26 Chu Văn An, Phú Hội, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0249",
+      "HoTen": "Bùi Diệu Vy",
+      "SoDienThoai": "0777107545",
+      "DiaChi": null,
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0250",
+      "HoTen": "Trần Thu Thư",
+      "SoDienThoai": "0702067422",
+      "DiaChi": "Số 28 Kiệt 26 Điện Biên Phủ, Trường An, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0251",
+      "HoTen": "Bùi Quỳnh Hân",
+      "SoDienThoai": "0395921653",
+      "DiaChi": "P1002 Chung cư Đống Đa, Phú Nhuận, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0252",
+      "HoTen": "Huỳnh Diệu Dung",
+      "SoDienThoai": "0777665071",
+      "DiaChi": null,
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0253",
+      "HoTen": "Tôn Thất Thế Thắng",
+      "SoDienThoai": "0868354290",
+      "DiaChi": "Số 17 Kiệt 47 Trường Chinh, An Đông, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0254",
+      "HoTen": "Nguyễn Trung Thắng",
+      "SoDienThoai": "0855481672",
+      "DiaChi": null,
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0255",
+      "HoTen": "Hoàng Đình Mạnh",
+      "SoDienThoai": "0913676312",
+      "DiaChi": null,
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0256",
+      "HoTen": "Tôn Thanh Tuấn",
+      "SoDienThoai": "0934699505",
+      "DiaChi": "78 Nguyễn Huệ, Vĩnh Ninh, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0257",
+      "HoTen": "Hoàng Đức Khánh",
+      "SoDienThoai": "0834456629",
+      "DiaChi": "Số 13 Kiệt 89 Bà Triệu, Xuân Phú, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0258",
+      "HoTen": "Vũ Thanh Ngân",
+      "SoDienThoai": "0868543743",
+      "DiaChi": "Số 11 Kiệt 36 Phan Bội Châu, Trường An, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0259",
+      "HoTen": "Lý Nhật Long",
+      "SoDienThoai": "0974451509",
+      "DiaChi": "P1213 Chung cư The Manor Crown, Xuân Phú, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0260",
+      "HoTen": "Dương Trung Thắng",
+      "SoDienThoai": "0886725395",
+      "DiaChi": null,
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0261",
+      "HoTen": "Lê Bích Diệp",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0262",
+      "HoTen": "Hồ Bích Linh",
+      "SoDienThoai": "0868483948",
+      "DiaChi": "Số 41 Kiệt 146 Tố Hữu, Xuân Phú, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0263",
+      "HoTen": "Bùi Nhật Mạnh",
+      "SoDienThoai": "0834100803",
+      "DiaChi": "Phòng 412 KTX Tây Lộc, Tây Lộc, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0264",
+      "HoTen": "Võ Đình Tâm",
+      "SoDienThoai": "0834168512",
+      "DiaChi": "Phòng 305 KTX ĐH Ngoại ngữ Huế, An Cựu, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0265",
+      "HoTen": "Đặng Hoài Linh",
+      "SoDienThoai": "0934404874",
+      "DiaChi": "Phòng 518 KTX Trường Bia, Trường An, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0266",
+      "HoTen": "Phạm Minh Tân",
+      "SoDienThoai": "0356292268",
+      "DiaChi": "Lô C32 KQH Bàu Vá, Thủy Xuân, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0267",
+      "HoTen": "Đỗ Gia Đăng",
+      "SoDienThoai": "0796276970",
+      "DiaChi": null,
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0268",
+      "HoTen": "Tôn Thất Trung Lộc",
+      "SoDienThoai": "0395786352",
+      "DiaChi": null,
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0269",
+      "HoTen": "Phan Hữu Quân",
+      "SoDienThoai": "0368551178",
+      "DiaChi": "Phòng 416 KTX ĐH Sư phạm Huế, Vĩnh Ninh, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0270",
+      "HoTen": "Tôn Nữ Thu Uyên",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0271",
+      "HoTen": "Lê Thế Nam",
+      "SoDienThoai": "0945925733",
+      "DiaChi": "P1203 Chung cư Aranya, Xuân Phú, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0272",
+      "HoTen": "Đinh Thảo Trâm",
+      "SoDienThoai": "0395901073",
+      "DiaChi": "Số 14 Kiệt 87 Nguyễn Trãi, Tây Lộc, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0273",
+      "HoTen": "Vũ Hoài Sơn",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0274",
+      "HoTen": "Tôn Bích Thư",
+      "SoDienThoai": "0974639922",
+      "DiaChi": "21 Chu Văn An, Phú Hội, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0275",
+      "HoTen": "Đặng Đình Sơn",
+      "SoDienThoai": "0974499129",
+      "DiaChi": "Phòng 112 KTX ĐH Y Dược Huế, Vĩnh Ninh, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0276",
+      "HoTen": "Tôn Nữ Ngọc Hương",
+      "SoDienThoai": "0368741256",
+      "DiaChi": "Số 12 Kiệt 91 Nguyễn Khuyến, Phú Nhuận, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0277",
+      "HoTen": "Tôn Thất Thế Cường",
+      "SoDienThoai": "0702437209",
+      "DiaChi": "Lô B31 KQH Bàu Vá, Thủy Xuân, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0278",
+      "HoTen": "Võ Hoài Anh",
+      "SoDienThoai": "0846515265",
+      "DiaChi": null,
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0279",
+      "HoTen": "Phạm Quốc Hiếu",
+      "SoDienThoai": "0913285934",
+      "DiaChi": "Số 19 Kiệt 170 Hoàng Quốc Việt, An Đông, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0280",
+      "HoTen": "Trần Đình Dũng",
+      "SoDienThoai": "0855501794",
+      "DiaChi": "Số 10 Kiệt 70 Nguyễn Sinh Cung, Vỹ Dạ, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0281",
+      "HoTen": "Tôn Tường Uyên",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0282",
+      "HoTen": "Hồ Mỹ Phương",
+      "SoDienThoai": "0796636871",
+      "DiaChi": "Số 52 Kiệt 177 Hồ Đắc Di, An Cựu, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0283",
+      "HoTen": "Lý Công Phúc",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0284",
+      "HoTen": "Phạm Thị Diệp",
+      "SoDienThoai": "0913667807",
+      "DiaChi": "Lô B35 KQH Kiểm Huệ, Xuân Phú, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0285",
+      "HoTen": "Phạm Công Tâm",
+      "SoDienThoai": "0846007844",
+      "DiaChi": null,
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0286",
+      "HoTen": "Bùi Văn Trung",
+      "SoDienThoai": "0766291723",
+      "DiaChi": "Số 29 Kiệt 7 Nguyễn Công Trứ, Phú Hội, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0287",
+      "HoTen": "Ngô Đức Trung",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0288",
+      "HoTen": "Lý Minh Tâm",
+      "SoDienThoai": "0395132057",
+      "DiaChi": "Số 39 Kiệt 83 Trường Chinh, An Đông, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0289",
+      "HoTen": "Hồ Thanh Hải",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0290",
+      "HoTen": "Trần Anh Lộc",
+      "SoDienThoai": "0356302181",
+      "DiaChi": "Số 37 Kiệt 163 Phạm Ngũ Lão, Phú Hội, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0291",
+      "HoTen": "Đỗ Quốc Hùng",
+      "SoDienThoai": "0968690043",
+      "DiaChi": "Số 6 Kiệt 19 Kim Long, Kim Long, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0292",
+      "HoTen": "Đỗ Thanh Tuấn",
+      "SoDienThoai": "0368758861",
+      "DiaChi": null,
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0293",
+      "HoTen": "Hoàng Ngọc My",
+      "SoDienThoai": "0968735729",
+      "DiaChi": "Số 29 Kiệt 74 Đặng Văn Ngữ, An Đông, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0294",
+      "HoTen": "Trần Diệu Trâm",
+      "SoDienThoai": "0968423863",
+      "DiaChi": null,
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0295",
+      "HoTen": "Hồ Quốc Tân",
+      "SoDienThoai": "0968423825",
+      "DiaChi": "270 Hùng Vương, Phú Hội, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0296",
+      "HoTen": "Bùi Diệu Hà",
+      "SoDienThoai": "0914071337",
+      "DiaChi": "Số 24 Kiệt 81 Nguyễn Khuyến, Phú Nhuận, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0297",
+      "HoTen": "Bùi Hoài Trí",
+      "SoDienThoai": "0846315553",
+      "DiaChi": "Số 55 Kiệt 132 Võ Thị Sáu, Phú Hội, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0298",
+      "HoTen": "Tôn Nữ Mỹ Thư",
+      "SoDienThoai": "0868674617",
+      "DiaChi": null,
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0299",
+      "HoTen": "Đinh Minh Ngọc",
+      "SoDienThoai": "0846276175",
+      "DiaChi": "Số 37 Kiệt 25 Bà Triệu, Xuân Phú, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0300",
+      "HoTen": "Đinh Thị Ngân",
+      "SoDienThoai": "0906396945",
+      "DiaChi": "Số 27 Kiệt 181 Hàn Mặc Tử, Vỹ Dạ, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0301",
+      "HoTen": "Hoàng Diệu Quyên",
+      "SoDienThoai": "0702942389",
+      "DiaChi": "15 Nguyễn Trãi, Tây Lộc, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0302",
+      "HoTen": "Phạm Diệu Trang",
+      "SoDienThoai": "0868750142",
+      "DiaChi": "219 Ngự Bình, An Cựu, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0303",
+      "HoTen": "Bùi Thị Hằng",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0304",
+      "HoTen": "Vũ Quỳnh Nga",
+      "SoDienThoai": "0905373957",
+      "DiaChi": "Phòng 205 KTX ĐH Ngoại ngữ Huế, An Cựu, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0305",
+      "HoTen": "Đinh Xuân Tùng",
+      "SoDienThoai": "0935262604",
+      "DiaChi": null,
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0306",
+      "HoTen": "Phạm Thị Hà",
+      "SoDienThoai": "0968700925",
+      "DiaChi": null,
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0307",
+      "HoTen": "Nguyễn Văn Toàn",
+      "SoDienThoai": "0968693251",
+      "DiaChi": "Phòng 416 KTX Trường Bia, Trường An, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0308",
+      "HoTen": "Bùi Ngọc Oanh",
+      "SoDienThoai": "0945127427",
+      "DiaChi": null,
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0309",
+      "HoTen": "Hoàng Phúc Đạt",
+      "SoDienThoai": "0945341580",
+      "DiaChi": "P605 Chung cư Vicoland, Xuân Phú, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0310",
+      "HoTen": "Tôn Nữ Khánh Uyên",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0311",
+      "HoTen": "Tôn Bích Giang",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0312",
+      "HoTen": "Lê Gia Kiệt",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0313",
+      "HoTen": "Lê Bảo Tân",
+      "SoDienThoai": "0766885679",
+      "DiaChi": "P906 Chung cư Đống Đa, Phú Nhuận, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0314",
+      "HoTen": "Phạm Đức Đạt",
+      "SoDienThoai": "0913655895",
+      "DiaChi": "Số 3 Kiệt 136 Nguyễn Huệ, Vĩnh Ninh, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0315",
+      "HoTen": "Bùi Văn Tú",
+      "SoDienThoai": "0777271380",
+      "DiaChi": "Số 58 Kiệt 108 Trường Chinh, An Đông, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0316",
+      "HoTen": "Dương Bảo Vân",
+      "SoDienThoai": "0983598862",
+      "DiaChi": "Số 41 Kiệt 6 Duy Tân, An Cựu, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0317",
+      "HoTen": "Huỳnh Trung Phát",
+      "SoDienThoai": "0796611318",
+      "DiaChi": "Lô B32 KQH Bàu Vá, Thủy Xuân, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0318",
+      "HoTen": "Dương Bảo Khang",
+      "SoDienThoai": "0905967382",
+      "DiaChi": null,
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0319",
+      "HoTen": "Tôn Nữ Thảo Dung",
+      "SoDienThoai": "0702447707",
+      "DiaChi": "Số 24 Kiệt 44 Duy Tân, An Cựu, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0320",
+      "HoTen": "Hoàng Thanh Kiên",
+      "SoDienThoai": "0766810874",
+      "DiaChi": "236 Lê Quý Đôn, Phú Hội, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0321",
+      "HoTen": "Phạm Bảo Nga",
+      "SoDienThoai": "0777729622",
+      "DiaChi": null,
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0322",
+      "HoTen": "Hoàng Hoài Phương",
+      "SoDienThoai": "0389917158",
+      "DiaChi": "Phòng 513 KTX Tây Lộc, Tây Lộc, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0323",
+      "HoTen": "Đinh Hoài Diệp",
+      "SoDienThoai": "0777348047",
+      "DiaChi": "219 Tố Hữu, Xuân Phú, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0324",
+      "HoTen": "Bùi Đình Phát",
+      "SoDienThoai": "0368458022",
+      "DiaChi": "168 Phùng Hưng, Thuận Thành, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0325",
+      "HoTen": "Đinh Thế Tùng",
+      "SoDienThoai": "0766505089",
+      "DiaChi": "Phòng 202 KTX ĐH Sư phạm Huế, Vĩnh Ninh, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0326",
+      "HoTen": "Hoàng Công Vinh",
+      "SoDienThoai": "0886521657",
+      "DiaChi": null,
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0327",
+      "HoTen": "Phạm Ngọc Lam",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0328",
+      "HoTen": "Phạm Nhật Dũng",
+      "SoDienThoai": "0834542594",
+      "DiaChi": null,
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0329",
+      "HoTen": "Hồ Thế Tuấn",
+      "SoDienThoai": "0395240089",
+      "DiaChi": "268 Đinh Tiên Hoàng, Thuận Thành, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0330",
+      "HoTen": "Trương Diệu Lan",
+      "SoDienThoai": "0914436225",
+      "DiaChi": "Số 34 Kiệt 113 Lê Duẩn, Phú Hòa, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0331",
+      "HoTen": "Trần Thu Trinh",
+      "SoDienThoai": "0368426434",
+      "DiaChi": "Số 46 Kiệt 142 Phùng Hưng, Thuận Thành, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0332",
+      "HoTen": "Hoàng Minh Bình",
+      "SoDienThoai": "0945870897",
+      "DiaChi": "Số 51 Kiệt 123 Phùng Hưng, Thuận Thành, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0333",
+      "HoTen": "Bùi Đình Đăng",
+      "SoDienThoai": "0855698018",
+      "DiaChi": "Số 30 Kiệt 35 Bà Triệu, Xuân Phú, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0334",
+      "HoTen": "Trương Nhật Thiện",
+      "SoDienThoai": "0974190399",
+      "DiaChi": "Số 31 Kiệt 58 Hùng Vương, Phú Hội, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0335",
+      "HoTen": "Phạm Khánh Trinh",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0336",
+      "HoTen": "Đỗ Thanh Diệp",
+      "SoDienThoai": "0905828057",
+      "DiaChi": "Số 50 Kiệt 120 Đống Đa, Phú Nhuận, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0337",
+      "HoTen": "Võ Bảo Đăng",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0338",
+      "HoTen": "Vũ Văn Tùng",
+      "SoDienThoai": "0934751664",
+      "DiaChi": "Số 22 Kiệt 131 Phan Chu Trinh, Phước Vĩnh, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0339",
+      "HoTen": "Võ Văn Tùng",
+      "SoDienThoai": "0766750098",
+      "DiaChi": "Lô B17 Khu đô thị An Cựu City, An Đông, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0340",
+      "HoTen": "Ngô Phúc Hải",
+      "SoDienThoai": "0906466398",
+      "DiaChi": "Số 57 Kiệt 174 Yết Kiêu, Thuận Hòa, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0341",
+      "HoTen": "Đinh Hoài Thư",
+      "SoDienThoai": "0796189750",
+      "DiaChi": "Số 1 Kiệt 90 Nguyễn Trường Tộ, Phước Vĩnh, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0342",
+      "HoTen": "Hồ Bích Dung",
+      "SoDienThoai": "0913169220",
+      "DiaChi": "Số 32 Kiệt 21 Phạm Văn Đồng, Vỹ Dạ, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0343",
+      "HoTen": "Huỳnh Minh Lam",
+      "SoDienThoai": "0868320104",
+      "DiaChi": "P1003 Chung cư Đống Đa, Phú Nhuận, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0344",
+      "HoTen": "Đinh Bích Nhung",
+      "SoDienThoai": "0945142165",
+      "DiaChi": "47 Bến Nghé, Phú Hội, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0345",
+      "HoTen": "Đoàn Đức Kiệt",
+      "SoDienThoai": "0934729933",
+      "DiaChi": "Phòng 511 KTX Trường Bia, Trường An, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0346",
+      "HoTen": "Tôn Thế Dũng",
+      "SoDienThoai": "0935001775",
+      "DiaChi": "P301 Chung cư Vicoland, Xuân Phú, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0347",
+      "HoTen": "Tôn Diệu Quyên",
+      "SoDienThoai": "0368393085",
+      "DiaChi": "Số 58 Kiệt 91 Duy Tân, An Cựu, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0348",
+      "HoTen": "Đỗ Gia An",
+      "SoDienThoai": "0395696822",
+      "DiaChi": "Số 22 Kiệt 155 Lý Thường Kiệt, Phú Nhuận, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0349",
+      "HoTen": "Tôn Thất Minh Hải",
+      "SoDienThoai": "0935508859",
+      "DiaChi": "28 Đống Đa, Phú Nhuận, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0350",
+      "HoTen": "Dương Trung Thịnh",
+      "SoDienThoai": "0356056812",
+      "DiaChi": "Số 19 Kiệt 58 Hai Bà Trưng, Vĩnh Ninh, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0351",
+      "HoTen": "Đặng Tường Trinh",
+      "SoDienThoai": "0356107850",
+      "DiaChi": "Số 52 Kiệt 25 Lê Quý Đôn, Phú Hội, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0352",
+      "HoTen": "Hồ Quốc Tú",
+      "SoDienThoai": "0395073010",
+      "DiaChi": "81 Minh Mạng, Thủy Xuân, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0353",
+      "HoTen": "Dương Thế Hưng",
+      "SoDienThoai": "0913193655",
+      "DiaChi": "Số 49 Kiệt 108 Hai Bà Trưng, Vĩnh Ninh, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0354",
+      "HoTen": "Đoàn Hữu Tú",
+      "SoDienThoai": "0702797366",
+      "DiaChi": null,
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0355",
+      "HoTen": "Đỗ Quốc Trung",
+      "SoDienThoai": "0389386667",
+      "DiaChi": "Số 20 Kiệt 142 Ngự Bình, An Cựu, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0356",
+      "HoTen": "Lê Nhật Phong",
+      "SoDienThoai": "0945105800",
+      "DiaChi": "Phòng 306 KTX Đống Đa, Phú Nhuận, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0357",
+      "HoTen": "Hoàng Diệu Oanh",
+      "SoDienThoai": "0983386620",
+      "DiaChi": "Số 46 Kiệt 177 Hùng Vương, Phú Hội, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0358",
+      "HoTen": "Hồ Kim Oanh",
+      "SoDienThoai": "0913880973",
+      "DiaChi": "Số 52 Kiệt 8 Duy Tân, An Cựu, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0359",
+      "HoTen": "Bùi Hoài Đăng",
+      "SoDienThoai": "0914340357",
+      "DiaChi": null,
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0360",
+      "HoTen": "Đoàn Gia Khoa",
+      "SoDienThoai": "0777571213",
+      "DiaChi": null,
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0361",
+      "HoTen": "Nguyễn Phúc Vinh",
+      "SoDienThoai": "0968268681",
+      "DiaChi": null,
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0362",
+      "HoTen": "Tôn Thất Thế Thịnh",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0363",
+      "HoTen": "Đỗ Khánh Anh",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0364",
+      "HoTen": "Ngô Kim Anh",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0365",
+      "HoTen": "Phạm Thế Phát",
+      "SoDienThoai": "0777995840",
+      "DiaChi": null,
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0366",
+      "HoTen": "Đỗ Khánh Giang",
+      "SoDienThoai": "0395215649",
+      "DiaChi": "Số 32 Kiệt 10 Trường Chinh, An Đông, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0367",
+      "HoTen": "Đỗ Văn Tú",
+      "SoDienThoai": "0968090387",
+      "DiaChi": "Phòng 308 KTX Đống Đa, Phú Nhuận, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0368",
+      "HoTen": "Đỗ Quỳnh Hà",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0369",
+      "HoTen": "Đoàn Khánh Châu",
+      "SoDienThoai": "0934830622",
+      "DiaChi": "Lô C33 Khu đô thị An Cựu City, An Đông, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0370",
+      "HoTen": "Phạm Thanh Phúc",
+      "SoDienThoai": "0906109469",
+      "DiaChi": null,
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0371",
+      "HoTen": "Trương Minh Quang",
+      "SoDienThoai": "0846805025",
+      "DiaChi": "104 Đinh Tiên Hoàng, Thuận Thành, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0372",
+      "HoTen": "Phan Trung Nam",
+      "SoDienThoai": "0968445246",
+      "DiaChi": "Số 12 Kiệt 23 Kim Long, Kim Long, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0373",
+      "HoTen": "Bùi Mỹ Linh",
+      "SoDienThoai": "0777108604",
+      "DiaChi": "Số 44 Kiệt 68 Phạm Văn Đồng, Vỹ Dạ, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0374",
+      "HoTen": "Tôn Nữ Khánh Ngọc",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0375",
+      "HoTen": "Huỳnh Thu Tiên",
+      "SoDienThoai": "0777070142",
+      "DiaChi": "142 Lê Duẩn, Phú Hòa, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0376",
+      "HoTen": "Hồ Công Kiên",
+      "SoDienThoai": "0886612583",
+      "DiaChi": "Phòng 206 KTX ĐH Ngoại ngữ Huế, An Cựu, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0377",
+      "HoTen": "Huỳnh Bích Vân",
+      "SoDienThoai": "0914600966",
+      "DiaChi": "Số 8 Kiệt 157 Nguyễn Trãi, Tây Lộc, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0378",
+      "HoTen": "Đoàn Công Dũng",
+      "SoDienThoai": "0766859820",
+      "DiaChi": "232 Tố Hữu, Xuân Phú, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0379",
+      "HoTen": "Nguyễn Khánh Dung",
+      "SoDienThoai": "0855511954",
+      "DiaChi": "Lô B29 Khu đô thị An Cựu City, An Đông, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0380",
+      "HoTen": "Võ Trung Bình",
+      "SoDienThoai": "0983634868",
+      "DiaChi": "P612 Chung cư Đống Đa, Phú Nhuận, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0381",
+      "HoTen": "Phan Phương Hà",
+      "SoDienThoai": "0934532074",
+      "DiaChi": "Số 10 Kiệt 178 Nguyễn Sinh Cung, Vỹ Dạ, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0382",
+      "HoTen": "Huỳnh Phúc Bình",
+      "SoDienThoai": "0846042107",
+      "DiaChi": null,
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0383",
+      "HoTen": "Đoàn Mỹ Trâm",
+      "SoDienThoai": "0913365675",
+      "DiaChi": "264 Hoàng Quốc Việt, An Đông, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0384",
+      "HoTen": "Lý Thanh Hà",
+      "SoDienThoai": "0855177300",
+      "DiaChi": "Số 46 Kiệt 35 Bến Nghé, Phú Hội, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0385",
+      "HoTen": "Đặng Minh Hoàng",
+      "SoDienThoai": "0855315213",
+      "DiaChi": "Số 10 Kiệt 17 Hai Bà Trưng, Vĩnh Ninh, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0386",
+      "HoTen": "Lý Xuân Thắng",
+      "SoDienThoai": "0934567308",
+      "DiaChi": "Phòng 408 KTX Tây Lộc, Tây Lộc, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0387",
+      "HoTen": "Phạm Hoài Trinh",
+      "SoDienThoai": "0846570917",
+      "DiaChi": "Lô C29 Khu đô thị An Cựu City, An Đông, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0388",
+      "HoTen": "Vũ Phương Trang",
+      "SoDienThoai": "0934537811",
+      "DiaChi": "Số 38 Kiệt 119 Điện Biên Phủ, Trường An, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0389",
+      "HoTen": "Đặng Đức Hiếu",
+      "SoDienThoai": "0777708682",
+      "DiaChi": "Số 28 Kiệt 149 Nguyễn Trãi, Tây Lộc, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0390",
+      "HoTen": "Phan Minh Đăng",
+      "SoDienThoai": "0766205521",
+      "DiaChi": "Số 5 Kiệt 148 Ngự Bình, An Cựu, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0391",
+      "HoTen": "Đặng Hữu Dũng",
+      "SoDienThoai": "0846589871",
+      "DiaChi": "Số 14 Kiệt 35 Nguyễn Trãi, Tây Lộc, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0392",
+      "HoTen": "Trương Tường Hân",
+      "SoDienThoai": "0777708928",
+      "DiaChi": null,
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0393",
+      "HoTen": "Phạm Minh Huy",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0394",
+      "HoTen": "Nguyễn Minh Quỳnh",
+      "SoDienThoai": "0834882960",
+      "DiaChi": "77 Hồ Đắc Di, An Cựu, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0395",
+      "HoTen": "Đinh Bích Chi",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0396",
+      "HoTen": "Tôn Nữ Hoài Vân",
+      "SoDienThoai": "0974681174",
+      "DiaChi": "Số 42 Kiệt 195 Bến Nghé, Phú Hội, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0397",
+      "HoTen": "Tôn Xuân Quân",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0398",
+      "HoTen": "Đỗ Anh Hoàng",
+      "SoDienThoai": "0834579691",
+      "DiaChi": "97 Minh Mạng, Thủy Xuân, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0399",
+      "HoTen": "Đặng Thu Châu",
+      "SoDienThoai": "0766813689",
+      "DiaChi": "163 Duy Tân, An Cựu, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0400",
+      "HoTen": "Võ Hữu Khoa",
+      "SoDienThoai": "0855259370",
+      "DiaChi": null,
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0401",
+      "HoTen": "Nguyễn Bảo Vân",
+      "SoDienThoai": "0968453734",
+      "DiaChi": "67 An Dương Vương, An Cựu, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0402",
+      "HoTen": "Đặng Văn Đăng",
+      "SoDienThoai": "0702367233",
+      "DiaChi": "119 Kim Long, Kim Long, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0403",
+      "HoTen": "Trần Bích Vân",
+      "SoDienThoai": "0974841221",
+      "DiaChi": "Lô B11 KQH Kiểm Huệ, Xuân Phú, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0404",
+      "HoTen": "Trần Gia Quân",
+      "SoDienThoai": "0796956981",
+      "DiaChi": "Số 2 Kiệt 184 Nguyễn Công Trứ, Phú Hội, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0405",
+      "HoTen": "Hoàng Thu Nga",
+      "SoDienThoai": "0356084800",
+      "DiaChi": "Số 29 Kiệt 62 Chu Văn An, Phú Hội, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0406",
+      "HoTen": "Trần Tường Hương",
+      "SoDienThoai": "0834105843",
+      "DiaChi": "Phòng 108 KTX ĐH Sư phạm Huế, Vĩnh Ninh, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0407",
+      "HoTen": "Dương Hoài Phúc",
+      "SoDienThoai": "0974621032",
+      "DiaChi": "Số 30 Kiệt 4 Đống Đa, Phú Nhuận, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0408",
+      "HoTen": "Hoàng Phương Yến",
+      "SoDienThoai": "0935509073",
+      "DiaChi": "Số 58 Kiệt 59 Lê Duẩn, Phú Hòa, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0409",
+      "HoTen": "Nguyễn Phúc Long",
+      "SoDienThoai": "0905636305",
+      "DiaChi": "Số 43 Kiệt 132 Nguyễn Khuyến, Phú Nhuận, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0410",
+      "HoTen": "Lý Gia Đăng",
+      "SoDienThoai": "0834906855",
+      "DiaChi": null,
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0411",
+      "HoTen": "Đặng Quỳnh Linh",
+      "SoDienThoai": "0906014219",
+      "DiaChi": "P701 Chung cư Aranya, Xuân Phú, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0412",
+      "HoTen": "Đoàn Bảo Quyên",
+      "SoDienThoai": "0777826002",
+      "DiaChi": "85 Hàn Mặc Tử, Vỹ Dạ, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0413",
+      "HoTen": "Trần Hữu Kiên",
+      "SoDienThoai": "0906619988",
+      "DiaChi": null,
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0414",
+      "HoTen": "Võ Minh Trâm",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0415",
+      "HoTen": "Đặng Phương Thư",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0416",
+      "HoTen": "Tôn Thất Minh Khang",
+      "SoDienThoai": "0968766518",
+      "DiaChi": null,
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0417",
+      "HoTen": "Phạm Nhật Nguyên",
+      "SoDienThoai": "0945400915",
+      "DiaChi": "68 Bà Triệu, Xuân Phú, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0418",
+      "HoTen": "Đặng Anh Vinh",
+      "SoDienThoai": "0913052864",
+      "DiaChi": "Số 50 Kiệt 129 Nguyễn Trường Tộ, Phước Vĩnh, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0419",
+      "HoTen": "Đặng Diệu Hà",
+      "SoDienThoai": "0974140250",
+      "DiaChi": "245 Bến Nghé, Phú Hội, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0420",
+      "HoTen": "Tôn Nữ Khánh Thư",
+      "SoDienThoai": "0968712638",
+      "DiaChi": "Số 53 Kiệt 156 Đặng Văn Ngữ, An Đông, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0421",
+      "HoTen": "Đỗ Hoài Lam",
+      "SoDienThoai": "0395228893",
+      "DiaChi": null,
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0422",
+      "HoTen": "Tôn Minh Hùng",
+      "SoDienThoai": "0945143741",
+      "DiaChi": "Số 25 Kiệt 156 Hoàng Quốc Việt, An Đông, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0423",
+      "HoTen": "Nguyễn Đình Nhân",
+      "SoDienThoai": "0934801347",
+      "DiaChi": "Phòng 217 KTX Tây Lộc, Tây Lộc, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0424",
+      "HoTen": "Ngô Đức Tâm",
+      "SoDienThoai": "0389719904",
+      "DiaChi": "Phòng 417 KTX Đống Đa, Phú Nhuận, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0425",
+      "HoTen": "Phan Ngọc Oanh",
+      "SoDienThoai": "0983551969",
+      "DiaChi": "246 Đống Đa, Phú Nhuận, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0426",
+      "HoTen": "Lý Trung Dũng",
+      "SoDienThoai": "0913607812",
+      "DiaChi": "Số 45 Kiệt 97 Lê Quý Đôn, Phú Hội, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0427",
+      "HoTen": "Bùi Khánh Mai",
+      "SoDienThoai": "0796052746",
+      "DiaChi": "Số 50 Kiệt 59 Đinh Tiên Hoàng, Thuận Thành, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0428",
+      "HoTen": "Trần Kim Trinh",
+      "SoDienThoai": "0766973519",
+      "DiaChi": "Số 52 Kiệt 71 Nguyễn Trãi, Tây Lộc, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0429",
+      "HoTen": "Lý Bích Anh",
+      "SoDienThoai": "0796794500",
+      "DiaChi": "Số 24 Kiệt 185 Võ Thị Sáu, Phú Hội, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0430",
+      "HoTen": "Tôn Nữ Mỹ Oanh",
+      "SoDienThoai": "0702245117",
+      "DiaChi": "226 Đinh Tiên Hoàng, Thuận Thành, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0431",
+      "HoTen": "Đoàn Nhật Khánh",
+      "SoDienThoai": "0906598669",
+      "DiaChi": "135 Hai Bà Trưng, Vĩnh Ninh, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0432",
+      "HoTen": "Huỳnh Mỹ Thủy",
+      "SoDienThoai": "0368873866",
+      "DiaChi": "Số 17 Kiệt 106 Điện Biên Phủ, Trường An, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0433",
+      "HoTen": "Phan Tường Yến",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0434",
+      "HoTen": "Hồ Quốc Kiệt",
+      "SoDienThoai": "0368824962",
+      "DiaChi": "Số 40 Kiệt 110 Lê Lợi, Vĩnh Ninh, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0435",
+      "HoTen": "Võ Mỹ Quyên",
+      "SoDienThoai": "0905502887",
+      "DiaChi": "242 Lê Lợi, Vĩnh Ninh, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0436",
+      "HoTen": "Tôn Nữ Ngọc Dung",
+      "SoDienThoai": "0389351734",
+      "DiaChi": null,
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0437",
+      "HoTen": "Tôn Nữ Thảo Giang",
+      "SoDienThoai": "0855555499",
+      "DiaChi": "208 Trường Chinh, An Đông, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0438",
+      "HoTen": "Đoàn Bảo Vinh",
+      "SoDienThoai": "0834119415",
+      "DiaChi": "P607 Chung cư Aranya, Xuân Phú, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0439",
+      "HoTen": "Tôn Thất Thanh Hùng",
+      "SoDienThoai": "0974011971",
+      "DiaChi": null,
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0440",
+      "HoTen": "Đỗ Tường Quyên",
+      "SoDienThoai": "0389664639",
+      "DiaChi": "Phòng 102 KTX ĐH Y Dược Huế, Vĩnh Ninh, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0441",
+      "HoTen": "Đặng Phúc Nguyên",
+      "SoDienThoai": "0702854794",
+      "DiaChi": "Số 32 Kiệt 78 Phan Bội Châu, Trường An, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0442",
+      "HoTen": "Hồ Xuân Nguyên",
+      "SoDienThoai": "0395441150",
+      "DiaChi": "Số 25 Kiệt 72 Yết Kiêu, Thuận Hòa, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0443",
+      "HoTen": "Dương Thảo Uyên",
+      "SoDienThoai": "0389609702",
+      "DiaChi": "Số 57 Kiệt 97 Đặng Văn Ngữ, An Đông, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0444",
+      "HoTen": "Nguyễn Thanh Phát",
+      "SoDienThoai": "0855256284",
+      "DiaChi": "Số 53 Kiệt 96 Bà Triệu, Xuân Phú, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0445",
+      "HoTen": "Hồ Diệu Tiên",
+      "SoDienThoai": "0913445825",
+      "DiaChi": "Số 10 Kiệt 31 Phan Chu Trinh, Phước Vĩnh, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0446",
+      "HoTen": "Vũ Tường Lam",
+      "SoDienThoai": "0983959071",
+      "DiaChi": "Phòng 418 KTX Đống Đa, Phú Nhuận, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0447",
+      "HoTen": "Dương Thị Hương",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0448",
+      "HoTen": "Trương Thị Thủy",
+      "SoDienThoai": "0855298172",
+      "DiaChi": "176 Trần Hưng Đạo, Phú Hòa, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0449",
+      "HoTen": "Ngô Quỳnh Trang",
+      "SoDienThoai": "0777185060",
+      "DiaChi": "Số 7 Kiệt 65 Lê Quý Đôn, Phú Hội, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0450",
+      "HoTen": "Đinh Thu Anh",
+      "SoDienThoai": "0968543996",
+      "DiaChi": "Số 6 Kiệt 32 Phan Bội Châu, Trường An, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0451",
+      "HoTen": "Dương Thanh Hải",
+      "SoDienThoai": "0777300462",
+      "DiaChi": "Số 38 Kiệt 120 Ngự Bình, An Cựu, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0452",
+      "HoTen": "Ngô Thảo Thư",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0453",
+      "HoTen": "Nguyễn Mỹ Trinh",
+      "SoDienThoai": "0368542616",
+      "DiaChi": "Phòng 204 KTX Tây Lộc, Tây Lộc, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0454",
+      "HoTen": "Phạm Xuân Thắng",
+      "SoDienThoai": "0974797327",
+      "DiaChi": "Số 5 Kiệt 21 Phan Chu Trinh, Phước Vĩnh, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0455",
+      "HoTen": "Tôn Nữ Thanh Châu",
+      "SoDienThoai": "0886758317",
+      "DiaChi": null,
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0456",
+      "HoTen": "Hồ Thanh Yến",
+      "SoDienThoai": "0974779543",
+      "DiaChi": "Số 14 Kiệt 157 Phạm Ngũ Lão, Phú Hội, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0457",
+      "HoTen": "Đoàn Mỹ Hà",
+      "SoDienThoai": "0868519064",
+      "DiaChi": null,
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0458",
+      "HoTen": "Đặng Thảo Anh",
+      "SoDienThoai": "0914645711",
+      "DiaChi": null,
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0459",
+      "HoTen": "Trương Mỹ My",
+      "SoDienThoai": "0913453447",
+      "DiaChi": null,
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0460",
+      "HoTen": "Tôn Nữ Bảo Mai",
+      "SoDienThoai": "0846609157",
+      "DiaChi": "Phòng 213 KTX ĐH Sư phạm Huế, Vĩnh Ninh, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0461",
+      "HoTen": "Đinh Hoài Quang",
+      "SoDienThoai": "0766653660",
+      "DiaChi": null,
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0462",
+      "HoTen": "Võ Bảo Trinh",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0463",
+      "HoTen": "Lý Văn Khánh",
+      "SoDienThoai": "0855840334",
+      "DiaChi": "Số 8 Kiệt 8 Đinh Tiên Hoàng, Thuận Thành, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0464",
+      "HoTen": "Đoàn Đình Đạt",
+      "SoDienThoai": "0846364863",
+      "DiaChi": "Số 40 Kiệt 52 Hàn Mặc Tử, Vỹ Dạ, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0465",
+      "HoTen": "Lê Thảo Vân",
+      "SoDienThoai": "0766222871",
+      "DiaChi": "Số 20 Kiệt 164 Nguyễn Huệ, Vĩnh Ninh, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0466",
+      "HoTen": "Trương Thanh Mạnh",
+      "SoDienThoai": "0934301615",
+      "DiaChi": "Lô A26 Khu đô thị An Cựu City, An Đông, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0467",
+      "HoTen": "Lê Minh Trí",
+      "SoDienThoai": "0913358555",
+      "DiaChi": "Số 22 Kiệt 51 Bến Nghé, Phú Hội, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0468",
+      "HoTen": "Lê Hữu Thịnh",
+      "SoDienThoai": "0796733860",
+      "DiaChi": "Số 14 Kiệt 143 Lý Thường Kiệt, Phú Nhuận, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0469",
+      "HoTen": "Trương Minh Quỳnh",
+      "SoDienThoai": "0913592519",
+      "DiaChi": "Số 18 Kiệt 36 Hai Bà Trưng, Vĩnh Ninh, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0470",
+      "HoTen": "Trương Kim Hân",
+      "SoDienThoai": "0356592748",
+      "DiaChi": "Số 55 Kiệt 90 Hàn Mặc Tử, Vỹ Dạ, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0471",
+      "HoTen": "Hoàng Đức Hưng",
+      "SoDienThoai": "0395019902",
+      "DiaChi": "Phòng 317 KTX Trường Bia, Trường An, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0472",
+      "HoTen": "Đỗ Anh Duy",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0473",
+      "HoTen": "Đinh Thu Ngân",
+      "SoDienThoai": "0777534858",
+      "DiaChi": "18 Hai Bà Trưng, Vĩnh Ninh, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0474",
+      "HoTen": "Lý Thảo Vân",
+      "SoDienThoai": "0914029259",
+      "DiaChi": null,
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0475",
+      "HoTen": "Hoàng Công Trung",
+      "SoDienThoai": "0855434596",
+      "DiaChi": "Số 5 Kiệt 192 Minh Mạng, Thủy Xuân, TP. Huế",
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0476",
+      "HoTen": "Bùi Hoài Lan",
+      "SoDienThoai": "0868617855",
+      "DiaChi": "Số 16 Kiệt 39 Phùng Hưng, Thuận Thành, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0477",
+      "HoTen": "Dương Hoài Quang",
+      "SoDienThoai": "0945594148",
+      "DiaChi": "Phòng 505 KTX ĐH Y Dược Huế, Vĩnh Ninh, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0478",
+      "HoTen": "Võ Thanh Vân",
+      "SoDienThoai": "0945587179",
+      "DiaChi": "Số 14 Kiệt 27 Phan Chu Trinh, Phước Vĩnh, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0479",
+      "HoTen": "Võ Văn Duy",
+      "SoDienThoai": null,
+      "DiaChi": null,
+      "tier": "WALKIN"
+    },
+    {
+      "MaKhachHang": "KH0480",
+      "HoTen": "Hồ Đức Tâm",
+      "SoDienThoai": "0368969704",
+      "DiaChi": null,
+      "tier": "OCCASIONAL"
+    },
+    {
+      "MaKhachHang": "KH0481",
+      "HoTen": "Đặng Thảo Mai",
+      "SoDienThoai": "0395828637",
+      "DiaChi": "Phòng 516 KTX Tây Lộc, Tây Lộc, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0482",
+      "HoTen": "Đỗ Gia Cường",
+      "SoDienThoai": "0913601795",
+      "DiaChi": "Phòng 211 KTX ĐH Ngoại ngữ Huế, An Cựu, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0483",
+      "HoTen": "Ngô Công Bình",
+      "SoDienThoai": "0777798622",
+      "DiaChi": "P205 Chung cư Aranya, Xuân Phú, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0484",
+      "HoTen": "Tôn Thất Công Vinh",
+      "SoDienThoai": "0766667399",
+      "DiaChi": "Số 14 Kiệt 153 Điện Biên Phủ, Trường An, TP. Huế",
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0485",
+      "HoTen": "Trương Gia Huy",
+      "SoDienThoai": "0913909088",
+      "DiaChi": "P806 Chung cư Đống Đa, Phú Nhuận, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0486",
+      "HoTen": "Đặng Tường Oanh",
+      "SoDienThoai": "0983059076",
+      "DiaChi": null,
+      "tier": "VIP"
+    },
+    {
+      "MaKhachHang": "KH0487",
+      "HoTen": "Lý Phương Châu",
+      "SoDienThoai": "0914665398",
+      "DiaChi": "P1212 Chung cư Aranya, Xuân Phú, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0488",
+      "HoTen": "Trần Hoài Tuấn",
+      "SoDienThoai": "0766045538",
+      "DiaChi": "44 Phạm Văn Đồng, Vỹ Dạ, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0489",
+      "HoTen": "Đinh Văn Duy",
+      "SoDienThoai": "0913493438",
+      "DiaChi": "P207 Chung cư The Manor Crown, Xuân Phú, TP. Huế",
+      "tier": "REGULAR"
+    },
+    {
+      "MaKhachHang": "KH0490",
+      "HoTen": "Lê Gia Tâm",
+      "SoDienThoai": "0777221339",
+      "DiaChi": "P1114 Chung cư Aranya, Xuân Phú, TP. Huế",
+      "tier": "OCCASIONAL"
+    }
+  ]
+}

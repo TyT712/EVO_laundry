@@ -369,3 +369,21 @@ export async function payOrder(req, res, next) {
     return handleControllerError(err, res, next);
   }
 }
+
+export async function updateOrderShelf(req, res, next) {
+  try {
+    const shelf = req.body.viTriKeLuuKho;
+    if (shelf !== null && (typeof shelf !== 'string' || shelf.trim().length > 30)) {
+      return res.status(400).json({ success: false, message: 'Vị trí kệ phải có tối đa 30 ký tự.' });
+    }
+    const pool = await getPool();
+    const result = await pool.request()
+      .input('MaDonGiat', sql.VarChar(20), req.params.maDonGiat)
+      .input('ViTri', sql.NVarChar(30), shelf?.trim() || null)
+      .input('MaNhanVien', sql.VarChar(20), req.user.MaNhanVien)
+      .execute('dbo.sp_CapNhatViTriKe');
+    return res.json({ success: true, data: result.recordset[0] });
+  } catch (err) {
+    return handleControllerError(err, res, next);
+  }
+}

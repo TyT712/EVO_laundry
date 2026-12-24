@@ -324,7 +324,6 @@ export default function PosOrdersPage() {
       setIncOpen(false);
       setIncForm({ hangMucHuHong: '', moTaNguyenNhan: '', mucTienBoiThuong: '' });
       await refreshAll(detail.order.MaDonGiat);
-      window.dispatchEvent(new Event('evo:owner-badges-updated'));
       setBanner({ type: 'success', message: 'Đã lập hồ sơ sự cố.' });
     } catch (err) {
       setBanner({ type: 'error', message: err.message });
@@ -351,7 +350,7 @@ export default function PosOrdersPage() {
               className="evo-input pl-9 w-56"
             />
           </div>
-          <Link to={targetPath('/pos/new')} className="evo-btn-gradient">
+          <Link to={targetPath('/app/orders/new')} className="evo-btn-gradient">
             <Plus className="h-4 w-4" />
             Lập đơn
           </Link>
@@ -522,6 +521,7 @@ export default function PosOrdersPage() {
       <PosOrderDetailPanel
         detail={detail}
         detailLoading={detailLoading}
+        reloadDetail={() => refreshAll(detail.order.MaDonGiat)}
         setDetail={setDetail}
         weightMap={weightMap}
         setWeightMap={setWeightMap}

@@ -484,6 +484,7 @@ export default function CustomersPage() {
                       {Number(historyData.customer.DiemTichLuy || 0).toLocaleString('vi-VN')}
                     </strong>
                   </span>
+                  <span>Quy đổi tối đa <strong>{formatCurrency(Math.floor(Number(historyData.customer.DiemTichLuy || 0) / 100) * 1000)}</strong></span>
                 </div>
               )}
 
@@ -495,6 +496,7 @@ export default function CustomersPage() {
                       <th className="px-2.5 py-2">Ngày tạo</th>
                       <th className="px-2.5 py-2">Trạng thái</th>
                       <th className="px-2.5 py-2">Thanh toán</th>
+                      <th className="px-2.5 py-2 text-right">Đổi điểm</th>
                       <th className="px-2.5 py-2 text-right">Tổng tiền</th>
                     </tr>
                   </thead>
@@ -523,6 +525,7 @@ export default function CustomersPage() {
                             {o.TrangThaiThanhToan}
                           </span>
                         </td>
+                        <td className="px-2.5 py-2 text-right tabular-nums">{o.DiemSuDung > 0 ? o.DiemSuDung + ' điểm' : '—'}</td>
                         <td className="px-2.5 py-2 text-right font-bold tabular-nums text-ink">
                           {formatCurrency(o.TongTienThanhToan)}
                         </td>
@@ -530,7 +533,7 @@ export default function CustomersPage() {
                     ))}
                     {(historyData?.orders || []).length === 0 && (
                       <tr>
-                        <td colSpan={5} className="px-3 py-6 text-center text-slate-500">
+                        <td colSpan={6} className="px-3 py-6 text-center text-slate-500">
                           Chưa có đơn hàng.
                         </td>
                       </tr>

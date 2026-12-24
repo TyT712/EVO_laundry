@@ -104,7 +104,8 @@ export function authenticateCustomer(req, res, next) {
   try {
     const token = authHeader.slice(7).trim();
     const decoded = jwt.verify(token, getJwtSecret(), { algorithms: ['HS256'] });
-    if (decoded?.VaiTro !== 'Khách hàng' || !decoded?.MaKhachHang) {
+    if (decoded?.VaiTro !== 'Khách hàng' || decoded.tokenType !== 'customer'
+        || !/^0\d{8,10}$/.test(decoded.SoDienThoai) || !Array.isArray(decoded.scopes)) {
       return res.status(403).json({
         success: false,
         code: 'INVALID_CUSTOMER_TOKEN',

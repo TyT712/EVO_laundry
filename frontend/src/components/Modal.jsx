@@ -12,6 +12,7 @@ export default function Modal({
   children,
   footer = null,
   closeDisabled = false,
+  bottomSheet = false,
 }) {
   const titleId = useId();
   const subtitleId = useId();
@@ -98,7 +99,7 @@ export default function Modal({
           onClose();
         }
       }}
-      className="evo-dialog"
+      className={bottomSheet ? "evo-dialog evo-bottom-sheet" : "evo-dialog"}
     >
       <div
         ref={panelRef}

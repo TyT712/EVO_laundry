@@ -321,7 +321,7 @@ BEGIN
         ) gh
         WHERE dg.ThoiDiemTraDo IS NOT NULL
            OR dg.TrangThaiDon IN (N'Đã trả hàng', N'Đã hủy')
-           OR DATEDIFF(DAY, dg.ThoiDiemTao, i.ThoiDiemXuLy) < 365
+           OR DATEDIFF(DAY, dg.ThoiDiemTao, i.ThoiDiemXuLy) <= 365
            OR (gh.GiaHanDenNgay IS NOT NULL AND gh.GiaHanDenNgay >= CAST(i.ThoiDiemXuLy AS DATE))
            OR (ISNULL(lh.SoNgayLienHe, 0) < 3 AND ISNULL(lh.DaXacNhanBoDo, 0) = 0)
     )
@@ -614,5 +614,27 @@ BEGIN
 END;
 GO
 
-PRINT N'==> [04] Đã tạo thành công 14 Trigger nghiệp vụ, tồn kho, đồ tồn 3 lớp, bảo toàn giá lịch sử & BCNF.';
+PRINT N'==> [04] Đã tạo thành công 15 Trigger nghiệp vụ, tồn kho, đồ tồn 3 lớp, bảo toàn giá lịch sử & BCNF.';
+GO
+
+CREATE OR ALTER TRIGGER dbo.trg_YeuCauGiaoNhan_Timeline
+ON dbo.YEUCAUGIAONHAN
+AFTER INSERT, UPDATE
+AS
+BEGIN
+    SET NOCOUNT ON;
+    INSERT dbo.LICHSUGIAONHAN (
+        MaYeuCauGiaoNhan, TrangThaiTruoc, TrangThaiSau, LyDo,
+        ThoiGianHenLaiDeXuat, GhiChu, MaNhanVienThucHien, ThoiDiemCapNhat
+    )
+    SELECT i.MaYeuCauGiaoNhan, d.TrangThaiGiaoNhan, i.TrangThaiGiaoNhan, i.LyDoThatBai,
+        i.ThoiGianHenLaiDeXuat,
+        CASE WHEN ISNULL(i.GhiChuBanGiao, N'') <> ISNULL(d.GhiChuBanGiao, N'') THEN i.GhiChuBanGiao ELSE i.GhiChu END,
+        COALESCE(actor.MaNhanVien, i.MaNhanVien, dg.MaNhanVien), i.ThoiDiemCapNhat
+    FROM inserted i
+    LEFT JOIN deleted d ON d.MaYeuCauGiaoNhan = i.MaYeuCauGiaoNhan
+    JOIN dbo.DONGIATSAY dg ON dg.MaDonGiat = i.MaDonGiat
+    LEFT JOIN dbo.NHANVIEN actor ON actor.MaNhanVien = TRY_CONVERT(VARCHAR(20), SESSION_CONTEXT(N'MaNhanVien'))
+    WHERE d.MaYeuCauGiaoNhan IS NULL OR d.TrangThaiGiaoNhan <> i.TrangThaiGiaoNhan;
+END;
 GO

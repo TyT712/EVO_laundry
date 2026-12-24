@@ -5,6 +5,7 @@ import {
   listOrders,
   payOrder,
   searchOrdersByPhone,
+  updateOrderShelf,
   updateOrderStatus,
   updateOrderWeight,
 } from '../controllers/order.controller.js';
@@ -22,5 +23,7 @@ router.post('/', createOrder);
 router.patch('/:maDonGiat/weight', updateOrderWeight);
 router.patch('/:maDonGiat/status', updateOrderStatus);
 router.post('/:maDonGiat/pay', payOrder);
+
+router.patch('/:maDonGiat/shelf', updateOrderShelf);
 
 export default router;

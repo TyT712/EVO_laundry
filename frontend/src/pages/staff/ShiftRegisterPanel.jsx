@@ -3,7 +3,7 @@ import { AlertTriangle, Clock, Lock, Play } from 'lucide-react';
 import { api } from '../../api/client';
 import Modal from '../../components/Modal';
 import MoneyInput from '../../components/MoneyInput';
-import { EmptyState, PageLoader } from '../../components/PageState';
+import { PageLoader } from '../../components/PageState';
 import StatusBanner from '../../components/StatusBanner';
 import { useAuth } from '../../context/AuthContext';
 import {
@@ -14,13 +14,12 @@ import {
   getShiftStatusBadge,
 } from '../../utils/format';
 
-export default function PosShiftsPage() {
+export default function ShiftRegisterPanel() {
   const { user } = useAuth();
   const isOwner = user?.VaiTro === 'Chủ tiệm';
 
   const [catalog, setCatalog] = useState([]);
   const [currentShift, setCurrentShift] = useState(null);
-  const [shifts, setShifts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [banner, setBanner] = useState({ type: 'info', message: '' });
 
@@ -38,15 +37,13 @@ export default function PosShiftsPage() {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [cat, cur, list] = await Promise.all([
+      const [cat, cur] = await Promise.all([
         api.get('/api/shifts/catalog'),
         api.get('/api/shifts/current', { forceRefresh: true }),
-        api.get('/api/shifts?paged=1&limit=20', { forceRefresh: true }),
       ]);
       setCatalog(cat || []);
       const openSh = Array.isArray(cur) ? cur[0] ?? null : cur ?? null;
       setCurrentShift(openSh);
-      setShifts(list?.items || []);
     } catch (err) {
       setBanner({ type: 'error', message: err.message });
     } finally {
@@ -209,7 +206,7 @@ export default function PosShiftsPage() {
 
           <p className="mt-3 text-xs text-slate-500">
             {isOwner
-              ? 'Xem đầy đủ đối soát sổ sách & chuyển khoản tại mục Quản trị → Đối soát ca.'
+              ? 'Xem số liệu sổ sách và chuyển khoản ở tab Đối soát ca & Két tiền.'
               : 'Số liệu sổ sách & chuyển khoản được Chủ tiệm đối soát tự động sau khi chốt ca.'}
           </p>
         </section>
@@ -298,47 +295,6 @@ export default function PosShiftsPage() {
           )}
         </form>
       )}
-
-      <div className="rounded-2xl border border-border-subtle bg-white overflow-hidden">
-        {shifts.length === 0 ? (
-          <EmptyState title="Chưa có lịch sử ca" />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-border-soft text-sm">
-              <thead className="bg-surface-subtle text-xs font-semibold text-slate-600">
-                <tr>
-                  <th className="px-4 py-3 text-left">Ngày</th>
-                  <th className="px-4 py-3 text-left">Ca</th>
-                  <th className="px-4 py-3 text-left">Nhân viên</th>
-                  <th className="px-4 py-3 text-right">Tiền đầu ca</th>
-                  <th className="px-4 py-3 text-right">Thực đếm cuối ca</th>
-                  <th className="px-4 py-3 text-left">Trạng thái</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border-soft">
-                {shifts.map((s) => (
-                  <tr key={s.MaCaLamViec} className="hover:bg-canvas/60">
-                    <td className="px-4 py-3 text-xs tabular-nums">{formatDate(s.NgayLamViec)}</td>
-                    <td className="px-4 py-3 font-semibold">{s.TenCa}</td>
-                    <td className="px-4 py-3 text-slate-700">{s.TenNhanVienTrucCa}</td>
-                    <td className="px-4 py-3 text-right tabular-nums">
-                      {s.TienDauCa == null ? '—' : formatCurrency(s.TienDauCa)}
-                    </td>
-                    <td className="px-4 py-3 text-right tabular-nums">
-                      {s.SoTienThucNhan == null ? '—' : formatCurrency(s.SoTienThucNhan)}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${getShiftStatusBadge(s.TrangThaiChotCa)}`}>
-                        {s.TrangThaiChotCa}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
 
       <Modal open={closeOpen} onClose={() => setCloseOpen(false)} title="Chốt ca" maxWidth="max-w-md">
         <form onSubmit={handleCloseShift} className="space-y-4">

@@ -1,3 +1,7 @@
+import {
+  cancelCustomerBooking, getCustomerPortalMe, getPortalB2BStatement, listCustomerAddresses,
+  listPublicSecondhand, requestPortalDelivery, requireCustomerProfile, saveCustomerAddress, updateCustomerProfile,
+} from '../controllers/portalAccount.controller.js';
 import { Router } from 'express';
 import {
   createOnlineBooking,
@@ -10,7 +14,6 @@ import {
   validatePublicPromo,
 } from '../controllers/portal.controller.js';
 import {
-  getCustomerPortalMe,
   requestCustomerOtp,
   verifyCustomerOtp,
 } from '../controllers/portalAuth.controller.js';
@@ -49,5 +52,14 @@ router.get('/me', authenticateCustomer, getCustomerPortalMe);
 
 // Đặt lịch lấy đồ tận nhà online
 router.post('/bookings', writeLimiter, createOnlineBooking);
+
+router.get('/2hand', lookupLimiter, listPublicSecondhand);
+router.post('/track/:maTraCuu/request-delivery', writeLimiter, requestPortalDelivery);
+router.get('/me/b2b/statements/:maBangKe', authenticateCustomer, getPortalB2BStatement);
+const profile = [authenticateCustomer, requireCustomerProfile];
+router.patch('/me/profile', ...profile, updateCustomerProfile);
+router.route('/me/addresses').get(...profile, listCustomerAddresses).post(...profile, saveCustomerAddress);
+router.route('/me/addresses/:maDiaChi').patch(...profile, saveCustomerAddress).delete(...profile, saveCustomerAddress);
+router.post('/me/bookings/:maDatLich/cancel', ...profile, cancelCustomerBooking);
 
 export default router;

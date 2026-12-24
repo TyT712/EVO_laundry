@@ -1,4 +1,5 @@
 import { AlertTriangle, Banknote, Printer, Scale, Tag, Truck, X } from 'lucide-react';
+import ShelfLocationEditor from '../../components/ShelfLocationEditor';
 import Modal from '../../components/Modal';
 import { PageLoader } from '../../components/PageState';
 import {
@@ -19,6 +20,7 @@ const NEXT_STATUS = {
 export default function PosOrderDetailPanel({
   detail,
   detailLoading,
+  reloadDetail,
   setDetail,
   weightMap,
   setWeightMap,
@@ -38,6 +40,7 @@ export default function PosOrderDetailPanel({
   busy,
 }) {
   const ord = detail?.order;
+  const pendingCod = detail?.deliveries?.some((item) => item.TrangThaiGiaoNhan === 'Giao thành công' && item.SoTienThuHo > 0 && !item.MaCaThuHoiCOD);
 
   return (
     <Modal
@@ -64,6 +67,7 @@ export default function PosOrderDetailPanel({
               )}
             </div>
             <div className="flex flex-wrap gap-2">
+              <ShelfLocationEditor order={ord} onSaved={reloadDetail} />
               <button type="button" onClick={() => setPrintOpen(true)} className="evo-btn-secondary py-1.5 px-3 text-xs">
                 <Printer className="h-3.5 w-3.5" />
                 In K80
@@ -80,7 +84,7 @@ export default function PosOrderDetailPanel({
               )}
               {ord.TrangThaiThanhToan === 'Chưa thanh toán' &&
                 ord.TrangThaiDon !== 'Đã hủy' &&
-                !ord.MaHopDong && (
+                !ord.MaHopDong && !pendingCod && (
                   <button
                     type="button"
                     disabled={busy || Boolean(ord.ConChoCanKg)}
@@ -309,14 +313,14 @@ export default function PosOrderDetailPanel({
                   <p className="text-slate-600">{d.TenNhanVienGiaoHang || 'Chưa phân công'}</p>
                   {d.TrangThaiGiaoNhan === 'Giao thành công' &&
                     ord.TrangThaiThanhToan === 'Chưa thanh toán' &&
-                    Number(d.SoTienCanThuHo) > 0 && (
+                    Number((d.SoTienThuHo ?? d.SoTienCanThuHo)) > 0 && (
                       <button
                         type="button"
                         disabled={busy}
                         onClick={() => handleSettleCod(d.MaYeuCauGiaoNhan)}
                         className="evo-btn-primary py-1 px-2.5 text-xs mt-1"
                       >
-                        Quy COD {formatCurrency(d.SoTienCanThuHo)} vào ca
+                        Quy COD {formatCurrency((d.SoTienThuHo ?? d.SoTienCanThuHo))} vào ca
                       </button>
                     )}
                 </div>

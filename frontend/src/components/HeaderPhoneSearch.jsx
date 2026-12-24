@@ -3,7 +3,7 @@ import { PlusCircle, Search, X } from 'lucide-react';
 import { api } from '../api/client';
 import { formatCurrency, getOrderStatusBadge, getPaymentStatusBadge } from '../utils/format';
 
-export function HeaderPhoneSearch({ canSearchPhone, showPosHint, openPos }) {
+export function HeaderPhoneSearch({ canSearchPhone, openOrderRoute }) {
   const searchRef = useRef(null);
   const searchInputRef = useRef(null);
   const listboxId = useId();
@@ -131,7 +131,7 @@ export function HeaderPhoneSearch({ canSearchPhone, showPosHint, openPos }) {
             const chosen = searchResults[activeIdx];
             if (chosen) {
               setSearchOpen(false);
-              openPos(`/pos?order=${encodeURIComponent(chosen.MaDonGiat)}`);
+              openOrderRoute(`/app/orders?order=${encodeURIComponent(chosen.MaDonGiat)}`);
             }
           } else if (e.key === 'Escape') {
             e.preventDefault();
@@ -161,7 +161,7 @@ export function HeaderPhoneSearch({ canSearchPhone, showPosHint, openPos }) {
       )}
 
       {searchOpen && phoneQuery.trim().length >= 3 && (
-        <div className="absolute right-0 mt-2 w-80 sm:w-96 max-h-96 overflow-y-auto overscroll-contain rounded-2xl border border-border-subtle bg-white shadow-xl shadow-sky-900/10 z-50 p-2">
+        <div className="absolute left-0 mt-2 w-full min-w-0 sm:w-96 max-h-96 overflow-y-auto overscroll-contain rounded-2xl border border-border-subtle bg-white shadow-xl shadow-sky-900/10 z-50 p-2">
           <div className="flex items-center justify-between gap-2 px-2 py-1 text-xs font-medium text-slate-600">
             <div className="flex items-center gap-2 min-w-0">
               <span aria-live="polite">
@@ -169,11 +169,7 @@ export function HeaderPhoneSearch({ canSearchPhone, showPosHint, openPos }) {
                   ? 'Đang tìm đơn theo SĐT…'
                   : `Tìm thấy ${searchTotal} đơn`}
               </span>
-              {showPosHint && searchResults.length > 0 && (
-                <span className="rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-xs font-semibold text-primary">
-                  Mở ở Quầy POS
-                </span>
-              )}
+
             </div>
             <button
               type="button"
@@ -193,7 +189,7 @@ export function HeaderPhoneSearch({ canSearchPhone, showPosHint, openPos }) {
                 onClick={() => {
                   const cleanedPhone = phoneQuery.trim();
                   setSearchOpen(false);
-                  openPos(`/pos/new?phone=${encodeURIComponent(cleanedPhone)}`);
+                  openOrderRoute(`/app/orders/new?phone=${encodeURIComponent(cleanedPhone)}`);
                 }}
                 className="evo-btn-primary min-h-[36px] px-3.5 py-1.5 text-xs"
               >
@@ -218,7 +214,7 @@ export function HeaderPhoneSearch({ canSearchPhone, showPosHint, openPos }) {
                 onMouseEnter={() => setActiveIdx(idx)}
                 onClick={() => {
                   setSearchOpen(false);
-                  openPos(`/pos?order=${encodeURIComponent(order.MaDonGiat)}`);
+                  openOrderRoute(`/app/orders?order=${encodeURIComponent(order.MaDonGiat)}`);
                 }}
                 className={`w-full text-left px-3 py-2.5 rounded-xl transition-colors cursor-pointer ${
                   idx === activeIdx
@@ -263,7 +259,7 @@ export function HeaderPhoneSearch({ canSearchPhone, showPosHint, openPos }) {
                 onClick={() => {
                   const trimmed = phoneQuery.trim();
                   setSearchOpen(false);
-                  openPos(`/pos?search=${encodeURIComponent(trimmed)}`);
+                  openOrderRoute(`/app/orders?search=${encodeURIComponent(trimmed)}`);
                 }}
                 className="w-full rounded-xl px-3 py-2 text-center text-xs font-semibold text-primary hover:bg-sky-50 cursor-pointer"
               >

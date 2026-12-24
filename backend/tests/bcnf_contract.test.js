@@ -26,8 +26,8 @@ test('generated IDs fit SQL VARCHAR(20) and do not collide in concurrent batches
   }
 });
 
-test('26-table BCNF and business SQL error codes map to exact HTTP statuses and clean messages', () => {
-  for (const code of [50970, 50971, 50972, 50973, 50974, 50975, 50977, 50978, 50281, 50305, 50306, 50332, 50372]) {
+test('29-table BCNF and business SQL error codes map to exact HTTP statuses and clean messages', () => {
+  for (const code of [50970, 50971, 50972, 50973, 50974, 50975, 50977, 50978, 50281, 50282, 50305, 50306, 50332, 50372]) {
     assert.equal(getSqlHttpStatus(code), 409, `Expected 409 for SQL_${code}`);
     assert.notEqual(cleanSqlErrorMessage('Internal error', code), 'Internal error');
   }

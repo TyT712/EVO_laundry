@@ -6,20 +6,19 @@ import {
   getStoredUser,
   setStoredAuth,
 } from '../api/client';
-import { APP_TARGET, isRoleAllowedForTarget } from '../config/appTarget';
+import { APP_TARGET, isRoleAllowedForTarget, targetPath } from '../config/appTarget';
 
 const AuthContext = createContext(null);
 const IS_STANDALONE_STAFF = APP_TARGET !== 'all' && APP_TARGET !== 'customer';
 
 export function getDefaultRouteByRole(vaiTro) {
-  if (IS_STANDALONE_STAFF) return '/';
   switch (vaiTro) {
     case 'Chủ tiệm':
-      return '/owner';
+      return targetPath('/app/dashboard');
     case 'Nhân viên tại quầy':
-      return '/pos';
+      return targetPath('/app/orders');
     case 'Nhân viên giao hàng':
-      return '/shipper';
+      return targetPath('/shipper');
     default:
       return '/login';
   }
