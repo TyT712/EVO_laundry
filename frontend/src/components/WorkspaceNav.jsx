@@ -15,15 +15,17 @@ export function NavDropdown({ label, children }) {
       document.removeEventListener('focusin', close);
     };
   }, []);
-  return <details ref={ref} className="relative" onKeyDown={(event) => {
+  return <details ref={ref} className="group relative" onKeyDown={(event) => {
     if (event.key === 'Escape' && ref.current.open) {
       event.preventDefault();
       ref.current.open = false;
       ref.current.querySelector('summary').focus();
     }
   }}>
-    <summary className="evo-btn-secondary flex cursor-pointer list-none gap-2">{label}<ChevronDown size={15} aria-hidden="true" /></summary>
-    <div className="absolute left-0 top-full z-40 mt-1 grid min-w-64 gap-1 rounded-xl border border-border-subtle bg-white p-2 shadow-lg">{children}</div>
+    <summary className="flex cursor-pointer list-none items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 text-xs font-semibold text-muted-foreground transition-colors hover:bg-canvas hover:text-primary focus-visible:outline-2 focus-visible:outline-primary group-open:bg-primary-soft group-open:text-primary [&::-webkit-details-marker]:hidden">
+      {label}<ChevronDown className="transition-transform group-open:rotate-180" size={15} aria-hidden="true" />
+    </summary>
+    <div className="absolute left-0 top-full z-40 mt-1 grid min-w-64 gap-1 rounded-2xl border border-border-subtle bg-white/95 p-2 shadow-lg shadow-sky-900/10 backdrop-blur-md">{children}</div>
   </details>;
 }
 
@@ -44,8 +46,12 @@ export function NavDrawer({ children }) {
   </div>;
 }
 
-export function WorkspaceLink({ to, end, children }) {
-  return <NavLink end={end} to={to} className={({ isActive }) => 'block rounded-lg px-3 py-2 text-sm font-semibold ' + (isActive ? 'bg-primary text-white' : 'hover:bg-canvas')}>{children}</NavLink>;
+export function WorkspaceLink({ to, end, pill = false, children }) {
+  return <NavLink end={end} to={to} className={({ isActive }) =>
+    (pill ? 'inline-flex items-center whitespace-nowrap rounded-full text-xs ' : 'block rounded-lg text-sm ') +
+    'px-3 py-2 font-semibold focus-visible:outline-2 focus-visible:outline-primary ' +
+    (isActive ? 'bg-primary text-white' : 'text-muted-foreground hover:bg-canvas hover:text-primary')
+  }>{children}</NavLink>;
 }
 
 export function useWorkspaceTab(tabs) {

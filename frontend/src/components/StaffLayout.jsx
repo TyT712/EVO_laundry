@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { LogOut, Sparkles } from 'lucide-react';
 import { api } from '../api/client';
 import { targetPath } from '../config/appTarget';
 import { getDefaultRouteByRole, useAuth } from '../context/AuthContext';
@@ -13,20 +14,31 @@ function useStaffQueue(owner) {
   useEffect(() => {
     const controller = new AbortController();
     const options = { signal: controller.signal, forceRefresh: true };
+    let latestRequest = 0;
     async function refresh() {
+      const request = ++latestRequest;
       const responses = await Promise.allSettled([
         api.get('/loyalty/bookings', { ...options, params: { status: 'Chờ xác nhận' } }),
         api.get('/deliveries', { ...options, params: { paged: 1, limit: 1, pendingCod: 1 } }),
         owner && api.get('/admin/dashboard', options),
       ]);
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted || request !== latestRequest) return;
       const [bookings, deliveries, dashboard] = responses.map((item) => item.value);
-      setCounts({ bookings: bookings?.filter((b) => b.TrangThaiDatLich === 'Chờ xác nhận').length, cod: deliveries?.counts?.pendingCod,
-        imports: dashboard?.SoPhieuNhapChoDuyet, incidents: dashboard?.SoSuCoChoDuyet });
+      setCounts((previous) => ({
+        bookings: bookings?.filter((b) => b.TrangThaiDatLich === 'Chờ xác nhận').length ?? previous.bookings,
+        cod: deliveries?.counts?.pendingCod ?? previous.cod,
+        imports: dashboard?.SoPhieuNhapChoDuyet ?? previous.imports,
+        incidents: dashboard?.SoSuCoChoDuyet ?? previous.incidents,
+      }));
     }
     refresh();
     window.addEventListener('evo:data-changed', refresh);
-    return () => { controller.abort(); window.removeEventListener('evo:data-changed', refresh); };
+    if (owner) window.addEventListener('evo:owner-badges-updated', refresh);
+    return () => {
+      controller.abort();
+      window.removeEventListener('evo:data-changed', refresh);
+      window.removeEventListener('evo:owner-badges-updated', refresh);
+    };
   }, [owner]);
   return counts;
 }
@@ -39,11 +51,17 @@ export default function StaffLayout() {
   const [shift, setShift] = useState(null);
   const [attendance, setAttendance] = useState(null);
   const [ready, setReady] = useState(false);
+  const [shiftLoadError, setShiftLoadError] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const counts = useStaffQueue(owner);
-  const current = getRealtimeShift();
+  const [current, setCurrent] = useState(() => getRealtimeShift());
   const route = useCallback((path) => navigate(targetPath(path)), [navigate]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setCurrent(getRealtimeShift()), 15_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -54,14 +72,36 @@ export default function StaffLayout() {
         owner ? [] : api.get('/finance/attendance', { ...options, params: { month: getHueMonthString() } }),
       ]);
       if (controller.signal.aborted) return;
-      setShift(cash.value?.find((item) => item.TrangThaiChotCa === 'Đang mở') || cash.value?.[0] || null);
+      setShiftLoadError(cash.status === 'rejected');
+      if (cash.status === 'fulfilled') setShift(cash.value?.[0] ?? null);
       setAttendance(sessions.value?.find((item) => item.MaCa === current.maCa && String(item.NgayLamViec).slice(0, 10) === getHueDateString() && !item.GioRa) || null);
       setReady(cash.status === 'fulfilled' && sessions.status === 'fulfilled');
     }
     refresh();
     window.addEventListener('evo:data-changed', refresh);
     return () => { controller.abort(); window.removeEventListener('evo:data-changed', refresh); };
-  }, [owner, pathname, current.maCa]);
+  }, [owner, pathname, current.maCa, current.dateStr, current.isOperatingHours]);
+
+  const oldShift = Boolean(shift?.LaCaQuaNgay);
+  const mismatchedShift = Boolean(shift) && (!current.isOperatingHours || shift.MaCa !== current.maCa);
+  let shiftLabel = 'Két mở · ' + current.tenCa;
+  let shiftTone = 'border-cyan-200 bg-cyan-50 text-cyan-ink';
+  let shiftDot = 'bg-cyan-accent';
+  if (shiftLoadError || !shift || oldShift || mismatchedShift) {
+    shiftTone = 'border-amber-200 bg-amber-50 text-amber-ink';
+    shiftDot = 'bg-amber-600';
+    if (shiftLoadError) {
+      shiftLabel = 'Lỗi tải trạng thái ca';
+      shiftTone = 'border-rose-200 bg-rose-50 text-danger-ink';
+      shiftDot = 'bg-rose-600';
+    } else if (oldShift) {
+      shiftLabel = 'Ca cũ chưa chốt · ' + shift.TenCa;
+    } else if (mismatchedShift) {
+      shiftLabel = 'Lệch ca · ' + shift.TenCa;
+    } else {
+      shiftLabel = 'Két chưa mở · ' + current.tenCa;
+    }
+  }
 
   const groups = [
     ...(owner ? [[null, [['Tổng quan', 'dashboard', (counts.imports || 0) + (counts.incidents || 0)]]]] : []),
@@ -71,7 +111,7 @@ export default function StaffLayout() {
     owner ? ['Quản trị & Tài chính', [['Bảng giá dịch vụ', 'services'], ['Tài chính P&L & Lương', 'finance'], ['Nhân sự & Nhật ký', 'staff']]]
       : [null, [['Chấm công & Lương', 'my-attendance']]],
   ];
-  const links = (items) => items.map(([label, path, count]) => <WorkspaceLink key={path} to={targetPath('/app/' + path)}>
+  const links = (items, pill = false) => items.map(([label, path, count]) => <WorkspaceLink key={path} to={targetPath('/app/' + path)} pill={pill}>
     {label}{count > 0 && <span className="ml-2 rounded-full bg-rose-600 px-2 py-0.5 text-xs text-white">{count}</span>}
   </WorkspaceLink>);
 
@@ -85,22 +125,44 @@ export default function StaffLayout() {
 
   return <div className="min-h-screen bg-canvas text-ink">
     <a href="#main-content" className="sr-only focus:not-sr-only">Đến nội dung chính</a>
-    <header className="sticky top-0 z-30 border-b border-border-subtle bg-white">
-      <div className="mx-auto max-w-screen-2xl px-3 py-2 sm:px-6">
-        <div className="flex flex-wrap items-center gap-2">
+    <div className="sticky top-0 z-30 bg-canvas px-3 pt-3 sm:px-6 lg:px-8">
+      <header className="mx-auto max-w-[1440px] rounded-2xl border border-border-subtle bg-white/95 px-3 shadow-sm shadow-sky-900/5 backdrop-blur-md sm:px-5">
+        <div className="relative z-10 flex min-h-15 flex-wrap items-center gap-x-3 gap-y-2 py-2.5">
           <NavDrawer>{groups.flatMap(([, items]) => links(items))}</NavDrawer>
-          <Link className="font-extrabold text-primary" to={getDefaultRouteByRole(user.VaiTro)}>EVO Laundry</Link>
-          <Link className="evo-btn-primary" to={targetPath('/app/orders/new')}>+ Lập đơn mới</Link>
-          <Link className="evo-btn-secondary text-xs" to={targetPath('/app/shifts')}>{shift ? 'Két mở · ' + shift.TenCa : 'Két chưa mở'}</Link>
-          <div className="order-last w-full sm:order-none sm:w-auto sm:flex-1"><HeaderPhoneSearch canSearchPhone openOrderRoute={route} /></div>
-          <span className="hidden text-sm font-medium xl:inline">{user.HoTen}</span>
-          <button type="button" className="evo-btn-secondary" onClick={logout}>Đăng xuất</button>
+          <Link aria-label="EVO Laundry — Trang chủ" className="flex shrink-0 items-center gap-2.5 rounded-xl focus-visible:outline-2 focus-visible:outline-primary" to={getDefaultRouteByRole(user.VaiTro)}>
+            <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-primary to-cyan-ink text-white shadow-sm shadow-sky-900/20">
+              <Sparkles aria-hidden="true" className="h-4 w-4" />
+            </span>
+            <span className="leading-tight">
+              <span className="block text-sm font-extrabold tracking-tight text-ink">EVO Laundry</span>
+              <span className="block text-[11px] font-bold text-primary">Huế Studio POS</span>
+            </span>
+          </Link>
+          <Link className="evo-btn-primary shrink-0 px-3 text-xs" to={targetPath('/app/orders/new')}>+ Lập đơn mới</Link>
+          <div className="order-last w-full lg:order-none lg:w-auto">
+            <HeaderPhoneSearch canSearchPhone openOrderRoute={route} />
+          </div>
+          <Link className={`inline-flex items-center gap-2 rounded-full border px-2.5 py-1.5 text-xs font-semibold hover:brightness-95 focus-visible:outline-2 focus-visible:outline-primary ${shiftTone}`}
+            to={targetPath('/app/shifts')}>
+            <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${shiftDot}`} />
+            <span>{shiftLabel}<span className="ml-1.5 whitespace-nowrap font-data">({current.khungGio})</span></span>
+          </Link>
+          <div className="ml-auto flex min-w-0 items-center gap-2 rounded-full border border-border-subtle bg-surface-subtle py-1 pl-3 pr-1">
+            <div className="min-w-0 text-right leading-tight" title={user.HoTen}>
+              <p className="max-w-36 truncate text-xs font-bold text-ink">{user.HoTen}</p>
+              <p className="text-[11px] font-semibold text-primary">{user.VaiTro}</p>
+            </div>
+            <button type="button" className="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-rose-50 hover:text-danger-ink focus-visible:outline-2 focus-visible:outline-primary"
+              onClick={logout} title="Đăng xuất" aria-label="Đăng xuất">
+              <LogOut aria-hidden="true" className="h-4 w-4" />
+            </button>
+          </div>
         </div>
-        <nav aria-label="Điều hướng nội bộ" className="mt-2 hidden items-center gap-2 lg:flex">
-          {groups.map(([label, items]) => label ? <NavDropdown key={label} label={label}>{links(items)}</NavDropdown> : links(items))}
+        <nav aria-label="Điều hướng nội bộ" className="hidden items-center gap-1 border-t border-border-soft py-2 lg:flex">
+          {groups.map(([label, items]) => label ? <NavDropdown key={label} label={label}>{links(items)}</NavDropdown> : links(items, true))}
         </nav>
-      </div>
-    </header>
+      </header>
+    </div>
     <main id="main-content" tabIndex={-1} className="mx-auto max-w-screen-2xl space-y-4 p-3 sm:p-6">
       {!owner && ready && current.isOperatingHours && (!shift || (!attendance && shift.MaNhanVien !== user.MaNhanVien)) &&
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 p-3">
