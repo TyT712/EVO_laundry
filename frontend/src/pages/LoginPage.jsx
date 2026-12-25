@@ -80,7 +80,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-canvas flex flex-col justify-center px-4 py-10">
+    <div className="min-h-screen bg-transparent flex flex-col justify-center px-4 py-10">
       <div className="mx-auto w-full max-w-md">
         <div className="text-center mb-8">
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-cyan-ink text-white shadow-lg shadow-sky-900/20">
@@ -92,7 +92,7 @@ export default function LoginPage() {
           {APP_TARGET !== 'all' && <p className="mt-2 text-sm text-slate-600">{subtitle}</p>}
         </div>
 
-        <div className="rounded-2xl border border-border-subtle bg-white p-6 sm:p-8 shadow-sm shadow-sky-900/5">
+        <div className="rounded-2xl border border-sky-200/70 bg-white/86 backdrop-blur-sm p-6 sm:p-8 shadow-sm shadow-sky-900/5">
           <form onSubmit={handleSubmit} className="space-y-4">
             {error && (
               <div

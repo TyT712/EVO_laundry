@@ -3,16 +3,19 @@ import { Inbox, RefreshCw } from 'lucide-react';
 export function PageLoader({
   label = 'Đang tải dữ liệu…',
   fullScreen = false,
+  transparent = false,
 }) {
+  const wrapperClass = fullScreen
+    ? 'min-h-screen flex flex-col items-center justify-center gap-3 bg-transparent text-slate-700 px-4'
+    : transparent
+      ? 'min-h-[55vh] flex flex-col items-center justify-center gap-3 bg-transparent text-slate-700 px-4'
+      : 'evo-card p-10 flex flex-col items-center justify-center gap-3 text-slate-700';
+
   return (
     <div
       role="status"
       aria-live="polite"
-      className={
-        fullScreen
-          ? 'min-h-screen flex flex-col items-center justify-center gap-3 bg-canvas text-slate-700 px-4'
-          : 'evo-card p-10 flex flex-col items-center justify-center gap-3 text-slate-700'
-      }
+      className={wrapperClass}
     >
       <RefreshCw
         aria-hidden="true"

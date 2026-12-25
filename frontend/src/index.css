@@ -34,15 +34,20 @@
   html {
     scroll-padding-top: 8rem;
     scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+    background-color: #eef6fc;
   }
 
   html,
   body {
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    background-color: var(--color-background);
     color: var(--color-foreground);
     touch-action: manipulation;
     -webkit-tap-highlight-color: rgba(3, 105, 161, 0.16);
+  }
+
+  body,
+  #root {
+    background-color: transparent;
   }
 
   :focus-visible {
@@ -61,7 +66,7 @@
 
 @layer components {
   .evo-card {
-    @apply rounded-2xl border border-border-subtle bg-white shadow-sm shadow-sky-900/5;
+    @apply rounded-2xl border border-sky-200/70 bg-white/86 backdrop-blur-sm shadow-sm shadow-sky-900/5;
   }
 
   .evo-input {
@@ -171,23 +176,34 @@ dialog.evo-drawer::backdrop {
 }
 
 /* Nền Dải Ngân Hà Xoáy (Canvas 2D + lớp vignette phủ 4 góc) */
+.galaxy-bg-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
 #galaxyCanvas {
   display: block;
   width: 100%;
   height: 100%;
 }
 
+/* Viền chuyển sáng xanh băng cực nhẹ ở 4 góc */
 .cosmos-vignette {
-  background: radial-gradient(ellipse at center, transparent 36%, rgba(2, 6, 23, 0.56) 100%);
-}
-
-/* Chỉ chuyển sang vignette sáng khi website gắn class .light (đồng bộ với isDarkMode() mặc định Ngân Hà Đêm) */
-html.light:not(.dark) .cosmos-vignette {
-  background: radial-gradient(ellipse at center, transparent 44%, rgba(186, 230, 253, 0.36) 100%);
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse at center,
+    transparent 42%,
+    rgba(186, 230, 253, 0.36) 100%
+  );
 }
 
 /* Quy tắc in phiếu biên nhận K80 (80mm) và bảng kê đối soát B2B khổ A4 */
 @media print {
+  .galaxy-bg-layer,
   #galaxyCanvas,
   .cosmos-vignette {
     display: none !important;

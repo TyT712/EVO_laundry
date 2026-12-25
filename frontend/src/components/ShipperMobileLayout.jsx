@@ -43,14 +43,14 @@ export default function ShipperMobileLayout() {
   }
 
   return (
-    <div className="min-h-screen bg-canvas text-ink">
+    <div className="min-h-screen bg-transparent text-ink">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-xl focus:bg-primary focus:px-4 focus:py-2 focus:text-white"
       >
         Chuyển đến nội dung chính
       </a>
-      <header className="sticky top-0 z-30 border-b border-border-subtle bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur">
+      <header className="sticky top-0 z-30 border-b border-sky-200/50 bg-white/75 pt-[env(safe-area-inset-top)] backdrop-blur-md">
         <div className="mx-auto flex max-w-2xl items-center justify-between gap-2 px-3 py-2 sm:px-4">
           <div className="min-w-0">
             <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md bg-emerald-700 px-2 py-0.5 text-xs font-bold text-white">
@@ -80,11 +80,11 @@ export default function ShipperMobileLayout() {
         </div>
       </header>
 
-      <main id="main-content" tabIndex={-1} className="mx-auto max-w-2xl px-3 sm:px-4 pt-4 pb-24">
+      <main id="main-content" tabIndex={-1} className="mx-auto max-w-2xl bg-transparent px-3 sm:px-4 pt-4 pb-24">
         <Outlet />
       </main>
 
-      <nav aria-label="Điều hướng giao nhận" className="fixed bottom-0 inset-x-0 z-30 border-t border-border-subtle bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
+      <nav aria-label="Điều hướng giao nhận" className="fixed bottom-0 inset-x-0 z-30 border-t border-sky-200/50 bg-white/80 pb-[env(safe-area-inset-bottom)] backdrop-blur-md">
         <div className="mx-auto grid max-w-2xl grid-cols-4 gap-1 px-3 sm:px-4">
           {tabs.map(({ path, label, icon: Icon, end }) => (
             <NavLink
