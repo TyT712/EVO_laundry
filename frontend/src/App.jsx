@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { createBrowserRouter, Navigate, Outlet, RouterProvider, useLocation, useParams } from 'react-router-dom';
 import ErrorBoundary from './components/ErrorBoundary';
+import GalaxyBackground from './components/GalaxyBackground';
 import { PageLoader } from './components/PageState';
 import { AuthProvider, getDefaultRouteByRole, useAuth } from './context/AuthContext';
 import { APP_TARGET, TARGET_META, targetPath } from './config/appTarget';
@@ -27,7 +28,14 @@ function RootShell() {
       window.removeEventListener('appinstalled', clear);
     };
   }, []);
-  return <ErrorBoundary><Outlet context={{ installPrompt, setInstallPrompt }} /></ErrorBoundary>;
+  return (
+    <>
+      <GalaxyBackground />
+      <div className="relative z-10">
+        <ErrorBoundary><Outlet context={{ installPrompt, setInstallPrompt }} /></ErrorBoundary>
+      </div>
+    </>
+  );
 }
 
 function Protected({ roles, children }) {
