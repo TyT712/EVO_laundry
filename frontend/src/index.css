@@ -170,8 +170,29 @@ dialog.evo-drawer::backdrop {
   backdrop-filter: blur(4px);
 }
 
+/* Nền Dải Ngân Hà Xoáy (Canvas 2D + lớp vignette phủ 4 góc) */
+#galaxyCanvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.cosmos-vignette {
+  background: radial-gradient(ellipse at center, transparent 36%, rgba(2, 6, 23, 0.56) 100%);
+}
+
+/* Chỉ chuyển sang vignette sáng khi website gắn class .light (đồng bộ với isDarkMode() mặc định Ngân Hà Đêm) */
+html.light:not(.dark) .cosmos-vignette {
+  background: radial-gradient(ellipse at center, transparent 44%, rgba(186, 230, 253, 0.36) 100%);
+}
+
 /* Quy tắc in phiếu biên nhận K80 (80mm) và bảng kê đối soát B2B khổ A4 */
 @media print {
+  #galaxyCanvas,
+  .cosmos-vignette {
+    display: none !important;
+  }
+
   body * {
     visibility: hidden !important;
   }
