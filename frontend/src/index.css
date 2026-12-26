@@ -69,7 +69,19 @@
     @apply rounded-2xl border border-sky-200/70 bg-white/86 backdrop-blur-sm shadow-sm shadow-sky-900/5;
   }
 
-  .evo-input {
+  .glass-card {
+    background: rgba(255, 255, 255, 0.88);
+    backdrop-filter: blur(16px);
+    border: 1px solid rgba(186, 230, 253, 0.82);
+    box-shadow: 0 4px 20px -4px rgba(3, 105, 161, 0.08);
+  }
+
+  .font-shipper {
+    font-family: 'Be Vietnam Pro', 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+
+  .evo-input,
+  .evo-select {
     @apply w-full rounded-xl border border-slate-300 bg-surface-subtle px-3 py-2 text-base sm:text-sm text-ink placeholder:text-slate-500 focus:border-primary focus:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30;
   }
 
