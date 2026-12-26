@@ -7,6 +7,7 @@ import { useCustomerAuth } from '../../context/CustomerAuthContext';
 import Modal from '../../components/Modal';
 import StatusBanner from '../../components/StatusBanner';
 import { getHueDateString, toLocalDateTimeInputValue } from '../../utils/format';
+import { getDefaultHueOperatingTime } from './portalShared';
 import PortalTrackTab, { PortalTrackModals } from './PortalTrackTab';
 
 function normalizePhone(raw) {
@@ -31,6 +32,7 @@ function Tracking({ code }) {
   const [reviewOpen, setReviewOpen] = useState(false);
   const [extOpen, setExtOpen] = useState(false);
   const [deliveryOpen, setDeliveryOpen] = useState(false);
+  const [defaultDeliveryTime, setDefaultDeliveryTime] = useState(() => getDefaultHueOperatingTime());
   const [reviewForm, setReviewForm] = useState({ soSao: 5, theNhanXet: '', nhanXet: '' });
   const [extForm, setExtForm] = useState(() => ({ tuNgay: getHueDateString(), denNgay: getHueDateString(14), ghiChu: '' }));
   const [busy, setBusy] = useState(false);
@@ -60,6 +62,7 @@ function Tracking({ code }) {
   };
   const openDelivery = () => {
     setModalError('');
+    setDefaultDeliveryTime(getDefaultHueOperatingTime());
     setDeliveryOpen(true);
   };
   const closeDelivery = () => {
@@ -73,6 +76,7 @@ function Tracking({ code }) {
 
   async function submit(event, action, body, close, message) {
     event.preventDefault();
+    if (busy) return;
     setBusy(true);
     setModalError('');
     try {
@@ -89,17 +93,28 @@ function Tracking({ code }) {
 
   function handleDeliverySubmit(event) {
     event.preventDefault();
+    if (busy) return;
     const formData = new FormData(event.currentTarget);
     const diaChiLayGiao = String(formData.get('diaChiLayGiao') || '').trim();
     const soDienThoaiNhan = normalizePhone(formData.get('soDienThoaiNhan'));
     const thoiGianHen = String(formData.get('thoiGianHen') || '');
 
     if (!diaChiLayGiao) {
-      setModalError('Vui lòng nhập địa chỉ giao trả tại Huế.');
+      setModalError('Vui lòng nhập địa chỉ giao trả tại TP. Huế.');
       return;
     }
     if (!/^0\d{8,10}$/.test(soDienThoaiNhan)) {
       setModalError('Số điện thoại nhận không hợp lệ (VD: 0905123456).');
+      return;
+    }
+    const scheduledMs = Date.parse(`${thoiGianHen}+07:00`);
+    if (!Number.isFinite(scheduledMs) || scheduledMs < Date.now()) {
+      setModalError('Vui lòng chọn thời gian hẹn giao trả trong tương lai.');
+      return;
+    }
+    const timePart = thoiGianHen.slice(11, 16);
+    if (timePart < '07:00' || timePart > '22:00') {
+      setModalError('Vui lòng chọn giờ giao trả trong khung 07:00–22:00 (giờ Huế).');
       return;
     }
 
@@ -112,9 +127,26 @@ function Tracking({ code }) {
     );
   }
 
+  function handleExtensionSubmit(event) {
+    event.preventDefault();
+    if (busy) return;
+    if (!extForm.tuNgay || !extForm.denNgay || extForm.denNgay <= extForm.tuNgay) {
+      setModalError('Ngày kết thúc gia hạn phải sau ngày bắt đầu ít nhất 1 ngày.');
+      return;
+    }
+    submit(event, 'extend-storage', extForm, closeExt, 'Đã gửi yêu cầu gia hạn lưu kho.');
+  }
+
   return <>
     <h1 className="text-2xl font-extrabold">Tra cứu đơn giặt</h1>
     <StatusBanner type={error ? 'error' : banner.type} message={error || banner.message} />
+    {error && (
+      <div>
+        <button type="button" className="evo-btn-secondary min-h-11" disabled={tracking} onClick={reload}>
+          {tracking ? 'Đang thử lại…' : 'Thử lại'}
+        </button>
+      </div>
+    )}
     <PortalTrackTab
       trackCode={trackCode}
       setTrackCode={setTrackCode}
@@ -152,11 +184,11 @@ function Tracking({ code }) {
             <span>Quên phiếu giấy? Xem nhanh lịch sử đơn bằng tài khoản của bạn.</span>
           </div>
           {meData?.profile ? (
-            <Link to="/account?tab=orders" className="evo-btn-secondary shrink-0">
+            <Link to="/account?tab=orders" className="evo-btn-secondary min-h-11 shrink-0">
               Xem đơn của tôi
             </Link>
           ) : (
-            <Link to="/account" className="evo-btn-secondary shrink-0">
+            <Link to="/account" className="evo-btn-secondary min-h-11 shrink-0">
               Đăng nhập xem lịch sử đơn
             </Link>
           )}
@@ -176,15 +208,15 @@ function Tracking({ code }) {
       busy={busy}
       error={modalError}
       handleSubmitReview={(event) => submit(event, 'review', { ...reviewForm, soSao: Number(reviewForm.soSao) }, closeReview, 'Đã gửi đánh giá.')}
-      handleSubmitExtension={(event) => submit(event, 'extend-storage', extForm, closeExt, 'Đã gửi yêu cầu gia hạn lưu kho.')}
+      handleSubmitExtension={handleExtensionSubmit}
     />
 
     <Modal open={deliveryOpen} title="Đặt giao trả tận nơi (20.000đ)" onClose={closeDelivery} closeDisabled={busy}>
-      <form className="space-y-3.5 p-5" onSubmit={handleDeliverySubmit}>
+      <form noValidate className="space-y-3.5 p-5" onSubmit={handleDeliverySubmit}>
         <StatusBanner type="error" message={modalError} />
         <div>
           <label htmlFor={`${deliveryId}-address`} className="mb-1 block text-xs font-bold text-slate-700">
-            Địa chỉ giao trả tại Huế *
+            Địa chỉ giao trả tại TP. Huế *
           </label>
           <input
             id={`${deliveryId}-address`}
@@ -202,41 +234,41 @@ function Tracking({ code }) {
           </label>
           <input
             id={`${deliveryId}-phone`}
-            className="evo-input"
+            className="evo-input font-data tabular-nums"
             required
             type="tel"
             inputMode="tel"
             name="soDienThoaiNhan"
             defaultValue={defaultPhone}
             placeholder="VD: 0905123456"
-            pattern="\s*(?:\+84|0)(?:[\s.\-]*[0-9]){8,10}\s*"
-            title="Nhập số điện thoại Việt Nam (9–11 chữ số, bắt đầu bằng 0 hoặc +84, VD: 0905123456)"
           />
         </div>
         <div>
           <label htmlFor={`${deliveryId}-time`} className="mb-1 block text-xs font-bold text-slate-700">
-            Thời gian hẹn *
+            Thời gian hẹn giao trả *
           </label>
           <input
             id={`${deliveryId}-time`}
-            className="evo-input tabular-nums"
+            className="evo-input font-data tabular-nums"
             required
             type="datetime-local"
             name="thoiGianHen"
+            defaultValue={defaultDeliveryTime}
             min={toLocalDateTimeInputValue(new Date())}
           />
+          <p className="mt-1 text-xs text-slate-600">Khung giờ phục vụ giao nhận: 07:00–22:00 (giờ Huế).</p>
         </div>
         <div className="flex justify-end gap-2 pt-2">
           <button
             type="button"
             onClick={closeDelivery}
             disabled={busy}
-            className="evo-btn-secondary px-4 py-2 text-sm"
+            className="evo-btn-secondary min-h-11 px-4 text-sm"
           >
             Hủy
           </button>
-          <button type="submit" className="evo-btn-primary px-4 py-2 text-sm" disabled={busy}>
-            {busy ? 'Đang gửi...' : 'Gửi yêu cầu'}
+          <button type="submit" className="evo-btn-primary min-h-11 px-4 text-sm" disabled={busy}>
+            {busy ? 'Đang gửi…' : 'Gửi yêu cầu'}
           </button>
         </div>
       </form>

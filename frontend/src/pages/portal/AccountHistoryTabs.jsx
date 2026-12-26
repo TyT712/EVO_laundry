@@ -1,10 +1,32 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, FileText, RotateCcw } from 'lucide-react';
-import { formatCurrency, formatDate, getOrderStatusBadge } from '../../utils/format';
+import { AlertTriangle, FileText, Loader2, RotateCcw } from 'lucide-react';
+import StatusBanner from '../../components/StatusBanner';
+import { formatCurrency, formatDate, getHueDateString, getOrderStatusBadge } from '../../utils/format';
 
 const PAGE_SIZE = 12;
 const isFinished = (item) => ['Đã trả hàng', 'Đã hủy'].includes(item.TrangThaiDon);
+
+function getStatementStatusBadge(item, todayYmd) {
+  const status = String(item.TrangThaiThanhToan || '').trim();
+  const isOverdue =
+    status === 'Quá hạn' ||
+    (status !== 'Đã thanh toán' &&
+      Number(item.ConNo) > 0 &&
+      item.HanThanhToan &&
+      String(item.HanThanhToan).slice(0, 10) < todayYmd);
+
+  if (status === 'Đã thanh toán') {
+    return { label: status, cls: 'border-emerald-200 bg-emerald-50 text-emerald-ink' };
+  }
+  if (isOverdue) {
+    return { label: status === 'Quá hạn' ? status : 'Quá hạn', cls: 'border-rose-200 bg-rose-50 text-danger-ink' };
+  }
+  return {
+    label: status || 'Chưa thanh toán',
+    cls: 'border-amber-200 bg-amber-50 text-amber-ink',
+  };
+}
 
 export function AccountOrdersTab({ orders, trackingPath, completed, setCompleted }) {
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
@@ -19,10 +41,10 @@ export function AccountOrdersTab({ orders, trackingPath, completed, setCompleted
   }, [completed]);
 
   return <section aria-label="Đơn giặt của tôi" className="space-y-3">
-    <div role="group" aria-label="Lọc đơn giặt" className="grid w-fit grid-cols-2 gap-1 rounded-xl border border-border-soft bg-surface-subtle p-1">
+    <div role="group" aria-label="Lọc đơn giặt" className="inline-flex flex-wrap gap-1.5 rounded-xl border border-border-soft bg-surface-subtle p-1">
       {[[false, 'Đang xử lý', active.length], [true, 'Hoàn tất', finished.length]].map(([value, label, count]) =>
         <button key={label} type="button" aria-pressed={completed === value}
-          className={`cursor-pointer rounded-lg px-2.5 py-2 text-xs font-semibold transition-colors sm:text-sm ${completed === value ? 'bg-primary text-white' : 'text-muted-foreground hover:bg-primary-soft hover:text-primary'}`}
+          className={`min-h-11 cursor-pointer rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors sm:text-sm ${completed === value ? 'bg-primary text-white' : 'text-muted-foreground hover:bg-primary-soft hover:text-primary'}`}
           onClick={() => {
             setCompleted(value);
             setVisibleCount(PAGE_SIZE);
@@ -33,6 +55,7 @@ export function AccountOrdersTab({ orders, trackingPath, completed, setCompleted
       const tone = item.TrangThaiDon === 'Đã trả hàng'
         ? 'border-emerald-200 bg-emerald-50 text-emerald-ink'
         : getOrderStatusBadge(item.TrangThaiDon);
+      const canReorder = Array.isArray(item.services) && item.services.length > 0;
       return <article key={item.MaDonGiat} className="evo-card min-w-0 space-y-3 p-4 sm:p-5">
         <header className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-data font-bold">{item.MaDonGiat}</h2>
@@ -47,8 +70,12 @@ export function AccountOrdersTab({ orders, trackingPath, completed, setCompleted
           <span>Đã lưu kho <strong className="font-data">{item.SoNgayLuuTiem}</strong> ngày{item.MocCanhBao && ` · ${item.MocCanhBao}`}</span>
         </p>}
         <div className="flex flex-wrap gap-2">
-          {item.MaTraCuu && <Link className="evo-btn-secondary" to={trackingPath(item.MaTraCuu)}>Xem tiến độ</Link>}
-          <Link className="evo-btn-primary" to="/book" state={{ services: item.services }}><RotateCcw size={15} aria-hidden="true" />Đặt lại nhanh</Link>
+          {item.MaTraCuu && <Link className="evo-btn-secondary min-h-11" to={trackingPath(item.MaTraCuu)}>Xem tiến độ</Link>}
+          {canReorder && (
+            <Link className="evo-btn-primary min-h-11" to="/book" state={{ services: item.services }}>
+              <RotateCcw size={15} aria-hidden="true" />Đặt lại nhanh
+            </Link>
+          )}
         </div>
       </article>;
     })}
@@ -60,9 +87,10 @@ export function AccountOrdersTab({ orders, trackingPath, completed, setCompleted
   </section>;
 }
 
-export function AccountB2bTab({ b2b, busy, onStatement }) {
+export function AccountB2bTab({ b2b, busy, loadingStatementId = '', statementError = '', onStatement }) {
   const contracts = b2b.contracts || [];
   const statementsSummary = b2b.statementsSummary || [];
+  const todayYmd = getHueDateString();
 
   return <section aria-label="Doanh nghiệp B2B" className="space-y-3">
     {!contracts.length && <p className="evo-card p-5 text-sm text-muted-foreground">Chưa có hợp đồng doanh nghiệp nào.</p>}
@@ -83,14 +111,43 @@ export function AccountB2bTab({ b2b, busy, onStatement }) {
         </div>
       </article>;
     })}
+
     <h2 className="pt-2 text-lg font-extrabold">Bảng kê đối soát</h2>
+    <StatusBanner type="error" message={statementError} />
     {!statementsSummary.length && <p className="evo-card p-5 text-sm text-muted-foreground">Chưa có bảng kê.</p>}
-    {statementsSummary.map((item) => <article className="evo-card flex min-w-0 flex-wrap items-center justify-between gap-3 p-4 sm:p-5" key={item.MaBangKe}>
-      <div className="min-w-0 flex-1">
-        <h3 dir="auto" className="min-w-0 font-bold wrap-break-word"><span className="font-data">{item.MaBangKe}</span> · {item.TenDonVi}</h3>
-        <p className="mt-1 text-sm text-muted-foreground"><span className="font-data">{formatDate(item.TuNgay)} – {formatDate(item.DenNgay)}</span> · Còn nợ <strong className="font-data whitespace-nowrap">{formatCurrency(item.ConNo)}</strong></p>
-      </div>
-      <button type="button" className="evo-btn-secondary shrink-0" disabled={busy} onClick={() => onStatement(item)}><FileText size={16} aria-hidden="true" />Xem bảng kê</button>
-    </article>)}
+    {statementsSummary.map((item) => {
+      const badge = getStatementStatusBadge(item, todayYmd);
+      const isOpening = loadingStatementId === item.MaBangKe;
+      return (
+        <article className="evo-card flex min-w-0 flex-wrap items-center justify-between gap-3 p-4 sm:p-5" key={item.MaBangKe}>
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 dir="auto" className="min-w-0 font-bold wrap-break-word">
+                <span className="font-data">{item.MaBangKe}</span> · {item.TenDonVi}
+              </h3>
+              <span className={`shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-bold ${badge.cls}`}>
+                {badge.label}
+              </span>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              Kỳ <span className="font-data">{formatDate(item.TuNgay)} – {formatDate(item.DenNgay)}</span>
+              {item.HanThanhToan && (
+                <> · Hạn TT <strong className="font-data text-ink whitespace-nowrap">{formatDate(item.HanThanhToan)}</strong></>
+              )}
+              {' · '}Còn nợ <strong className="font-data text-ink whitespace-nowrap">{formatCurrency(item.ConNo)}</strong>
+            </p>
+          </div>
+          <button
+            type="button"
+            className="evo-btn-secondary min-h-11 shrink-0"
+            disabled={busy || Boolean(loadingStatementId)}
+            onClick={() => onStatement(item)}
+          >
+            {isOpening ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <FileText size={16} aria-hidden="true" />}
+            {isOpening ? 'Đang mở…' : 'Xem bảng kê'}
+          </button>
+        </article>
+      );
+    })}
   </section>;
 }

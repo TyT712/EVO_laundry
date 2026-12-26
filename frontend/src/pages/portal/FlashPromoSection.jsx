@@ -15,13 +15,13 @@ function Countdown({ serverNow, nextDrop, onDrop }) {
     const offsetMs = Date.parse(serverNow) - Date.now();
     const sync = () => {
       const remaining = Math.max(0, Math.ceil((targetMs - (Date.now() + offsetMs)) / 1000));
-      setSeconds(remaining);
+      setSeconds((previous) => (previous === remaining ? previous : remaining));
       if (remaining === 0) {
         window.clearInterval(interval);
         onDrop(targetIso);
       }
     };
-    const interval = window.setInterval(sync, 250);
+    const interval = window.setInterval(sync, 1000);
     document.addEventListener('visibilitychange', sync);
     sync();
     return () => {
@@ -40,6 +40,32 @@ function Countdown({ serverNow, nextDrop, onDrop }) {
       <p role="timer" aria-label="Thời gian còn lại" className="mt-1 font-data text-xl font-bold tabular-nums sm:text-2xl">
         {days > 0 && `${days} ngày `}{time}
       </p>
+    </div>
+  );
+}
+
+function FlashPromoSkeletons() {
+  return (
+    <div role="status" className="space-y-4">
+      <span className="sr-only">Đang tải mã giờ vàng…</span>
+      <div aria-hidden="true" className="flex flex-wrap gap-2">
+        <div className="h-11 w-48 rounded-xl bg-white/80 border border-border-subtle motion-safe:animate-pulse" />
+        <div className="h-11 w-48 rounded-xl bg-white/80 border border-border-subtle motion-safe:animate-pulse" />
+      </div>
+      <div aria-hidden="true" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {[0, 1, 2].map((index) => (
+          <div key={index} className="evo-card flex flex-col gap-3 p-4 sm:p-5 motion-safe:animate-pulse">
+            <div className="flex items-center justify-between gap-2">
+              <div className="h-8 w-24 rounded-lg bg-primary-soft" />
+              <div className="h-6 w-28 rounded-full bg-slate-200" />
+            </div>
+            <div className="h-5 w-3/4 rounded bg-slate-200" />
+            <div className="h-4 w-2/3 rounded bg-slate-100" />
+            <div className="h-12 rounded-xl bg-primary-soft/60" />
+            <div className="h-11 rounded-xl bg-primary-soft" />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -87,7 +113,7 @@ function VoucherCard({ item, unlockTime }) {
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-border-subtle bg-primary-soft/50 p-2">
               <code className="select-all break-all font-data text-sm font-bold text-primary">{item.MaCode}</code>
               <button type="button" onClick={copyCode}
-                className="evo-btn-secondary min-h-10 px-2.5 text-xs duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none">
+                className="evo-btn-secondary min-h-11 px-3 text-xs duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none">
                 {copyStatus === 'copied' ? <Check aria-hidden="true" className="h-4 w-4" /> : <Copy aria-hidden="true" className="h-4 w-4" />}
                 {copyStatus === 'copied' ? 'Đã chép' : 'Chép mã'}
               </button>
@@ -160,9 +186,9 @@ export default function FlashPromoSection({ flashPromos, onDrop }) {
           <Countdown key={`${targetIso}/${data.serverNow}`} serverNow={data.serverNow} nextDrop={data.nextDrop} onDrop={notifyDrop} />
         )}
       </header>
-      {loading && <p role="status" className="text-sm text-muted-foreground">Đang tải mã giờ vàng…</p>}
+      {loading && !activeSlot && <FlashPromoSkeletons />}
       <StatusBanner type="error" message={error} />
-      {error && <button type="button" className="evo-btn-secondary motion-reduce:transition-none" onClick={onDrop}>Thử lại</button>}
+      {error && <button type="button" className="evo-btn-secondary min-h-11 motion-reduce:transition-none" onClick={onDrop}>Thử lại</button>}
       {activeSlot && (
         <PortalTabs label="Khung giờ săn mã" tabs={tabs} selected={activeSlot.slotKey}
           onSelect={(key) => setSelection({ targetIso, key })}>

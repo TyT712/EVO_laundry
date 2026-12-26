@@ -54,10 +54,15 @@ export default function PortalPricesTab({ services, startBookingWithService }) {
     if (!groups.has(group)) groups.set(group, []);
     groups.get(group).push(service);
   }
-  const firstPopulatedGroup = Array.from(groups.keys()).find((group) => groups.get(group).length > 0);
-  const activeGroup = groups.has(selected) ? selected : firstPopulatedGroup || groupOrder[0];
-  const activeServices = groups.get(activeGroup);
-  const tabs = Array.from(groups, ([group, items]) => ({
+  const populatedGroups = Array.from(groups).filter(([, items]) => items.length > 0);
+  if (!populatedGroups.length) {
+    return <p className="evo-card p-5 text-sm text-muted-foreground">Hiện chưa có dịch vụ đang áp dụng.</p>;
+  }
+
+  const populatedMap = new Map(populatedGroups);
+  const activeGroup = populatedMap.has(selected) ? selected : populatedGroups[0][0];
+  const activeServices = populatedMap.get(activeGroup) || [];
+  const tabs = populatedGroups.map(([group, items]) => ({
     key: group,
     content: <>
       <ServiceGroupIcon group={group} className="h-5 w-5 text-primary" />
@@ -70,13 +75,11 @@ export default function PortalPricesTab({ services, startBookingWithService }) {
   return (
     <div className="space-y-4">
       <PortalTabs label="Nhóm dịch vụ" tabs={tabs} selected={activeGroup} onSelect={setSelected}>
-        {activeServices.length > 0 ? (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {activeServices.map((service) => (
-              <ServiceCard key={service.MaDichVu} service={service} onBook={startBookingWithService} />
-            ))}
-          </div>
-        ) : <p className="evo-card p-5 text-sm text-muted-foreground">Chưa có dịch vụ trong nhóm này.</p>}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {activeServices.map((service) => (
+            <ServiceCard key={service.MaDichVu} service={service} onBook={startBookingWithService} />
+          ))}
+        </div>
       </PortalTabs>
     </div>
   );

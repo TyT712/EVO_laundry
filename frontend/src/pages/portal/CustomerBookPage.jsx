@@ -1,29 +1,17 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { CheckCircle2 } from 'lucide-react';
+import { Check, CheckCircle2, Copy } from 'lucide-react';
 import { api, getErrorMessage } from '../../api/client';
 import { useApiData } from '../../api/useApiData';
 import { useCustomerAuth } from '../../context/CustomerAuthContext';
 import StatusBanner from '../../components/StatusBanner';
 import { formatCurrency, formatDateTime, toLocalDateTimeInputValue } from '../../utils/format';
 import PortalBookingTab, { normalizePhoneInput, PICKUP_FEE_NOTE } from './PortalBookingTab';
-import { groupServices } from './portalShared';
+import { getDefaultHueOperatingTime, groupServices } from './portalShared';
 
 const EMPTY_CATALOG = [];
 const DRAFT_KEY = 'evo_booking_draft_v1';
 const STORE_PHONE = import.meta.env.VITE_STORE_PHONE || '0905123456';
-
-function getDefaultPickupTime(now = new Date()) {
-  const twoHoursLater = new Date(now.getTime() + 2 * 3600000);
-  const pickup = toLocalDateTimeInputValue(twoHoursLater);
-  const hour = Number(pickup.slice(11, 13));
-  if (hour < 7) return `${pickup.slice(0, 10)}T08:00`;
-  if (hour >= 22) {
-    const tomorrow = toLocalDateTimeInputValue(new Date(twoHoursLater.getTime() + 86400000));
-    return `${tomorrow.slice(0, 10)}T08:00`;
-  }
-  return pickup;
-}
 
 function getBookingDraft(state, navigationKey) {
   let draft;
@@ -61,6 +49,7 @@ function BookingWizard({ navigationState, navigationKey }) {
   const [banner, setBanner] = useState({ type: '', message: '' });
   const [confirmation, setConfirmation] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [promoErrorSignal, setPromoErrorSignal] = useState(0);
   const [initialDraft] = useState(() => getBookingDraft(navigationState, navigationKey));
   const [bookForm, setBookForm] = useState(() => ({
     hoTenKhach: '',
@@ -69,7 +58,7 @@ function BookingWizard({ navigationState, navigationKey }) {
     selectedAddressId: '',
     thoiGianHenLay: initialDraft?.thoiGianHenLay >= toLocalDateTimeInputValue(new Date())
       ? initialDraft.thoiGianHenLay
-      : getDefaultPickupTime(),
+      : getDefaultHueOperatingTime(),
     ghiChu: initialDraft?.ghiChu || '',
   }));
   // Dịch vụ khách tick chọn: { [MaDichVu]: SoLuong } (Chiếc >= 1, Kg = 0 chờ cân sau giặt)
@@ -150,7 +139,7 @@ function BookingWizard({ navigationState, navigationKey }) {
     setBookPromoCode(code);
     if (!code) {
       setPromoCheck(IDLE_PROMO_CHECK);
-      return;
+      return IDLE_PROMO_CHECK;
     }
     setPromoCheck({ ...IDLE_PROMO_CHECK, status: 'checking', message: 'Đang kiểm tra mã...', estimatedTotal });
     try {
@@ -158,7 +147,7 @@ function BookingWizard({ navigationState, navigationKey }) {
         maCode: code,
         ...(estimatedTotal > 0 ? { tongTienDuKien: estimatedTotal } : {}),
       });
-      if (seq !== promoCheckSeq.current) return;
+      if (seq !== promoCheckSeq.current) return null;
       if (res?.valid) {
         const result = {
           status: 'valid',
@@ -170,21 +159,25 @@ function BookingWizard({ navigationState, navigationKey }) {
         setPromoCheck(result);
         return result;
       } else {
-        setPromoCheck({
+        const invalidResult = {
           status: 'invalid',
           data: null,
           message: res?.message || 'Mã giảm giá không hợp lệ.',
           uocTinhGiam: 0,
-        });
+        };
+        setPromoCheck(invalidResult);
+        return invalidResult;
       }
     } catch (err) {
-      if (seq !== promoCheckSeq.current) return;
-      setPromoCheck({
+      if (seq !== promoCheckSeq.current) return null;
+      const errorResult = {
         status: 'invalid',
         data: null,
         message: getErrorMessage(err),
         uocTinhGiam: 0,
-      });
+      };
+      setPromoCheck(errorResult);
+      return errorResult;
     }
   };
 
@@ -194,16 +187,22 @@ function BookingWizard({ navigationState, navigationKey }) {
     setPromoCheck(IDLE_PROMO_CHECK);
   };
 
-
   const checkCurrentPromo = useEffectEvent(() => { void validatePromoCode(bookPromoCode); });
   useEffect(() => {
     if (initialDraft?.bookPromoCode?.trim()) checkCurrentPromo();
   }, [initialDraft]);
+
+  // Debounce promo re-validation by 350ms when quantity steppers change estimatedTotal rapidly
   useEffect(() => {
-    if (['valid', 'checking'].includes(promoCheck.status) && promoCheck.estimatedTotal !== estimatedTotal) {
-      checkCurrentPromo();
+    if (!['valid', 'checking'].includes(promoCheck.status) || promoCheck.estimatedTotal === estimatedTotal) {
+      return undefined;
     }
-  }, [estimatedTotal, promoCheck]);
+    const timer = window.setTimeout(() => {
+      checkCurrentPromo();
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [estimatedTotal, promoCheck.status, promoCheck.estimatedTotal]);
+
   const validPromoCode =
     promoCheck.status === 'valid' ? promoCheck.data?.MaCode || bookPromoCode : null;
 
@@ -225,7 +224,10 @@ function BookingWizard({ navigationState, navigationKey }) {
         if (promoCheck.status === 'idle' || (promoCheck.status === 'valid' && promoCheck.estimatedTotal !== estimatedTotal)) {
           appliedPromo = await validatePromoCode(bookPromoCode);
         }
-        if (appliedPromo?.status !== 'valid') return;
+        if (appliedPromo?.status !== 'valid') {
+          setPromoErrorSignal((tick) => tick + 1);
+          return;
+        }
       }
       const promoCode = appliedPromo.data?.MaCode || bookPromoCode.trim().toUpperCase() || null;
       const contact = {
@@ -269,55 +271,88 @@ function BookingWizard({ navigationState, navigationKey }) {
     if (promoCheck.status !== 'idle') setPromoCheck(IDLE_PROMO_CHECK);
   };
 
-
   return <>
     <h1 className="text-2xl font-extrabold">Đặt lịch lấy đồ</h1>
     <p className="text-sm text-slate-700">Phí lấy đồ hoặc giao trả tận nơi 20.000đ/lượt.</p>
     {confirmation ? <BookingReceipt confirmation={confirmation} isMember={Boolean(meData?.profile)} onBookAgain={() => {
-      setBookForm((form) => ({ ...form, thoiGianHenLay: getDefaultPickupTime(), ghiChu: '' }));
+      setBookForm((form) => ({ ...form, thoiGianHenLay: getDefaultHueOperatingTime(), ghiChu: '' }));
       setConfirmation(null);
     }} /> : <>
-          <StatusBanner type={banner.type} message={banner.message} />
-          {offers.error && <StatusBanner type="error" message={offers.error} />}
-          <PortalBookingTab
-            bookForm={bookForm}
-            setBookForm={setBookForm}
-            servicesLoading={catalog.loading}
-            catalogError={catalog.error}
-            retryCatalog={() => setCatalogRevision((revision) => revision + 1)}
-            addresses={meData?.addresses || EMPTY_CATALOG}
-            serviceGroups={serviceGroups}
-            selectedServices={selectedServices}
-            selectedServiceEntries={selectedServiceEntries}
-            estimatedTotal={estimatedTotal}
-            toggleService={toggleService}
-            changeServiceQty={changeServiceQty}
-            promos={promos}
-            bookPromoCode={bookPromoCode}
-            changeBookPromoCode={changeBookPromoCode}
-            promoCheck={promoCheck}
-            validatePromoCode={validatePromoCode}
-            clearPromo={clearPromo}
-            validPromoCode={validPromoCode}
-            handleBookingSubmit={handleBookingSubmit}
-            busy={busy}
-          />
+      <StatusBanner type={banner.type} message={banner.message} />
+      {offers.error && <StatusBanner type="error" message={offers.error} />}
+      <PortalBookingTab
+        bookForm={bookForm}
+        setBookForm={setBookForm}
+        servicesLoading={catalog.loading}
+        catalogError={catalog.error}
+        retryCatalog={() => setCatalogRevision((revision) => revision + 1)}
+        addresses={meData?.addresses || EMPTY_CATALOG}
+        serviceGroups={serviceGroups}
+        selectedServices={selectedServices}
+        selectedServiceEntries={selectedServiceEntries}
+        estimatedTotal={estimatedTotal}
+        toggleService={toggleService}
+        changeServiceQty={changeServiceQty}
+        promos={promos}
+        bookPromoCode={bookPromoCode}
+        changeBookPromoCode={changeBookPromoCode}
+        promoCheck={promoCheck}
+        validatePromoCode={validatePromoCode}
+        clearPromo={clearPromo}
+        validPromoCode={validPromoCode}
+        promoErrorSignal={promoErrorSignal}
+        handleBookingSubmit={handleBookingSubmit}
+        busy={busy}
+      />
     </>}
-
   </>;
 }
 
 function BookingReceipt({ confirmation, isMember, onBookAgain }) {
   const { maDatLich, hoTenKhach, soDienThoai, diaChiLayDo, thoiGianHenLay, services, promoCode, estimatedTotal, promoDiscount } = confirmation;
   const hotline = STORE_PHONE.replace(/^(\d{4})(\d{3})(\d{3})$/, '$1 $2 $3');
+  const [copyStatus, setCopyStatus] = useState('');
+  const copyTimer = useRef(null);
+
+  useEffect(() => () => window.clearTimeout(copyTimer.current), []);
+
+  async function copyBookingCode() {
+    if (!maDatLich) return;
+    try {
+      await navigator.clipboard.writeText(maDatLich);
+      setCopyStatus('copied');
+    } catch {
+      setCopyStatus('error');
+    }
+    window.clearTimeout(copyTimer.current);
+    copyTimer.current = window.setTimeout(() => setCopyStatus(''), 2000);
+  }
+
   return (
     <section className="evo-card mx-auto max-w-2xl space-y-5 p-4 sm:p-6">
-      <div role="status" className="flex items-start gap-3 rounded-xl bg-emerald-50 p-4 text-emerald-900">
-        <CheckCircle2 aria-hidden="true" className="size-6 shrink-0" />
-        <div className="min-w-0">
-          <h2 className="font-extrabold">Đã gửi yêu cầu đặt lịch thành công!</h2>
-          <p className="font-data tabular-nums wrap-break-word text-lg font-bold">{maDatLich}</p>
+      <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-emerald-50 p-4 text-emerald-900">
+        <div className="flex min-w-0 items-start gap-3">
+          <CheckCircle2 aria-hidden="true" className="size-6 shrink-0" />
+          <div className="min-w-0">
+            <h2 className="font-extrabold">Đã gửi yêu cầu đặt lịch thành công!</h2>
+            <p className="select-all font-data tabular-nums wrap-break-word text-lg font-bold">{maDatLich}</p>
+          </div>
         </div>
+        {maDatLich && (
+          <div className="flex flex-col items-end gap-1">
+            <button
+              type="button"
+              onClick={copyBookingCode}
+              className="evo-btn-secondary min-h-11 shrink-0 border-emerald-200 bg-white text-emerald-900 hover:bg-emerald-100 hover:text-emerald-950"
+            >
+              {copyStatus === 'copied' ? <Check aria-hidden="true" className="h-4 w-4" /> : <Copy aria-hidden="true" className="h-4 w-4" />}
+              <span>{copyStatus === 'copied' ? 'Đã chép mã' : 'Sao chép mã đặt lịch'}</span>
+            </button>
+            {copyStatus === 'error' && (
+              <span className="text-xs font-medium text-danger-ink">Không chép được, vui lòng chép thủ công.</span>
+            )}
+          </div>
+        )}
       </div>
       <dl className="grid gap-4 text-sm wrap-break-word sm:grid-cols-2">
         <div><dt className="font-bold">Thời gian hẹn lấy</dt><dd className="font-data tabular-nums">{formatDateTime(`${thoiGianHenLay}+07:00`)}</dd></div>
@@ -339,11 +374,11 @@ function BookingReceipt({ confirmation, isMember, onBookAgain }) {
         </p>
       </div>
       <div className="flex flex-wrap gap-2">
-        <Link className="evo-btn-primary cursor-pointer" to={isMember ? '/account?tab=bookings' : '/account'}>
+        <Link className="evo-btn-primary min-h-11 cursor-pointer" to={isMember ? '/account?tab=bookings' : '/account'}>
           {isMember ? 'Theo dõi lịch đặt' : 'Đăng nhập để theo dõi'}
         </Link>
-        <Link className="evo-btn-secondary cursor-pointer" to="/">Về trang chủ</Link>
-        <button type="button" className="evo-btn-secondary cursor-pointer" onClick={onBookAgain}>Đặt lịch khác</button>
+        <Link className="evo-btn-secondary min-h-11 cursor-pointer" to="/">Về trang chủ</Link>
+        <button type="button" className="evo-btn-secondary min-h-11 cursor-pointer" onClick={onBookAgain}>Đặt lịch khác</button>
       </div>
     </section>
   );
