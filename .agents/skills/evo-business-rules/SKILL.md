@@ -1,21 +1,21 @@
 ---
 name: evo-business-rules
 description: >-
-  Provides the authoritative domain rules, official 10/07/2025 price list, minimum
-  charge formulas (with V006 snapshots), post-wash weighing workflow, 3-shift cash
-  reconciliation, 3-layer overdue clearance, Loyalty/Wallet/Packages/Vouchers,
-  B2B contracts & credit limits, monthly P&L & 3-shift payroll, and 3-role
-  permissions for EVO Laundry. Activate whenever implementing business logic,
-  validating user flows, or checking domain requirements.
+  Provides the authoritative domain rules for EVO Laundry (29-table 100% BCNF
+  schema): official price list, minimum charge & snapshot formulas, post-wash
+  weighing, B2C points & vouchers, 2-way delivery & COD, 3-shift cash drawer &
+  dynamic payroll, 3-layer overdue clearance & 2hand shelf, B2B contracts &
+  representatives, monthly P&L, and 4-role permissions. Activate whenever
+  implementing business logic, validating user flows, or checking domain rules.
 ---
 
-# Quy Tắc Nghiệp Vụ Cốt Lõi — Cửa Hàng Giặt Sấy EVO Laundry (v2 + V006)
+# Quy Tắc Nghiệp Vụ Cốt Lõi — Cửa Hàng Giặt Sấy EVO Laundry
 
-Mọi tính năng ở tầng CSDL (`42 bảng sau V006`), Backend API và Giao diện Web đều phải tuân thủ chính xác các quy tắc nghiệp vụ dưới đây.
+Mọi tính năng ở tầng CSDL (`29 bảng 100% BCNF`), Backend API và Frontend (3 không gian `staff`, `shipper`, `customer`) đều phải tuân thủ chính xác các quy tắc nghiệp vụ dưới đây.
 
-## 1. Bảng Giá Chuẩn EVO Laundry (Áp dụng từ 10/07/2025)
+## 1. Bảng Giá Chuẩn EVO Laundry (TP. Huế)
 
-Sau **V006**, phụ thuộc `NhomDichVu → DonViTinh` nằm ở bảng `NHOMDICHVU`; đọc đầy đủ dịch vụ kèm đơn vị tính qua `dbo.vw_DichVu`.
+Phụ thuộc `NhomDichVu → DonViTinh` lưu tại `NHOMDICHVU`; đọc đầy đủ dịch vụ kèm đơn vị tính qua `dbo.vw_DichVu`.
 
 ### Nhóm 1: Dịch vụ Áo Quần (`NHOMDICHVU.DonViTinh = N'Kg'`)
 | Mã dịch vụ | Tên dịch vụ | Đơn giá niêm yết | Mức giá tối thiểu |
@@ -47,74 +47,67 @@ Sau **V006**, phụ thuộc `NhomDichVu → DonViTinh` nằm ở bảng `NHOMDIC
 
 ## 2. Công Thức Tính Tiền, Snapshot Lịch Sử & Cân Sau Giặt
 
-1. **Khi tiếp nhận đơn (`Nhận đồ`):**
+1. **Tiếp nhận đơn (`Nhận đồ`):**
    - Mỗi khách bỏ giỏ riêng, giặt sấy riêng từng mẻ.
-   - Dịch vụ `Là hơi` (`Chiếc`): nhập ngay số nguyên dương `SoLuong >= 1` lúc nhận đồ.
-   - Dịch vụ `Áo quần` / `Chăn ga` (`Kg`): cho phép `SoLuong = 0` lúc mới nhận để **cân sau khi giặt xong**.
-   - **Bảo toàn giá lịch sử (V006):** Sao chép **cả** `DonGiaApDung` và `MucGiaToiThieuApDung` vào `CHITIETDONGIAT` từ `BANGGIAB2B` (nếu đơn thuộc hợp đồng B2B) hoặc `DICHVU` (nếu đơn B2C). Đổi bảng giá sau này không làm đổi tiền đơn cũ.
-2. **Công thức thành tiền dòng chi tiết (`fn_TinhThanhTienDong`):**
-   - `SoLuong <= 0`: thành tiền = `0` (*Chờ cân sau giặt*).
+   - Dịch vụ `Là hơi` (`Chiếc`): nhập số nguyên dương `SoLuong >= 1` ngay lúc nhận đồ.
+   - Dịch vụ `Áo quần` / `Chăn ga` (`Kg`): cho phép `SoLuong = 0` lúc mới nhận để **cân sau khi giặt xong**. Chỉ được chuyển sang `Chờ trả hàng` hoặc `Đã thanh toán` khi mọi dòng có `SoLuong > 0`.
+   - **Bảo toàn giá lịch sử:** Lưu đồng thời cả `DonGiaApDung` và `MucGiaToiThieuApDung` vào `CHITIETDONGIAT` tại thời điểm lập đơn. Sửa bảng giá sau này không ảnh hưởng đơn cũ.
+2. **Thành tiền dòng chi tiết (`fn_TinhThanhTienDong`):**
+   - `SoLuong <= 0`: `0` *(Chờ cân sau giặt)*.
    - `DonViTinh = N'Kg'` và `SoLuong > 0`: `MAX(ROUND(SoLuong * DonGiaApDung, 0), MucGiaToiThieuApDung)`.
    - `DonViTinh = N'Chiếc'`: `ROUND(SoLuong * DonGiaApDung, 0)`.
-3. **Tổng thanh toán đơn giặt (`fn_TinhTienDonGiat_ITVF`):**
-   - `TongTienThanhToan = MAX(0, TongTienDichVu + TongPhiGiaoNhan - SoTienGiamTuGoi - SoTienGiamKhuyenMai)`.
+3. **Tổng thanh toán đơn giặt (`fn_TinhTienDonGiat_ITVF` / `fn_TinhTongThanhToan`):**
+   - `TongTienThanhToan = MAX(0, TongTienDichVu + TongPhiGiaoNhan - SoTienGiam - DiemSuDung * 10)`.
+   - Với đơn B2B, chiết khấu hợp đồng theo `HOPDONGB2B.TyLeChietKhau` được tính vào `SoTienGiam`.
 
 ---
 
-## 3. Quy Trình Trạng Thái, Thanh Toán, Thành Viên & B2B
+## 3. Vòng Đời Đơn Giặt, Khách Hàng, Ưu Đãi & Đối Tác B2B
 
-### 3.1. Vòng đời Đơn giặt sấy (`TrangThaiDon`)
-- `Nhận đồ` → `Thực hiện dịch vụ` → `Chờ trả hàng` (bắt buộc mọi dòng `Kg` có `SoLuong > 0`) → `Đã trả hàng` (cập nhật `ThoiDiemTraDo`).
-- **Tách luật ghi nợ B2C vs B2B:**
-  - **Đơn B2C** (không có bản ghi trong `DONGIATB2B`): **tuyệt đối không ghi nợ** — bắt buộc `TrangThaiThanhToan = N'Đã thanh toán'` trước khi chuyển `Đã trả hàng` (`SQL_50122`).
-  - **Đơn B2B** (liên kết hợp đồng hiệu lực qua `DONGIATB2B`): cho phép `TrangThaiThanhToan = N'Ghi nợ B2B'` và được trả đồ trước, tất toán cuối kỳ qua `BANGKECONGNOB2B` + `CHITIETBANGKEB2B`. Kiểm tra `HanMucCongNo` khi lập đơn (`SQL_50332`; chỉ Chủ tiệm được bật `@VuotHanMucChuTiem = 1`).
-- Ngoại lệ `Đã hủy`: chỉ được hủy khi đơn chưa thanh toán, chưa trả hàng, chưa giao thành công và chưa khóa vào bảng kê B2B (`CHITIETBANGKEB2B`).
+### 3.1. Vòng đời Đơn giặt (`TrangThaiDon`) & Luật Thanh toán
+- `Nhận đồ` → `Thực hiện dịch vụ` → `Chờ trả hàng` → `Đã trả hàng` (ghi `ThoiDiemTraDo`).
+- **Khách lẻ B2C** (không thuộc `DONGIATB2B`): **tuyệt đối không ghi nợ** (`SQL_50122`); bắt buộc `TrangThaiThanhToan = N'Đã thanh toán'` (`Tiền mặt` hoặc `Chuyển khoản` gắn `MaCaLamViec` đang mở) trước khi chuyển `Đã trả hàng`.
+- **Đối tác B2B** (`HOPDONGB2B`, liên kết đơn qua `DONGIATB2B`): được `Ghi nợ B2B` trong hạn mức `HanMucCongNo` (`SQL_50332`, Chủ tiệm có quyền duyệt vượt hạn mức) và đối soát định kỳ qua `BANGKECONGNOB2B` + `CHITIETBANGKEB2B`. Hỗ trợ nhiều đại diện theo dõi trên cùng hợp đồng qua `DAIDIENB2B` (chống IDOR).
+- **Khách vãng lai:** `SoDienThoai IS NULL`, bắt buộc nhập `HoTen` (`SQL_50109`), mỗi lần lập đơn cấp `MaKhachHang` riêng, `DiemTichLuy = 0`, tuyệt đối không tích điểm hay đổi điểm (`SQL_50305`).
+- Ngoại lệ `Đã hủy`: chỉ hủy khi đơn chưa thanh toán, chưa trả đồ, chưa giao thành công và chưa chốt vào `CHITIETBANGKEB2B`.
 
-### 3.2. Cổng Khách hàng, Thành viên, Ví, Gói Tháng & Khuyến Mãi (v2 Phase 2)
-- Mỗi đơn giặt được cấp token `MaTraCuu` (16 ký tự hex, in mã QR trên phiếu K80) để khách tra cứu trạng thái, xem phí lưu kho dự kiến, và gửi đánh giá 1–5 sao trên `/portal` mà không lộ PII từ mã đơn tuần tự.
-- **Ví thành viên (`TAIKHOANTHANHVIEN` + sổ cái `GIAODICHVI`)**: hỗ trợ thanh toán đơn bằng `N'Ví thành viên'` (khóa `UPDLOCK, HOLDLOCK` chống trừ âm số dư `SQL_50301`). Tích điểm tự động (`10.000đ = 1 điểm`); hạng thành viên (`Đồng` / `Bạc` / `Vàng`) dẫn xuất qua `vw_TaiKhoanThanhVien`.
-- **Gói giặt tháng (`GOIDICHVU`, `DANGKYGOIGIAT`, `SUDUNGGOIGIAT`)**: trừ trực tiếp số Kg khả dụng vào tiền dịch vụ Kg của đơn (nếu vượt số Kg còn lại thì chỉ thu phần phụ trội).
-- **Mã khuyến mãi (`KHUYENMAI`, `APDUNGKHUYENMAI`)**: hỗ trợ giảm phần trăm (có trần) hoặc số tiền cố định, giới hạn lượt dùng, giá trị đơn tối thiểu và khung giờ thấp điểm.
+### 3.2. Điểm tích lũy, Khuyến mãi & Cổng Khách hàng
+- **Điểm tích lũy (`KHACHHANG.DiemTichLuy`):** Chỉ áp dụng cho khách B2C có SĐT — tích `1.000đ = 1 điểm`, đổi theo bội số `100 điểm = 1.000đ` khi thanh toán đơn.
+- **Mã khuyến mãi (`KHUYENMAI`):** Giảm theo `Phần trăm` (có trần `GiamToiDa`) hoặc `Số tiền cố định`, kiểm tra `DonToiThieu`, hiệu lực thời gian và giới hạn lượt dùng (`UPDLOCK, HOLDLOCK`).
+- **Cổng Khách hàng (`customer`):** Tra cứu đơn công khai qua token `MaTraCuu` (QR trên phiếu K80), đặt lịch lấy đồ online (`DATLICHONLINE` + khách tự hủy an toàn qua OTP), xem bảng giá, xem Kệ 2hand công khai (Zero PII), gửi đánh giá 1–5 sao (`DANHGIADICHVU`), quản lý sổ địa chỉ (`SODIACHIKHACHHANG`) và tab Doanh nghiệp B2B (cho SĐT thuộc `DAIDIENB2B`).
 
-### 3.3. Giao nhận tận nơi (`YEUCAUGIAONHAN`)
-- Đồng giá **20.000đ / 1 lượt** (`Lấy đồ tận nơi` hoặc `Giao trả tận nơi`), tối đa 1 lượt lấy và 1 lượt giao cho mỗi đơn.
-- Đơn đã thanh toán trước → `SoTienThuHo = 0` để tránh thu tiền 2 lần. Đơn chưa thanh toán có COD → shipper giao thành công xong quầy phải dùng `sp_QuyTienThuHoVaoCa` để quy tiền về ca đang mở.
+### 3.3. Giao nhận 2 chiều & Timeline COD (`YEUCAUGIAONHAN`, `LICHSUGIAONHAN`)
+- Đồng giá **20.000đ/lượt** (`Lấy đồ tận nơi` hoặc `Giao trả tận nơi`), tối đa 1 lượt lấy và 1 lượt giao cho mỗi đơn.
+- Đơn đã thanh toán trước khi giao thì `SoTienThuHo = 0` (chống thu 2 lần).
+- Mọi bước cập nhật trạng thái ghi vào `LICHSUGIAONHAN` (thất bại bắt buộc lý do & hẹn lại); Shipper nhận đơn qua `sp_NhanLuotGiaoNhan` có khóa nguyên tử; tiền COD Shipper giữ chỉ vào két ca khi quầy xác nhận `sp_QuyTienThuHoVaoCa` / `sp_QuyTienThuHoVaoCaTheoLo`.
 
-### 3.4. Ca làm việc & Đối soát Tiền mặt (`CA`, `CALAMVIEC`, `vw_DoiSoatCaLamViec`)
-- 3 ca cố định: **Ca sáng** (`07:00–12:00`), **Ca chiều** (`12:00–17:00`), **Ca tối** (`17:00–22:00`). Tại một thời điểm chỉ có duy nhất 1 ca ở trạng thái `Đang mở ca`.
-- `SoTienTheoSo` tổng hợp mọi khoản thu **tiền mặt** trong ca từ 6 nguồn:
-  1. Đơn lẻ B2C thanh toán tiền mặt (`DONGIATSAY` không thuộc `DONGIATB2B`).
-  2. Nạp tiền mặt vào Ví thành viên (`GIAODICHVI`).
-  3. Bán Gói giặt tháng bằng tiền mặt (`DANGKYGOIGIAT`).
-  4. Thu tiền mặt Phí gia hạn lưu kho (`GIAHANLUUKHO`).
-  5. Bán hàng Kệ thanh lý 2hand bằng tiền mặt (`DONBANTHANHLY`).
-  6. Thu tiền mặt Bảng kê công nợ B2B (`THANHTOANBANGKEB2B`).
-- **Chống đếm trùng:** không cộng thanh toán bằng `Ví thành viên`/gói tháng vào tiền mặt két ca, và không cộng lại các đơn B2B khi bảng kê tất toán.
-- `ChenhLech = SoTienThucNhan - SoTienTheoSo` (nếu khác `0` bắt buộc nhập lý do chênh lệch `SQL_50159`).
+### 3.4. Ca làm việc 3 ca, Chấm công, Đối soát Két & Lương động
+- 3 ca cố định trong `CA`: **Ca sáng** (`07:00–12:00`), **Ca chiều** (`12:00–17:00`), **Ca tối** (`17:00–22:00`).
+- `CALAMVIEC` hợp nhất cả chấm công (`GioVao`, `GioRa`, `TrangThaiCong`) và két tiền mặt ca (`SoTienTheoSo`, `SoTienThucNhan`, `TrangThaiChotCa`); `sp_MoCaLamViec` tự nâng cấp (promote) dòng chấm công đang mở của nhân viên quầy.
+- `vw_DoiSoatCaLamViec` tổng hợp `SoTienTheoSo` từ **4 nguồn tiền mặt thực thu** trong ca: (1) Đơn B2C tiền mặt, (2) Phí gia hạn lưu kho tiền mặt, (3) Bán Kệ 2hand tiền mặt, (4) Thu bảng kê B2B tiền mặt. Không đếm trùng chuyển khoản hay đơn B2B ghi nợ.
+- `vw_BangLuongThang` tính lương động từ số ca/giờ công, thưởng/phụ cấp, hoa hồng Shipper theo lượt giao thành công và khấu trừ đi trễ/thiếu két.
 
-### 3.5. Đồ tồn quá hạn 3 lớp & Bồi thường sự cố (v2 Phase 1)
-- Mốc cảnh báo đơn chưa trả (`ThoiDiemTraDo IS NULL`, chưa hủy): **10 ngày**, **1 tháng (30 ngày)**, **3 tháng (90 ngày)**, **5 tháng (150 ngày)**, **6 tháng (180 ngày)**, **Quá 1 năm (>= 365 ngày)**.
-- **Lớp 1 — Phí lưu kho (`GIAHANLUUKHO`, `fn_TinhPhiLuuKho`)**: miễn phí 30 ngày đầu; sau đó tính lũy tiến theo tuần (`5.000đ/tuần`).
-- **Lớp 2 — Khóa 3 lần liên hệ (`LICHSULIENHEQUAHAN`)**: đơn `>= 365 ngày` **chỉ được đưa vào đợt xử lý** khi không còn gia hạn lưu kho hiệu lực **và** có tối thiểu **3 lần liên hệ ở 3 ngày khác nhau** (hoặc bản ghi `Khách xác nhận bỏ đồ`) — vi phạm bị khóa cứng bằng SP + Trigger (`SQL_50281`).
-- **Lớp 3 — Đợt xử lý 4 đầu ra (`DOTXULYDOTON`, `SANPHAMTHANHLY`, `DONBANTHANHLY`)**: `Bán thanh lý 2hand`, `Bán tái chế vải`, `Từ thiện` (bắt buộc đơn vị nhận `SQL_50289`), `Tiêu hủy`. Khi bán Kệ 2hand, khóa `UPDLOCK, HOLDLOCK` chống bán trùng (`SQL_50286`) và tự đối trừ nợ giặt/lưu kho cũ trước khi tính doanh thu phụ (`vw_DonBanThanhLy`).
-- **Bồi thường sự cố (`SUCOBOITHUONG`)**: tổng mức bồi thường tích lũy của một đơn luôn `<= 10 * TongTienDichVu` (`SQL_50030`), không lập/duyệt khi đơn chưa cân đủ Kg (`SQL_50031`).
+### 3.5. Đồ tồn quá hạn 3 lớp, Kệ 2hand & Bồi thường sự cố
+- 6 mốc cảnh báo đồ chưa trả: **10 ngày, 1 tháng (30d), 3 tháng (90d), 5 tháng (150d), 6 tháng (180d), > 1 năm (>= 365d)** (`fn_PhanLoaiMocQuaHan`).
+- **Lớp 1 — Phí lưu kho (`GIAHANLUUKHO`, `fn_TinhPhiLuuKho`):** Miễn phí 30 ngày đầu, sau đó `5.000đ/tuần`.
+- **Lớp 2 — Khóa 3 ngày liên hệ:** Đơn `>= 365 ngày` chỉ đủ điều kiện xử lý khi hết gia hạn và có tối thiểu **3 lần liên hệ ở 3 ngày khác nhau** (hoặc khách xác nhận bỏ đồ — khóa cứng `SQL_50281` bởi SP + Trigger `trg_ThanhLyDoTon_KiemTraDieuKien3Lop`).
+- **Lớp 3 — Xử lý 4 đầu ra & Kệ 2hand (`THANHLYDOTON`, `vw_Ke2HandCongKhai`):** `Bán thanh lý 2hand`, `Bán tái chế vải`, `Từ thiện`, `Tiêu hủy`. Bán Kệ 2hand khóa `UPDLOCK, HOLDLOCK` chống bán trùng và ẩn toàn bộ PII chủ cũ.
+- **Sự cố bồi thường (`SUCOBOITHUONG`):** Tổng bồi thường tích lũy của đơn luôn `<= 10 * TongTienDichVu` (Trigger `trg_SuCoBoiThuong_GioiHan10Lan`).
 
-### 3.6. Tài chính P&L, Chấm công 3 ca & Lương/Hoa hồng (v2 Phase 4)
-- **P&L tháng (`vw_BaoCaoPnLThang`)**: Tổng doanh thu (B2C + Gói tháng + B2B thực thu + Phí lưu kho + Kệ 2hand) trừ Tổng chi phí (Nhập vật tư đã duyệt + `CHIPHIVANHANH` + Bồi thường đã đền bù + `BANGLUONGTHANG` đã duyệt/thanh toán) → **Lãi gộp**, **Lãi ròng**, **Biên lợi nhuận (%)**.
-- **Chấm công & Lương (`CHAMCONGCA`, `CAUHINHLUONG`, `BANGLUONGTHANG`)**: tự tính phút đi trễ (`vw_ChamCongCa`), chống chấm trùng `(MaNhanVien, NgayLamViec, MaCa)` (`SQL_50342`); `sp_TinhBangLuongThang` hợp nhất số ca duy nhất giữa `CHAMCONGCA` & `CALAMVIEC`, cộng hoa hồng shipper theo lượt `Giao thành công` và tự đối chiếu khoản thiếu két tiền mặt; phiếu đã thanh toán bị khóa sửa (`SQL_50345`).
+### 3.6. Báo cáo Tài chính P&L Tháng (`vw_BaoCaoPnLThang`)
+- **4 nguồn Doanh thu:** B2C + B2B thực thu + Phí lưu kho + Thanh lý 2hand.
+- **4 nhóm Chi phí:** Nhập vật tư đã duyệt + Chi phí vận hành (`CHIPHIVANHANH`) + Bồi thường đã đền bù + Chi phí lương nhân viên → **Lãi ròng**.
 
 ---
 
-## 4. Ma Trận Phân Quyền 3 Vai Trò
+## 4. Ma Trận Phân Quyền 4 Vai Trò
 
-| Nghiệp vụ | Chủ tiệm | Nhân viên tại quầy | Nhân viên giao hàng |
-| :--- | :-: | :-: | :-: |
-| Tiếp nhận khách, tạo/sửa đơn, cân nặng, thu tiền, mở/chốt ca | Có (Đối soát ca) | Có (Thực hiện) | Không |
-| Giao nhận tận nơi & cập nhật trạng thái / thu hộ COD | Có | Tạo, Phân công & Quy COD | Có (Lượt được phân công) |
-| Báo tiêu hao vật tư / Lập & duyệt phiếu nhập vật tư | Lập & **Duyệt** | Xuất & Lập phiếu chờ duyệt | Không |
-| Lập & duyệt sự cố bồi thường (trần 10x) | Lập & **Duyệt** | Lập hồ sơ chờ duyệt | Không |
-| Liên hệ quá hạn, gia hạn lưu kho, bán Kệ 2hand / Duyệt đợt xử lý | Lập, **Duyệt** & Bán | Liên hệ, Gia hạn & Bán 2hand | Không |
-| Nạp ví, bán gói tháng, áp voucher, duyệt đặt lịch / Tạo gói & voucher | Tạo gói/voucher & Thao tác | Nạp ví, Bán gói, Áp ưu đãi | Không |
-| Hợp đồng B2B, bảng giá riêng, chốt bảng kê / Lập đơn lô & thu bảng kê | **Chỉ Chủ tiệm** tạo/giá/chốt | Lập đơn lô & Thu tiền bảng kê | Không |
-| Sửa bảng giá, quản lý nhân sự, Chi phí vận hành, P&L & Duyệt lương | **Chỉ Chủ tiệm** | Không | Không |
-| Chấm công 3 ca & Xem phiếu lương đã duyệt của chính mình | Quản lý toàn bộ | Có (của mình) | Có (của mình) |
+| Nghiệp vụ | Chủ tiệm | Nhân viên tại quầy | Shipper | Khách hàng (B2C / B2B) |
+| :--- | :-: | :-: | :-: | :-: |
+| Tiếp nhận đơn, cân nặng, thu tiền, mở/chốt ca | Có (+ Đối soát) | Có | Không | Đặt lịch online / Tra cứu |
+| Giao nhận 2 chiều & COD | Quản lý | Tạo, Phân công & Quy COD | Nhận & Cập nhật lượt của mình | Theo dõi timeline |
+| Kho vật tư (Nhập / Xuất dùng) | Lập & **Duyệt nhập** | Xuất dùng & Lập phiếu chờ duyệt | Không | Không |
+| Sự cố bồi thường (trần 10×) | Lập & **Duyệt** | Lập hồ sơ chờ duyệt | Không | Xem kết quả |
+| Đồ tồn quá hạn 3 lớp & Kệ 2hand | Liên hệ, **Duyệt xử lý**, Niêm yết & Bán | Liên hệ, Gia hạn, Bán 2hand | Không | Xem Kệ 2hand (Zero PII) |
+| Khuyến mãi, Bảng giá, B2B, Chi phí, P&L, Lương, Nhân sự | **Chỉ Chủ tiệm** cấu hình & duyệt | Áp voucher, Lập đơn lô & Thu bảng kê B2B | Không | Đổi điểm, Xem hợp đồng B2B của mình |
+| Chấm công 3 ca & Xem phiếu lương cá nhân | Quản lý & Chi trả toàn bộ | Có (của mình) | Có (của mình) | Không |

@@ -2,8 +2,8 @@
 name: sqlserver-migrations-and-tuning
 description: >-
   Idempotent Microsoft SQL Server (T-SQL) migration patterns, live-DB upgrade
-  safety (V001–V006), skip-applied runner discipline, concurrency locking, and
-  query/index optimization for EVO Laundry on .\SQLEXPRESS. Activate whenever
+  safety, concurrency locking (UPDLOCK/HOLDLOCK), and query/index optimization
+  for EVO Laundry (29-table 100% BCNF schema) on .\SQLEXPRESS. Activate whenever
   evolving the database schema, writing migration scripts, upgrading an existing
   database without losing data, adding indexes, or tuning P&L, B2B, and POS
   queries.
@@ -11,55 +11,49 @@ description: >-
 
 # SQL Server Migrations & Performance Tuning (EVO Laundry)
 
-## 1. Golden Rule: Fresh Install and Live Upgrade Must Converge
+## 1. Quy Tắc Vàng: Cài Mới và Nâng Cấp In-Place Phải Hội Tụ
 
-Mọi thay đổi cấu trúc CSDL EVO Laundry phải hội tụ về cùng một lược đồ cuối (**42 bảng sau V006**) ở cả hai kịch bản:
-1. **Fresh install:** Chạy `01_create_database_and_tables.sql` → `migrations/V001…V006` → `02_functions.sql` → `03_views.sql` → `04_triggers.sql` → `05_stored_procedures.sql` → `06_security_roles.sql` → `07_seed_data.sql`.
-2. **In-place upgrade (`setup_db.ps1 -Migrate`):** Chạy tuần tự các file trong `database/migrations/V###__*.sql` chưa có trong `dbo.LICHSUMIGRATION` trên CSDL đang có dữ liệu thật — **không xóa bảng, không mất dữ liệu**, rồi tái áp dụng `02..06`.
+Mọi thay đổi cấu trúc CSDL EVO Laundry (**29 bảng · 255 cột · 42 FK — 100% BCNF**) phải hội tụ về cùng một lược đồ ở cả hai kịch bản:
+1. **Fresh install (`setup_db.ps1 -Force`):** Chạy `01_create_database_and_tables.sql` → `02_functions.sql` → `03_views.sql` → `04_triggers.sql` → `05_stored_procedures.sql` → `06_security_roles.sql` → `07_seed_data.sql`.
+2. **Cập nhật đối tượng không mất dữ liệu (`setup_db.ps1 -ApplyObjectsOnly`):** Nạp lại `02..06` trực tiếp trên CSDL đang chạy.
+3. **Nâng cấp cấu trúc (`setup_db.ps1 -Migrate`):** Chạy script migration idempotent trong `database/migrations/` (bảo toàn toàn bộ dữ liệu thật), sau đó tái áp dụng `02..06`.
 
-> **Bắt buộc sau V006 (Skip-Before-Send):** Runner (`database/setup_db.ps1`) kiểm tra `dbo.LICHSUMIGRATION` **trước khi gửi file SQL** vào `sqlcmd` và bỏ qua mọi phiên bản đã áp dụng. Điều này tránh lỗi biên dịch T-SQL nếu một migration lịch sử (`V001`–`V005`) tham chiếu cột đã bị `V006` xóa bỏ (VD: `DICHVU.DonViTinh`, `DONGIATSAY.MaHopDong/MaBangKe`).
+## 2. Mẫu Viết Migration T-SQL Idempotent
 
-## 2. Idempotent T-SQL Migration Patterns
-
-1. **Tạo bảng / cột có bảo vệ tồn tại:**
+1. **Bảo vệ tồn tại khi tạo bảng / cột:**
    - Bảng mới: `IF OBJECT_ID(N'dbo.BANG_MOI', N'U') IS NULL BEGIN CREATE TABLE ... END`
    - Cột mới: `IF COL_LENGTH(N'dbo.TEN_BANG', N'TenCot') IS NULL BEGIN ALTER TABLE ... ADD ... END`
-2. **Backfill & Preflight TRƯỚC khi khóa `NOT NULL` / `UNIQUE` / xóa cột:**
-   - Thêm cột nullable hoặc bảng đích → backfill dữ liệu cũ theo lô xác định → chạy **preflight kiểm tra bất nhất** (`IF EXISTS (...) THROW ...` từ chối nâng cấp nếu dữ liệu dẫn xuất/quan hệ lệch để đối soát trước, như mẫu `V006__bcnf_normalization.sql`) → áp `NOT NULL` / `UNIQUE` / `FK` → mới bỏ cột cũ.
-3. **CHECK / FK / Index an toàn:**
-   - Kiểm tra `sys.check_constraints`, `sys.foreign_keys`, `sys.indexes` theo tên trước khi tạo hoặc xóa.
-4. **Theo dõi phiên bản (`dbo.LICHSUMIGRATION`):**
-   - Cột thực tế: `(PhienBan, TenFile, ThoiDiemApDung)`. Mỗi migration tự ghi bản ghi `PhienBan` (`'V001'`…`'V006'`) ở cuối file nếu chưa tồn tại.
-5. **Nâng cấp mật khẩu:** Không giả định dữ liệu cũ đã dùng `bcrypt`; dùng `backend/scripts/migrate_passwords.mjs` khi nâng cấp từ mật khẩu cũ.
+2. **Backfill & Preflight trước khi siết ràng buộc:**
+   - Thêm cột nullable / bảng đích → backfill dữ liệu cũ → chạy kiểm tra bất nhất (`IF EXISTS (...) THROW ...`) → áp `NOT NULL` / `UNIQUE` / `FK` → mới bỏ cột cũ.
+3. **CHECK / FK / Index an toàn:** Luôn kiểm tra `sys.check_constraints`, `sys.foreign_keys`, `sys.indexes` theo tên trước khi thêm/xóa.
+4. **Cờ `QUOTED_IDENTIFIER ON`:** Mọi script có tạo hoặc thao tác bảng chứa Filtered Index bắt buộc bật `SET QUOTED_IDENTIFIER ON;` và chạy `sqlcmd` với cờ `-I`.
 
-## 3. Concurrency & Race-Condition Safety (Financial & Inventory)
+## 3. Khóa Đồng Thời & Chống Race Condition (`UPDLOCK, HOLDLOCK`)
 
-Mọi Stored Procedure có giao dịch ghi dữ liệu phải mở bằng `SET NOCOUNT ON; SET XACT_ABORT ON;` và khóa dòng cha bằng `WITH (UPDLOCK, HOLDLOCK)` trước khi đọc-rồi-ghi:
+Mọi Stored Procedure ghi dữ liệu nhiều bước phải mở bằng `SET NOCOUNT ON; SET XACT_ABORT ON;` và khóa dòng cha bằng `WITH (UPDLOCK, HOLDLOCK)` trước khi đọc-rồi-ghi:
 
-- **Thanh toán vs Hủy đơn:** Khóa dòng `DONGIATSAY` trước khi kiểm tra ma trận trạng thái.
-- **Xuất vật tư & Bán Kệ 2hand:** Khóa dòng `VATTU` (`SQL_50020`) hoặc `SANPHAMTHANHLY` (`SQL_50286`) để 2 giao dịch đồng thời không bán trùng 1 món hoặc xuất âm kho.
-- **Ví thành viên & Gói giặt tháng:** Khóa `TAIKHOANTHANHVIEN` (`SQL_50301`) hoặc `DANGKYGOIGIAT` (`SQL_50307`) trước khi kiểm tra số dư/số Kg còn lại và khấu trừ.
-- **Hạn mức B2B & Thanh toán bảng kê:** Khóa `HOPDONGB2B` (`SQL_50332`) khi lập đơn lô và khóa `BANGKECONGNOB2B` (`SQL_50335`/`50336`) khi ghi nhận thanh toán từng phần/toàn phần.
-- **Idempotent tạo đơn:** Kiểm tra `MaYeuCauClient` + dấu vân tay `HASHBYTES('SHA2_256', ...)` trong `YEUCAULAPDON_IDEMPOTENCY`; trả lại đơn cũ nếu payload trùng khớp, ngược lại **`THROW 50108`** (`409 Conflict`).
+- **Thanh toán vs Hủy đơn / Đổi điểm / Áp Voucher:** Khóa `DONGIATSAY`, `KHACHHANG`, `KHUYENMAI` trước khi trừ điểm hoặc tăng số lượt dùng voucher.
+- **Claim lượt giao nhận Shipper:** Khóa `YEUCAUGIAONHAN` trong `sp_NhanLuotGiaoNhan` chống 2 Shipper cùng nhận 1 lượt.
+- **Xuất vật tư & Bán Kệ 2hand:** Khóa `VATTU` hoặc `THANHLYDOTON` chống xuất âm kho hoặc bán trùng món 2hand.
+- **Hạn mức B2B & Thu bảng kê:** Khóa `HOPDONGB2B` (`SQL_50332`) khi lập đơn lô và khóa `BANGKECONGNOB2B` khi thu tiền từng phần/toàn phần.
+- **Idempotency tạo đơn:** Dùng Filtered Unique Index trên `DONGIATSAY(MaIdempotency) WHERE MaIdempotency IS NOT NULL`.
 
-## 4. Indexing Strategy for POS, Portal, B2B & P&L
+## 4. Chiến Lược Chỉ Mục (30 Non-PK Indexes: 8 UNIQUE · 8 Filtered · 14 Non-Unique)
 
-Thiết kế nonclustered index có chọn lọc (kèm `INCLUDE` giảm key lookup):
-1. **POS & Cổng Khách hàng:**
-   - `KHACHHANG (SoDienThoai) WHERE SoDienThoai IS NOT NULL`
-   - `DONGIATSAY (MaTraCuu) UNIQUE` (`UX_DONGIATSAY_MaTraCuu`)
-   - `DONGIATSAY (TrangThaiDon, ThoiDiemTao DESC) INCLUDE (MaKhachHang, TrangThaiThanhToan, MaCaLamViec)`
-2. **Hàng đợi Shipper (phân trang ổn định):**
-   - `YEUCAUGIAONHAN (MaNhanVien, TrangThaiGiaoNhan, ThoiGianHen, ThoiDiemCapNhat, MaYeuCauGiaoNhan)`
-3. **B2B, Đối soát ca & P&L tháng:**
-   - `DONGIATB2B (MaHopDong)` và `CHITIETBANGKEB2B (MaBangKe)` (V006)
-   - `THANHTOANBANGKEB2B (MaCaLamViec, PhuongThucThanhToan, ThoiDiemThu DESC) INCLUDE (SoTienThanhToan, MaBangKe)`
-   - `CHIPHIVANHANH (NgayChi DESC, NhomChiPhi) INCLUDE (SoTien, TenKhoanChi, PhuongThucChi)`
-4. **Đồ tồn quá hạn & Khóa 3 ngày liên hệ:**
-   - `DONGIATSAY (ThoiDiemTao) WHERE ThoiDiemTraDo IS NULL`
-   - `LICHSULIENHEQUAHAN (MaDonGiat, ThoiDiemLienHe)`
+1. **Filtered Unique Indexes tiêu biểu:**
+   - `KHACHHANG (SoDienThoai) WHERE SoDienThoai IS NOT NULL` (cho phép nhiều khách vãng lai `NULL`, cấm trùng SĐT).
+   - `DONGIATSAY (MaIdempotency) WHERE MaIdempotency IS NOT NULL` và `DONGIATSAY (MaTraCuu) UNIQUE`.
+   - `SODIACHIKHACHHANG (MaKhachHang) WHERE LaMacDinh = 1` (tối đa 1 địa chỉ mặc định/khách).
+   - `CALAMVIEC` / `YEUCAUGIAONHAN` filtered indexes đảm bảo ràng buộc trạng thái hoạt động duy nhất.
+2. **Performance Indexes cho POS, Shipper, B2B & P&L:**
+   - `DONGIATSAY` theo `(TrangThaiDon, ThoiDiemTao DESC)` và `(ThoiDiemTao) WHERE ThoiDiemTraDo IS NULL` cho đồ tồn quá hạn.
+   - `YEUCAUGIAONHAN` theo `(MaNhanVien, TrangThaiGiaoNhan, ThoiGianHen)` và `LICHSUGIAONHAN (MaYeuCauGiaoNhan, ThoiDiemCapNhat)`.
+   - `DONGIATB2B (MaHopDong)`, `CHITIETBANGKEB2B (MaBangKe)`, `DAIDIENB2B (SoDienThoai)` và `CHIPHIVANHANH (NgayChi DESC, NhomChiPhi)`.
 
-## 5. Verification Protocol (`sqlcmd` + UTF-8)
+## 5. Quy Trình Kiểm Chứng (`sqlcmd` + UTF-8)
 
-- Luôn chạy `sqlcmd` với `-S .\SQLEXPRESS -E -C -f 65001`.
-- Kiểm thử trên CSDL cô lập (VD: `EVO_MigrationTest`) cả **cài mới** (`setup_db.ps1 -RunVerification`), **nâng cấp lặp lại** (`setup_db.ps1 -Migrate` chạy 2 lần liên tiếp không lỗi), kiểm chứng chuẩn hóa (`database/test_bcnf.sql`), và dọn sạch CSDL test sau khi xác nhận đạt 100%.
+- Luôn truyền `-S .\SQLEXPRESS -E -C -I -f 65001`.
+- Kiểm thử trên CSDL cô lập trước khi áp dụng lên `EVO_Laundry`:
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File .\database\setup_db.ps1 -DatabaseName EVO_MigrationTest -RunVerification
+  ```

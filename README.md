@@ -1,66 +1,84 @@
 # EVO Laundry — Hệ Thống Quản Lý Vận Hành Cửa Hàng Giặt Sấy
 
 > **Đồ án Học phần: Hệ Cơ Sở Dữ Liệu**  
-> **Đề tài:** Xây dựng hệ thống quản lý cho cửa hàng giặt sấy EVO Laundry (Mô hình CSDL Quản lý Vận hành Trực tiếp tại Quầy)  
+> **Đề tài:** Thiết kế và xây dựng hệ thống quản lý vận hành toàn diện cho tiệm giặt sấy **EVO Laundry** tại TP. Huế trên nền tảng **Microsoft SQL Server**  
 > **Giảng viên hướng dẫn:** ThS. Nguyễn Thị Hương Giang
 
 ---
 
 ## 1. Giới thiệu Dự án
 
-**EVO Laundry** là hệ thống Web kết hợp **Hệ quản trị Cơ sở dữ liệu Microsoft SQL Server** nhằm tin học hóa toàn diện quy trình vận hành thực tế tại cửa hàng giặt sấy dân sinh & chuyên nghiệp (hoạt động từ **07:00 – 22:00**, chia làm **3 ca làm việc/ngày**).
+**EVO Laundry** là hệ thống Web kết hợp **Hệ quản trị Cơ sở dữ liệu Microsoft SQL Server** phục vụ vận hành thực tế của tiệm giặt sấy chuyên nghiệp tại **Thành phố Huế** (mở cửa **07:00 – 22:00**, chia thành **3 ca làm việc/ngày**).
 
-Hệ thống giải quyết triệt để các bất cập của phương thức ghi sổ giấy truyền thống:
-- **Tiếp nhận & Theo dõi tiến độ đơn giặt:** Định danh khách nhanh qua SĐT (hoặc cấp mã tự động cho khách vãng lai), dán phiếu riêng từng giỏ (giặt riêng từng khách), hỗ trợ quy trình **cân khối lượng thực tế sau khi giặt xong**, tự động áp **mức giá sàn tối thiểu** và **bảo toàn đơn giá lịch sử** khi cửa hàng thay đổi bảng giá.
-- **Giao nhận tận nơi & Đối soát COD:** Quản lý lượt lấy đồ / giao trả tận nơi đồng giá **20.000đ/lượt** (tách riêng tiền dịch vụ), theo dõi tiền Shipper thu hộ và chống thu tiền hai lần.
-- **Kiểm soát Vật tư tiêu hao:** Theo dõi tồn kho 7 loại phụ liệu thiết yếu theo đơn vị nhỏ nhất, tự động cộng kho khi Chủ tiệm duyệt phiếu nhập, tự động khấu trừ khi nhân viên báo dùng hết đơn vị vật tư và cảnh báo khi chạm ngưỡng tồn tối thiểu.
-- **Bàn giao ca & Đối soát tài chính minh bạch:** Tự động tổng hợp tiền mặt theo sổ trong từng ca (`SoTienTheoSo`), đối chiếu tiền thực nhận khi bàn giao ca, cảnh báo đồ quá hạn theo 6 mốc (10 ngày → 1 năm) và xử lý hồ sơ sự cố bồi thường (tối đa $10\times$ phí dịch vụ).
-
----
-
-## 2. Kiến trúc Công nghệ (Tech Stack)
-
-Dự án áp dụng kiến trúc **T-SQL-First** nhằm phát huy tối đa sức mạnh xử lý dữ liệu và đảm bảo tính toàn vẹn trực tiếp tại tầng Hệ quản trị CSDL SQL Server:
-
-- **Hệ Quản trị CSDL:** Microsoft SQL Server (`.\SQLEXPRESS` — SQL Server Express 64-bit)
-  - **42 bảng sau V006:** 39 bảng sau V005 cộng `NHOMDICHVU`, `DONGIATB2B`, `CHITIETBANGKEB2B`; chuẩn hóa phụ thuộc nhóm dịch vụ và quan hệ B2B.
-  - **Functions:** Tính tiền theo snapshot `DonGiaApDung` và `MucGiaToiThieuApDung` trên chi tiết đơn, tổng tiền dịch vụ, tổng phí giao nhận.
-  - **Views:** Tổng hợp thông tin đơn giặt, đối soát chênh lệch ca làm việc, cảnh báo tồn kho vật tư, cảnh báo đồ quá hạn 6 mốc, báo cáo doanh thu – chi phí theo ngày/tháng.
-  - **Triggers:** Tự động cộng/trừ `SoLuongTon` vật tư, kiểm tra trần bồi thường $\le 10\times$ phí dịch vụ, tự động ghi vết `NHATKYTHAOTAC`.
-  - **Stored Procedures:** Xử lý nghiệp vụ đa bảng an toàn với `BEGIN TRAN ... COMMIT / ROLLBACK` và `XACT_ABORT ON`.
-  - **Security Roles:** `Role_ChuTiem`, `Role_NhanVienQuay`, `Role_NhanVienGiaoHang`.
-- **Backend API:** Node.js + Express + driver `mssql` thuần (Connection Pool, gọi trực tiếp Stored Procedures & Views, xác thực JWT + phân quyền RBAC 3 vai trò).
-- **Frontend Web:** React + Vite + TailwindCSS (Giao diện POS tại quầy hỗ trợ in phiếu dán giỏ, Dashboard Chủ tiệm, Giao diện Mobile-first cho Nhân viên giao hàng).
+Hệ thống bao phủ trọn vẹn các nghiệp vụ cốt lõi:
+- **Tiếp nhận POS, Cân sau giặt & Bảo toàn giá lịch sử:** Định danh khách nhanh theo SĐT (hỗ trợ khách vãng lai không cần SĐT), dán phiếu riêng từng giỏ, cho phép ghi nhận khối lượng `Kg` sau khi giặt xong, tự động áp giá sàn tối thiểu và lưu snapshot `DonGiaApDung` + `MucGiaToiThieuApDung` trên từng chi tiết đơn.
+- **Điểm tích lũy & Mã khuyến mãi:** Tự động tích điểm cho khách cá nhân có SĐT (`1.000đ = 1 điểm`), đổi điểm theo bội số `100 điểm = 1.000đ`, kết hợp chương trình mã giảm giá `KHUYENMAI` theo phần trăm (có trần) hoặc số tiền cố định.
+- **Giao nhận 2 chiều & Đối soát COD:** Tách rõ lượt `Lấy đồ tận nơi` và `Giao trả tận nơi` đồng giá **20.000đ/lượt**, ghi nhận timeline từng bước giao nhận (`LICHSUGIAONHAN`), khóa nhận đơn nguyên tử cho Shipper và theo dõi minh bạch tiền mặt COD đang giữ / đã nộp quầy (chống thu tiền 2 lần).
+- **Quản lý 3 ca làm việc, Chấm công & Đối soát két tiền mặt:** Tự động tổng hợp tiền mặt theo sổ trong ca từ 4 nguồn thu thực (đơn B2C, phí lưu kho, bán Kệ 2hand, thu bảng kê B2B), hỗ trợ chấm công 3 ca, tính lương động theo tháng và đối soát chênh lệch két.
+- **Kho vật tư & Sự cố bồi thường:** Quản lý tồn kho phụ liệu theo đơn vị nhỏ nhất, tự động cộng tồn khi Chủ tiệm duyệt phiếu nhập, tự động khấu trừ khi xuất dùng, cảnh báo dưới định mức và khóa cứng trần bồi thường sự cố tối đa **10 lần** tiền dịch vụ của đơn.
+- **Đồ tồn quá hạn 3 lớp & Kệ 2hand công khai:** Cảnh báo đồ quá hạn theo 6 mốc (10 ngày → > 1 năm), tính phí lưu kho `5.000đ/tuần` sau 30 ngày, chỉ cho phép thanh lý/xử lý khi đơn `> 365 ngày`, hết gia hạn và đã liên hệ tối thiểu 3 lần ở 3 ngày khác nhau (hoặc khách xác nhận bỏ đồ), liên thông trực tiếp với Kệ 2hand công khai (Zero PII).
+- **Đối tác Doanh nghiệp B2B & Báo cáo P&L:** Quản lý hợp đồng B2B, nhiều đại diện theo dõi trên cùng hợp đồng (`DAIDIENB2B`), ghi nợ theo hạn mức `HanMucCongNo`, chốt bảng kê công nợ định kỳ và báo cáo Lãi/Lỗ (P&L) hàng tháng.
+- **Cổng Khách hàng công khai:** Tra cứu trạng thái đơn bằng mã QR/token `MaTraCuu`, đặt lịch lấy đồ online, xem bảng giá, xem Kệ 2hand và Trung tâm Thành viên OTP (lịch sử đơn, điểm tích lũy, sổ địa chỉ `SODIACHIKHACHHANG`, tab Doanh nghiệp B2B cho đại diện hợp đồng).
 
 ---
 
-## 3. Sơ đồ Quan hệ Chính Sau V006 (trích từ 42 bảng)
+## 2. Kiến trúc Công nghệ (T-SQL-First)
 
-`01_create_database_and_tables.sql` cùng V001–V005 là bootstrap lịch sử; V006 xác lập schema cuối. `DICHVU` không còn `DonViTinh`, đơn giặt không còn `MaHopDong/MaBangKe`: đọc qua `vw_DichVu` và `vw_DonGiatSay_Nguon`. Các chỉ tiêu dẫn xuất chỉ đọc qua Views (Functions cung cấp công thức), không ghi lại vào bảng. Snapshot giá/sàn, tổng chốt bảng kê và các thành phần chứng từ vẫn được lưu theo schema. Xem [từ điển schema](.agents/skills/sqlserver-schema-and-tsql/references/schema-dictionary.md) để biết danh sách đầy đủ và các cột đã chuyển sang view.
+Dự án áp dụng kiến trúc **T-SQL-First** — không dùng ORM sinh bảng; toàn bộ chuẩn hóa dữ liệu, toàn vẹn nghiệp vụ, khóa đồng thời và phân quyền thực thi trực tiếp tại tầng SQL Server:
+
+- **Cơ sở dữ liệu:** Microsoft SQL Server (`.\SQLEXPRESS`)
+  - **29 bảng · 255 cột · 42 khóa ngoại (FK)** đạt chuẩn **100% BCNF**.
+  - **73 ràng buộc `CHECK` · 8 ràng buộc `UNIQUE` · 8 Filtered Index** (tổng **30 Non-PK Index**).
+  - **7 Functions (`02_functions.sql`):** Tính thành tiền dòng có giá sàn, tổng tiền dịch vụ/giao nhận/thanh toán (`ITVF`), phí lưu kho, phân loại 6 mốc quá hạn.
+  - **21 Views (`02_functions.sql`, `03_views.sql`):** Cung cấp toàn bộ chỉ tiêu dẫn xuất (đối soát ca, chấm công, bảng lương tháng, công nợ B2B, đồ tồn 3 lớp, Kệ 2hand Zero-PII, báo cáo P&L tháng, hàng đợi Shipper).
+  - **15 Triggers (`04_triggers.sql`):** Bảo vệ snapshot giá lịch sử, tự động cập nhật tồn kho vật tư, khóa trần bồi thường 10×, kiểm soát 3 lớp thanh lý đồ tồn, ghi timeline giao nhận và nhật ký thao tác `NHATKYTHAOTAC` qua `SESSION_CONTEXT`.
+  - **59 Stored Procedures (`05_stored_procedures.sql`):** Bọc giao dịch `SET XACT_ABORT ON` + `BEGIN TRAN ... COMMIT/ROLLBACK`, khóa đồng thời `WITH (UPDLOCK, HOLDLOCK)` và chuẩn hóa **121 mã lỗi nghiệp vụ `50xxx`**.
+  - **3 Database Roles (`06_security_roles.sql`):** `Role_ChuTiem`, `Role_NhanVienQuay`, `Role_NhanVienGiaoHang` kết hợp Row-Level Security qua `SESSION_CONTEXT`.
+- **Backend API (`backend/`):** Node.js + Express + `mssql` (14 cụm REST routes), xác thực JWT + OTP, kiểm tra tài khoản trực tiếp, RBAC `authorize(...)`, rate-limit và mapping tập trung mã lỗi SQL `50xxx`.
+- **Frontend Web (`frontend/`):** React 19 + Vite + TailwindCSS v4 tổ chức thành **3 không gian ứng dụng độc lập** (`VITE_APP_TARGET`):
+  - `staff` (`/app/*`): Hệ thống nội bộ dùng chung cho `Chủ tiệm` và `Nhân viên tại quầy` với phân quyền 2 cấp (menu & tác vụ).
+  - `shipper` (`/shipper/*`): Ứng dụng Mobile-first PWA 4 tab cho `Nhân viên giao hàng` (Lượt giao nhận, Sổ COD, Lịch sử, Chấm công & Phiếu lương).
+  - `customer` (`/`, `/prices`, `/track`, `/book`, `/2hand`, `/account`): Cổng Khách hàng B2C & Đại diện B2B.
+
+---
+
+## 3. Tổng quan 29 Bảng (6 Cụm Nghiệp vụ — 100% BCNF)
+
+| Cụm nghiệp vụ | Số bảng | Danh sách bảng vật lý |
+| :--- | :-: | :--- |
+| **1. Danh mục, Nhân sự, Ca & Nhật ký** | 6 | `NHOMDICHVU`, `DICHVU`, `NHANVIEN`, `CA`, `CALAMVIEC`, `NHATKYTHAOTAC` |
+| **2. Khách hàng, Sổ địa chỉ, Ưu đãi & Đơn POS** | 5 | `KHACHHANG`, `SODIACHIKHACHHANG`, `KHUYENMAI`, `DONGIATSAY`, `CHITIETDONGIAT` |
+| **3. Giao nhận 2 chiều & Timeline Shipper** | 2 | `YEUCAUGIAONHAN`, `LICHSUGIAONHAN` |
+| **4. Kho vật tư, Nhà cung cấp & Sự cố** | 6 | `NHACUNGCAP`, `VATTU`, `PHIEUNHAPVATTU`, `CHITIETPHIEUNHAP`, `SUDUNGVATTU`, `SUCOBOITHUONG` |
+| **5. Đồ tồn 3 lớp, Kệ 2hand & Cổng Khách hàng** | 4 | `GIAHANLUUKHO`, `THANHLYDOTON`, `DATLICHONLINE`, `DANHGIADICHVU` |
+| **6. Đối tác B2B, Đại diện, Công nợ & Chi phí** | 6 | `HOPDONGB2B`, `DAIDIENB2B`, `DONGIATB2B`, `BANGKECONGNOB2B`, `CHITIETBANGKEB2B`, `CHIPHIVANHANH` |
 
 ```mermaid
 erDiagram
     NHOMDICHVU ||--o{ DICHVU : "NhomDichVu"
-    DONGIATSAY ||--o| DONGIATB2B : "MaDonGiat"
-    HOPDONGB2B ||--o{ DONGIATB2B : "MaHopDong"
-    DONGIATB2B ||--o| CHITIETBANGKEB2B : "MaDonGiat"
-    BANGKECONGNOB2B ||--o{ CHITIETBANGKEB2B : "MaBangKe"
-    KHACHHANG ||--o{ DONGIATSAY : "MaKhachHang"
-    NHANVIEN ||--o{ DONGIATSAY : "MaNhanVien (Lập)"
-    CALAMVIEC ||--o{ DONGIATSAY : "MaCaLamViec (Thu tiền)"
     CA ||--o{ CALAMVIEC : "MaCa"
-    NHANVIEN ||--o{ CALAMVIEC : "MaNhanVien (Trực ca)"
+    NHANVIEN ||--o{ CALAMVIEC : "MaNhanVien"
+    NHANVIEN ||--o{ NHATKYTHAOTAC : "MaNhanVien"
+    KHACHHANG ||--o{ SODIACHIKHACHHANG : "MaKhachHang"
+    KHACHHANG ||--o{ DONGIATSAY : "MaKhachHang"
+    KHUYENMAI ||--o{ DONGIATSAY : "MaKhuyenMai"
     DONGIATSAY ||--|{ CHITIETDONGIAT : "MaDonGiat"
     DICHVU ||--o{ CHITIETDONGIAT : "MaDichVu"
     DONGIATSAY ||--o{ YEUCAUGIAONHAN : "MaDonGiat"
-    NHANVIEN ||--o{ YEUCAUGIAONHAN : "MaNhanVien (Shipper)"
+    YEUCAUGIAONHAN ||--o{ LICHSUGIAONHAN : "MaYeuCauGiaoNhan"
     DONGIATSAY ||--o{ SUCOBOITHUONG : "MaDonGiat"
+    DONGIATSAY ||--o{ GIAHANLUUKHO : "MaDonGiat"
+    DONGIATSAY ||--o| THANHLYDOTON : "MaDonGiat"
+    DONGIATSAY ||--o| DANHGIADICHVU : "MaDonGiat"
+    DONGIATSAY ||--o| DONGIATB2B : "MaDonGiat"
+    HOPDONGB2B ||--o{ DAIDIENB2B : "MaHopDong"
+    HOPDONGB2B ||--o{ DONGIATB2B : "MaHopDong"
+    HOPDONGB2B ||--o{ BANGKECONGNOB2B : "MaHopDong"
+    BANGKECONGNOB2B ||--o{ CHITIETBANGKEB2B : "MaBangKe"
     NHACUNGCAP ||--o{ PHIEUNHAPVATTU : "MaNhaCungCap"
     PHIEUNHAPVATTU ||--|{ CHITIETPHIEUNHAP : "MaPhieuNhap"
     VATTU ||--o{ CHITIETPHIEUNHAP : "MaVatTu"
     VATTU ||--o{ SUDUNGVATTU : "MaVatTu"
-    NHANVIEN ||--o{ SUDUNGVATTU : "MaNhanVien"
-    NHANVIEN ||--o{ NHATKYTHAOTAC : "MaNhanVien"
 ```
 
 ---
@@ -69,101 +87,92 @@ erDiagram
 
 ```text
 EVO_laundry/
-├── AGENTS.md                         # Ngữ cảnh, quy tắc CSDL & danh sách Skills/MCP cục bộ
-├── README.md                         # Tài liệu tổng quan & hướng dẫn cài đặt dự án
+├── AGENTS.md                         # Quy tắc kỹ thuật & bản đồ Skills/MCP cục bộ
+├── README.md                         # Tài liệu tổng quan & hướng dẫn cài đặt
+├── start_dev.ps1                     # Khởi chạy đồng thời Backend (5000) & Frontend (5173)
 ├── .agents/
-│   ├── plugins/
-│   │   └── evo-laundry-mcp/          # Workspace MCP plugin cục bộ (Chrome DevTools + Context7)
-│   └── skills/                       # 14 AI Skills cục bộ (6 EVO core + 4 Eng/Security/QA + 4 UI)
-├── docs/
-│   └── V2_EXPANSION_BLUEPRINT.md     # Bản thiết kế mở rộng sản phẩm EVO Laundry v2 (5 trụ cột)
-├── database/                         # Toàn bộ mã nguồn SQL Server (DDL, Migrations, Function, View, Trigger, SP, Seed)
+│   ├── plugins/evo-laundry-mcp/      # Workspace MCP cục bộ (Chrome DevTools + Context7)
+│   └── skills/                       # 14 AI Skills cục bộ cho CSDL, Backend, Frontend & QA
+├── database/                         # Toàn bộ mã nguồn SQL Server (29 bảng 100% BCNF)
 │   ├── 01_create_database_and_tables.sql
 │   ├── 02_functions.sql
 │   ├── 03_views.sql
 │   ├── 04_triggers.sql
 │   ├── 05_stored_procedures.sql
 │   ├── 06_security_roles.sql
-│   ├── 07_seed_data.sql
-│   ├── test_verification.sql         # Bộ kịch bản kiểm thử toàn vẹn dữ liệu & nghiệp vụ
-│   └── setup_db.ps1                  # Script PowerShell khởi tạo tự động toàn bộ CSDL
-├── backend/                          # REST API Node.js + Express + mssql (Windows Auth)
-├── frontend/                         # Giao diện Web React + Vite + TailwindCSS (3 phân hệ)
-└── start_dev.ps1                     # Script khởi chạy đồng thời Backend & Frontend
+│   ├── 07_seed_data.sql              # Dữ liệu mô phỏng thực tế TP. Huế (500 KH, 12 tháng 2026)
+│   ├── test_bcnf.sql                 # Kiểm thử cấu trúc 29 bảng, 255 cột, 42 FK & RBAC
+│   ├── test_verification.sql         # 11 nhóm kiểm thử giao dịch nghiệp vụ E2E
+│   └── setup_db.ps1                  # Script PowerShell khởi tạo / cập nhật đối tượng CSDL
+├── backend/                          # REST API Node.js + Express + mssql (14 cụm routes)
+│   ├── src/
+│   └── tests/                        # bcnf_contract.test.js, bcnf_api.test.js, e2e_flow.test.js
+├── frontend/                         # React 19 + Vite + TailwindCSS v4 (3 không gian staff/shipper/customer)
+├── design-system/                    # Hệ thống Design Tokens (MASTER.md)
+├── docs/                             # Báo cáo đặc tả hệ CSDL 29 bảng
+└── scripts/                          # Script hỗ trợ triển khai & vận hành
 ```
 
 ---
 
-## 5. Hướng dẫn Cài đặt & Khởi chạy Nhanh
+## 5. Hướng dẫn Cài đặt & Khởi chạy
 
 ### Yêu cầu môi trường
-- **SQL Server Express** (mặc định instance `.\SQLEXPRESS`) và công cụ dòng lệnh **`sqlcmd`**.
+- **Microsoft SQL Server Express** (mặc định `.\SQLEXPRESS`, Windows Authentication) và công cụ dòng lệnh **`sqlcmd`**.
 - **Node.js** (>= 18.x) & **npm**.
 - **PowerShell** trên Windows.
 
-### Bước 1: Khởi tạo Cơ sở dữ liệu SQL Server (`EVO_Laundry`)
-Khởi tạo mới chạy 01 → V001…V006 → 02…06 → seed, tạo 42 bảng cùng Functions, Views, Triggers, Stored Procedures và Roles. Seed giữ bảng giá `10/07/2025`; đơn vị dịch vụ lấy từ `NHOMDICHVU` do V006 tạo. Lệnh sau xóa/tạo lại CSDL chính nên cần `-Force`:
+### Bước 1: Khởi tạo Cơ sở dữ liệu (`EVO_Laundry`)
+Lệnh khởi tạo mới (xóa và tạo lại CSDL chính `EVO_Laundry` kèm dữ liệu mô phỏng TP. Huế):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\database\setup_db.ps1 -Force
 ```
 
-> Nếu máy bạn dùng tên SQL Server instance khác (ví dụ `localhost` hoặc `.\MSSQLSERVER`), truyền thêm tham số `-ServerInstance`:
-> ```powershell
-> powershell -ExecutionPolicy Bypass -File .\database\setup_db.ps1 -ServerInstance "localhost" -Force
-> ```
-
-Nâng cấp CSDL đang có dữ liệu dùng `-Migrate`; cập nhật đối tượng dùng `-ApplyObjectsOnly`. Cả hai chế độ chạy migration chưa áp dụng rồi nạp lại 02…06, không nạp seed. Runner kiểm tra `LICHSUMIGRATION` và bỏ qua mọi phiên bản đã áp dụng **trước khi gửi file SQL**, đặc biệt V001–V005 có tham chiếu cột bị V006 xóa.
-
+Các chế độ hữu ích khác của `setup_db.ps1`:
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\database\setup_db.ps1 -Migrate
+# Chỉ cập nhật lại Functions, Views, Triggers, Stored Procedures và Roles (giữ nguyên dữ liệu)
+powershell -ExecutionPolicy Bypass -File .\database\setup_db.ps1 -ApplyObjectsOnly
+
+# Tạo CSDL thử nghiệm cô lập kèm chạy toàn bộ kiểm thử SQL
+powershell -ExecutionPolicy Bypass -File .\database\setup_db.ps1 -DatabaseName EVO_Laundry_Test -RunVerification
 ```
 
-### Bước 2: Chạy Kiểm thử Nghiệp vụ CSDL
-
-`setup_db.ps1 -RunVerification` chạy `test_verification.sql` rồi `test_bcnf.sql`. Có thể kết hợp với `-Migrate -DatabaseName <clone>` để kiểm chứng trên clone. Bộ kiểm thử API nhắm riêng V006 dùng cấu hình CSDL clone của bộ test backend tương ứng; xem hướng dẫn/script trong backend để chọn biến môi trường và lệnh chạy.
-
-API `GET /api/services/groups` cung cấp nhóm và đơn vị từ `NHOMDICHVU`; khi tạo dịch vụ chỉ cần gửi nhóm, backend lấy đơn vị tương ứng. Chi tiết đơn trả `MucGiaToiThieuApDung` là giá sàn lịch sử. Đơn đã chốt bảng kê khóa sửa cân nặng/phát sinh phí; đơn B2B thu tiền qua bảng kê thay vì thu riêng hoặc COD.
-
-Kiểm thử ứng dụng trên CSDL thử nghiệm có dữ liệu seed mới (chọn tên riêng; không dùng CSDL chính):
-
+### Bước 2: Chạy Kiểm thử CSDL & Backend API
 ```powershell
-$env:E2E_DB_NAME = 'EVO_BCNF_App_Test'
-powershell -ExecutionPolicy Bypass -File .\database\setup_db.ps1 -DatabaseName $env:E2E_DB_NAME
-node backend/tests/e2e_flow.test.js
-node backend/tests/bcnf_api.test.js
+# 1. Kiểm thử tầng SQL Server trên CSDL cô lập
+powershell -ExecutionPolicy Bypass -File .\database\setup_db.ps1 -DatabaseName EVO_Laundry_Test -RunVerification
+
+# 2. Kiểm thử hợp đồng, API & luồng E2E Backend
+$env:E2E_DB_NAME = 'EVO_Laundry_Test'
 node --test backend/tests/bcnf_contract.test.js
+node backend/tests/bcnf_api.test.js
+node backend/tests/e2e_flow.test.js
 ```
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\.agents\skills\sqlserver-schema-and-tsql\scripts\run-sql.ps1 -File .\database\test_verification.sql
-```
+### Bước 3: Khởi chạy Ứng dụng (Local Dev)
+Khởi chạy đồng thời Backend (cổng `5000`) và Frontend chế độ tổng hợp (cổng `5173`):
 
-### Bước 3: Khởi chạy Backend & Frontend
-Khởi chạy đồng thời cả Backend (cổng `5000`) và Frontend (cổng `5173`) bằng 1 lệnh duy nhất:
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\start_dev.ps1 -OpenBrowser
 ```
 
-Hoặc chạy riêng trên 2 cửa sổ Terminal:
+Hoặc chạy riêng từng không gian Frontend trong `frontend/`:
 ```powershell
-# Terminal 1 — Chạy Backend API (cổng 5000)
-cd backend
-npm install
-npm run dev
-
-# Terminal 2 — Chạy Frontend Web (cổng 5173)
-cd frontend
-npm install
-npm run dev
+npm run dev:all        # Đủ cả 3 không gian trên cùng 1 server dev
+npm run dev:staff      # Chỉ không gian Nội bộ (Chủ tiệm + Quầy POS)
+npm run dev:shipper    # Chỉ ứng dụng Mobile Shipper
+npm run dev:customer   # Chỉ Cổng Khách hàng công khai
 ```
 
 ---
 
 ## 6. Tài khoản Đăng nhập Mẫu (Seed Data)
 
-| Vai trò | Tên đăng nhập | Mật khẩu mẫu | Quyền hạn chính |
+Mật khẩu mặc định của tất cả tài khoản nhân sự mẫu là **`123456`** (lưu dạng băm `bcrypt` trong bảng `NHANVIEN`):
+
+| Vai trò | Tên đăng nhập | Họ tên mẫu | Không gian truy cập |
 | :--- | :--- | :--- | :--- |
-| **Chủ tiệm** | `chutiem` | `123456` | Toàn quyền hệ thống, cập nhật bảng giá, duyệt phiếu nhập vật tư, duyệt đền bù sự cố, đối soát báo cáo tài chính & nhật ký |
-| **Nhân viên tại quầy** | `nvquay01` | `123456` | Tiếp nhận khách & lập đơn, nhập cân nặng sau giặt, đổi trạng thái đơn, thu tiền, báo tiêu hao vật tư, mở/chốt ca làm việc |
-| **Nhân viên giao hàng** | `shipper01` | `123456` | Xem danh sách lượt lấy/giao tận nơi được phân công, xem SĐT/địa chỉ/tiền thu hộ COD, cập nhật trạng thái giao nhận |
+| **Chủ tiệm** | `chutiem` | Nguyễn Văn Thắng | Nội bộ `/app/*` (Tổng quan P&L, Duyệt nhập/sự cố/thanh lý, Bảng giá, B2B, Tài chính & Lương, Nhân sự & Nhật ký) |
+| **Nhân viên tại quầy** | `nvquay01`, `nvquay02`, `nvquay03` | Lê Khánh Linh, Trần Thị Cẩm Nhung, Đặng Nguyễn Như Quỳnh | Nội bộ `/app/*` (POS đơn giặt, Cân & Thu tiền, Giao nhận & COD, Mở/Chốt ca, Khách hàng, Khuyến mãi, Kho xuất dùng, Đồ tồn & 2hand, Chấm công cá nhân) |
+| **Nhân viên giao hàng** | `shipper01`, `shipper02` | Nguyễn Thúy Anh, Phan Thị Thùy Linh | Mobile PWA `/shipper/*` (Nhận/cập nhật lượt lấy & giao, Sổ COD, Lịch sử giao nhận, Chấm công & Phiếu lương cá nhân) |
