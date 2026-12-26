@@ -23,7 +23,7 @@ function ServiceCard({ service, onBook }) {
         </span>
         {express && <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-ink">Nhanh &lt; 4H</span>}
       </div>
-      <h2 className="font-bold text-ink">{service.TenDichVu}</h2>
+      <h2 className="min-w-0 wrap-break-word font-bold text-ink">{service.TenDichVu}</h2>
       <div className="mt-auto space-y-2">
         <p className="flex flex-wrap items-baseline gap-x-1 font-data tabular-nums">
           <strong className="text-2xl text-primary">{formatCurrency(service.DonGiaNiemYet)}</strong>
@@ -31,7 +31,7 @@ function ServiceCard({ service, onBook }) {
         </p>
         {Number(service.MucGiaToiThieu) > 0 ? (
           <p className="inline-block rounded-lg bg-surface-subtle px-2.5 py-1 text-xs font-semibold text-muted-foreground">
-            Sàn tối thiểu <span className="font-data tabular-nums">{formatCurrency(service.MucGiaToiThieu)}</span>
+            Tối thiểu <span className="font-data tabular-nums">{formatCurrency(service.MucGiaToiThieu)}</span>/lượt (nếu cân thấp hơn)
           </p>
         ) : service.DonViTinh === 'Chiếc' && (
           <p className="text-xs font-semibold text-muted-foreground">Tính theo chiếc · nhận là ngay</p>

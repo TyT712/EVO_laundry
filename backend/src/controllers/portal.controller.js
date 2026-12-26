@@ -46,9 +46,18 @@ export async function listPublicReviews(req, res, next) {
          FROM dbo.vw_DanhGiaDichVu`
       ),
       pool.request().query(
-        `SELECT TOP (6) MaDanhGia, TenKhachHang, SoSao, TheNhanXet, NhanXet, ThoiDiemDanhGia
-         FROM dbo.vw_DanhGiaDichVu
-         WHERE SoSao = 5
+        `WITH RankedFiveStar AS (
+           SELECT MaDanhGia, TenKhachHang, SoSao, TheNhanXet, NhanXet, ThoiDiemDanhGia,
+                  ROW_NUMBER() OVER (
+                    PARTITION BY ISNULL(NULLIF(LTRIM(RTRIM(NhanXet)), N''), MaDanhGia)
+                    ORDER BY ThoiDiemDanhGia DESC, MaDanhGia DESC
+                  ) AS rn
+           FROM dbo.vw_DanhGiaDichVu
+           WHERE SoSao = 5
+         )
+         SELECT TOP (6) MaDanhGia, TenKhachHang, SoSao, TheNhanXet, NhanXet, ThoiDiemDanhGia
+         FROM RankedFiveStar
+         WHERE rn = 1
          ORDER BY ThoiDiemDanhGia DESC, MaDanhGia DESC`
       ),
     ]);
