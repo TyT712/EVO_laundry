@@ -166,6 +166,7 @@ export default {
         if (cached) {
           const cloned = cached.clone();
           const hitHeaders = new Headers(cloned.headers);
+          hitHeaders.set('Vary', 'Origin');
           hitHeaders.set('X-EVO-Cache', 'HIT');
           return new Response(cloned.body, {
             status: cloned.status,
@@ -251,7 +252,14 @@ export default {
         statusText: upstream.statusText,
         headers: missHeaders,
       });
-      const responseToCache = response.clone();
+      const cacheHeaders = new Headers(missHeaders);
+      // Cloudflare Cache API ignores/rejects responses with Vary: Origin; origin is already part of cacheKey.
+      cacheHeaders.delete('vary');
+      const responseToCache = new Response(response.clone().body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers: cacheHeaders,
+      });
       const putPromise = edgeCache.put(cacheKey, responseToCache).catch(() => {});
       if (ctx && typeof ctx.waitUntil === 'function') {
         ctx.waitUntil(putPromise);
