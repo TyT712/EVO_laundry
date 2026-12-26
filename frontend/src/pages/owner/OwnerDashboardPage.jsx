@@ -4,15 +4,19 @@ import { Archive, DollarSign, LayoutDashboard, Package, RefreshCw, ShoppingBag }
 import { Link } from 'react-router-dom';
 import { api, getErrorMessage, peekGetCache } from '../../api/client';
 import StatusBanner from '../../components/StatusBanner';
-import { formatCurrency, formatDateTime, getHueDateString, parseDateYmd } from '../../utils/format';
+import { formatCurrency, formatDateTime, getHueDateString } from '../../utils/format';
+import {
+  groupRevenue,
+  normalizePnlMonths,
+  PENDING_IMPORTS_PARAMS,
+  PENDING_INCIDENTS_PARAMS,
+  readDashboardCacheSnapshot,
+} from './ownerDashboardHelpers';
 
 const REVENUE_MODES = [
   { id: 'day', label: 'Ngày' },
   { id: 'week', label: 'Tuần' },
   { id: 'month', label: 'Tháng' },
-];
-const REVENUE_FIELDS = [
-  'DoanhThuB2C', 'DoanhThuLuuKho', 'DoanhThuThanhLy',
 ];
 const COST_GROUPS = [
   { field: 'ChiPhiNhapVatTu', label: 'Nhập vật tư', color: 'var(--color-chart-line)' },
@@ -20,7 +24,6 @@ const COST_GROUPS = [
   { field: 'ChiPhiVanHanhKhac', label: 'Chi phí vận hành', color: 'var(--color-primary)' },
   { field: 'ChiPhiBoiThuong', label: 'Bồi thường sự cố', color: 'var(--color-chart-negative)' },
 ];
-const DAY_MS = 86_400_000;
 const CHART_WIDTH = 760;
 const PLOT_LEFT = 56;
 const PLOT_RIGHT = 752;
@@ -31,56 +34,6 @@ const compactNumber = new Intl.NumberFormat('vi-VN', {
   notation: 'compact',
   maximumFractionDigits: 1,
 });
-
-function dateKey(date) {
-  const year = String(date.getUTCFullYear()).padStart(4, '0');
-  const month = String(date.getUTCMonth() + 1).padStart(2, '0');
-  const day = String(date.getUTCDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
-function dayLabel(key) {
-  return key.slice(5).split('-').reverse().join('/');
-}
-
-function groupRevenue(daily, mode) {
-  const days = daily.flatMap((row) => {
-    const date = parseDateYmd(row.NgayBaoCao);
-    return date ? [{ row, time: Date.UTC(date.year, date.month - 1, date.day) }] : [];
-  }).sort((a, b) => a.time - b.time);
-  if (!days.length) return [];
-
-  const cutoff = days.at(-1).time - 29 * DAY_MS;
-  const groups = new Map();
-  for (const { row, time } of days) {
-    if (mode === 'day' && time < cutoff) continue;
-    const date = new Date(time);
-    const day = dateKey(date);
-    const monday = new Date(time - ((date.getUTCDay() + 6) % 7) * DAY_MS);
-    const sundayKey = dateKey(new Date(monday.getTime() + 6 * DAY_MS));
-    const key = mode === 'month' ? day.slice(0, 7) : mode === 'week' ? dateKey(monday) : day;
-    if (!groups.has(key)) {
-      const startLabel = dayLabel(key);
-      const endLabel = dayLabel(sundayKey);
-      const shortLabel = mode === 'month'
-        ? key.slice(5) + '/' + key.slice(2, 4)
-        : mode === 'week'
-        ? `${startLabel} – ${endLabel}`
-        : startLabel;
-      const fullLabel = mode === 'week'
-        ? 'Tuần ' + key.split('-').reverse().join('/') + ' – ' +
-          sundayKey.split('-').reverse().join('/')
-        : mode === 'month' ? 'Tháng ' + key : key.split('-').reverse().join('/');
-      groups.set(key, { key, shortLabel, startLabel, endLabel, fullLabel });
-    }
-    const group = groups.get(key);
-    for (const field of REVENUE_FIELDS) {
-      group[field] = (group[field] ?? 0) + Number(row[field] ?? 0);
-    }
-  }
-  const list = [...groups.values()];
-  return mode === 'week' ? list.slice(-12) : list;
-}
 
 function chartScale(values) {
   const min = Math.min(0, ...values);
@@ -424,33 +377,17 @@ function ApprovalList({ title, empty, children }) {
   );
 }
 
-const PENDING_IMPORTS_PARAMS = { paged: 1, status: 'Chờ duyệt', limit: 10 };
-const PENDING_INCIDENTS_PARAMS = { status: 'Chờ duyệt', limit: 10 };
-
-function normalizePnlMonths(rows) {
-  if (!Array.isArray(rows)) return null;
-  // The current SQL view exposes net profit as LaiRong.
-  return rows
-    .map((row) => ({ ...row, LoiNhuanRong: row.LoiNhuanRong ?? row.LaiRong }))
-    .sort((a, b) => a.ThangNam.localeCompare(b.ThangNam));
-}
-
 export default function OwnerDashboardPage() {
-  const cachedKpi = peekGetCache('/admin/dashboard');
-  const cachedDaily = peekGetCache('/admin/reports/daily');
-  const cachedPnl = peekGetCache('/finance/pnl');
-  const cachedImports = peekGetCache('/inventory/imports', { params: PENDING_IMPORTS_PARAMS });
-  const cachedIncidents = peekGetCache('/incidents', { params: PENDING_INCIDENTS_PARAMS });
-  const hasWarmSnapshot = Boolean(cachedKpi && cachedDaily && cachedPnl);
+  const [initialSnapshot] = useState(() => readDashboardCacheSnapshot(peekGetCache));
 
-  const [kpi, setKpi] = useState(() => cachedKpi ?? null);
-  const [daily, setDaily] = useState(() => cachedDaily ?? []);
-  const [months, setMonths] = useState(() => normalizePnlMonths(cachedPnl));
-  const [pendingImports, setPendingImports] = useState(() => cachedImports?.items ?? null);
-  const [pendingIncidents, setPendingIncidents] = useState(() => cachedIncidents ?? null);
+  const [kpi, setKpi] = useState(initialSnapshot.kpi);
+  const [daily, setDaily] = useState(initialSnapshot.daily);
+  const [months, setMonths] = useState(initialSnapshot.months);
+  const [pendingImports, setPendingImports] = useState(initialSnapshot.pendingImports);
+  const [pendingIncidents, setPendingIncidents] = useState(initialSnapshot.pendingIncidents);
   const [mode, setMode] = useState('day');
   const [selectedMonth, setSelectedMonth] = useState(null);
-  const [loading, setLoading] = useState(!hasWarmSnapshot);
+  const [loading, setLoading] = useState(!initialSnapshot.hasWarmSnapshot);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [banner, setBanner] = useState({ type: '', message: '' });
@@ -472,19 +409,19 @@ export default function OwnerDashboardPage() {
     // Progressive updates: fast KPIs & approval queues paint immediately without waiting for heavy P&L views.
     await Promise.allSettled([
       api.get('/admin/dashboard', { forceRefresh: force })
-        .then((data) => { if (!isStale()) setKpi(data); })
+        .then((data) => { if (!isStale()) setKpi(data && typeof data === 'object' && !Array.isArray(data) ? data : null); })
         .catch(recordError),
       api.get('/inventory/imports', { params: PENDING_IMPORTS_PARAMS, forceRefresh: force })
-        .then((data) => { if (!isStale()) setPendingImports(data?.items ?? []); })
+        .then((data) => { if (!isStale()) setPendingImports(Array.isArray(data?.items) ? data.items : []); })
         .catch(recordError),
       api.get('/incidents', { params: PENDING_INCIDENTS_PARAMS, forceRefresh: force })
-        .then((data) => { if (!isStale()) setPendingIncidents(data ?? []); })
+        .then((data) => { if (!isStale()) setPendingIncidents(Array.isArray(data) ? data : []); })
         .catch(recordError),
       api.get('/admin/reports/daily', { forceRefresh: force })
-        .then((data) => { if (!isStale()) setDaily(data ?? []); })
+        .then((data) => { if (!isStale()) setDaily(Array.isArray(data) ? data : []); })
         .catch(recordError),
       api.get('/finance/pnl', { forceRefresh: force })
-        .then((data) => { if (!isStale()) setMonths(normalizePnlMonths(data ?? [])); })
+        .then((data) => { if (!isStale()) setMonths(normalizePnlMonths(data) ?? []); })
         .catch(recordError),
     ]);
 
@@ -528,18 +465,23 @@ export default function OwnerDashboardPage() {
     );
   }
 
-  const revenue = useMemo(() => groupRevenue(daily, mode), [daily, mode]);
-  const month = months?.find((item) => item.ThangNam === selectedMonth) ?? months?.at(-1);
+  const safeDaily = Array.isArray(daily) ? daily : [];
+  const safeMonths = Array.isArray(months) ? months : null;
+  const safePendingImports = Array.isArray(pendingImports) ? pendingImports : null;
+  const safePendingIncidents = Array.isArray(pendingIncidents) ? pendingIncidents : null;
+
+  const revenue = useMemo(() => groupRevenue(safeDaily, mode), [safeDaily, mode]);
+  const month = safeMonths?.find((item) => item.ThangNam === selectedMonth) ?? safeMonths?.at(-1);
   const year = getHueDateString().slice(0, 4);
-  const b2bByMonth = new Map(months?.map((item) => [item.ThangNam, Number(item.DoanhThuB2B ?? 0)]));
+  const b2bByMonth = new Map((safeMonths ?? []).map((item) => [item.ThangNam, Number(item.DoanhThuB2B ?? 0)]));
   const b2bMonths = Array.from({ length: 12 }, (_, index) => {
     const key = year + '-' + String(index + 1).padStart(2, '0');
     return { ThangNam: key, DoanhThuB2B: b2bByMonth.get(key) ?? 0 };
   });
   const b2bTotal = b2bMonths.reduce((sum, item) => sum + item.DoanhThuB2B, 0);
   const b2bPeak = b2bMonths.reduce((best, item) => item.DoanhThuB2B > best.DoanhThuB2B ? item : best);
-  const importCount = pendingImports?.length ?? 0;
-  const incidentCount = pendingIncidents?.length ?? 0;
+  const importCount = safePendingImports?.length ?? 0;
+  const incidentCount = safePendingIncidents?.length ?? 0;
   const emptyMessage = loading ? 'Đang tải dữ liệu…' : 'Chưa có dữ liệu báo cáo.';
 
   return (
@@ -625,7 +567,7 @@ export default function OwnerDashboardPage() {
           </section>
           <section className="evo-card min-w-0 space-y-3 p-4" aria-labelledby="owner-b2b-heading">
             <h2 id="owner-b2b-heading" className="text-sm font-extrabold text-ink">Doanh thu B2B theo tháng</h2>
-            {months ? (
+            {safeMonths ? (
               <>
                 <dl className="grid grid-cols-2 gap-2 text-xs">
                   <div className="rounded-xl border border-border-soft bg-surface-subtle px-3 py-2">
@@ -657,8 +599,8 @@ export default function OwnerDashboardPage() {
             </div>
           </div>
           <ApprovalList title="Phiếu nhập kho chờ duyệt"
-            empty={pendingImports ? 'Không có phiếu chờ duyệt.' : loading ? 'Đang tải…' : 'Không tải được phiếu nhập.'}>
-            {(pendingImports ?? []).map((item) => (
+            empty={safePendingImports ? 'Không có phiếu chờ duyệt.' : loading ? 'Đang tải…' : 'Không tải được phiếu nhập.'}>
+            {(safePendingImports ?? []).map((item) => (
               <div key={item.MaPhieuNhap} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
                 <div className="min-w-0 flex-1 basis-32 break-words text-xs">
                   <p className="font-data font-bold text-primary">{item.MaPhieuNhap}</p>
@@ -678,8 +620,8 @@ export default function OwnerDashboardPage() {
             ))}
           </ApprovalList>
           <ApprovalList title="Sự cố bồi thường chờ duyệt"
-            empty={pendingIncidents ? 'Không có sự cố chờ duyệt.' : loading ? 'Đang tải…' : 'Không tải được sự cố.'}>
-            {(pendingIncidents ?? []).map((item) => (
+            empty={safePendingIncidents ? 'Không có sự cố chờ duyệt.' : loading ? 'Đang tải…' : 'Không tải được sự cố.'}>
+            {(safePendingIncidents ?? []).map((item) => (
               <div key={item.MaSuCo} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
                 <div className="min-w-0 flex-1 basis-32 break-words text-xs">
                   <p className="font-data font-bold text-primary">{item.MaSuCo} · {item.MaDonGiat}</p>
@@ -705,7 +647,7 @@ export default function OwnerDashboardPage() {
           {month ? (
             <>
               <p className="text-xs text-muted-foreground">Chọn cột để xem chi phí của tháng.</p>
-              <MonthlyBarChart months={months} field="LoiNhuanRong" label="Lợi nhuận ròng" selected={month.ThangNam} onSelect={setSelectedMonth} />
+              <MonthlyBarChart months={safeMonths} field="LoiNhuanRong" label="Lợi nhuận ròng" selected={month.ThangNam} onSelect={setSelectedMonth} />
             </>
           ) : <p className="py-8 text-center text-sm text-muted-foreground">{emptyMessage}</p>}
         </section>
@@ -714,14 +656,14 @@ export default function OwnerDashboardPage() {
             <h2 id="owner-costs-heading" className="text-sm font-extrabold text-ink">
               Cơ cấu chi phí
             </h2>
-            {months?.length > 0 && month && (
+            {safeMonths?.length > 0 && month && (
               <select
                 aria-label="Chọn tháng xem cơ cấu chi phí"
                 value={month.ThangNam}
                 onChange={(event) => setSelectedMonth(event.target.value)}
                 className="rounded-lg border border-border-subtle bg-surface-subtle px-2.5 py-1 text-xs font-semibold text-ink tabular-nums focus:border-primary focus:outline-none"
               >
-                {[...months].reverse().map((item) => (
+                {[...safeMonths].reverse().map((item) => (
                   <option key={item.ThangNam} value={item.ThangNam}>
                     Tháng {item.ThangNam.slice(5)}/{item.ThangNam.slice(0, 4)}
                   </option>

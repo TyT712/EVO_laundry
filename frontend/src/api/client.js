@@ -181,6 +181,11 @@ export function peekGetCache(url, options = {}) {
   return { hit: false, data: undefined };
 }
 
+export function peekGetCacheData(url, options = {}) {
+  const { hit, data } = peekGetCache(url, options);
+  return hit ? data : undefined;
+}
+
 export function getErrorMessage(err) {
   if (!err) return 'Đã có lỗi xảy ra.';
   return err?.message || 'Đã có lỗi xảy ra.';
