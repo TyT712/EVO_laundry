@@ -28,7 +28,7 @@ function getInitials(rawName) {
 }
 
 export function AccountMemberBanner({ profile, onEditName, onLogout }) {
-  const logout = <button type="button" className="evo-btn-secondary min-h-10" onClick={onLogout}>
+  const logout = <button type="button" className="evo-btn-secondary min-h-11" onClick={onLogout}>
     <LogOut size={16} aria-hidden="true" />Đăng xuất
   </button>;
 
@@ -52,13 +52,13 @@ export function AccountMemberBanner({ profile, onEditName, onLogout }) {
         <div className="min-w-0">
           <h1 dir="auto" className="text-xl font-extrabold wrap-break-word sm:text-2xl">{profile.HoTen}</h1>
           <p className="mt-1 font-data text-sm text-sky-50">{profile.SoDienThoai}</p>
-          <button type="button" className="mt-1 inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-white transition-colors hover:bg-white/15 focus-visible:outline-white" onClick={onEditName}>
+          <button type="button" className="mt-1 inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold text-white transition-colors hover:bg-white/15 focus-visible:outline-white" onClick={onEditName}>
             <Pencil size={14} aria-hidden="true" />Sửa tên
           </button>
         </div>
       </div>
       <div className="flex flex-wrap gap-2">
-        <Link className="evo-btn-secondary min-h-10 text-primary" to="/book"><CalendarPlus size={16} aria-hidden="true" />Đặt lịch mới</Link>
+        <Link className="evo-btn-secondary min-h-11 text-primary" to="/book"><CalendarPlus size={16} aria-hidden="true" />Đặt lịch mới</Link>
         {logout}
       </div>
     </div>
@@ -76,7 +76,7 @@ export function AccountAddressBook({ addresses, busy, onEdit, onDelete, onSetDef
   return <section className="space-y-3">
     <header className="flex flex-wrap items-center justify-between gap-3">
       <h2 className="text-lg font-extrabold">Sổ địa chỉ TP. Huế</h2>
-      <button type="button" className="evo-btn-primary" onClick={() => onEdit()}><Plus size={16} aria-hidden="true" />Thêm địa chỉ mới</button>
+      <button type="button" className="evo-btn-primary min-h-11" onClick={() => onEdit()}><Plus size={16} aria-hidden="true" />Thêm địa chỉ mới</button>
     </header>
     {!addresses.length && <p className="evo-card p-5 text-sm text-muted-foreground">Chưa có địa chỉ đã lưu.</p>}
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -93,9 +93,9 @@ export function AccountAddressBook({ addresses, busy, onEdit, onDelete, onSetDef
           </div>
         </div>
         <div className="mt-4 flex flex-wrap gap-2 border-t border-border-soft pt-3">
-          <button type="button" className="evo-btn-secondary" onClick={() => onEdit(item)}><Pencil size={15} aria-hidden="true" />Sửa</button>
-          {!item.LaMacDinh && <button type="button" className="evo-btn-secondary" disabled={busy} onClick={() => onSetDefault(item)}>Đặt mặc định</button>}
-          <button type="button" className="evo-btn-secondary border-rose-200 bg-rose-50 text-danger-ink hover:bg-rose-100 hover:text-danger-ink focus-visible:ring-danger-ink/50" onClick={() => onDelete(item)}>
+          <button type="button" className="evo-btn-secondary min-h-11" onClick={() => onEdit(item)}><Pencil size={15} aria-hidden="true" />Sửa</button>
+          {!item.LaMacDinh && <button type="button" className="evo-btn-secondary min-h-11" disabled={busy} onClick={() => onSetDefault(item)}>Đặt mặc định</button>}
+          <button type="button" className="evo-btn-secondary min-h-11 border-rose-200 bg-rose-50 text-danger-ink hover:bg-rose-100 hover:text-danger-ink focus-visible:ring-danger-ink/50" onClick={() => onDelete(item)}>
             <Trash2 size={15} aria-hidden="true" />Xóa
           </button>
         </div>
