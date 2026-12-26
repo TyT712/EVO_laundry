@@ -74,7 +74,7 @@ export async function fetchOrders(query) {
     if (hasSearch) {
       bindings.push(['Search', sql.NVarChar(120), `%${trimmedSearch}%`]);
       narrowConditions.push(
-        '(dg.MaDonGiat LIKE @Search OR kh.HoTen LIKE @Search OR kh.SoDienThoai LIKE @Search)'
+        '(dg.MaDonGiat LIKE @Search OR dg.MaTraCuu LIKE @Search OR kh.HoTen LIKE @Search OR kh.SoDienThoai LIKE @Search)'
       );
     }
 
@@ -218,7 +218,7 @@ export async function fetchOrders(query) {
   if (search && String(search).trim()) {
     request.input('Search', sql.NVarChar(120), `%${String(search).trim()}%`);
     conditions.push(
-      '(MaDonGiat LIKE @Search OR TenKhachHang LIKE @Search OR SoDienThoaiKhach LIKE @Search)'
+      '(MaDonGiat LIKE @Search OR MaTraCuu LIKE @Search OR TenKhachHang LIKE @Search OR SoDienThoaiKhach LIKE @Search)'
     );
   }
 

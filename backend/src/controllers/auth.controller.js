@@ -1,4 +1,3 @@
-import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { getPool, sql } from '../config/db.js';
 import { getJwtExpiresIn, getJwtSecret } from '../config/env.js';
@@ -45,6 +44,12 @@ export async function login(req, res, next) {
 
     const staff = result.recordset?.[0];
     if (!staff) {
+      const countRes = await pool.request().query('SELECT COUNT(*) AS Total FROM dbo.NHANVIEN');
+      if (Number(countRes.recordset?.[0]?.Total ?? 0) === 0) {
+        console.warn(
+          '[AUTH] Bảng dbo.NHANVIEN đang trống. Hãy khởi tạo dữ liệu mẫu bằng: .\\database\\setup_db.ps1 -Force'
+        );
+      }
       req.recordLoginFailure?.();
       return res.status(401).json({
         success: false,
@@ -62,13 +67,15 @@ export async function login(req, res, next) {
       });
     }
 
-    // R05: Chỉ đối chiếu mật khẩu đã băm bằng bcrypt (không còn nhánh đối chiếu văn bản rõ)
     const storedPassword = String(staff.MatKhau || '');
-    const isMatch = storedPassword.startsWith('$2')
-      ? await bcrypt.compare(String(matKhau), storedPassword)
-      : false;
+    const isMatch = storedPassword === String(matKhau);
 
     if (!isMatch) {
+      if (storedPassword.startsWith('$2')) {
+        console.warn(
+          `[AUTH] Tài khoản "${staff.TenDangNhap}" đang lưu mật khẩu dạng bcrypt cũ. Hãy chạy: UPDATE dbo.NHANVIEN SET MatKhau = '123456' hoặc .\\database\\setup_db.ps1 -Force`
+        );
+      }
       req.recordLoginFailure?.();
       return res.status(401).json({
         success: false,

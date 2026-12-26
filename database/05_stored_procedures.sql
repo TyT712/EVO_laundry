@@ -862,9 +862,9 @@ BEGIN
     SET @MaTraCuu = NULLIF(UPPER(LTRIM(RTRIM(@MaTraCuu))), '');
 
     DECLARE @MaDonGiat VARCHAR(20);
-    SELECT @MaDonGiat = MaDonGiat
+    SELECT TOP (1) @MaDonGiat = MaDonGiat
     FROM dbo.DONGIATSAY
-    WHERE MaTraCuu = @MaTraCuu;
+    WHERE MaTraCuu = @MaTraCuu OR MaDonGiat = @MaTraCuu;
 
     SELECT
         dg.MaDonGiat,
@@ -3689,10 +3689,11 @@ BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
     BEGIN TRANSACTION;
+    SET @MaTraCuu = NULLIF(UPPER(LTRIM(RTRIM(@MaTraCuu))), '');
     DECLARE @MaDon VARCHAR(20), @Actor VARCHAR(20);
-    SELECT @MaDon = dg.MaDonGiat, @Actor = dg.MaNhanVien
+    SELECT TOP (1) @MaDon = dg.MaDonGiat, @Actor = dg.MaNhanVien
     FROM dbo.DONGIATSAY dg WITH (UPDLOCK, HOLDLOCK)
-    WHERE dg.MaTraCuu = @MaTraCuu AND dg.ThoiDiemTraDo IS NULL
+    WHERE (dg.MaTraCuu = @MaTraCuu OR dg.MaDonGiat = @MaTraCuu) AND dg.ThoiDiemTraDo IS NULL
       AND dg.TrangThaiDon NOT IN (N'Đã hủy', N'Đã trả hàng')
       AND (dg.TrangThaiDon = N'Chờ trả hàng' OR DATEDIFF(DAY, dg.ThoiDiemTao, SYSDATETIME()) >= 10)
       AND NOT EXISTS (SELECT 1 FROM dbo.THANHLYDOTON tl WHERE tl.MaDonGiat = dg.MaDonGiat)

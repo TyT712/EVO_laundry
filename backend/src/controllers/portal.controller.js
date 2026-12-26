@@ -160,11 +160,11 @@ export async function validatePublicPromo(req, res, next) {
 export async function trackOrderByToken(req, res, next) {
   try {
     const maTraCuu = String(req.params.maTraCuu || '').trim().toUpperCase();
-    if (!maTraCuu || maTraCuu.length < 8) {
+    if (!maTraCuu || maTraCuu.length < 3) {
       return res.status(400).json({
         success: false,
         code: 'INVALID_TRACKING_CODE',
-        message: 'Mã tra cứu QR không hợp lệ.',
+        message: 'Mã đơn giặt hoặc mã tra cứu không hợp lệ.',
       });
     }
 
@@ -180,7 +180,7 @@ export async function trackOrderByToken(req, res, next) {
       return res.status(404).json({
         success: false,
         code: 'TRACKING_NOT_FOUND',
-        message: 'Không tìm thấy đơn giặt phù hợp với mã tra cứu này.',
+        message: 'Không tìm thấy đơn giặt phù hợp với mã đơn hoặc mã tra cứu này.',
       });
     }
 
@@ -242,7 +242,7 @@ export async function submitOrderReview(req, res, next) {
     const lookup = await pool
       .request()
       .input('MaTraCuu', sql.VarChar(32), maTraCuu)
-      .query('SELECT MaDonGiat FROM dbo.DONGIATSAY WHERE MaTraCuu = @MaTraCuu');
+      .query('SELECT TOP (1) MaDonGiat FROM dbo.DONGIATSAY WHERE MaTraCuu = @MaTraCuu OR MaDonGiat = @MaTraCuu');
 
     const maDonGiat = lookup.recordset?.[0]?.MaDonGiat;
     if (!maDonGiat) {
@@ -291,7 +291,7 @@ export async function requestStorageExtensionPublic(req, res, next) {
     const lookup = await pool
       .request()
       .input('MaTraCuu', sql.VarChar(32), maTraCuu)
-      .query('SELECT MaDonGiat FROM dbo.DONGIATSAY WHERE MaTraCuu = @MaTraCuu');
+      .query('SELECT TOP (1) MaDonGiat FROM dbo.DONGIATSAY WHERE MaTraCuu = @MaTraCuu OR MaDonGiat = @MaTraCuu');
 
     const maDonGiat = lookup.recordset?.[0]?.MaDonGiat;
     if (!maDonGiat) {

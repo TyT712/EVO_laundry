@@ -1,4 +1,3 @@
-import bcrypt from 'bcryptjs';
 import { getPool, sql } from '../config/db.js';
 import { handleControllerError } from '../middlewares/error.middleware.js';
 import { generateCode, toNullableString } from '../utils/helpers.js';
@@ -238,8 +237,6 @@ export async function createStaff(req, res, next) {
       });
     }
 
-    const hashedPassword = await bcrypt.hash(matKhauRaw, 10);
-
     const pool = await getPool();
     const result = await pool
       .request()
@@ -248,7 +245,7 @@ export async function createStaff(req, res, next) {
       .input('SoDienThoai', sql.VarChar(15), soDienThoai)
       .input('SoCCCD', sql.VarChar(20), soCCCD)
       .input('TenDangNhap', sql.VarChar(50), tenDangNhap)
-      .input('MatKhau', sql.VarChar(255), hashedPassword)
+      .input('MatKhau', sql.VarChar(255), matKhauRaw)
       .input('VaiTro', sql.NVarChar(30), vaiTro)
       .input('MaChuTiem', sql.VarChar(20), req.user.MaNhanVien)
       .execute('dbo.sp_ThemNhanVien');

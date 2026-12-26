@@ -35,7 +35,7 @@ export function TrackingForm({ value, onChange, onTrack, busy = false, showLabel
   return (
     <form onSubmit={handleSubmit} className="evo-card p-4">
       <label htmlFor={id} className={showLabel ? 'mb-2 block text-sm font-bold' : 'sr-only'}>
-        Mã tra cứu trên phiếu giặt
+        Mã đơn giặt hoặc mã tra cứu trên phiếu
       </label>
       <div className="flex flex-col gap-2 sm:flex-row">
         <input
@@ -44,7 +44,7 @@ export function TrackingForm({ value, onChange, onTrack, busy = false, showLabel
           required
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          placeholder="Nhập mã tra cứu"
+          placeholder="Nhập mã đơn (VD: DG...) hoặc mã tra cứu"
           className="evo-input min-w-0 flex-1 font-mono uppercase"
         />
         <button type="submit" disabled={busy} className="evo-btn-primary min-h-11 shrink-0 px-5">

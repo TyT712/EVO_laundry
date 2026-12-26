@@ -1,9 +1,47 @@
+import { useEffect, useState } from 'react';
+import QRCode from 'qrcode';
 import { CUSTOMER_PORTAL_URL } from '../config/appTarget';
 import { Printer } from 'lucide-react';
 import Modal from './Modal';
 import { formatCurrency, formatDateTime } from '../utils/format';
 
 export default function ReceiptPrintModal({ open, onClose, order, items = [], deliveries = [] }) {
+  const [qrDataUrl, setQrDataUrl] = useState('');
+  const trackingCode = order?.MaTraCuu || order?.MaDonGiat || '';
+  const portalOrigin =
+    CUSTOMER_PORTAL_URL || (typeof window !== 'undefined' ? window.location.origin : '');
+  const trackingUrl = trackingCode
+    ? `${portalOrigin}/track/${encodeURIComponent(trackingCode)}`
+    : '';
+
+  useEffect(() => {
+    let active = true;
+    if (!open || !trackingUrl) {
+      setQrDataUrl('');
+      return () => {
+        active = false;
+      };
+    }
+    QRCode.toDataURL(trackingUrl, {
+      errorCorrectionLevel: 'M',
+      margin: 1,
+      width: 240,
+      color: {
+        dark: '#000000',
+        light: '#ffffff',
+      },
+    })
+      .then((url) => {
+        if (active) setQrDataUrl(url);
+      })
+      .catch(() => {
+        if (active) setQrDataUrl('');
+      });
+    return () => {
+      active = false;
+    };
+  }, [open, trackingUrl]);
+
   const handlePrint = () => {
     window.print();
   };
@@ -169,14 +207,26 @@ export default function ReceiptPrintModal({ open, onClose, order, items = [], de
               </div>
             )}
 
-            {order.MaTraCuu && (
+            {trackingCode && (
               <div className="mt-2.5 border-t border-dashed border-slate-400 pt-2 text-center text-[10px]">
-                <p className="font-bold uppercase">Tra cứu tiến độ đơn online</p>
+                <p className="font-bold uppercase">Quét QR tra cứu tiến độ đơn</p>
+                {qrDataUrl && (
+                  <div className="my-1.5 flex justify-center">
+                    <img
+                      src={qrDataUrl}
+                      alt={`Mã QR tra cứu đơn ${order.MaDonGiat}`}
+                      width={128}
+                      height={128}
+                      className="h-32 w-32 border border-slate-200 bg-white p-1"
+                      style={{ imageRendering: 'pixelated' }}
+                    />
+                  </div>
+                )}
                 <p className="font-mono text-xs font-black tracking-wider mt-0.5">
-                  {order.MaTraCuu}
+                  {trackingCode}
                 </p>
                 <p className="text-[9px] text-slate-700 break-all">
-                  {`${CUSTOMER_PORTAL_URL}/track/${order.MaTraCuu}`}
+                  {trackingUrl}
                 </p>
               </div>
             )}

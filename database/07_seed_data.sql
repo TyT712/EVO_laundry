@@ -52,14 +52,14 @@ INSERT INTO dbo.CA (MaCa, TenCa, GioBatDau, GioKetThuc) VALUES
 ('CA_TOI', N'Ca Tối', '17:00:00', '22:00:00');
 GO
 
--- 4. NHANVIEN (6 nhân sự TP. Huế, bcrypt 123456)
+-- 4. NHANVIEN (6 nhân sự TP. Huế, mật khẩu mặc định: 123456)
 INSERT INTO dbo.NHANVIEN (MaNhanVien, HoTen, SoDienThoai, SoCCCD, TenDangNhap, MatKhau, VaiTro, TrangThaiLamViec, LuongCoBan, DonGiaMoiCa, TyLeHoaHongDon, HoaHongMoiLuotShip) VALUES
-('NV001', N'Nguyễn Văn Thắng', '0905482719', '046099004729', 'chutiem', '$2b$10$dKnysuNkae.Z/05jnojTjO9NJkEQ9AbrCVlZ8jIop1vNLVenoDSa.', N'Chủ tiệm', N'Đang làm việc', 0, 0, 0.00, 0),
-('NV002', N'Lê Khánh Linh', '0935719462', '046103008361', 'nvquay01', '$2b$10$dKnysuNkae.Z/05jnojTjO9NJkEQ9AbrCVlZ8jIop1vNLVenoDSa.', N'Nhân viên tại quầy', N'Đang làm việc', 1500000, 150000, 1.00, 0),
-('NV003', N'Trần Thị Cẩm Nhung', '0779384615', '046104012947', 'nvquay02', '$2b$10$dKnysuNkae.Z/05jnojTjO9NJkEQ9AbrCVlZ8jIop1vNLVenoDSa.', N'Nhân viên tại quầy', N'Đang làm việc', 1500000, 150000, 1.00, 0),
-('NV004', N'Nguyễn Thúy Anh', '0983629174', '046102005813', 'shipper01', '$2b$10$dKnysuNkae.Z/05jnojTjO9NJkEQ9AbrCVlZ8jIop1vNLVenoDSa.', N'Nhân viên giao hàng', N'Đang làm việc', 1000000, 100000, 0.00, 8000),
-('NV005', N'Đặng Nguyễn Như Quỳnh', '0914853296', '046104009472', 'nvquay03', '$2b$10$dKnysuNkae.Z/05jnojTjO9NJkEQ9AbrCVlZ8jIop1vNLVenoDSa.', N'Nhân viên tại quầy', N'Đang làm việc', 1500000, 150000, 1.00, 0),
-('NV006', N'Phan Thị Thùy Linh', '0368491725', '046103016284', 'shipper02', '$2b$10$dKnysuNkae.Z/05jnojTjO9NJkEQ9AbrCVlZ8jIop1vNLVenoDSa.', N'Nhân viên giao hàng', N'Đang làm việc', 1000000, 100000, 0.00, 8000);
+('NV001', N'Nguyễn Văn Thắng', '0905482719', '046099004729', 'chutiem', '123456', N'Chủ tiệm', N'Đang làm việc', 0, 0, 0.00, 0),
+('NV002', N'Lê Khánh Linh', '0935719462', '046103008361', 'nvquay01', '123456', N'Nhân viên tại quầy', N'Đang làm việc', 1500000, 150000, 1.00, 0),
+('NV003', N'Trần Thị Cẩm Nhung', '0779384615', '046104012947', 'nvquay02', '123456', N'Nhân viên tại quầy', N'Đang làm việc', 1500000, 150000, 1.00, 0),
+('NV004', N'Nguyễn Thúy Anh', '0983629174', '046102005813', 'shipper01', '123456', N'Nhân viên giao hàng', N'Đang làm việc', 1000000, 100000, 0.00, 8000),
+('NV005', N'Đặng Nguyễn Như Quỳnh', '0914853296', '046104009472', 'nvquay03', '123456', N'Nhân viên tại quầy', N'Đang làm việc', 1500000, 150000, 1.00, 0),
+('NV006', N'Phan Thị Thùy Linh', '0368491725', '046103016284', 'shipper02', '123456', N'Nhân viên giao hàng', N'Đang làm việc', 1000000, 100000, 0.00, 8000);
 GO
 
 -- 5. KHACHHANG (500 khách hàng TP. Huế: 490 B2C gồm 54 vãng lai + 10 B2B)

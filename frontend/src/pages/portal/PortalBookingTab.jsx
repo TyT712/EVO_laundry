@@ -119,8 +119,7 @@ export default function PortalBookingTab({
                   {g.items.map((s) => {
                     const picked = Object.hasOwn(selectedServices, s.MaDichVu);
                     const qty = Number(selectedServices[s.MaDichVu] || 0);
-                    const [step, setStep] = useState(1);
-  return (
+                    return (
                       <div
                         key={s.MaDichVu}
                         className={`rounded-xl border p-2.5 transition ${
@@ -245,8 +244,7 @@ export default function PortalBookingTab({
           <div className="flex flex-wrap gap-1.5">
             {promos.map((p) => {
               const active = bookPromoCode === p.MaCode;
-              const [step, setStep] = useState(1);
-  return (
+              return (
                 <button
                   key={p.MaKhuyenMai}
                   type="button"

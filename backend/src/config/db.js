@@ -11,7 +11,13 @@ export const sql = sqlModule.default || sqlModule;
 
 let poolPromise = null;
 
-function buildConfig() {
+const FALLBACK_ODBC_DRIVERS = [
+  'ODBC Driver 18 for SQL Server',
+  'ODBC Driver 17 for SQL Server',
+  'SQL Server',
+];
+
+function buildConfig(driverOverride = null) {
   const server = process.env.DB_SERVER || '.\\SQLEXPRESS';
   const database = process.env.DB_NAME || 'EVO_Laundry';
   const requestTimeout = Number(process.env.DB_REQUEST_TIMEOUT || 30000);
@@ -39,8 +45,8 @@ function buildConfig() {
     };
   }
 
-  const driver = process.env.DB_DRIVER || 'ODBC Driver 18 for SQL Server';
-  const rawConnStr = process.env.DB_CONNECTION_STRING;
+  const driver = driverOverride || process.env.DB_DRIVER || FALLBACK_ODBC_DRIVERS[0];
+  const rawConnStr = driverOverride ? null : process.env.DB_CONNECTION_STRING;
   const connectionString = rawConnStr
     ? /Database=[^;]+/i.test(rawConnStr)
       ? rawConnStr.replace(/Database=[^;]+/i, `Database=${database}`)
@@ -57,11 +63,38 @@ function buildConfig() {
   };
 }
 
+function isMissingOdbcDriverError(err) {
+  const msg = String(err?.message || err?.originalError?.message || '');
+  return /IM002|Data source name not found|no default driver specified/i.test(msg);
+}
+
+async function connectPoolWithDriverFallback() {
+  try {
+    const pool = new sql.ConnectionPool(buildConfig());
+    return await pool.connect();
+  } catch (firstErr) {
+    if (useSqlAuth || !isMissingOdbcDriverError(firstErr)) {
+      throw firstErr;
+    }
+    let lastErr = firstErr;
+    for (const driver of FALLBACK_ODBC_DRIVERS) {
+      try {
+        const pool = new sql.ConnectionPool(buildConfig(driver));
+        const connected = await pool.connect();
+        console.warn(`[DB] Đã tự động chuyển sang driver "${driver}".`);
+        return connected;
+      } catch (err) {
+        lastErr = err;
+        if (!isMissingOdbcDriverError(err)) throw err;
+      }
+    }
+    throw lastErr;
+  }
+}
+
 export async function getPool() {
   if (!poolPromise) {
-    const config = buildConfig();
-    const pool = new sql.ConnectionPool(config);
-    poolPromise = pool.connect().catch((err) => {
+    poolPromise = connectPoolWithDriverFallback().catch((err) => {
       poolPromise = null;
       throw err;
     });

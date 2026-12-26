@@ -56,11 +56,13 @@ if (rawCorsOrigins.includes('*')) {
     'Cấu hình CORS_ORIGINS không được chứa wildcard "*" khi credentials: true. Vui lòng liệt kê rõ danh sách origin được phép.'
   );
 }
+const hasExplicitCors = Boolean(String(process.env.CORS_ORIGINS || '').trim());
 const allowedOrigins = new Set(rawCorsOrigins);
+const LOCAL_DEV_ORIGIN_RE = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i;
 app.use(
   cors({
     origin(origin, callback) {
-      if (!origin || allowedOrigins.has(origin)) {
+      if (!origin || allowedOrigins.has(origin) || (!hasExplicitCors && LOCAL_DEV_ORIGIN_RE.test(origin))) {
         return callback(null, true);
       }
       const err = new Error('Origin không được phép truy cập API.');
