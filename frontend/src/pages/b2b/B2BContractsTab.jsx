@@ -24,6 +24,13 @@ export default function B2BContractsTab({
           </tr>
         </thead>
         <tbody className="divide-y divide-border-subtle">
+          {loading && contracts.length === 0 && (
+            <tr>
+              <td colSpan={7} className="px-3 py-8 text-center text-sm text-slate-500">
+                Đang tải danh sách hợp đồng B2B…
+              </td>
+            </tr>
+          )}
           {contracts.map((c) => (
             <tr key={c.MaHopDong} className="hover:bg-surface-subtle/60">
               <td className="px-3 py-2.5 font-mono text-xs font-bold text-primary">
@@ -98,6 +105,8 @@ export default function B2BContractsTab({
                       </button>
                       <button
                         type="button"
+                        aria-label={`Sửa hợp đồng ${c.SoHopDong}`}
+                        title="Sửa hợp đồng"
                         onClick={() => openEditContract(c)}
                         className="evo-btn-secondary px-2 py-1 text-xs"
                       >

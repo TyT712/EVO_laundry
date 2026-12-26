@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Award, Plus, RefreshCw, Star, Tag } from 'lucide-react';
-import { api, getErrorMessage } from '../api/client';
+import { api, getErrorMessage, peekGetCacheData } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import ConfirmModal from '../components/ConfirmModal';
 import StatusBanner from '../components/StatusBanner';
 import { getHueDateString, toLocalDateTimeInputValue } from '../utils/format';
 import { LoyaltyTabs } from './loyalty/LoyaltyTabs';
@@ -62,59 +63,104 @@ export default function LoyaltyManagementPage({ bookingsOnly = false }) {
 
   const [marketingTab, setTab] = useState('vouchers');
   const tab = bookingsOnly ? 'bookings' : marketingTab;
-  const [loading, setLoading] = useState(false);
+
+  const cachedVouchers = peekGetCacheData('/loyalty/vouchers');
+  const cachedBookings = peekGetCacheData('/loyalty/bookings');
+  const cachedReviews = peekGetCacheData('/loyalty/reviews');
+  const cachedServices = peekGetCacheData('/services');
+  const cachedShippers = peekGetCacheData('/deliveries/shippers');
+
+  const initialWarm =
+    (tab === 'vouchers' && Array.isArray(cachedVouchers)) ||
+    (tab === 'bookings' && Array.isArray(cachedBookings)) ||
+    (tab === 'reviews' && Array.isArray(cachedReviews));
+
+  const [loading, setLoading] = useState(!initialWarm);
   const [banner, setBanner] = useState({ type: '', message: '' });
 
-  const [vouchers, setVouchers] = useState([]);
-  const [bookings, setBookings] = useState([]);
-  const [reviews, setReviews] = useState([]);
-  const [services, setServices] = useState([]);
-  const [shippers, setShippers] = useState([]);
+  const [vouchers, setVouchers] = useState(() => (Array.isArray(cachedVouchers) ? cachedVouchers : []));
+  const [bookings, setBookings] = useState(() => (Array.isArray(cachedBookings) ? cachedBookings : []));
+  const [reviews, setReviews] = useState(() => (Array.isArray(cachedReviews) ? cachedReviews : []));
+  const [services, setServices] = useState(() => (Array.isArray(cachedServices) ? cachedServices : []));
+  const [shippers, setShippers] = useState(() => (Array.isArray(cachedShippers) ? cachedShippers : []));
 
   const [voucherModalOpen, setVoucherModalOpen] = useState(false);
+  const [voucherError, setVoucherError] = useState('');
   const [voucherForm, setVoucherForm] = useState(createEmptyVoucher);
   const [saving, setSaving] = useState(false);
 
   const [confirmBooking, setConfirmBooking] = useState(null);
+  const [bookingError, setBookingError] = useState('');
   const [bookingForm, setBookingForm] = useState(EMPTY_BOOKING_FORM);
 
-  const servicesLoadedRef = useRef(false);
-  const shippersLoadedRef = useRef(false);
+  // Confirm modal for booking cancel or voucher status toggle
+  const [confirmAction, setConfirmAction] = useState(null); // { kind: 'cancel-booking' | 'toggle-voucher', item }
+  const [confirmActionError, setConfirmActionError] = useState('');
+  const [busyId, setBusyId] = useState('');
+
+  const servicesLoadedRef = useRef(services.length > 0);
+  const shippersLoadedRef = useRef(shippers.length > 0);
   const reqSeqRef = useRef(0);
 
   const loadTabData = useCallback(
-    async (signal) => {
+    async (signal, force = false) => {
       const abortSignal = signal instanceof AbortSignal ? signal : undefined;
       const seq = ++reqSeqRef.current;
-      setLoading(true);
+
+      let hasWarm = false;
+      if (!force) {
+        if (tab === 'vouchers') {
+          const c = peekGetCacheData('/loyalty/vouchers');
+          if (Array.isArray(c)) {
+            setVouchers(c);
+            hasWarm = true;
+          }
+        } else if (tab === 'bookings') {
+          const c = peekGetCacheData('/loyalty/bookings');
+          if (Array.isArray(c)) {
+            setBookings(c);
+            hasWarm = true;
+          }
+        } else if (tab === 'reviews') {
+          const c = peekGetCacheData('/loyalty/reviews');
+          if (Array.isArray(c)) {
+            setReviews(c);
+            hasWarm = true;
+          }
+        }
+      }
+      setLoading(!hasWarm);
+
       try {
         if (tab === 'vouchers') {
-          const list = await api.get('/loyalty/vouchers', { forceRefresh: true, signal: abortSignal });
+          const list = await api.get('/loyalty/vouchers', { forceRefresh: force, signal: abortSignal });
           if (seq !== reqSeqRef.current) return;
-          setVouchers(list || []);
+          setVouchers(Array.isArray(list) ? list : []);
         } else if (tab === 'bookings') {
           const [bRes, sRes, shRes] = await Promise.allSettled([
-            api.get('/loyalty/bookings', { forceRefresh: true, signal: abortSignal }),
-            servicesLoadedRef.current ? Promise.resolve(null) : api.get('/services', { signal: abortSignal }),
-            shippersLoadedRef.current
+            api.get('/loyalty/bookings', { forceRefresh: force, signal: abortSignal }),
+            servicesLoadedRef.current && !force
               ? Promise.resolve(null)
-              : api.get('/deliveries/shippers', { signal: abortSignal }),
+              : api.get('/services', { forceRefresh: force, signal: abortSignal }),
+            shippersLoadedRef.current && !force
+              ? Promise.resolve(null)
+              : api.get('/deliveries/shippers', { forceRefresh: force, signal: abortSignal }),
           ]);
           if (seq !== reqSeqRef.current) return;
           if (sRes.status === 'fulfilled' && sRes.value !== null) {
             servicesLoadedRef.current = true;
-            setServices(sRes.value || []);
+            setServices(Array.isArray(sRes.value) ? sRes.value : []);
           }
           if (shRes.status === 'fulfilled' && shRes.value !== null) {
             shippersLoadedRef.current = true;
-            setShippers(shRes.value || []);
+            setShippers(Array.isArray(shRes.value) ? shRes.value : []);
           }
           if (bRes.status === 'rejected') throw bRes.reason;
-          setBookings(bRes.value || []);
+          setBookings(Array.isArray(bRes.value) ? bRes.value : []);
         } else if (tab === 'reviews') {
-          const list = await api.get('/loyalty/reviews', { forceRefresh: true, signal: abortSignal });
+          const list = await api.get('/loyalty/reviews', { forceRefresh: force, signal: abortSignal });
           if (seq !== reqSeqRef.current) return;
-          setReviews(list || []);
+          setReviews(Array.isArray(list) ? list : []);
         }
       } catch (err) {
         if (err?.name === 'AbortError' || seq !== reqSeqRef.current) return;
@@ -128,19 +174,14 @@ export default function LoyaltyManagementPage({ bookingsOnly = false }) {
 
   useEffect(() => {
     const controller = new AbortController();
-    const t = setTimeout(() => {
-      loadTabData(controller.signal);
-    }, 150);
-    return () => {
-      clearTimeout(t);
-      controller.abort();
-    };
+    loadTabData(controller.signal, false);
+    return () => controller.abort();
   }, [loadTabData]);
 
   const handleCreateVoucher = async (e) => {
     e.preventDefault();
     setSaving(true);
-    setBanner({ type: '', message: '' });
+    setVoucherError('');
     try {
       await api.post('/loyalty/vouchers', {
         maCode: voucherForm.maCode.trim().toUpperCase(),
@@ -158,26 +199,16 @@ export default function LoyaltyManagementPage({ bookingsOnly = false }) {
       setVoucherModalOpen(false);
       setVoucherForm(createEmptyVoucher());
       setBanner({ type: 'success', message: 'Đã tạo mã giảm giá mới.' });
-      await loadTabData();
+      await loadTabData(undefined, true);
     } catch (err) {
-      setBanner({ type: 'error', message: getErrorMessage(err) });
+      setVoucherError(getErrorMessage(err));
     } finally {
       setSaving(false);
     }
   };
 
-  const handleToggleVoucher = async (v) => {
-    const nextStatus = v.TrangThai === 'Đang áp dụng' ? 'Tạm dừng' : 'Đang áp dụng';
-    try {
-      await api.patch(`/loyalty/vouchers/${v.MaKhuyenMai}/status`, { trangThaiMoi: nextStatus });
-      setBanner({ type: 'success', message: `Đã chuyển ${v.MaCode} sang ${nextStatus}.` });
-      await loadTabData();
-    } catch (err) {
-      setBanner({ type: 'error', message: getErrorMessage(err) });
-    }
-  };
-
   const openConfirmBooking = (b) => {
+    setBookingError('');
     const tagged = Array.isArray(b.DichVuKhachChon) ? b.DichVuKhachChon : [];
     let items;
     if (tagged.length) {
@@ -235,6 +266,7 @@ export default function LoyaltyManagementPage({ bookingsOnly = false }) {
   const handleConfirmBooking = async (e) => {
     e.preventDefault();
     if (!confirmBooking) return;
+    setBookingError('');
     const seen = new Set();
     const chiTietDichVu = [];
     for (const it of bookingForm.items) {
@@ -245,7 +277,7 @@ export default function LoyaltyManagementPage({ bookingsOnly = false }) {
       chiTietDichVu.push({ MaDichVu: maDichVu, SoLuong: normalizeItemQty(svc, it.soLuong) });
     }
     if (!chiTietDichVu.length) {
-      setBanner({ type: 'error', message: 'Vui lòng chọn ít nhất 1 dịch vụ để tạo đơn.' });
+      setBookingError('Vui lòng chọn ít nhất 1 dịch vụ để tạo đơn.');
       return;
     }
     const voucherCode = bookingForm.maCodeKhuyenMai.trim().toUpperCase();
@@ -260,6 +292,7 @@ export default function LoyaltyManagementPage({ bookingsOnly = false }) {
         maShipperLayDo: bookingForm.maShipperLayDo || null,
         ghiChu: bookingForm.ghiChu.trim() || null,
       });
+      const maDatLich = confirmBooking.MaDatLich;
       setConfirmBooking(null);
       let message;
       if (res?.AppliedVoucherCode) {
@@ -267,7 +300,7 @@ export default function LoyaltyManagementPage({ bookingsOnly = false }) {
       } else if (res?.VoucherPendingWeight) {
         message = `Đã tạo đơn — mã ${res.VoucherPendingWeight} sẽ tự động áp dụng ngay sau khi cân xong Kg.`;
       } else {
-        message = `Đã xác nhận đặt lịch ${confirmBooking.MaDatLich} và tạo đơn giặt${
+        message = `Đã xác nhận đặt lịch ${maDatLich} và tạo đơn giặt${
           res?.MaDonGiat ? ` ${res.MaDonGiat}` : ''
         }.`;
       }
@@ -275,24 +308,47 @@ export default function LoyaltyManagementPage({ bookingsOnly = false }) {
         message = `${message} Cảnh báo mã giảm giá: ${res.VoucherWarning}`;
       }
       setBanner({ type: res?.VoucherWarning ? 'error' : 'success', message });
-      await loadTabData();
+      await loadTabData(undefined, true);
     } catch (err) {
-      setBanner({ type: 'error', message: getErrorMessage(err) });
+      setBookingError(getErrorMessage(err));
     } finally {
       setSaving(false);
     }
   };
 
-  const handleCancelBooking = async (b) => {
-    try {
-      await api.post(`/loyalty/bookings/${b.MaDatLich}/process`, {
-        trangThaiMoi: 'Đã hủy',
-        ghiChu: 'Hủy tại quầy',
-      });
-      setBanner({ type: 'success', message: `Đã hủy đặt lịch ${b.MaDatLich}.` });
-      await loadTabData();
-    } catch (err) {
-      setBanner({ type: 'error', message: getErrorMessage(err) });
+  const handleConfirmRowAction = async () => {
+    if (!confirmAction) return;
+    setConfirmActionError('');
+    if (confirmAction.kind === 'cancel-booking') {
+      const b = confirmAction.item;
+      setBusyId(b.MaDatLich);
+      try {
+        await api.post(`/loyalty/bookings/${b.MaDatLich}/process`, {
+          trangThaiMoi: 'Đã hủy',
+          ghiChu: 'Hủy tại quầy',
+        });
+        setConfirmAction(null);
+        setBanner({ type: 'success', message: `Đã hủy đặt lịch ${b.MaDatLich}.` });
+        await loadTabData(undefined, true);
+      } catch (err) {
+        setConfirmActionError(getErrorMessage(err));
+      } finally {
+        setBusyId('');
+      }
+    } else if (confirmAction.kind === 'toggle-voucher') {
+      const v = confirmAction.item;
+      const nextStatus = v.TrangThai === 'Đang áp dụng' ? 'Tạm dừng' : 'Đang áp dụng';
+      setBusyId(v.MaKhuyenMai);
+      try {
+        await api.patch(`/loyalty/vouchers/${v.MaKhuyenMai}/status`, { trangThaiMoi: nextStatus });
+        setConfirmAction(null);
+        setBanner({ type: 'success', message: `Đã chuyển ${v.MaCode} sang ${nextStatus}.` });
+        await loadTabData(undefined, true);
+      } catch (err) {
+        setConfirmActionError(getErrorMessage(err));
+      } finally {
+        setBusyId('');
+      }
     }
   };
 
@@ -301,49 +357,66 @@ export default function LoyaltyManagementPage({ bookingsOnly = false }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <Award aria-hidden="true" className="h-5 w-5 text-primary" />
-          <h1 className="text-xl font-extrabold text-ink">{bookingsOnly ? 'Đặt lịch Online' : 'Khuyến mãi & Đánh giá'}</h1>
+          <h1 className="text-xl font-extrabold text-ink">
+            {bookingsOnly ? 'Đặt lịch Online' : 'Khuyến mãi & Đánh giá'}
+          </h1>
         </div>
         <div className="flex items-center gap-2">
           {tab === 'vouchers' && isOwner && (
             <button
               type="button"
-              onClick={() => setVoucherModalOpen(true)}
+              onClick={() => {
+                setVoucherError('');
+                setVoucherModalOpen(true);
+              }}
               className="evo-btn-primary px-3.5 py-2 text-xs"
             >
               <Plus aria-hidden="true" className="h-4 w-4" />
               Tạo mã giảm giá
             </button>
           )}
-          <button type="button" onClick={() => loadTabData()} className="evo-btn-secondary px-3 py-2 text-xs">
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => loadTabData(undefined, true)}
+            className="evo-btn-secondary px-3 py-2 text-xs"
+          >
             <RefreshCw aria-hidden="true" className="h-4 w-4" />
             Làm mới
           </button>
         </div>
       </div>
 
-      <StatusBanner type={banner.type} message={banner.message} />
+      <StatusBanner
+        type={banner.type}
+        message={banner.message}
+        onClose={() => setBanner({ type: '', message: '' })}
+      />
 
-      <div className="flex flex-wrap gap-1.5 border-b border-border-subtle pb-2">
-        {!bookingsOnly && TABS.map((t) => {
-          const Icon = t.icon;
-          const active = tab === t.id;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setTab(t.id)}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition ${
-                active
-                  ? 'bg-primary text-white'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-              }`}
-            >
-              <Icon aria-hidden="true" className="h-4 w-4" />
-              {t.label}
-            </button>
-          );
-        })}
-      </div>
+      {!bookingsOnly && (
+        <div role="group" aria-label="Chọn mục khuyến mãi và đánh giá" className="flex flex-wrap gap-1.5 border-b border-border-subtle pb-2">
+          {TABS.map((t) => {
+            const Icon = t.icon;
+            const active = tab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setTab(t.id)}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
+                  active
+                    ? 'bg-primary text-white'
+                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                }`}
+              >
+                <Icon aria-hidden="true" className="h-4 w-4" />
+                {t.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       <LoyaltyTabs
         tab={tab}
@@ -353,14 +426,64 @@ export default function LoyaltyManagementPage({ bookingsOnly = false }) {
         bookings={bookings}
         reviews={reviews}
         services={services}
-        handleToggleVoucher={handleToggleVoucher}
+        busyId={busyId}
+        onRequestToggleVoucher={(v) => {
+          setConfirmActionError('');
+          setConfirmAction({ kind: 'toggle-voucher', item: v });
+        }}
         openConfirmBooking={openConfirmBooking}
-        handleCancelBooking={handleCancelBooking}
+        onRequestCancelBooking={(b) => {
+          setConfirmActionError('');
+          setConfirmAction({ kind: 'cancel-booking', item: b });
+        }}
+      />
+
+      <ConfirmModal
+        open={Boolean(confirmAction)}
+        title={
+          confirmAction?.kind === 'cancel-booking'
+            ? 'Xác nhận hủy lịch đặt online'
+            : confirmAction?.item?.TrangThai === 'Đang áp dụng'
+            ? 'Tạm dừng mã giảm giá'
+            : 'Kích hoạt lại mã giảm giá'
+        }
+        message={
+          confirmAction?.kind === 'cancel-booking'
+            ? `Bạn có chắc muốn hủy đặt lịch ${confirmAction.item.MaDatLich} của khách ${confirmAction.item.HoTenKhach} (${confirmAction.item.SoDienThoai})?`
+            : confirmAction?.kind === 'toggle-voucher'
+            ? confirmAction.item.TrangThai === 'Đang áp dụng'
+              ? `Tạm dừng mã giảm giá ${confirmAction.item.MaCode} (${confirmAction.item.TenChuongTrinh})?`
+              : `Kích hoạt lại mã giảm giá ${confirmAction.item.MaCode} (${confirmAction.item.TenChuongTrinh})?`
+            : ''
+        }
+        confirmLabel={
+          confirmAction?.kind === 'cancel-booking'
+            ? 'Hủy đặt lịch'
+            : confirmAction?.item?.TrangThai === 'Đang áp dụng'
+            ? 'Tạm dừng'
+            : 'Kích hoạt'
+        }
+        danger={
+          confirmAction?.kind === 'cancel-booking' ||
+          confirmAction?.item?.TrangThai === 'Đang áp dụng'
+        }
+        busy={Boolean(busyId)}
+        error={confirmActionError}
+        onConfirm={handleConfirmRowAction}
+        onClose={() => {
+          setConfirmActionError('');
+          setConfirmAction(null);
+        }}
       />
 
       <CreateVoucherModal
         voucherModalOpen={voucherModalOpen}
-        setVoucherModalOpen={setVoucherModalOpen}
+        setVoucherModalOpen={(open) => {
+          if (!open) setVoucherError('');
+          setVoucherModalOpen(open);
+        }}
+        voucherError={voucherError}
+        onClearVoucherError={() => setVoucherError('')}
         voucherForm={voucherForm}
         setVoucherForm={setVoucherForm}
         saving={saving}
@@ -368,7 +491,12 @@ export default function LoyaltyManagementPage({ bookingsOnly = false }) {
       />
       <ConfirmBookingModal
         confirmBooking={confirmBooking}
-        setConfirmBooking={setConfirmBooking}
+        setConfirmBooking={(val) => {
+          if (!val) setBookingError('');
+          setConfirmBooking(val);
+        }}
+        bookingError={bookingError}
+        onClearBookingError={() => setBookingError('')}
         bookingForm={bookingForm}
         setBookingForm={setBookingForm}
         saving={saving}
