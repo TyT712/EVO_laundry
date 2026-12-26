@@ -1,15 +1,17 @@
 import { getPool, sql } from '../config/db.js';
 import { handleControllerError } from '../middlewares/error.middleware.js';
 import { sanitizeShiftForRole } from '../services/shiftCashDrawer.service.js';
+import { getOrLoadReadCache, makeReadCacheKey } from '../services/readCache.service.js';
 
 export async function listShiftCatalog(req, res, next) {
   try {
-    const pool = await getPool();
-    const result = await pool.request().query('SELECT * FROM dbo.CA ORDER BY GioBatDau');
-    return res.json({
-      success: true,
-      data: result.recordset ?? [],
+    const key = makeReadCacheKey('listShiftCatalog', req);
+    const data = await getOrLoadReadCache(key, req, 300_000, async () => {
+      const pool = await getPool();
+      const result = await pool.request().query('SELECT * FROM dbo.CA ORDER BY GioBatDau');
+      return result.recordset ?? [];
     });
+    return res.json({ success: true, data });
   } catch (err) {
     return handleControllerError(err, res, next);
   }
@@ -17,232 +19,239 @@ export async function listShiftCatalog(req, res, next) {
 
 export async function listShifts(req, res, next) {
   try {
-    const {
-      paged,
-      page: rawPage,
-      limit: rawLimit,
-      status,
-      month,
-      range,
-      maNhanVien,
-      maCa,
-      search,
-    } = req.query;
-    const pool = await getPool();
-    const isOwner = req.user?.VaiTro === 'Chủ tiệm';
-    const currentMaNV = req.user?.MaNhanVien || '';
-
-    if (paged === '1') {
-      const page = Math.max(1, parseInt(rawPage, 10) || 1);
-      const limit = Math.min(100, Math.max(1, parseInt(rawLimit, 10) || 30));
-      const offset = (page - 1) * limit;
-
-      const trimmedStatus = status && status !== 'Tất cả' ? String(status).trim() : null;
-      const trimmedMonth =
-        month && /^\d{4}-\d{2}$/.test(String(month).trim()) ? String(month).trim() : null;
-      const monthStartStr = trimmedMonth ? `${trimmedMonth}-01` : null;
-      const trimmedRange = ['7d', '30d', 'all'].includes(String(range || '').trim())
-        ? String(range).trim()
-        : null;
-      const filterMaNV = isOwner && maNhanVien ? String(maNhanVien).trim() : null;
-      const filterMaCa = maCa && maCa !== 'Tất cả' ? String(maCa).trim() : null;
-      const trimmedSearch = search ? String(search).trim() : '';
-
-      const listConds = ["clv.TrangThaiChotCa <> N'Không giữ két'"];
-      const statsConds = ["clv.TrangThaiChotCa <> N'Không giữ két'"];
-      const bindings = [];
-
-      if (!isOwner && currentMaNV) {
-        bindings.push(['CurrentMaNV', sql.VarChar(20), currentMaNV]);
-        listConds.push('clv.MaNhanVien = @CurrentMaNV');
-        statsConds.push('clv.MaNhanVien = @CurrentMaNV');
-      } else if (filterMaNV) {
-        bindings.push(['FilterMaNV', sql.VarChar(20), filterMaNV]);
-        listConds.push('clv.MaNhanVien = @FilterMaNV');
-        statsConds.push('clv.MaNhanVien = @FilterMaNV');
-      }
-
-      if (monthStartStr) {
-        bindings.push(['MonthStart', sql.VarChar(10), monthStartStr]);
-        const monthSql =
-          'clv.NgayLamViec >= CAST(@MonthStart AS DATE) AND clv.NgayLamViec < DATEADD(MONTH, 1, CAST(@MonthStart AS DATE))';
-        listConds.push(monthSql);
-        statsConds.push(monthSql);
-      } else if (trimmedRange === '7d' || trimmedRange === '30d') {
-        const daysBack = trimmedRange === '7d' ? -7 : -30;
-        const rangeSql = `clv.NgayLamViec >= DATEADD(DAY, ${daysBack}, CAST(SYSDATETIME() AS DATE))`;
-        listConds.push(rangeSql);
-        statsConds.push(rangeSql);
-      }
-
-      if (filterMaCa) {
-        bindings.push(['FilterMaCa', sql.VarChar(20), filterMaCa]);
-        listConds.push('clv.MaCa = @FilterMaCa');
-        statsConds.push('clv.MaCa = @FilterMaCa');
-      }
-
-      if (trimmedSearch) {
-        bindings.push(['Search', sql.NVarChar(120), `%${trimmedSearch}%`]);
-        const searchSql = '(clv.MaCaLamViec LIKE @Search OR nv.HoTen LIKE @Search)';
-        listConds.push(searchSql);
-        statsConds.push(searchSql);
-      }
-
-      if (trimmedStatus) {
-        bindings.push(['Status', sql.NVarChar(30), trimmedStatus]);
-        listConds.push('clv.TrangThaiChotCa = @Status');
-      }
-
-      const listWhere = listConds.length > 0 ? `WHERE ${listConds.join(' AND ')}` : '';
-      const statsWhere = statsConds.length > 0 ? `WHERE ${statsConds.join(' AND ')}` : '';
-      const staffJoin = trimmedSearch
-        ? 'INNER JOIN dbo.NHANVIEN nv ON clv.MaNhanVien = nv.MaNhanVien'
-        : '';
-
-      const bindParams = (reqObj) => {
-        for (const [name, type, val] of bindings) {
-          reqObj.input(name, type, val);
-        }
-        return reqObj;
-      };
-
-      const totalRes = await bindParams(pool.request()).query(
-        `SELECT COUNT(*) AS TotalCount
-         FROM dbo.CALAMVIEC clv
-         ${staffJoin}
-         ${listWhere}`
-      );
-      const total = Number(totalRes.recordset?.[0]?.TotalCount ?? 0);
-
-      let items = [];
-      if (total > 0 && offset < total) {
-        const itemsRes = await bindParams(pool.request())
-          .input('Offset', sql.Int, offset)
-          .input('Limit', sql.Int, limit)
-          .query(
-            `WITH PagedShifts AS (
-                SELECT clv.MaCaLamViec
-                FROM dbo.CALAMVIEC clv
-                INNER JOIN dbo.CA c ON clv.MaCa = c.MaCa
-                ${staffJoin}
-                ${listWhere}
-                ORDER BY clv.NgayLamViec DESC, c.GioBatDau DESC
-                OFFSET @Offset ROWS FETCH NEXT @Limit ROWS ONLY
-             )
-             SELECT v.*
-             FROM PagedShifts ps
-             INNER JOIN dbo.vw_DoiSoatCaLamViec v ON ps.MaCaLamViec = v.MaCaLamViec
-             ORDER BY v.NgayLamViec DESC, v.GioBatDau DESC`
-          );
-        items = (itemsRes.recordset ?? []).map((row) => sanitizeShiftForRole(row, isOwner));
-      }
-
-      const statsRes = await bindParams(pool.request()).query(
-        `SELECT
-            COUNT(*) AS totalAll,
-            SUM(CASE WHEN clv.TrangThaiChotCa = N'Đang mở' THEN 1 ELSE 0 END) AS openCount,
-            SUM(CASE WHEN clv.TrangThaiChotCa = N'Đã chốt ca' THEN 1 ELSE 0 END) AS waitingCount,
-            SUM(CASE WHEN clv.TrangThaiChotCa = N'Đã đối soát' THEN 1 ELSE 0 END) AS reconciledCount,
-            ISNULL(SUM(CASE WHEN clv.SoTienThucNhan IS NOT NULL THEN (clv.SoTienThucNhan - clv.SoTienTheoSo) ELSE 0 END), 0) AS totalDiff
-         FROM dbo.CALAMVIEC clv
-         ${staffJoin}
-         ${statsWhere}`
-      );
-      const st = statsRes.recordset?.[0] ?? {};
-
-      const monthsReq = pool.request();
-      const monthsConds = ["TrangThaiChotCa <> N'Không giữ két'"];
-      if (!isOwner && currentMaNV) {
-        monthsReq.input('CurrentMaNV', sql.VarChar(20), currentMaNV);
-        monthsConds.push('MaNhanVien = @CurrentMaNV');
-      }
-      const [monthsRes, staffRes] = await Promise.all([
-        monthsReq.query(
-          `SELECT DISTINCT CONVERT(VARCHAR(7), NgayLamViec, 23) AS Thang
-           FROM dbo.CALAMVIEC
-           WHERE ${monthsConds.join(' AND ')}
-           ORDER BY Thang DESC`
-        ),
-        isOwner
-          ? pool.request().query(
-              `SELECT DISTINCT nv.MaNhanVien, nv.HoTen
-               FROM dbo.CALAMVIEC clv
-               INNER JOIN dbo.NHANVIEN nv ON clv.MaNhanVien = nv.MaNhanVien
-               WHERE clv.TrangThaiChotCa <> N'Không giữ két'
-               ORDER BY nv.HoTen`
-            )
-          : Promise.resolve(null),
-      ]);
-      const availableMonths = (monthsRes.recordset ?? []).map((r) => r.Thang).filter(Boolean);
-      const staffOptions = staffRes?.recordset ?? [];
-
-      return res.json({
-        success: true,
-        data: {
-          items,
-          total,
-          page,
-          limit,
-          hasMore: offset + items.length < total,
-          availableMonths,
-          staffOptions,
-          stats: {
-            totalAll: Number(st.totalAll ?? 0),
-            openCount: Number(st.openCount ?? 0),
-            waitingCount: Number(st.waitingCount ?? 0),
-            reconciledCount: Number(st.reconciledCount ?? 0),
-            // Nhân viên tại quầy không được thấy tổng chênh lệch két toàn cửa hàng.
-            ...(isOwner ? { totalDiff: Number(st.totalDiff ?? 0) } : {}),
-          },
-        },
-      });
-    }
-
-    const reqNonPaged = pool.request();
-    let nonPagedWhere = '';
-    if (!isOwner && currentMaNV) {
-      reqNonPaged.input('CurrentMaNV', sql.VarChar(20), currentMaNV);
-      nonPagedWhere = 'WHERE MaNhanVien = @CurrentMaNV';
-    }
-    const result = await reqNonPaged.query(
-      `SELECT * FROM dbo.vw_DoiSoatCaLamViec ${nonPagedWhere} ORDER BY NgayLamViec DESC, GioBatDau DESC`
-    );
-    return res.json({
-      success: true,
-      data: (result.recordset ?? []).map((row) => sanitizeShiftForRole(row, isOwner)),
-    });
+    const key = makeReadCacheKey('listShifts', req, { scoped: true });
+    const payload = await getOrLoadReadCache(key, req, 60_000, () => loadShifts(req));
+    return res.json(payload);
   } catch (err) {
     return handleControllerError(err, res, next);
   }
 }
 
+async function loadShifts(req) {
+  const {
+    paged,
+    page: rawPage,
+    limit: rawLimit,
+    status,
+    month,
+    range,
+    maNhanVien,
+    maCa,
+    search,
+  } = req.query;
+  const pool = await getPool();
+  const isOwner = req.user?.VaiTro === 'Chủ tiệm';
+  const currentMaNV = req.user?.MaNhanVien || '';
+
+  if (paged === '1') {
+    const page = Math.max(1, parseInt(rawPage, 10) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(rawLimit, 10) || 30));
+    const offset = (page - 1) * limit;
+
+    const trimmedStatus = status && status !== 'Tất cả' ? String(status).trim() : null;
+    const trimmedMonth =
+      month && /^\d{4}-\d{2}$/.test(String(month).trim()) ? String(month).trim() : null;
+    const monthStartStr = trimmedMonth ? `${trimmedMonth}-01` : null;
+    const trimmedRange = ['7d', '30d', 'all'].includes(String(range || '').trim())
+      ? String(range).trim()
+      : null;
+    const filterMaNV = isOwner && maNhanVien ? String(maNhanVien).trim() : null;
+    const filterMaCa = maCa && maCa !== 'Tất cả' ? String(maCa).trim() : null;
+    const trimmedSearch = search ? String(search).trim() : '';
+
+    const listConds = ["clv.TrangThaiChotCa <> N'Không giữ két'"];
+    const statsConds = ["clv.TrangThaiChotCa <> N'Không giữ két'"];
+    const bindings = [];
+
+    if (!isOwner && currentMaNV) {
+      bindings.push(['CurrentMaNV', sql.VarChar(20), currentMaNV]);
+      listConds.push('clv.MaNhanVien = @CurrentMaNV');
+      statsConds.push('clv.MaNhanVien = @CurrentMaNV');
+    } else if (filterMaNV) {
+      bindings.push(['FilterMaNV', sql.VarChar(20), filterMaNV]);
+      listConds.push('clv.MaNhanVien = @FilterMaNV');
+      statsConds.push('clv.MaNhanVien = @FilterMaNV');
+    }
+
+    if (monthStartStr) {
+      bindings.push(['MonthStart', sql.VarChar(10), monthStartStr]);
+      const monthSql =
+        'clv.NgayLamViec >= CAST(@MonthStart AS DATE) AND clv.NgayLamViec < DATEADD(MONTH, 1, CAST(@MonthStart AS DATE))';
+      listConds.push(monthSql);
+      statsConds.push(monthSql);
+    } else if (trimmedRange === '7d' || trimmedRange === '30d') {
+      const daysBack = trimmedRange === '7d' ? -7 : -30;
+      const rangeSql = `clv.NgayLamViec >= DATEADD(DAY, ${daysBack}, CAST(SYSDATETIME() AS DATE))`;
+      listConds.push(rangeSql);
+      statsConds.push(rangeSql);
+    }
+
+    if (filterMaCa) {
+      bindings.push(['FilterMaCa', sql.VarChar(20), filterMaCa]);
+      listConds.push('clv.MaCa = @FilterMaCa');
+      statsConds.push('clv.MaCa = @FilterMaCa');
+    }
+
+    if (trimmedSearch) {
+      bindings.push(['Search', sql.NVarChar(120), `%${trimmedSearch}%`]);
+      const searchSql = '(clv.MaCaLamViec LIKE @Search OR nv.HoTen LIKE @Search)';
+      listConds.push(searchSql);
+      statsConds.push(searchSql);
+    }
+
+    if (trimmedStatus) {
+      bindings.push(['Status', sql.NVarChar(30), trimmedStatus]);
+      listConds.push('clv.TrangThaiChotCa = @Status');
+    }
+
+    const listWhere = listConds.length > 0 ? `WHERE ${listConds.join(' AND ')}` : '';
+    const statsWhere = statsConds.length > 0 ? `WHERE ${statsConds.join(' AND ')}` : '';
+    const staffJoin = trimmedSearch
+      ? 'INNER JOIN dbo.NHANVIEN nv ON clv.MaNhanVien = nv.MaNhanVien'
+      : '';
+
+    const bindParams = (reqObj) => {
+      for (const [name, type, val] of bindings) {
+        reqObj.input(name, type, val);
+      }
+      return reqObj;
+    };
+
+    const totalRes = await bindParams(pool.request()).query(
+      `SELECT COUNT(*) AS TotalCount
+       FROM dbo.CALAMVIEC clv
+       ${staffJoin}
+       ${listWhere}`
+    );
+    const total = Number(totalRes.recordset?.[0]?.TotalCount ?? 0);
+
+    let items = [];
+    if (total > 0 && offset < total) {
+      const itemsRes = await bindParams(pool.request())
+        .input('Offset', sql.Int, offset)
+        .input('Limit', sql.Int, limit)
+        .query(
+          `WITH PagedShifts AS (
+              SELECT clv.MaCaLamViec
+              FROM dbo.CALAMVIEC clv
+              INNER JOIN dbo.CA c ON clv.MaCa = c.MaCa
+              ${staffJoin}
+              ${listWhere}
+              ORDER BY clv.NgayLamViec DESC, c.GioBatDau DESC
+              OFFSET @Offset ROWS FETCH NEXT @Limit ROWS ONLY
+           )
+           SELECT v.*
+           FROM PagedShifts ps
+           INNER JOIN dbo.vw_DoiSoatCaLamViec v ON ps.MaCaLamViec = v.MaCaLamViec
+           ORDER BY v.NgayLamViec DESC, v.GioBatDau DESC`
+        );
+      items = (itemsRes.recordset ?? []).map((row) => sanitizeShiftForRole(row, isOwner));
+    }
+
+    const statsRes = await bindParams(pool.request()).query(
+      `SELECT
+          COUNT(*) AS totalAll,
+          SUM(CASE WHEN clv.TrangThaiChotCa = N'Đang mở' THEN 1 ELSE 0 END) AS openCount,
+          SUM(CASE WHEN clv.TrangThaiChotCa = N'Đã chốt ca' THEN 1 ELSE 0 END) AS waitingCount,
+          SUM(CASE WHEN clv.TrangThaiChotCa = N'Đã đối soát' THEN 1 ELSE 0 END) AS reconciledCount,
+          ISNULL(SUM(CASE WHEN clv.SoTienThucNhan IS NOT NULL THEN (clv.SoTienThucNhan - clv.SoTienTheoSo) ELSE 0 END), 0) AS totalDiff
+       FROM dbo.CALAMVIEC clv
+       ${staffJoin}
+       ${statsWhere}`
+    );
+    const st = statsRes.recordset?.[0] ?? {};
+
+    const monthsReq = pool.request();
+    const monthsConds = ["TrangThaiChotCa <> N'Không giữ két'"];
+    if (!isOwner && currentMaNV) {
+      monthsReq.input('CurrentMaNV', sql.VarChar(20), currentMaNV);
+      monthsConds.push('MaNhanVien = @CurrentMaNV');
+    }
+    const [monthsRes, staffRes] = await Promise.all([
+      monthsReq.query(
+        `SELECT DISTINCT CONVERT(VARCHAR(7), NgayLamViec, 23) AS Thang
+         FROM dbo.CALAMVIEC
+         WHERE ${monthsConds.join(' AND ')}
+         ORDER BY Thang DESC`
+      ),
+      isOwner
+        ? pool.request().query(
+            `SELECT DISTINCT nv.MaNhanVien, nv.HoTen
+             FROM dbo.CALAMVIEC clv
+             INNER JOIN dbo.NHANVIEN nv ON clv.MaNhanVien = nv.MaNhanVien
+             WHERE clv.TrangThaiChotCa <> N'Không giữ két'
+             ORDER BY nv.HoTen`
+          )
+        : Promise.resolve(null),
+    ]);
+    const availableMonths = (monthsRes.recordset ?? []).map((r) => r.Thang).filter(Boolean);
+    const staffOptions = staffRes?.recordset ?? [];
+
+    return {
+      success: true,
+      data: {
+        items,
+        total,
+        page,
+        limit,
+        hasMore: offset + items.length < total,
+        availableMonths,
+        staffOptions,
+        stats: {
+          totalAll: Number(st.totalAll ?? 0),
+          openCount: Number(st.openCount ?? 0),
+          waitingCount: Number(st.waitingCount ?? 0),
+          reconciledCount: Number(st.reconciledCount ?? 0),
+          // Nhân viên tại quầy không được thấy tổng chênh lệch két toàn cửa hàng.
+          ...(isOwner ? { totalDiff: Number(st.totalDiff ?? 0) } : {}),
+        },
+      },
+    };
+  }
+
+  const reqNonPaged = pool.request();
+  let nonPagedWhere = '';
+  if (!isOwner && currentMaNV) {
+    reqNonPaged.input('CurrentMaNV', sql.VarChar(20), currentMaNV);
+    nonPagedWhere = 'WHERE MaNhanVien = @CurrentMaNV';
+  }
+  const result = await reqNonPaged.query(
+    `SELECT * FROM dbo.vw_DoiSoatCaLamViec ${nonPagedWhere} ORDER BY NgayLamViec DESC, GioBatDau DESC`
+  );
+  return {
+    success: true,
+    data: (result.recordset ?? []).map((row) => sanitizeShiftForRole(row, isOwner)),
+  };
+}
+
 export async function getCurrentShifts(req, res, next) {
   try {
-    const pool = await getPool();
-    const isOwner = req.user?.VaiTro === 'Chủ tiệm';
-    // Bất biến toàn hệ thống (trigger trg_CaLamViec_BaoVeTrangThai): tối đa 1 ca Đang mở ca.
-    // Giữ nguyên định dạng mảng (0 hoặc 1 phần tử) để tương thích ngược với toàn bộ client.
-    const result = await pool.request().query(
-      `SELECT TOP (1)
-          v.*,
-          CAST(CASE
-              WHEN v.NgayLamViec = CAST(SYSDATETIME() AS DATE)
-               AND CAST(SYSDATETIME() AS TIME(0)) >= v.GioBatDau
-               AND CAST(SYSDATETIME() AS TIME(0)) < v.GioKetThuc
-              THEN 1 ELSE 0
-          END AS BIT) AS LaCaHienTai,
-          CAST(CASE
-              WHEN v.NgayLamViec < CAST(SYSDATETIME() AS DATE)
-              THEN 1 ELSE 0
-          END AS BIT) AS LaCaQuaNgay
-       FROM dbo.vw_DoiSoatCaLamViec v
-       WHERE v.TrangThaiChotCa = N'Đang mở'
-       ORDER BY LaCaHienTai DESC, v.NgayLamViec DESC, v.GioBatDau DESC`
-    );
-    return res.json({
-      success: true,
-      data: (result.recordset ?? []).map((row) => sanitizeShiftForRole(row, isOwner)),
+    const key = makeReadCacheKey('getCurrentShifts', req, { scoped: true });
+    const data = await getOrLoadReadCache(key, req, 15_000, async () => {
+      const pool = await getPool();
+      const isOwner = req.user?.VaiTro === 'Chủ tiệm';
+      // Bất biến toàn hệ thống (trigger trg_CaLamViec_BaoVeTrangThai): tối đa 1 ca Đang mở ca.
+      // Giữ nguyên định dạng mảng (0 hoặc 1 phần tử) để tương thích ngược với toàn bộ client.
+      const result = await pool.request().query(
+        `SELECT TOP (1)
+            v.*,
+            CAST(CASE
+                WHEN v.NgayLamViec = CAST(SYSDATETIME() AS DATE)
+                 AND CAST(SYSDATETIME() AS TIME(0)) >= v.GioBatDau
+                 AND CAST(SYSDATETIME() AS TIME(0)) < v.GioKetThuc
+                THEN 1 ELSE 0
+            END AS BIT) AS LaCaHienTai,
+            CAST(CASE
+                WHEN v.NgayLamViec < CAST(SYSDATETIME() AS DATE)
+                THEN 1 ELSE 0
+            END AS BIT) AS LaCaQuaNgay
+         FROM dbo.vw_DoiSoatCaLamViec v
+         WHERE v.TrangThaiChotCa = N'Đang mở'
+         ORDER BY LaCaHienTai DESC, v.NgayLamViec DESC, v.GioBatDau DESC`
+      );
+      return (result.recordset ?? []).map((row) => sanitizeShiftForRole(row, isOwner));
     });
+    return res.json({ success: true, data });
   } catch (err) {
     return handleControllerError(err, res, next);
   }

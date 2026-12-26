@@ -1,6 +1,7 @@
 import { getPool, sql } from '../config/db.js';
 import { handleControllerError } from '../middlewares/error.middleware.js';
 import { generateCode, parseStrictNumber } from '../utils/helpers.js';
+import { getOrLoadReadCache, makeReadCacheKey } from '../services/readCache.service.js';
 
 export async function listServiceGroups(req, res, next) {
   try {
@@ -16,24 +17,25 @@ export async function listServiceGroups(req, res, next) {
 
 export async function listServices(req, res, next) {
   try {
-    const allValue = req.query.all ?? req.query.includeAll;
-    const includeAll = allValue === '1' || allValue === 'true';
-    const pool = await getPool();
+    const key = makeReadCacheKey('listServices', req);
+    const data = await getOrLoadReadCache(key, req, 300_000, async () => {
+      const allValue = req.query.all ?? req.query.includeAll;
+      const includeAll = allValue === '1' || allValue === 'true';
+      const pool = await getPool();
 
-    const queryText = includeAll
-      ? `SELECT MaDichVu, NhomDichVu, TenDichVu, DonViTinh, DonGiaNiemYet, MucGiaToiThieu, NgayHieuLuc, TrangThaiApDung
-         FROM dbo.vw_DichVu
-         ORDER BY NhomDichVu, MaDichVu`
-      : `SELECT MaDichVu, NhomDichVu, TenDichVu, DonViTinh, DonGiaNiemYet, MucGiaToiThieu, NgayHieuLuc, TrangThaiApDung
-         FROM dbo.vw_DichVu
-         WHERE TrangThaiApDung = N'Đang áp dụng'
-         ORDER BY NhomDichVu, MaDichVu`;
+      const queryText = includeAll
+        ? `SELECT MaDichVu, NhomDichVu, TenDichVu, DonViTinh, DonGiaNiemYet, MucGiaToiThieu, NgayHieuLuc, TrangThaiApDung
+           FROM dbo.vw_DichVu
+           ORDER BY NhomDichVu, MaDichVu`
+        : `SELECT MaDichVu, NhomDichVu, TenDichVu, DonViTinh, DonGiaNiemYet, MucGiaToiThieu, NgayHieuLuc, TrangThaiApDung
+           FROM dbo.vw_DichVu
+           WHERE TrangThaiApDung = N'Đang áp dụng'
+           ORDER BY NhomDichVu, MaDichVu`;
 
-    const result = await pool.request().query(queryText);
-    return res.json({
-      success: true,
-      data: result.recordset ?? [],
+      const result = await pool.request().query(queryText);
+      return result.recordset ?? [];
     });
+    return res.json({ success: true, data });
   } catch (err) {
     return handleControllerError(err, res, next);
   }

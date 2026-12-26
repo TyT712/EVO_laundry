@@ -6,41 +6,42 @@ import {
   parseStrictSqlDate,
   toNullableString,
 } from '../utils/helpers.js';
+import { getOrLoadReadCache, makeReadCacheKey } from '../services/readCache.service.js';
 
 export async function listOverdueOrders(req, res, next) {
   try {
-    const filter = String(req.query.filter || 'ALL').trim().toUpperCase();
-    const rawLimit = req.query.limit;
-    const parsedLimit = rawLimit !== undefined && rawLimit !== '' ? parseInt(rawLimit, 10) : 200;
-    const limit = Number.isInteger(parsedLimit) ? Math.min(500, Math.max(1, parsedLimit)) : 200;
+    const key = makeReadCacheKey('listOverdueOrders', req);
+    const data = await getOrLoadReadCache(key, req, 60_000, async () => {
+      const filter = String(req.query.filter || 'ALL').trim().toUpperCase();
+      const rawLimit = req.query.limit;
+      const parsedLimit = rawLimit !== undefined && rawLimit !== '' ? parseInt(rawLimit, 10) : 200;
+      const limit = Number.isInteger(parsedLimit) ? Math.min(500, Math.max(1, parsedLimit)) : 200;
 
-    const pool = await getPool();
-    const conds = [];
-    if (filter === 'ELIGIBLE') {
-      conds.push('DuDieuKienXuLy = 1');
-    } else if (filter === 'CLEARED') {
-      conds.push('MaThanhLy IS NOT NULL');
-    } else if (filter === 'ACTIVE') {
-      conds.push('MaThanhLy IS NULL');
-    } else if (filter === 'OVER365') {
-      conds.push('SoNgayLuuTiem > 365 AND MaThanhLy IS NULL');
-    }
+      const pool = await getPool();
+      const conds = [];
+      if (filter === 'ELIGIBLE') {
+        conds.push('DuDieuKienXuLy = 1');
+      } else if (filter === 'CLEARED') {
+        conds.push('MaThanhLy IS NOT NULL');
+      } else if (filter === 'ACTIVE') {
+        conds.push('MaThanhLy IS NULL');
+      } else if (filter === 'OVER365') {
+        conds.push('SoNgayLuuTiem > 365 AND MaThanhLy IS NULL');
+      }
 
-    const whereSql = conds.length > 0 ? `WHERE ${conds.join(' AND ')}` : '';
-    const result = await pool
-      .request()
-      .input('Limit', sql.Int, limit)
-      .query(
-        `SELECT TOP (@Limit) *
-         FROM dbo.vw_CanhBaoDoTonQuaHan
-         ${whereSql}
-         ORDER BY SoNgayLuuTiem DESC, ThoiDiemTao ASC`
-      );
-
-    return res.json({
-      success: true,
-      data: result.recordset ?? [],
+      const whereSql = conds.length > 0 ? `WHERE ${conds.join(' AND ')}` : '';
+      const result = await pool
+        .request()
+        .input('Limit', sql.Int, limit)
+        .query(
+          `SELECT TOP (@Limit) *
+           FROM dbo.vw_CanhBaoDoTonQuaHan
+           ${whereSql}
+           ORDER BY SoNgayLuuTiem DESC, ThoiDiemTao ASC`
+        );
+      return result.recordset ?? [];
     });
+    return res.json({ success: true, data });
   } catch (err) {
     return handleControllerError(err, res, next);
   }

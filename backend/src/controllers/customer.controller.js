@@ -1,207 +1,214 @@
 import { getPool, sql } from '../config/db.js';
 import { handleControllerError } from '../middlewares/error.middleware.js';
 import { generateCode, toNullableString } from '../utils/helpers.js';
+import { getOrLoadReadCache, makeReadCacheKey } from '../services/readCache.service.js';
 
 export async function listCustomers(req, res, next) {
   try {
-    const {
-      paged,
-      page: rawPage,
-      limit: rawLimit,
-      filter: rawFilter,
-      search,
-    } = req.query;
-    const pool = await getPool();
+    const key = makeReadCacheKey('listCustomers', req);
+    const payload = await getOrLoadReadCache(key, req, 60_000, () => loadCustomers(req));
+    return res.json(payload);
+  } catch (err) {
+    return handleControllerError(err, res, next);
+  }
+}
 
-    if (paged === '1') {
-      const page = Math.max(1, parseInt(rawPage, 10) || 1);
-      const limit = Math.min(100, Math.max(1, parseInt(rawLimit, 10) || 25));
-      const offset = (page - 1) * limit;
-      const filter = String(rawFilter ?? 'ALL').trim().toUpperCase();
-      const trimmedSearch = search ? String(search).trim() : '';
+async function loadCustomers(req) {
+  const {
+    paged,
+    page: rawPage,
+    limit: rawLimit,
+    filter: rawFilter,
+    search,
+  } = req.query;
+  const pool = await getPool();
 
-      const conditions = [];
-      const bindings = [];
+  if (paged === '1') {
+    const page = Math.max(1, parseInt(rawPage, 10) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(rawLimit, 10) || 25));
+    const offset = (page - 1) * limit;
+    const filter = String(rawFilter ?? 'ALL').trim().toUpperCase();
+    const trimmedSearch = search ? String(search).trim() : '';
 
-      if (filter === 'PHONE') {
-        conditions.push('kh.SoDienThoai IS NOT NULL');
-      } else if (filter === 'WALKIN') {
-        conditions.push('kh.SoDienThoai IS NULL');
-      } else if (filter === 'LOYAL') {
-        conditions.push('ISNULL(dk.SoDonDaGui, 0) >= 25');
+    const conditions = [];
+    const bindings = [];
+
+    if (filter === 'PHONE') {
+      conditions.push('kh.SoDienThoai IS NOT NULL');
+    } else if (filter === 'WALKIN') {
+      conditions.push('kh.SoDienThoai IS NULL');
+    } else if (filter === 'LOYAL') {
+      conditions.push('ISNULL(dk.SoDonDaGui, 0) >= 25');
+    }
+
+    if (trimmedSearch) {
+      bindings.push(['Search', sql.NVarChar(150), `%${trimmedSearch}%`]);
+      conditions.push(
+        '(kh.MaKhachHang LIKE @Search OR kh.HoTen LIKE @Search OR kh.SoDienThoai LIKE @Search OR kh.DiaChi LIKE @Search OR kh.GhiChu LIKE @Search)'
+      );
+    }
+
+    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+    const bindParams = (reqObj) => {
+      for (const [name, type, value] of bindings) {
+        reqObj.input(name, type, value);
       }
+      return reqObj;
+    };
 
-      if (trimmedSearch) {
-        bindings.push(['Search', sql.NVarChar(150), `%${trimmedSearch}%`]);
-        conditions.push(
-          '(kh.MaKhachHang LIKE @Search OR kh.HoTen LIKE @Search OR kh.SoDienThoai LIKE @Search OR kh.DiaChi LIKE @Search OR kh.GhiChu LIKE @Search)'
-        );
-      }
-
-      const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
-      const bindParams = (reqObj) => {
-        for (const [name, type, value] of bindings) {
-          reqObj.input(name, type, value);
-        }
-        return reqObj;
-      };
-
-      const [statsRes, totalRes] = await Promise.all([
-        pool.request().query(
-          `WITH DonKhach AS (
+    const [statsRes, totalRes] = await Promise.all([
+      pool.request().query(
+        `WITH DonKhach AS (
+          SELECT
+              dg.MaKhachHang,
+              COUNT(*) AS SoDonDaGui
+          FROM dbo.DONGIATSAY dg
+          GROUP BY dg.MaKhachHang
+       )
+       SELECT
+          COUNT(*) AS total,
+          SUM(CASE WHEN kh.SoDienThoai IS NOT NULL THEN 1 ELSE 0 END) AS withPhone,
+          SUM(CASE WHEN kh.SoDienThoai IS NULL THEN 1 ELSE 0 END) AS walkIn,
+          SUM(CASE WHEN ISNULL(dk.SoDonDaGui, 0) >= 25 THEN 1 ELSE 0 END) AS loyal
+       FROM dbo.KHACHHANG kh
+       LEFT JOIN DonKhach dk ON kh.MaKhachHang = dk.MaKhachHang`
+      ),
+      conditions.length > 0 ? bindParams(pool.request()).query(
+        `WITH DonKhach AS (
             SELECT
                 dg.MaKhachHang,
                 COUNT(*) AS SoDonDaGui
             FROM dbo.DONGIATSAY dg
             GROUP BY dg.MaKhachHang
          )
-         SELECT
-            COUNT(*) AS total,
-            SUM(CASE WHEN kh.SoDienThoai IS NOT NULL THEN 1 ELSE 0 END) AS withPhone,
-            SUM(CASE WHEN kh.SoDienThoai IS NULL THEN 1 ELSE 0 END) AS walkIn,
-            SUM(CASE WHEN ISNULL(dk.SoDonDaGui, 0) >= 25 THEN 1 ELSE 0 END) AS loyal
+         SELECT COUNT(*) AS TotalFiltered
          FROM dbo.KHACHHANG kh
-         LEFT JOIN DonKhach dk ON kh.MaKhachHang = dk.MaKhachHang`
-        ),
-        conditions.length > 0 ? bindParams(pool.request()).query(
-          `WITH DonKhach AS (
-              SELECT
-                  dg.MaKhachHang,
-                  COUNT(*) AS SoDonDaGui
-              FROM dbo.DONGIATSAY dg
-              GROUP BY dg.MaKhachHang
-           )
-           SELECT COUNT(*) AS TotalFiltered
-           FROM dbo.KHACHHANG kh
-           LEFT JOIN DonKhach dk ON kh.MaKhachHang = dk.MaKhachHang
-           ${whereClause}`
-        ) : null,
-      ]);
-      const s = statsRes.recordset?.[0] ?? {};
-      const stats = {
-        total: Number(s.total ?? 0),
-        withPhone: Number(s.withPhone ?? 0),
-        walkIn: Number(s.walkIn ?? 0),
-        loyal: Number(s.loyal ?? 0),
-      };
-      const total = totalRes ? Number(totalRes.recordset?.[0]?.TotalFiltered ?? 0) : stats.total;
+         LEFT JOIN DonKhach dk ON kh.MaKhachHang = dk.MaKhachHang
+         ${whereClause}`
+      ) : null,
+    ]);
+    const s = statsRes.recordset?.[0] ?? {};
+    const stats = {
+      total: Number(s.total ?? 0),
+      withPhone: Number(s.withPhone ?? 0),
+      walkIn: Number(s.walkIn ?? 0),
+      loyal: Number(s.loyal ?? 0),
+    };
+    const total = totalRes ? Number(totalRes.recordset?.[0]?.TotalFiltered ?? 0) : stats.total;
 
-      let items = [];
-      if (total > 0 && offset < total) {
-        const itemsReq = bindParams(pool.request())
-          .input('Offset', sql.Int, offset)
-          .input('Limit', sql.Int, limit);
+    let items = [];
+    if (total > 0 && offset < total) {
+      const itemsReq = bindParams(pool.request())
+        .input('Offset', sql.Int, offset)
+        .input('Limit', sql.Int, limit);
 
-        const itemsRes = await itemsReq.query(
-          `WITH DonKhach AS (
-              SELECT
-                  dg.MaKhachHang,
-                  COUNT(*) AS SoDonDaGui,
-                  MAX(dg.ThoiDiemTao) AS LanGuiGanNhat
-              FROM dbo.DONGIATSAY dg
-              GROUP BY dg.MaKhachHang
-           ),
-           PagedKeys AS (
-              SELECT
-                  kh.MaKhachHang,
-                  ISNULL(dk.SoDonDaGui, 0) AS SoDonDaGui,
-                  dk.LanGuiGanNhat
-              FROM dbo.KHACHHANG kh
-              LEFT JOIN DonKhach dk ON kh.MaKhachHang = dk.MaKhachHang
-              ${whereClause}
-              ORDER BY ISNULL(dk.SoDonDaGui, 0) DESC, kh.MaKhachHang DESC
-              OFFSET @Offset ROWS FETCH NEXT @Limit ROWS ONLY
-           ),
-           ChiTieuKhach AS (
-              SELECT
-                  dg.MaKhachHang,
-                  CAST(ISNULL(SUM(ISNULL(dg.TongTienThanhToan, 0)), 0) AS DECIMAL(14, 0)) AS TongChiTieu
-              FROM PagedKeys pk
-              INNER JOIN dbo.vw_DonGiatSay_Nguon dg ON pk.MaKhachHang = dg.MaKhachHang
-              WHERE dg.TrangThaiThanhToan = N'Đã thanh toán'
-                AND dg.TrangThaiDon <> N'Đã hủy'
-              GROUP BY dg.MaKhachHang
-           )
-           SELECT
-              kh.MaKhachHang,
-              kh.HoTen,
-              kh.SoDienThoai,
-              kh.DiaChi,
-              kh.GhiChu,
-              kh.LoaiKhachHang,
-              kh.MaSoThue,
-              kh.Email,
-              kh.DiemTichLuy,
-              CAST(CASE WHEN kh.SoDienThoai IS NULL THEN 1 ELSE 0 END AS BIT) AS LaKhachVangLai,
-              pk.SoDonDaGui,
-              ISNULL(ctk.TongChiTieu, CAST(0 AS DECIMAL(14, 0))) AS TongChiTieu,
-              pk.LanGuiGanNhat
-           FROM PagedKeys pk
-           INNER JOIN dbo.KHACHHANG kh ON pk.MaKhachHang = kh.MaKhachHang
-           LEFT JOIN ChiTieuKhach ctk ON pk.MaKhachHang = ctk.MaKhachHang
-           ORDER BY pk.SoDonDaGui DESC, kh.MaKhachHang DESC`
-        );
-        items = itemsRes.recordset ?? [];
-      }
-
-      return res.json({
-        success: true,
-        data: {
-          items,
-          total,
-          page,
-          limit,
-          hasMore: offset + items.length < total,
-          stats,
-        },
-      });
+      const itemsRes = await itemsReq.query(
+        `WITH DonKhach AS (
+            SELECT
+                dg.MaKhachHang,
+                COUNT(*) AS SoDonDaGui,
+                MAX(dg.ThoiDiemTao) AS LanGuiGanNhat
+            FROM dbo.DONGIATSAY dg
+            GROUP BY dg.MaKhachHang
+         ),
+         PagedKeys AS (
+            SELECT
+                kh.MaKhachHang,
+                ISNULL(dk.SoDonDaGui, 0) AS SoDonDaGui,
+                dk.LanGuiGanNhat
+            FROM dbo.KHACHHANG kh
+            LEFT JOIN DonKhach dk ON kh.MaKhachHang = dk.MaKhachHang
+            ${whereClause}
+            ORDER BY ISNULL(dk.SoDonDaGui, 0) DESC, kh.MaKhachHang DESC
+            OFFSET @Offset ROWS FETCH NEXT @Limit ROWS ONLY
+         ),
+         ChiTieuKhach AS (
+            SELECT
+                dg.MaKhachHang,
+                CAST(ISNULL(SUM(ISNULL(dg.TongTienThanhToan, 0)), 0) AS DECIMAL(14, 0)) AS TongChiTieu
+            FROM PagedKeys pk
+            INNER JOIN dbo.vw_DonGiatSay_Nguon dg ON pk.MaKhachHang = dg.MaKhachHang
+            WHERE dg.TrangThaiThanhToan = N'Đã thanh toán'
+              AND dg.TrangThaiDon <> N'Đã hủy'
+            GROUP BY dg.MaKhachHang
+         )
+         SELECT
+            kh.MaKhachHang,
+            kh.HoTen,
+            kh.SoDienThoai,
+            kh.DiaChi,
+            kh.GhiChu,
+            kh.LoaiKhachHang,
+            kh.MaSoThue,
+            kh.Email,
+            kh.DiemTichLuy,
+            CAST(CASE WHEN kh.SoDienThoai IS NULL THEN 1 ELSE 0 END AS BIT) AS LaKhachVangLai,
+            pk.SoDonDaGui,
+            ISNULL(ctk.TongChiTieu, CAST(0 AS DECIMAL(14, 0))) AS TongChiTieu,
+            pk.LanGuiGanNhat
+         FROM PagedKeys pk
+         INNER JOIN dbo.KHACHHANG kh ON pk.MaKhachHang = kh.MaKhachHang
+         LEFT JOIN ChiTieuKhach ctk ON pk.MaKhachHang = ctk.MaKhachHang
+         ORDER BY pk.SoDonDaGui DESC, kh.MaKhachHang DESC`
+      );
+      items = itemsRes.recordset ?? [];
     }
 
-    const result = await pool.request().query(
-      `WITH DonKhach AS (
-          SELECT
-              dg.MaKhachHang,
-              COUNT(*) AS SoDonDaGui,
-              MAX(dg.ThoiDiemTao) AS LanGuiGanNhat
-          FROM dbo.DONGIATSAY dg
-          GROUP BY dg.MaKhachHang
-       ),
-       ChiTieuKhach AS (
-          SELECT
-              dg.MaKhachHang,
-              CAST(ISNULL(SUM(ISNULL(dg.TongTienThanhToan, 0)), 0) AS DECIMAL(14, 0)) AS TongChiTieu
-          FROM dbo.vw_DonGiatSay_Nguon dg
-          WHERE dg.TrangThaiThanhToan = N'Đã thanh toán'
-            AND dg.TrangThaiDon <> N'Đã hủy'
-          GROUP BY dg.MaKhachHang
-       )
-       SELECT
-          kh.MaKhachHang,
-          kh.HoTen,
-          kh.SoDienThoai,
-          kh.DiaChi,
-          kh.GhiChu,
-          kh.LoaiKhachHang,
-          kh.MaSoThue,
-          kh.Email,
-          kh.DiemTichLuy,
-          CAST(CASE WHEN kh.SoDienThoai IS NULL THEN 1 ELSE 0 END AS BIT) AS LaKhachVangLai,
-          ISNULL(dk.SoDonDaGui, 0) AS SoDonDaGui,
-          ISNULL(ctk.TongChiTieu, CAST(0 AS DECIMAL(14, 0))) AS TongChiTieu,
-          dk.LanGuiGanNhat
-       FROM dbo.KHACHHANG kh
-       LEFT JOIN DonKhach dk ON kh.MaKhachHang = dk.MaKhachHang
-       LEFT JOIN ChiTieuKhach ctk ON kh.MaKhachHang = ctk.MaKhachHang
-       ORDER BY ISNULL(dk.SoDonDaGui, 0) DESC, kh.MaKhachHang DESC`
-    );
-
-    return res.json({
+    return {
       success: true,
-      data: result.recordset ?? [],
-    });
-  } catch (err) {
-    return handleControllerError(err, res, next);
+      data: {
+        items,
+        total,
+        page,
+        limit,
+        hasMore: offset + items.length < total,
+        stats,
+      },
+    };
   }
+
+  const result = await pool.request().query(
+    `WITH DonKhach AS (
+        SELECT
+            dg.MaKhachHang,
+            COUNT(*) AS SoDonDaGui,
+            MAX(dg.ThoiDiemTao) AS LanGuiGanNhat
+        FROM dbo.DONGIATSAY dg
+        GROUP BY dg.MaKhachHang
+     ),
+     ChiTieuKhach AS (
+        SELECT
+            dg.MaKhachHang,
+            CAST(ISNULL(SUM(ISNULL(dg.TongTienThanhToan, 0)), 0) AS DECIMAL(14, 0)) AS TongChiTieu
+        FROM dbo.vw_DonGiatSay_Nguon dg
+        WHERE dg.TrangThaiThanhToan = N'Đã thanh toán'
+          AND dg.TrangThaiDon <> N'Đã hủy'
+        GROUP BY dg.MaKhachHang
+     )
+     SELECT
+        kh.MaKhachHang,
+        kh.HoTen,
+        kh.SoDienThoai,
+        kh.DiaChi,
+        kh.GhiChu,
+        kh.LoaiKhachHang,
+        kh.MaSoThue,
+        kh.Email,
+        kh.DiemTichLuy,
+        CAST(CASE WHEN kh.SoDienThoai IS NULL THEN 1 ELSE 0 END AS BIT) AS LaKhachVangLai,
+        ISNULL(dk.SoDonDaGui, 0) AS SoDonDaGui,
+        ISNULL(ctk.TongChiTieu, CAST(0 AS DECIMAL(14, 0))) AS TongChiTieu,
+        dk.LanGuiGanNhat
+     FROM dbo.KHACHHANG kh
+     LEFT JOIN DonKhach dk ON kh.MaKhachHang = dk.MaKhachHang
+     LEFT JOIN ChiTieuKhach ctk ON kh.MaKhachHang = ctk.MaKhachHang
+     ORDER BY ISNULL(dk.SoDonDaGui, 0) DESC, kh.MaKhachHang DESC`
+  );
+
+  return {
+    success: true,
+    data: result.recordset ?? [],
+  };
 }
 
 export async function getCustomerOrders(req, res, next) {

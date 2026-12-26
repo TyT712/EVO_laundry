@@ -51,7 +51,7 @@ $sqlFiles = if ($ApplyObjectsOnly -or $Migrate) {
 }
 
 if ($Migrate) {
-    $sqlFiles = @("migrations/role_flows_26_to_29.sql") + $sqlFiles
+    $sqlFiles = @("migrations/role_flows_26_to_29.sql", "migrations/20261227_read_perf_indexes.sql") + $sqlFiles
 }
 
 if ($RunVerification) {
