@@ -1,22 +1,28 @@
 import { getPool, queryWithSessionContext, sql } from '../config/db.js';
 import { handleControllerError } from '../middlewares/error.middleware.js';
 import { generateCode, parseStrictNumber, toNullableString } from '../utils/helpers.js';
+import { getCachedAdminData } from './admin.controller.js';
 
 export async function getMonthlyPnL(req, res, next) {
   try {
     const year = toNullableString(req.query.year);
-    const pool = await getPool();
-    const request = pool.request();
-    const whereSql = year && /^\d{4}$/.test(year) ? 'WHERE ThangNam LIKE @YearPrefix' : '';
-    if (whereSql) request.input('YearPrefix', sql.VarChar(6), `${year}-%`);
+    const validYear = year && /^\d{4}$/.test(year) ? year : null;
+    const cacheKey = `finance:pnl:${validYear || '*'}`;
+    const data = await getCachedAdminData(cacheKey, req, async () => {
+      const pool = await getPool();
+      const request = pool.request();
+      const whereSql = validYear ? 'WHERE ThangNam LIKE @YearPrefix' : '';
+      if (whereSql) request.input('YearPrefix', sql.VarChar(6), `${validYear}-%`);
 
-    const result = await request.query(
-      `SELECT * FROM dbo.vw_BaoCaoPnLThang ${whereSql} ORDER BY ThangNam DESC`
-    );
+      const result = await request.query(
+        `SELECT * FROM dbo.vw_BaoCaoPnLThang ${whereSql} ORDER BY ThangNam DESC`
+      );
+      return result.recordset ?? [];
+    });
 
     return res.json({
       success: true,
-      data: result.recordset ?? [],
+      data,
     });
   } catch (err) {
     return handleControllerError(err, res, next);

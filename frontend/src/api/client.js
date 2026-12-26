@@ -4,6 +4,7 @@ const TOKEN_KEY = 'evo_laundry_token';
 const USER_KEY = 'evo_laundry_user';
 const DEFAULT_GET_CACHE_TTL_MS = 60_000;
 const SHORT_GET_CACHE_TTL_MS = 10_000;
+const ANALYTICS_GET_CACHE_TTL_MS = 300_000;
 
 const inflightGets = new Map();
 const getCache = new Map();
@@ -143,6 +144,9 @@ function resolveDefaultCacheTtlMs(url) {
   const pathname = apiPathname(url);
   if (/\/api\/portal\/(?:flash-promos|promos)(?:\/|$)/.test(pathname)) {
     return SHORT_GET_CACHE_TTL_MS;
+  }
+  if (/\/api\/(?:admin\/(?:dashboard|reports\/daily)|finance\/pnl)(?:\/|$)/.test(pathname)) {
+    return ANALYTICS_GET_CACHE_TTL_MS;
   }
   return DEFAULT_GET_CACHE_TTL_MS;
 }

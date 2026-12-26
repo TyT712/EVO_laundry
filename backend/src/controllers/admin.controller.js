@@ -2,7 +2,7 @@ import { getPool, sql } from '../config/db.js';
 import { handleControllerError } from '../middlewares/error.middleware.js';
 import { generateCode, toNullableString } from '../utils/helpers.js';
 
-const ADMIN_CACHE_TTL_MS = 20_000;
+const ADMIN_CACHE_TTL_MS = 300_000;
 const adminCache = new Map();
 const inflightAdminQueries = new Map();
 let adminCacheEpoch = 0;
@@ -20,7 +20,7 @@ function shouldBypassCache(req) {
   );
 }
 
-async function getCachedAdminData(key, req, loader) {
+export async function getCachedAdminData(key, req, loader) {
   const bypass = shouldBypassCache(req);
   if (!bypass) {
     const cached = adminCache.get(key);

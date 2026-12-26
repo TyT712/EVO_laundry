@@ -2,7 +2,7 @@ import { targetPath } from '../../config/appTarget';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Archive, DollarSign, LayoutDashboard, Package, RefreshCw, ShoppingBag } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { api, getErrorMessage } from '../../api/client';
+import { api, getErrorMessage, peekGetCache } from '../../api/client';
 import StatusBanner from '../../components/StatusBanner';
 import { formatCurrency, formatDateTime, getHueDateString, parseDateYmd } from '../../utils/format';
 
@@ -424,50 +424,76 @@ function ApprovalList({ title, empty, children }) {
   );
 }
 
+const PENDING_IMPORTS_PARAMS = { paged: 1, status: 'Chờ duyệt', limit: 10 };
+const PENDING_INCIDENTS_PARAMS = { status: 'Chờ duyệt', limit: 10 };
+
+function normalizePnlMonths(rows) {
+  if (!Array.isArray(rows)) return null;
+  // The current SQL view exposes net profit as LaiRong.
+  return rows
+    .map((row) => ({ ...row, LoiNhuanRong: row.LoiNhuanRong ?? row.LaiRong }))
+    .sort((a, b) => a.ThangNam.localeCompare(b.ThangNam));
+}
+
 export default function OwnerDashboardPage() {
-  const [kpi, setKpi] = useState(null);
-  const [daily, setDaily] = useState([]);
-  const [months, setMonths] = useState(null);
-  const [pendingImports, setPendingImports] = useState(null);
-  const [pendingIncidents, setPendingIncidents] = useState(null);
+  const cachedKpi = peekGetCache('/admin/dashboard');
+  const cachedDaily = peekGetCache('/admin/reports/daily');
+  const cachedPnl = peekGetCache('/finance/pnl');
+  const cachedImports = peekGetCache('/inventory/imports', { params: PENDING_IMPORTS_PARAMS });
+  const cachedIncidents = peekGetCache('/incidents', { params: PENDING_INCIDENTS_PARAMS });
+  const hasWarmSnapshot = Boolean(cachedKpi && cachedDaily && cachedPnl);
+
+  const [kpi, setKpi] = useState(() => cachedKpi ?? null);
+  const [daily, setDaily] = useState(() => cachedDaily ?? []);
+  const [months, setMonths] = useState(() => normalizePnlMonths(cachedPnl));
+  const [pendingImports, setPendingImports] = useState(() => cachedImports?.items ?? null);
+  const [pendingIncidents, setPendingIncidents] = useState(() => cachedIncidents ?? null);
   const [mode, setMode] = useState('day');
   const [selectedMonth, setSelectedMonth] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!hasWarmSnapshot);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [banner, setBanner] = useState({ type: '', message: '' });
+  const requestSeqRef = useRef(0);
 
   const loadData = async (force = false) => {
-    setLoading(true);
+    const seq = ++requestSeqRef.current;
+    const isStale = () => seq !== requestSeqRef.current;
+    if (force || !kpi) setLoading(true);
     setError('');
-    const [dashboard, reports, pnl, imports, incidents] = await Promise.allSettled([
-      api.get('/admin/dashboard', { forceRefresh: force }),
-      api.get('/admin/reports/daily', { forceRefresh: force }),
-      api.get('/finance/pnl', { forceRefresh: force }),
-      api.get('/inventory/imports', {
-        params: { paged: 1, status: 'Chờ duyệt', limit: 10 },
-        forceRefresh: force,
-      }),
-      api.get('/incidents', { params: { status: 'Chờ duyệt', limit: 10 }, forceRefresh: force }),
+    let firstError = null;
+    const recordError = (err) => {
+      if (!isStale() && !firstError) {
+        firstError = err;
+        setError(getErrorMessage(err));
+      }
+    };
+
+    // Progressive updates: fast KPIs & approval queues paint immediately without waiting for heavy P&L views.
+    await Promise.allSettled([
+      api.get('/admin/dashboard', { forceRefresh: force })
+        .then((data) => { if (!isStale()) setKpi(data); })
+        .catch(recordError),
+      api.get('/inventory/imports', { params: PENDING_IMPORTS_PARAMS, forceRefresh: force })
+        .then((data) => { if (!isStale()) setPendingImports(data?.items ?? []); })
+        .catch(recordError),
+      api.get('/incidents', { params: PENDING_INCIDENTS_PARAMS, forceRefresh: force })
+        .then((data) => { if (!isStale()) setPendingIncidents(data ?? []); })
+        .catch(recordError),
+      api.get('/admin/reports/daily', { forceRefresh: force })
+        .then((data) => { if (!isStale()) setDaily(data ?? []); })
+        .catch(recordError),
+      api.get('/finance/pnl', { forceRefresh: force })
+        .then((data) => { if (!isStale()) setMonths(normalizePnlMonths(data ?? [])); })
+        .catch(recordError),
     ]);
-    if (dashboard.status === 'fulfilled') setKpi(dashboard.value);
-    if (reports.status === 'fulfilled') setDaily(reports.value ?? []);
-    if (pnl.status === 'fulfilled') {
-      // The current SQL view exposes net profit as LaiRong.
-      const sorted = (pnl.value ?? [])
-        .map((row) => ({ ...row, LoiNhuanRong: row.LoiNhuanRong ?? row.LaiRong }))
-        .sort((a, b) => a.ThangNam.localeCompare(b.ThangNam));
-      setMonths(sorted);
-    }
-    if (imports.status === 'fulfilled') setPendingImports(imports.value?.items ?? []);
-    if (incidents.status === 'fulfilled') setPendingIncidents(incidents.value ?? []);
-    const failed = [dashboard, reports, pnl, imports, incidents].find((result) => result.status === 'rejected');
-    if (failed) setError(getErrorMessage(failed.reason));
-    setLoading(false);
+
+    if (!isStale()) setLoading(false);
   };
 
   useEffect(() => {
-    loadData();
+    loadData(false);
+    return () => { requestSeqRef.current += 1; };
   }, []);
 
   async function runApproval(request, message) {

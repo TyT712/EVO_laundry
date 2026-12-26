@@ -39,10 +39,10 @@ function useStaffQueue(owner) {
   const [counts, setCounts] = useState({});
   useEffect(() => {
     const controller = new AbortController();
-    const options = { signal: controller.signal, forceRefresh: true };
     let latestRequest = 0;
-    async function refresh() {
+    async function refresh(forceRefresh = false) {
       const request = ++latestRequest;
+      const options = { signal: controller.signal, forceRefresh };
       const responses = await Promise.allSettled([
         api.get('/loyalty/bookings', { ...options, params: { status: 'Chờ xác nhận' } }),
         api.get('/deliveries', { ...options, params: { paged: 1, limit: 1, pendingCod: 1 } }),
@@ -57,13 +57,14 @@ function useStaffQueue(owner) {
         incidents: dashboard?.SoSuCoChoDuyet ?? previous.incidents,
       }));
     }
-    refresh();
-    window.addEventListener('evo:data-changed', refresh);
-    if (owner) window.addEventListener('evo:owner-badges-updated', refresh);
+    refresh(false);
+    const force = () => refresh(true);
+    window.addEventListener('evo:data-changed', force);
+    if (owner) window.addEventListener('evo:owner-badges-updated', force);
     return () => {
       controller.abort();
-      window.removeEventListener('evo:data-changed', refresh);
-      window.removeEventListener('evo:owner-badges-updated', refresh);
+      window.removeEventListener('evo:data-changed', force);
+      window.removeEventListener('evo:owner-badges-updated', force);
     };
   }, [owner]);
   return counts;
@@ -91,8 +92,8 @@ export default function StaffLayout() {
 
   useEffect(() => {
     const controller = new AbortController();
-    const options = { signal: controller.signal, forceRefresh: true };
-    async function refresh() {
+    async function refresh(forceRefresh = false) {
+      const options = { signal: controller.signal, forceRefresh, cacheTtlMs: 15_000 };
       const [cash, sessions] = await Promise.allSettled([
         api.get('/shifts/current', options),
         owner ? [] : api.get('/finance/attendance', { ...options, params: { month: getHueMonthString() } }),
@@ -103,9 +104,10 @@ export default function StaffLayout() {
       setAttendance(sessions.value?.find((item) => item.MaCa === current.maCa && String(item.NgayLamViec).slice(0, 10) === getHueDateString() && !item.GioRa) || null);
       setReady(cash.status === 'fulfilled' && sessions.status === 'fulfilled');
     }
-    refresh();
-    window.addEventListener('evo:data-changed', refresh);
-    return () => { controller.abort(); window.removeEventListener('evo:data-changed', refresh); };
+    refresh(false);
+    const force = () => refresh(true);
+    window.addEventListener('evo:data-changed', force);
+    return () => { controller.abort(); window.removeEventListener('evo:data-changed', force); };
   }, [owner, pathname, current.maCa, current.dateStr, current.isOperatingHours]);
 
   const oldShift = Boolean(shift?.LaCaQuaNgay);
