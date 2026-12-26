@@ -7,6 +7,7 @@ const ROOT = dirname(process.argv[1]);
 const FIRST_DATE = '2026-12-19';
 const MAX_END_DATE = '2027-01-04';
 const MAX_END_SLOT = SHIFTS.length;
+const OPEN_DELAY_MINUTES = 2;
 const CREW = ['NV002', 'NV003', 'NV005'];
 const SCHEDULE = [
   ['HD_B2B_01', '09:00', '16:00', 'NV004'],
@@ -857,12 +858,16 @@ function cutoffFor(options, today, hour) {
   return date > MAX_END_DATE ? { date: MAX_END_DATE, slot: MAX_END_SLOT } : { date, slot };
 }
 
-function currentOpenTarget(options, today, hour) {
+function currentOpenTarget(options, today, hour, minute) {
   if (options.date || options.until || options['include-today']) return null;
-  const active = SHIFTS.find(shift => hour >= shift.start && hour < shift.end);
+  const minutesOfDay = hour * 60 + minute;
+  const active = SHIFTS.find(shift => minutesOfDay >= shift.start * 60 && minutesOfDay < shift.end * 60);
   if (active) {
     if (today < FIRST_DATE || today > MAX_END_DATE) return null;
-    return { date: today, shift: active, forced: false };
+    if (minutesOfDay < active.start * 60 + OPEN_DELAY_MINUTES && !options['open-current']) {
+      return { waitHandover: true, shift: active };
+    }
+    return { date: today, shift: active, forced: Boolean(options['open-current'] && minutesOfDay < active.start * 60 + OPEN_DELAY_MINUTES) };
   }
   if (!options['open-current']) return null;
   const date = hour >= SHIFTS.at(-1).end ? addDays(today, 1) : today;
@@ -940,7 +945,7 @@ DECLARE @ShiftId VARCHAR(20) = 'CLV${tag}_${shift.suffix}';
 IF EXISTS (SELECT 1 FROM dbo.CALAMVIEC WITH (UPDLOCK, HOLDLOCK) WHERE MaCaLamViec = @ShiftId)
     SET @ShiftId = CONCAT('CLV', RIGHT(CONVERT(VARCHAR(20), ABS(DATEDIFF(SECOND, '2026-01-01', @Now))), 10), '_${shift.suffix}');
 
-DECLARE @PlannedOpen DATETIME2(0) = DATEADD(SECOND, -(25 + (@Salt + @Slot * 113) % 200), @OpenAt);
+DECLARE @PlannedOpen DATETIME2(0) = DATEADD(SECOND, 90 + (@Salt + @Slot * 37) % 60, @OpenAt);
 DECLARE @GioVao DATETIME2(0) = IIF(@PlannedOpen > @Now, @Now, @PlannedOpen);
 
 EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = @Staff;
@@ -985,12 +990,17 @@ GO
 `;
 }
 
-function ensureCurrentShiftOpen(options, today, hour, dryRun, state) {
-  const target = currentOpenTarget(options, today, hour);
+function ensureCurrentShiftOpen(options, today, hour, minute, dryRun, state) {
+  const target = currentOpenTarget(options, today, hour, minute);
   if (!target) {
     if (!options.date && !options.until && !options['include-today']) {
       log('Ngoài giờ mở cửa (07:00–22:00), không mở ca đêm (dùng --open-current nếu cần mở ca sáng để test).', dryRun);
     }
+    return;
+  }
+  if (target.waitHandover) {
+    const openAtText = `${String(target.shift.start).padStart(2, '0')}:${String(OPEN_DELAY_MINUTES).padStart(2, '0')}`;
+    log(`Đang trong khoảng bàn giao ${OPEN_DELAY_MINUTES} phút đầu ca ${target.shift.code}, sẽ tự mở lúc ${openAtText}.`, dryRun);
     return;
   }
   const { date, shift, forced } = target;
@@ -1031,6 +1041,7 @@ function main() {
   const nowInHue = new Date(Date.now() + 7 * 3600000).toISOString();
   const today = nowInHue.slice(0, 10);
   const hour = Number(nowInHue.slice(11, 13));
+  const minute = Number(nowInHue.slice(14, 16));
   const cutoff = cutoffFor(options, today, hour);
   const dryRun = Boolean(options['dry-run']);
   const start = options.date ?? FIRST_DATE;
@@ -1094,7 +1105,7 @@ function main() {
       if (!dryRun) saveState(state);
     }
   }
-  ensureCurrentShiftOpen(options, today, hour, dryRun, state);
+  ensureCurrentShiftOpen(options, today, hour, minute, dryRun, state);
   state.finishedAt = new Date().toISOString();
   if (!dryRun) saveState(state);
 }

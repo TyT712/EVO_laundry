@@ -4,17 +4,19 @@ Bộ script tự động chạy ngầm bot `scripts/daily-bot/daily-ops-bot.mjs`
 
 ## Cơ chế chạy tự động theo ca
 
-Task `EVO_Laundry_Daily_Ops_Bot` có **5 trigger**:
+Task `EVO_Laundry_Daily_Ops_Bot` có **7 trigger** (tách rõ mốc chốt tròn giờ và mở ca mới sau 2 phút bàn giao):
 
 | Trigger | Giờ | Phạm vi xử lý |
 |---|---|---|
 | Daily 1 | `07:02` | Mở sẵn **Ca Sáng** (`07:00–12:00`) với số dư két đầu ngày (`500.000đ`) |
-| Daily 2 | `12:05` | Nạp & chốt **Ca Sáng** (`07:00–12:00`) → mở sẵn **Ca Chiều** (`12:00–17:00`) |
-| Daily 3 | `17:05` | Nạp & chốt **Ca Chiều** (`12:00–17:00`) → mở sẵn **Ca Tối** (`17:00–22:00`) |
-| Daily 4 | `22:05` | Nạp & chốt **Ca Tối** (`17:00–22:00`) + rút két cuối ngày về `500.000đ` (đóng cửa đêm) |
-| AtLogOn | Sau đăng nhập + 2 phút | Tự nạp bù các ca **đã kết thúc** và mở sẵn **ca hiện tại** nếu đang trong khung `07:00–22:00` |
+| Daily 2 | `12:00` | Nạp & chốt **Ca Sáng** (`ThoiGianBanGiao = 12:00:00`), chừa 2 phút bàn giao |
+| Daily 3 | `12:02` | Mở sẵn **Ca Chiều** (`12:00–17:00`) nhận đúng số dư két bàn giao từ Ca Sáng |
+| Daily 4 | `17:00` | Nạp & chốt **Ca Chiều** (`ThoiGianBanGiao = 17:00:00`), chừa 2 phút bàn giao |
+| Daily 5 | `17:02` | Mở sẵn **Ca Tối** (`17:00–22:00`) nhận đúng số dư két bàn giao từ Ca Chiều |
+| Daily 6 | `22:00` | Nạp & chốt **Ca Tối** (`22:00:00`) + rút két cuối ngày về `500.000đ` (đóng cửa đêm) |
+| AtLogOn | Sau đăng nhập + 2 phút | Tự nạp bù các ca **đã kết thúc** và mở sẵn **ca hiện tại** nếu đang trong khung `07:02–21:59` |
 
-- **Mở sẵn ca hiện tại, không nạp trước đơn mô phỏng**: trong khung `07:00–22:00`, bot tự mở sẵn đúng ca hiện tại với số dư két đầu ca khớp chính xác mốc két bàn giao/rút két gần nhất (xoay vòng nhân viên quầy `NV002`/`NV003`/`NV005` để bảng lương chia đều; Chủ tiệm luôn thu tiền/chốt ca được, nhân viên quầy thu tiền đúng ca mình đứng tên theo quy tắc `SQL_50133`). Các đơn mô phỏng của ca đó chỉ được nạp & cộng gộp khi hết ca (`12:05` / `17:05` / `22:05`), giữ nguyên mọi đơn thật nhân viên đã tạo trong ca.
+- **Mở sẵn ca hiện tại, không nạp trước đơn mô phỏng**: trong khung `07:02–21:59` (chừa đúng 2 phút bàn giao `07:00–07:01`, `12:00–12:01`, `17:00–17:01`), bot tự mở sẵn đúng ca hiện tại với số dư két đầu ca khớp chính xác mốc két bàn giao/rút két gần nhất (xoay vòng nhân viên quầy `NV002`/`NV003`/`NV005` để bảng lương chia đều; Chủ tiệm luôn thu tiền/chốt ca được, nhân viên quầy thu tiền đúng ca mình đứng tên theo quy tắc `SQL_50133`). Các đơn mô phỏng của ca đó chỉ được nạp & cộng gộp đúng lúc hết ca (`12:00` / `17:00` / `22:00`), giữ nguyên mọi đơn thật nhân viên đã tạo trong ca.
 - **Tôn trọng thao tác tay & ngoài giờ hoạt động**: nếu nhân viên đã tự mở ca tay hoặc đã chốt ca đó sớm, bot tự bỏ qua không mở trùng. Ngoài khung `07:00–22:00` (`22:00–07:00`), bot giữ cửa hàng đóng ca (dùng `--open-current` nếu muốn mở trước `CA_SANG` để test ban đêm).
 - **Tự nạp bù khi mở máy**: Trigger AtLogOn (trễ 2 phút, cho user hiện tại) chạy bot sau khi đăng nhập; bot tự tính toán và nạp bù mọi ca đã kết thúc tính đến giờ hiện tại. Bot có tính idempotent nên phần đã nạp rồi sẽ tự bỏ qua.
 - **Tự dừng**: Cả 4 trigger đều có `EndBoundary` là `2027-01-05T23:59:59` (tức hết ngày `04/01/2027`), sau mốc này task không còn kích hoạt.
@@ -58,11 +60,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/daily-bot/run-bot.ps
 ## Cài đặt / Kiểm tra / Gỡ Task Scheduler
 
 ```powershell
-# Cài đặt (hoặc cập nhật) task với 4 mốc ca 07:02 / 12:05 / 17:05 / 22:05 + AtLogOn
+# Cài đặt (hoặc cập nhật) task với 6 mốc ca 07:02 / 12:00 / 12:02 / 17:00 / 17:02 / 22:00 + AtLogOn
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/daily-bot/install-scheduler.ps1
 
 # Tùy chọn: đổi danh sách mốc giờ ca hoặc ngày hết hạn
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/daily-bot/install-scheduler.ps1 -ShiftTimes '07:02','12:05','17:05','22:05' -EndDate '2027-01-05'
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/daily-bot/install-scheduler.ps1 -ShiftTimes '07:02','12:00','12:02','17:00','17:02','22:00' -EndDate '2027-01-05'
 
 # Kiểm tra trạng thái task
 Get-ScheduledTask -TaskName EVO_Laundry_Daily_Ops_Bot | Format-List TaskName,State
