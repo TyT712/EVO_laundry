@@ -1,7 +1,7 @@
 ﻿[CmdletBinding()]
 param(
     [string]$TaskName = 'EVO_Laundry_Daily_Ops_Bot',
-    [string[]]$ShiftTimes = @('12:05', '17:05', '22:05'),
+    [string[]]$ShiftTimes = @('07:02', '12:05', '17:05', '22:05'),
     [string]$EndDate = '2027-01-05'
 )
 
@@ -27,16 +27,17 @@ catch {
 $endBoundary = "{0}T23:59:59" -f $endDateValue.ToString('yyyy-MM-dd')
 
 if ($null -eq $ShiftTimes -or $ShiftTimes.Count -eq 0) {
-    throw "ShiftTimes không được rỗng. Ví dụ: @('12:05', '17:05', '22:05')."
+    throw "ShiftTimes không được rỗng. Ví dụ: @('07:02', '12:05', '17:05', '22:05')."
 }
 
 $actionArguments = '-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "{0}"' -f $RunBotPs1
 $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $actionArguments -WorkingDirectory $RepoRoot
 
-# 3 trigger Daily sau khi kết thúc từng ca làm việc:
-#   12:05 - nạp & chốt Ca Sáng (07:00-12:00)
-#   17:05 - nạp & chốt Ca Chiều (12:00-17:00)
-#   22:05 - nạp & chốt Ca Tối (17:00-22:00) + rút két cuối ngày
+# 4 trigger Daily theo đúng nhịp mở/chốt 3 ca làm việc:
+#   07:02 - mở sẵn Ca Sáng (07:00-12:00) với số dư két đầu ngày
+#   12:05 - nạp & chốt Ca Sáng -> mở sẵn Ca Chiều (12:00-17:00)
+#   17:05 - nạp & chốt Ca Chiều -> mở sẵn Ca Tối (17:00-22:00)
+#   22:05 - nạp & chốt Ca Tối (17:00-22:00) + rút két cuối ngày về 500.000đ
 $today = (Get-Date).Date
 $triggers = @()
 $scheduleLabels = @()
@@ -63,7 +64,7 @@ foreach ($shiftTime in $ShiftTimes) {
 }
 
 # Trigger AtLogOn: khi user đăng nhập, trễ 2 phút, tự nạp bù các ca đã kết thúc
-# mà máy tắt/ngủ bỏ lỡ (bot idempotent, không bao giờ nạp trước ca đang diễn ra).
+# và mở sẵn ca hiện tại nếu đang trong giờ hoạt động (07:00-22:00).
 $logonTrigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
 $logonTrigger.Delay = 'PT2M'
 $logonTrigger.EndBoundary = $endBoundary
@@ -92,7 +93,7 @@ Register-ScheduledTask `
     -Trigger $triggers `
     -Settings $settings `
     -Principal $principal `
-    -Description 'EVO Laundry Daily Ops Bot - nạp & chốt 3 ca làm việc mỗi ngày: 12:05 (Ca Sáng 07:00-12:00), 17:05 (Ca Chiều 12:00-17:00), 22:05 (Ca Tối 17:00-22:00 + rút két cuối ngày); AtLogOn nạp bù sau đăng nhập (trễ 2 phút); tự dừng sau 04/01/2027.' `
+    -Description 'EVO Laundry Daily Ops Bot - tự mở ca & nạp/chốt 3 ca mỗi ngày: 07:02 (mở Ca Sáng), 12:05 (chốt Ca Sáng + mở Ca Chiều), 17:05 (chốt Ca Chiều + mở Ca Tối), 22:05 (chốt Ca Tối + rút két về 500k); AtLogOn nạp bù + mở ca hiện tại (07:00-22:00); tự dừng sau 04/01/2027.' `
     -Force | Out-Null
 
 $registeredTask = Get-ScheduledTask -TaskName $TaskName

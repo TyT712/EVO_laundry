@@ -27,7 +27,7 @@ function parseArgs(args) {
     const flag = args[i];
     if (seen.has(flag)) throw new Error(`Cờ bị lặp ` + flag);
     seen.add(flag);
-    if (['--include-today', '--dry-run'].includes(flag)) {
+    if (['--include-today', '--dry-run', '--open-current'].includes(flag)) {
       options[flag.slice(2)] = true;
       continue;
     }
@@ -36,6 +36,9 @@ function parseArgs(args) {
     options[flag.slice(2)] = args[++i];
   }
   if (options.date && options.until) throw new Error('Chọn một trong hai cờ --date và --until.');
+  if (options['open-current'] && (options.date || options.until || options['include-today'])) {
+    throw new Error('--open-current chỉ dùng khi chạy đồng bộ hiện tại (không đi kèm --date, --until hay --include-today).');
+  }
   if (options.shift && (!SHIFTS.some(shift => shift.code === options.shift) || !(options.date || options.until))) {
     throw new Error('--shift cần mã CA_SANG, CA_CHIEU hoặc CA_TOI và đi kèm --date hoặc --until.');
   }
@@ -179,9 +182,13 @@ DECLARE @Drawer DECIMAL(14,0) = COALESCE((
 }
 
 
-function shiftPlanSql(date, tag, shift, difference) {
+function preferredCounterStaff(date, slot) {
   const rotation = Math.round((Date.parse(date) - Date.parse(FIRST_DATE)) / 86400000) % CREW.length;
-  const preferred = CREW[(rotation + shift.slot - 1) % CREW.length];
+  return CREW[(rotation + slot - 1) % CREW.length];
+}
+
+function shiftPlanSql(date, tag, shift, difference) {
+  const preferred = preferredCounterStaff(date, shift.slot);
   return `
 DECLARE @ShiftId VARCHAR(20) = 'CLV${tag}_${shift.suffix}', @ExistingId VARCHAR(20),
     @Staff VARCHAR(20), @OldStatus NVARCHAR(30), @ExistingNotes NVARCHAR(300),
@@ -850,10 +857,181 @@ function cutoffFor(options, today, hour) {
   return date > MAX_END_DATE ? { date: MAX_END_DATE, slot: MAX_END_SLOT } : { date, slot };
 }
 
+function currentOpenTarget(options, today, hour) {
+  if (options.date || options.until || options['include-today']) return null;
+  const active = SHIFTS.find(shift => hour >= shift.start && hour < shift.end);
+  if (active) {
+    if (today < FIRST_DATE || today > MAX_END_DATE) return null;
+    return { date: today, shift: active, forced: false };
+  }
+  if (!options['open-current']) return null;
+  const date = hour >= SHIFTS.at(-1).end ? addDays(today, 1) : today;
+  if (date < FIRST_DATE || date > MAX_END_DATE) return null;
+  return { date, shift: SHIFTS[0], forced: true };
+}
+
+function renderOpenCurrentShiftSql(options, date, shift) {
+  const tag = date.slice(2).replaceAll('-', '');
+  const preferred = preferredCounterStaff(date, shift.slot);
+  return header(options.db) + `
+-- EVO Laundry | Mở sẵn ca làm việc hiện tại | ${date} ${shift.code}
+SET TRANSACTION ISOLATION LEVEL SERIALIZABLE;
+BEGIN TRY
+BEGIN TRANSACTION;
+DECLARE @Day DATE = CONVERT(DATE, '${date}', 23), @Salt INT = ${Number(tag)},
+    @Slot INT = ${shift.slot}, @ShiftCode VARCHAR(10) = '${shift.code}', @LockResult INT;
+DECLARE @Midnight DATETIME2(0) = @Day;
+DECLARE @OpenAt DATETIME2(0) = DATEADD(HOUR, ${shift.start}, @Midnight);
+DECLARE @Now DATETIME2(0) = SYSDATETIME();
+
+EXEC @LockResult = sys.sp_getapplock @Resource = N'EVO_Laundry:daily-ops-bot',
+    @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 15000;
+IF @LockResult < 0 THROW 51001, N'Không lấy được khóa mở ca làm việc hiện tại.', 1;
+
+DECLARE @OpenExistingId VARCHAR(20), @OpenExistingDate DATE, @OpenExistingCode VARCHAR(10), @OpenExistingStaff VARCHAR(20);
+SELECT TOP (1)
+    @OpenExistingId = MaCaLamViec,
+    @OpenExistingDate = NgayLamViec,
+    @OpenExistingCode = MaCa,
+    @OpenExistingStaff = MaNhanVien
+FROM dbo.CALAMVIEC WITH (UPDLOCK, HOLDLOCK)
+WHERE TrangThaiChotCa = N'Đang mở';
+
+IF @OpenExistingId IS NOT NULL
+BEGIN
+    COMMIT TRANSACTION;
+    SELECT CONCAT(N'BOT_OPEN_SKIP: Đã có ca đang mở ', @OpenExistingId, N' (',
+        CONVERT(CHAR(10), @OpenExistingDate, 23), N' ', @OpenExistingCode, N' - ', @OpenExistingStaff, N').');
+    RETURN;
+END;
+
+IF EXISTS (
+    SELECT 1 FROM dbo.CALAMVIEC WITH (UPDLOCK, HOLDLOCK)
+    WHERE NgayLamViec = @Day AND MaCa = @ShiftCode
+      AND TrangThaiChotCa IN (N'Đã chốt ca', N'Đã đối soát')
+)
+BEGIN
+    COMMIT TRANSACTION;
+    SELECT N'BOT_OPEN_SKIP: ${date} ${shift.code} đã được chốt trước đó, không mở lại.';
+    RETURN;
+END;
+
+DECLARE @Staff VARCHAR(20);
+SELECT TOP (1) @Staff = nv.MaNhanVien
+FROM dbo.NHANVIEN nv
+WHERE nv.MaNhanVien IN ('NV002', 'NV003', 'NV005')
+  AND nv.TrangThaiLamViec = N'Đang làm việc'
+  AND nv.VaiTro = N'Nhân viên tại quầy'
+  AND NOT EXISTS (
+      SELECT 1 FROM dbo.CALAMVIEC clv WITH (UPDLOCK, HOLDLOCK)
+      WHERE clv.NgayLamViec = @Day AND clv.MaCa = @ShiftCode AND clv.MaNhanVien = nv.MaNhanVien
+  )
+ORDER BY CASE WHEN nv.MaNhanVien = '${preferred}' THEN 0 ELSE 1 END, nv.MaNhanVien;
+
+IF @Staff IS NULL OR NOT EXISTS (SELECT 1 FROM dbo.CA WHERE MaCa = @ShiftCode)
+    THROW 51002, N'Thiếu ca hoặc nhân viên quầy phù hợp để mở ca hiện tại.', 1;
+
+DECLARE @Drawer DECIMAL(14,0) = COALESCE((
+    SELECT TOP (1) SoDu FROM (${cashSources('@Now')}) m
+    ORDER BY Moc DESC, ThuTu DESC
+), 0);
+
+DECLARE @ShiftId VARCHAR(20) = 'CLV${tag}_${shift.suffix}';
+IF EXISTS (SELECT 1 FROM dbo.CALAMVIEC WITH (UPDLOCK, HOLDLOCK) WHERE MaCaLamViec = @ShiftId)
+    SET @ShiftId = CONCAT('CLV', RIGHT(CONVERT(VARCHAR(20), ABS(DATEDIFF(SECOND, '2026-01-01', @Now))), 10), '_${shift.suffix}');
+
+DECLARE @PlannedOpen DATETIME2(0) = DATEADD(SECOND, -(25 + (@Salt + @Slot * 113) % 200), @OpenAt);
+DECLARE @GioVao DATETIME2(0) = IIF(@PlannedOpen > @Now, @Now, @PlannedOpen);
+
+EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = @Staff;
+INSERT INTO dbo.CALAMVIEC (
+    MaCaLamViec, NgayLamViec, MaCa, MaNhanVien,
+    GioVao, GioRa, TrangThaiCong,
+    SoTienTheoSo, SoTienThucNhan, ThoiGianBanGiao, TrangThaiChotCa, GhiChu
+)
+VALUES (
+    @ShiftId, @Day, @ShiftCode, @Staff,
+    @GioVao, NULL, N'Đúng giờ',
+    0, NULL, NULL, N'Đang mở',
+    CONCAT(N'[KET_DAU_CA:', @Drawer, N'|KY_VONG:', @Drawer, N'|LECH:0]')
+);
+
+INSERT INTO dbo.NHATKYTHAOTAC (ThoiDiemThaoTac, HanhDong, DoiTuongTacDong, ChiTietThayDoi, MaNhanVien)
+VALUES (
+    @GioVao,
+    N'Mở ca làm việc',
+    CONCAT(N'CALAMVIEC:', @ShiftId),
+    CONCAT(
+        N'Mở ca két [', @ShiftCode, N'] ngày ', CONVERT(CHAR(10), @Day, 120),
+        N', trạng thái công: Đúng giờ',
+        N' | Tiền mặt đầu ca: ', FORMAT(@Drawer, 'N0'), N'đ',
+        N' | Kỳ vọng két: ', FORMAT(@Drawer, 'N0'), N'đ',
+        N' | Chênh lệch đầu ca: 0đ'
+    ),
+    @Staff
+);
+
+EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = NULL;
+COMMIT TRANSACTION;
+SELECT CONCAT(N'BOT_OPEN_OK: Đã mở sẵn ${date} ${shift.code} (', @ShiftId, N', ', @Staff,
+    N') | Két đầu ca: ', FORMAT(@Drawer, 'N0'), N'đ');
+END TRY
+BEGIN CATCH
+    IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+    EXEC sys.sp_set_session_context @key = N'MaNhanVien', @value = NULL;
+    THROW;
+END CATCH;
+GO
+`;
+}
+
+function ensureCurrentShiftOpen(options, today, hour, dryRun, state) {
+  const target = currentOpenTarget(options, today, hour);
+  if (!target) {
+    if (!options.date && !options.until && !options['include-today']) {
+      log('Ngoài giờ mở cửa (07:00–22:00), không mở ca đêm (dùng --open-current nếu cần mở ca sáng để test).', dryRun);
+    }
+    return;
+  }
+  const { date, shift, forced } = target;
+  const label = `${date} ${shift.code}`;
+  if (dryRun) {
+    const snapshot = readJson(options, `
+      (SELECT TOP (1) CONCAT(MaCaLamViec, N' (', CONVERT(CHAR(10), NgayLamViec, 23), N' ', MaCa, N' - ', MaNhanVien, N')')
+        FROM dbo.CALAMVIEC WHERE TrangThaiChotCa = N'Đang mở') AS openShift,
+      CAST(IIF(EXISTS (SELECT 1 FROM dbo.CALAMVIEC WHERE NgayLamViec = CONVERT(DATE, '${date}', 23)
+        AND MaCa = '${shift.code}' AND TrangThaiChotCa IN (N'Đã chốt ca', N'Đã đối soát')), 1, 0) AS BIT) AS targetClosed,
+      COALESCE((SELECT TOP (1) SoDu FROM (${cashSources('SYSDATETIME()')}) m ORDER BY Moc DESC, ThuTu DESC), 0) AS drawer`);
+    if (snapshot.openShift) {
+      log(`DRY-RUN MỞ CA: Đã có ca đang mở ${snapshot.openShift}, bỏ qua.`, true);
+    } else if (snapshot.targetClosed) {
+      log(`DRY-RUN MỞ CA: ${label} đã được chốt trước đó, không mở lại.`, true);
+    } else {
+      const preferred = preferredCounterStaff(date, shift.slot);
+      const modeText = forced ? ' (--open-current ngoài giờ)' : '';
+      log(`DRY-RUN MỞ CA: Sẽ mở sẵn ${label}${modeText} | NV ưu tiên ${preferred} | Két đầu ca ${Number(snapshot.drawer).toLocaleString('en-US')}đ`, true);
+    }
+    return;
+  }
+  const temporary = join(ROOT, 'sql', `open_${date.replaceAll('-', '_')}_${shift.code}.${process.pid}.sql`);
+  writeFileSync(temporary, renderOpenCurrentShiftSql(options, date, shift), 'utf8');
+  try {
+    const output = sqlcmd(options, temporary);
+    const summary = output.split(/\r?\n/).find(line => /^BOT_OPEN_(OK|SKIP):/.test(line));
+    if (!summary) throw new Error(`Không nhận được trạng thái mở ca từ sqlcmd cho ${label}.`);
+    log(summary);
+    if (summary.startsWith('BOT_OPEN_OK:')) state.openedCurrentShift = label;
+  } finally {
+    unlinkSync(temporary);
+  }
+}
+
 function main() {
   const options = parseArgs(process.argv.slice(2));
   const nowInHue = new Date(Date.now() + 7 * 3600000).toISOString();
-  const cutoff = cutoffFor(options, nowInHue.slice(0, 10), Number(nowInHue.slice(11, 13)));
+  const today = nowInHue.slice(0, 10);
+  const hour = Number(nowInHue.slice(11, 13));
+  const cutoff = cutoffFor(options, today, hour);
   const dryRun = Boolean(options['dry-run']);
   const start = options.date ?? FIRST_DATE;
   const status = readJson(options, `
@@ -868,7 +1046,8 @@ function main() {
   const pending = [];
   const state = {
     server: options.server, database: options.db, mode: 'apply',
-    targetEndDate: cutoff.date, targetEndShift: SHIFTS[cutoff.slot - 1].code, generated: [], applied: [], skipped: [],
+    targetEndDate: cutoff.date, targetEndShift: SHIFTS[cutoff.slot - 1].code,
+    generated: [], applied: [], skipped: [], openedCurrentShift: null,
   };
   for (let date = start; date <= cutoff.date; date = addDays(date, 1)) {
     for (const shift of SHIFTS) {
@@ -915,6 +1094,7 @@ function main() {
       if (!dryRun) saveState(state);
     }
   }
+  ensureCurrentShiftOpen(options, today, hour, dryRun, state);
   state.finishedAt = new Date().toISOString();
   if (!dryRun) saveState(state);
 }
