@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, Copy, Lock, Moon, Sparkles, Sun } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import StatusBanner from '../../components/StatusBanner';
@@ -6,44 +6,39 @@ import { formatCurrency } from '../../utils/format';
 import PortalTabs from './PortalTabs';
 
 function Countdown({ serverNow, nextDrop, onDrop }) {
-  const duration = Date.parse(nextDrop.targetIso) - Date.parse(serverNow);
+  const { targetIso } = nextDrop;
+  const targetMs = Date.parse(targetIso);
+  const duration = targetMs - Date.parse(serverNow);
   const [seconds, setSeconds] = useState(() => Math.max(0, Math.ceil(duration / 1000)));
-  const didDrop = useRef(false);
 
   useEffect(() => {
-    if (didDrop.current) return;
-
-    const notifyDrop = () => {
-      if (didDrop.current) return;
-      didDrop.current = true;
-      onDrop();
-    };
-
-    if (duration <= 0) {
-      const timeout = window.setTimeout(notifyDrop, 1500);
-      return () => window.clearTimeout(timeout);
-    }
-
-    const startedAt = performance.now();
-    const interval = window.setInterval(() => {
-      const remaining = Math.max(0, Math.ceil((duration - (performance.now() - startedAt)) / 1000));
+    const offsetMs = Date.parse(serverNow) - Date.now();
+    const sync = () => {
+      const remaining = Math.max(0, Math.ceil((targetMs - (Date.now() + offsetMs)) / 1000));
       setSeconds(remaining);
       if (remaining === 0) {
         window.clearInterval(interval);
-        notifyDrop();
+        onDrop(targetIso);
       }
-    }, 250);
-    return () => window.clearInterval(interval);
-  }, [duration, onDrop]);
+    };
+    const interval = window.setInterval(sync, 250);
+    document.addEventListener('visibilitychange', sync);
+    sync();
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', sync);
+    };
+  }, [serverNow, targetIso, targetMs, onDrop]);
 
-  const time = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+  const days = Math.floor(seconds / 86400);
+  const time = [Math.floor(seconds / 3600) % 24, Math.floor(seconds / 60) % 60, seconds % 60]
     .map((part) => String(part).padStart(2, '0')).join(' : ');
 
   return (
     <div className="w-fit max-w-full rounded-2xl border border-white/35 bg-slate-950/25 px-4 py-3">
       <p className="text-sm font-semibold">{nextDrop.label}</p>
-      <p role="timer" aria-label="Thời gian còn lại (giờ, phút, giây)" className="mt-1 font-data text-xl font-bold tabular-nums sm:text-2xl">
-        {time}
+      <p role="timer" aria-label="Thời gian còn lại" className="mt-1 font-data text-xl font-bold tabular-nums sm:text-2xl">
+        {days > 0 && `${days} ngày `}{time}
       </p>
     </div>
   );
@@ -72,7 +67,7 @@ function VoucherCard({ item, unlockTime }) {
   return (
     <article className={`evo-card flex min-w-0 flex-col gap-3 p-4 sm:p-5 ${available ? '' : 'bg-surface-subtle/80'}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <strong className={`font-data text-3xl tabular-nums ${available ? 'text-primary' : 'text-muted-foreground'}`}>-{discount}</strong>
+        <strong className={`min-w-0 wrap-break-word font-data text-2xl tabular-nums sm:text-3xl ${available ? 'text-primary' : 'text-muted-foreground'}`}>-{discount}</strong>
         {locked ? (
           <span className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-2 py-1 text-xs font-bold text-primary">
             <Lock aria-hidden="true" className="h-3.5 w-3.5" /> Mở khóa lúc {unlockTime}
@@ -81,10 +76,10 @@ function VoucherCard({ item, unlockTime }) {
           <span className="rounded-full bg-slate-100 px-2 py-1 text-xs font-bold text-muted-foreground">Đã có người săn</span>
         )}
       </div>
-      <h3 className="font-bold text-ink">{item.TenChuongTrinh}</h3>
-      <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-        <span>Đơn từ <span className="font-data">{formatCurrency(item.DonToiThieu)}</span></span>
-        {Number(item.GiamToiDa) > 0 && <span>Tối đa <span className="font-data">{formatCurrency(item.GiamToiDa)}</span></span>}
+      <h3 className="min-w-0 wrap-break-word font-bold text-ink">{item.TenChuongTrinh}</h3>
+      <p className="flex min-w-0 flex-wrap gap-x-3 gap-y-1 wrap-break-word text-xs text-muted-foreground">
+        <span className="min-w-0">Đơn từ <span className="font-data">{formatCurrency(item.DonToiThieu)}</span></span>
+        {Number(item.GiamToiDa) > 0 && <span className="min-w-0">Tối đa <span className="font-data">{formatCurrency(item.GiamToiDa)}</span></span>}
       </p>
       <div className="mt-auto">
         {available ? (
@@ -123,6 +118,12 @@ function VoucherCard({ item, unlockTime }) {
 
 export default function FlashPromoSection({ flashPromos, onDrop }) {
   const [selection, setSelection] = useState(null);
+  const notifiedTargets = useRef(new Set());
+  const notifyDrop = useCallback((targetIso) => {
+    if (notifiedTargets.current.has(targetIso)) return;
+    notifiedTargets.current.add(targetIso);
+    onDrop();
+  }, [onDrop]);
   const { data, loading, error } = flashPromos;
   const slots = [...(data?.slots || [])].sort((left, right) => left.slotKey.localeCompare(right.slotKey));
   const defaultSlot = slots.findLast((slot) => slot.isUnlocked && slot.remainingCodes > 0)
@@ -132,7 +133,8 @@ export default function FlashPromoSection({ flashPromos, onDrop }) {
   const tabs = slots.map((slot) => {
     const Icon = slot.slotKey === '00:00' ? Moon : Sun;
     const hasCodes = slot.remainingCodes > 0;
-    const status = !slot.isUnlocked ? `Sắp mở ${slot.unlockTime}` : hasCodes ? `Còn ${slot.remainingCodes}/5 mã` : 'Đã hết';
+    const totalCodes = slot.totalCodes || slot.items?.length || 5;
+    const status = !slot.isUnlocked ? `Sắp mở ${slot.unlockTime}` : hasCodes ? `Còn ${slot.remainingCodes}/${totalCodes} mã` : 'Đã hết';
     return {
       key: slot.slotKey,
       content: <>
@@ -155,7 +157,7 @@ export default function FlashPromoSection({ flashPromos, onDrop }) {
           <p className="text-sm sm:text-base">Chỉ 5 mã lúc 00:00 đêm &amp; 5 mã lúc 12:00 trưa — mỗi mã 1 lượt duy nhất</p>
         </div>
         {Number.isFinite(Date.parse(targetIso) - Date.parse(data?.serverNow)) && (
-          <Countdown key={`${targetIso}/${data.serverNow}`} serverNow={data.serverNow} nextDrop={data.nextDrop} onDrop={onDrop} />
+          <Countdown key={`${targetIso}/${data.serverNow}`} serverNow={data.serverNow} nextDrop={data.nextDrop} onDrop={notifyDrop} />
         )}
       </header>
       {loading && <p role="status" className="text-sm text-muted-foreground">Đang tải mã giờ vàng…</p>}
