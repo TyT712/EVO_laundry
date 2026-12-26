@@ -21,6 +21,7 @@ import overdueRoutes from './routes/overdue.routes.js';
 import portalRoutes from './routes/portal.routes.js';
 import serviceRoutes from './routes/service.routes.js';
 import shiftRoutes from './routes/shift.routes.js';
+import { invalidatePortalCache } from './services/portalCache.service.js';
 import { storeDateJsonReplacer } from './utils/helpers.js';
 
 dotenv.config();
@@ -71,6 +72,7 @@ app.use(
       return callback(err);
     },
     credentials: true,
+    maxAge: 86400,
   })
 );
 app.use(express.json({ limit: '2mb' }));
@@ -85,6 +87,7 @@ function acceptsGzip(headerVal) {
 
 // R12: Nén bất đồng bộ zlib.gzip cho JSON >= 1KB, giữ nguyên các giá trị header Vary khác (VD: Origin)
 app.use((req, res, next) => {
+  res.vary('Accept-Encoding');
   if (!acceptsGzip(req.headers['accept-encoding'])) {
     return next();
   }
@@ -101,7 +104,6 @@ app.use((req, res, next) => {
       if (err) {
         return origJson(body);
       }
-      res.vary('Accept-Encoding');
       res.type('application/json; charset=utf-8');
       res.setHeader('Content-Encoding', 'gzip');
       res.setHeader('Content-Length', compressed.length);
@@ -112,12 +114,13 @@ app.use((req, res, next) => {
   return next();
 });
 
-// Tự động xóa cache thống kê quản trị ngay khi có thao tác ghi thành công
+// Xóa cache quản trị và cổng khách hàng sau khi ghi thành công.
 app.use((req, res, next) => {
   if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
     res.on('finish', () => {
       if (res.statusCode < 400) {
         invalidateAdminCache();
+        invalidatePortalCache();
       }
     });
   }

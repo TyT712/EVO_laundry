@@ -1,4 +1,5 @@
 import { sql } from '../config/db.js';
+import { nowHueSqlDate } from '../utils/helpers.js';
 
 const slots = [
   { slotKey: '00:00', title: 'Khung 00:00 Đêm', subtitle: 'Mở phát 5 mã mỗi 00:00' },
@@ -25,11 +26,10 @@ export const promoReservationsSql = `
       )
   ) AS reservations`;
 
-async function seedToday(pool) {
-  return pool.request().query(`
+async function seedToday(pool, { today, tomorrow, time }) {
+  await pool.request().input('SeedDate', sql.VarChar(10), today).query(`
     SET NOCOUNT ON;
-    DECLARE @Now DATETIME2(7) = SYSDATETIME();
-    DECLARE @Today DATE = CAST(@Now AS DATE);
+    DECLARE @Today DATE = CONVERT(DATE, @SeedDate, 23);
     DECLARE @YYMMDD CHAR(6) = CONVERT(CHAR(6), @Today, 12);
 
     INSERT INTO dbo.KHUYENMAI (
@@ -65,27 +65,45 @@ async function seedToday(pool) {
       SELECT 1 FROM dbo.KHUYENMAI WITH (UPDLOCK, HOLDLOCK)
       WHERE MaCode = code.MaCode
     );
-
-    SELECT CONVERT(CHAR(10), @Today, 23) AS today,
-           CONVERT(CHAR(10), DATEADD(DAY, 1, @Today), 23) AS tomorrow,
-           CONVERT(CHAR(8), @Now, 108) AS time;
   `);
+  return { today, tomorrow, time };
 }
 
 const pendingSeeds = new WeakMap();
+const seededDays = new WeakMap();
 
-export function ensureTodayFlashPromos(pool) {
-  if (!pendingSeeds.has(pool)) {
-    const pending = seedToday(pool)
+export function clearFlashPromoSeedCache(pool) {
+  seededDays.delete(pool);
+}
+
+export async function ensureTodayFlashPromos(pool) {
+  const now = nowHueSqlDate();
+  // The UTC fields already represent Hue wall time.
+  const iso = now.toISOString();
+  const today = iso.slice(0, 10);
+  const time = iso.slice(11, 19);
+  now.setUTCDate(now.getUTCDate() + 1);
+  const tomorrow = now.toISOString().slice(0, 10);
+  const clock = { today, tomorrow, time };
+
+  if (seededDays.get(pool) === today) return clock;
+
+  let pending = pendingSeeds.get(pool);
+  if (!pending) {
+    pending = seedToday(pool, clock)
       .catch((err) => {
         if (![2601, 2627, 1205].includes(err.number ?? err.originalError?.info?.number)) throw err;
-        return seedToday(pool);
+        return seedToday(pool, clock);
       })
-      .then((result) => result.recordset[0])
+      .then((result) => {
+        seededDays.set(pool, result.today);
+        return result;
+      })
       .finally(() => pendingSeeds.delete(pool));
     pendingSeeds.set(pool, pending);
   }
-  return pendingSeeds.get(pool);
+  const result = await pending;
+  return result.today === today ? clock : ensureTodayFlashPromos(pool);
 }
 
 export async function getFlashPromos(pool) {
@@ -110,6 +128,10 @@ export async function getFlashPromos(pool) {
         AND promo.TrangThai = N'Đang áp dụng'
       ORDER BY promo.MaKhuyenMai
     `);
+
+  if (result.recordset.length < 10 && seededDays.get(pool) === today) {
+    clearFlashPromoSeedCache(pool);
+  }
 
   const beforeNoon = time < '12:00:00';
   return {

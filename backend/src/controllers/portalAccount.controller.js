@@ -1,5 +1,6 @@
 import { getPool, sql } from '../config/db.js';
 import { handleControllerError } from '../middlewares/error.middleware.js';
+import { getOrLoadPortalCache } from '../services/portalCache.service.js';
 import { generateCode, nowHueSqlDate, parseStrictSqlDate, toNullableString } from '../utils/helpers.js';
 
 const customerMatch = 'k.MaKhachHang = @Khach AND k.SoDienThoai = @Phone';
@@ -31,6 +32,7 @@ const addressSelect = `SELECT a.* FROM dbo.SODIACHIKHACHHANG a
   ORDER BY a.LaMacDinh DESC, a.NgayTao DESC, a.MaDiaChi`;
 
 export async function getCustomerPortalMe(req, res, next) {
+  res.set('Cache-Control', 'no-store');
   try {
     const result = await (await accountRequest(req)).query(`
       SELECT k.MaKhachHang, k.HoTen, k.SoDienThoai, k.DiaChi, k.LoaiKhachHang, k.DiemTichLuy,
@@ -74,6 +76,7 @@ export async function getCustomerPortalMe(req, res, next) {
 }
 
 export async function getPortalB2BStatement(req, res, next) {
+  res.set('Cache-Control', 'no-store');
   try {
     const result = await (await accountRequest(req)).input('BangKe', sql.VarChar(20), req.params.maBangKe).query(`
       SELECT b.MaBangKe, b.MaHopDong, b.SoHopDong, b.TenDonVi, b.TuNgay, b.DenNgay, b.HanThanhToan,
@@ -170,19 +173,23 @@ export async function cancelCustomerBooking(req, res, next) {
 
 export async function listPublicSecondhand(req, res, next) {
   try {
-    const status = req.query.status ?? null;
+    const status = req.query.status === '' ? null : req.query.status ?? null;
     const search = toNullableString(req.query.search);
     if ((status && !['Đang bán', 'Đã bán'].includes(status)) || search?.length > 150) {
       return res.status(400).json({ success: false, message: 'Bộ lọc lô thanh lý không hợp lệ.' });
     }
-    const pool = await getPool();
-    const result = await pool.request()
-      .input('Status', sql.NVarChar(20), status).input('Search', sql.NVarChar(150), search)
-      .query(`SELECT TOP (100) * FROM dbo.vw_Ke2HandCongKhai
-        WHERE (@Status IS NULL OR TrangThaiKe2Hand = @Status)
-          AND (@Search IS NULL OR CHARINDEX(@Search, TieuDeCongKhai) > 0 OR CHARINDEX(@Search, MoTaCongKhai) > 0)
-        ORDER BY ThoiDiemXuLy DESC, MaThanhLy`);
-    return res.json({ success: true, data: result.recordset });
+    const data = await getOrLoadPortalCache(`2hand:${status || ''}:${search || ''}`, 60_000, async () => {
+      const pool = await getPool();
+      const result = await pool.request()
+        .input('Status', sql.NVarChar(20), status).input('Search', sql.NVarChar(150), search)
+        .query(`SELECT TOP (100) * FROM dbo.vw_Ke2HandCongKhai
+          WHERE (@Status IS NULL OR TrangThaiKe2Hand = @Status)
+            AND (@Search IS NULL OR CHARINDEX(@Search, TieuDeCongKhai) > 0 OR CHARINDEX(@Search, MoTaCongKhai) > 0)
+          ORDER BY ThoiDiemXuLy DESC, MaThanhLy`);
+      return result.recordset;
+    }, { forceRefresh: req.query.refresh === '1' });
+    res.set('Cache-Control', 'public, max-age=30, s-maxage=60, stale-while-revalidate=30');
+    return res.json({ success: true, data });
   } catch (err) {
     return handleControllerError(err, res, next);
   }

@@ -1,6 +1,7 @@
 import { getPool, sql } from '../config/db.js';
 import { handleControllerError } from '../middlewares/error.middleware.js';
 import { ensureTodayFlashPromos, getFlashPromos, promoReservationsSql } from '../services/flashPromo.service.js';
+import { getOrLoadPortalCache } from '../services/portalCache.service.js';
 import {
   formatBookingMeta,
   maskAddress,
@@ -19,17 +20,19 @@ import {
 
 export async function listPublicServices(req, res, next) {
   try {
-    const pool = await getPool();
-    const result = await pool.request().query(
-      `SELECT MaDichVu, NhomDichVu, DonViTinh, TenDichVu, DonGiaNiemYet, MucGiaToiThieu, NgayHieuLuc
-       FROM dbo.vw_DichVu
-       WHERE TrangThaiApDung = N'Đang áp dụng'
-       ORDER BY NhomDichVu, MaDichVu`
-    );
-    return res.json({
-      success: true,
-      data: result.recordset ?? [],
-    });
+    const forceRefresh = req.query.refresh === '1';
+    const data = await getOrLoadPortalCache('services', 300_000, async () => {
+      const pool = await getPool();
+      const result = await pool.request().query(
+        `SELECT MaDichVu, NhomDichVu, DonViTinh, TenDichVu, DonGiaNiemYet, MucGiaToiThieu, NgayHieuLuc
+         FROM dbo.vw_DichVu
+         WHERE TrangThaiApDung = N'Đang áp dụng'
+         ORDER BY NhomDichVu, MaDichVu`
+      );
+      return result.recordset ?? [];
+    }, { forceRefresh });
+    res.set('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=60');
+    return res.json({ success: true, data });
   } catch (err) {
     return handleControllerError(err, res, next);
   }
@@ -37,58 +40,65 @@ export async function listPublicServices(req, res, next) {
 
 export async function listPublicReviews(req, res, next) {
   try {
-    const pool = await getPool();
-    const [summaryResult, itemsResult] = await Promise.all([
-      pool.request().query(
-        `SELECT COUNT(*) AS totalReviews,
-                COUNT(CASE WHEN SoSao = 5 THEN 1 END) AS fiveStarCount,
-                CAST(ISNULL(AVG(CAST(SoSao AS DECIMAL(4,2))), 0) AS DECIMAL(4,2)) AS averageRating
-         FROM dbo.vw_DanhGiaDichVu`
-      ),
-      pool.request().query(
-        `WITH RankedFiveStar AS (
-           SELECT MaDanhGia, TenKhachHang, SoSao, TheNhanXet, NhanXet, ThoiDiemDanhGia,
-                  ROW_NUMBER() OVER (
-                    PARTITION BY ISNULL(NULLIF(LTRIM(RTRIM(NhanXet)), N''), MaDanhGia)
-                    ORDER BY ThoiDiemDanhGia DESC, MaDanhGia DESC
-                  ) AS rn
-           FROM dbo.vw_DanhGiaDichVu
-           WHERE SoSao = 5
-         )
-         SELECT TOP (6) MaDanhGia, TenKhachHang, SoSao, TheNhanXet, NhanXet, ThoiDiemDanhGia
-         FROM RankedFiveStar
-         WHERE rn = 1
-         ORDER BY ThoiDiemDanhGia DESC, MaDanhGia DESC`
-      ),
-    ]);
-    const row = summaryResult.recordset?.[0] ?? {};
-    const items = itemsResult.recordset.map((review) => ({
-      MaDanhGia: review.MaDanhGia,
-      TenKhachHangAnDanh: maskReviewName(review.TenKhachHang),
-      SoSao: review.SoSao,
-      TheNhanXet: review.TheNhanXet,
-      NhanXet: review.NhanXet,
-      ThoiDiemDanhGia: review.ThoiDiemDanhGia,
-    }));
-    return res.json({
-      success: true,
-      data: {
-        summary: {
-          totalReviews: Number(row.totalReviews ?? 0),
-          fiveStarCount: Number(row.fiveStarCount ?? 0),
-          averageRating: Number(row.averageRating ?? 0),
-        },
-        items,
-      },
-    });
+    const forceRefresh = req.query.refresh === '1';
+    const data = await getOrLoadPortalCache('reviews', 120_000, loadPublicReviews, { forceRefresh });
+    res.set('Cache-Control', 'public, max-age=30, s-maxage=120, stale-while-revalidate=60');
+    return res.json({ success: true, data });
   } catch (err) {
     return handleControllerError(err, res, next);
   }
 }
 
+async function loadPublicReviews() {
+  const pool = await getPool();
+  const [summaryResult, itemsResult] = await Promise.all([
+    pool.request().query(
+      `SELECT COUNT(*) AS totalReviews,
+              COUNT(CASE WHEN SoSao = 5 THEN 1 END) AS fiveStarCount,
+              CAST(ISNULL(AVG(CAST(SoSao AS DECIMAL(4,2))), 0) AS DECIMAL(4,2)) AS averageRating
+       FROM dbo.vw_DanhGiaDichVu`
+    ),
+    pool.request().query(
+      `WITH RankedFiveStar AS (
+         SELECT MaDanhGia, TenKhachHang, SoSao, TheNhanXet, NhanXet, ThoiDiemDanhGia,
+                ROW_NUMBER() OVER (
+                  PARTITION BY ISNULL(NULLIF(LTRIM(RTRIM(NhanXet)), N''), MaDanhGia)
+                  ORDER BY ThoiDiemDanhGia DESC, MaDanhGia DESC
+                ) AS rn
+         FROM dbo.vw_DanhGiaDichVu
+         WHERE SoSao = 5
+       )
+       SELECT TOP (6) MaDanhGia, TenKhachHang, SoSao, TheNhanXet, NhanXet, ThoiDiemDanhGia
+       FROM RankedFiveStar
+       WHERE rn = 1
+       ORDER BY ThoiDiemDanhGia DESC, MaDanhGia DESC`
+    ),
+  ]);
+  const row = summaryResult.recordset?.[0] ?? {};
+  const items = itemsResult.recordset.map((review) => ({
+    MaDanhGia: review.MaDanhGia,
+    TenKhachHangAnDanh: maskReviewName(review.TenKhachHang),
+    SoSao: review.SoSao,
+    TheNhanXet: review.TheNhanXet,
+    NhanXet: review.NhanXet,
+    ThoiDiemDanhGia: review.ThoiDiemDanhGia,
+  }));
+  return {
+    summary: {
+      totalReviews: Number(row.totalReviews ?? 0),
+      fiveStarCount: Number(row.fiveStarCount ?? 0),
+      averageRating: Number(row.averageRating ?? 0),
+    },
+    items,
+  };
+}
+
 export async function listPublicFlashPromos(req, res, next) {
+  res.set('Cache-Control', 'no-store');
   try {
-    const data = await getFlashPromos(await getPool());
+    const forceRefresh = req.query.refresh === '1';
+    const data = await getOrLoadPortalCache('flash-promos', 10_000,
+      async () => getFlashPromos(await getPool()), { forceRefresh });
     return res.json({ success: true, data });
   } catch (err) {
     return handleControllerError(err, res, next);
@@ -96,29 +106,33 @@ export async function listPublicFlashPromos(req, res, next) {
 }
 
 export async function listPublicPromos(req, res, next) {
+  res.set('Cache-Control', 'no-store');
   try {
-    const pool = await getPool();
-    const { today, time } = await ensureTodayFlashPromos(pool);
-    const result = await pool.request()
-      .input('Today', sql.VarChar(10), today)
-      .input('StoreTime', sql.VarChar(8), time)
-      .query(`SELECT MaKhuyenMai, MaCode, TenChuongTrinh, LoaiGiam, GiaTriGiam, GiamToiDa,
-              DonToiThieu, GioBatDauApDung, GioKetThucApDung, NgayBatDau, NgayKetThuc,
-              GioiHanLuot, DaSuDung
-       FROM dbo.KHUYENMAI AS promo
-       ${promoReservationsSql}
-       WHERE TrangThai = N'Đang áp dụng'
-         AND @Today BETWEEN NgayBatDau AND NgayKetThuc
-         AND (GioBatDauApDung IS NULL OR CONVERT(TIME(0), @StoreTime) BETWEEN GioBatDauApDung AND GioKetThucApDung)
-         AND (GioiHanLuot IS NULL OR DaSuDung + ReservedCount < GioiHanLuot)
-       ORDER BY NgayKetThuc ASC`);
-    return res.json({
-      success: true,
-      data: result.recordset ?? [],
-    });
+    const forceRefresh = req.query.refresh === '1';
+    const data = await getOrLoadPortalCache('promos', 10_000, loadPublicPromos, { forceRefresh });
+    return res.json({ success: true, data });
   } catch (err) {
     return handleControllerError(err, res, next);
   }
+}
+
+async function loadPublicPromos() {
+  const pool = await getPool();
+  const { today, time } = await ensureTodayFlashPromos(pool);
+  const result = await pool.request()
+    .input('Today', sql.VarChar(10), today)
+    .input('StoreTime', sql.VarChar(8), time)
+    .query(`SELECT MaKhuyenMai, MaCode, TenChuongTrinh, LoaiGiam, GiaTriGiam, GiamToiDa,
+            DonToiThieu, GioBatDauApDung, GioKetThucApDung, NgayBatDau, NgayKetThuc,
+            GioiHanLuot, DaSuDung
+     FROM dbo.KHUYENMAI AS promo
+     ${promoReservationsSql}
+     WHERE TrangThai = N'Đang áp dụng'
+       AND @Today BETWEEN NgayBatDau AND NgayKetThuc
+       AND (GioBatDauApDung IS NULL OR CONVERT(TIME(0), @StoreTime) BETWEEN GioBatDauApDung AND GioKetThucApDung)
+       AND (GioiHanLuot IS NULL OR DaSuDung + ReservedCount < GioiHanLuot)
+     ORDER BY NgayKetThuc ASC`);
+  return result.recordset ?? [];
 }
 
 async function checkPublicPromo(connection, maCode, checkTime) {
@@ -189,6 +203,7 @@ export async function validatePublicPromo(req, res, next) {
 }
 
 export async function trackOrderByToken(req, res, next) {
+  res.set('Cache-Control', 'no-store');
   try {
     const maTraCuu = String(req.params.maTraCuu || '').trim().toUpperCase();
     if (!maTraCuu || maTraCuu.length < 3) {
