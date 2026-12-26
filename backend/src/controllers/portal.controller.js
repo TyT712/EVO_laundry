@@ -1,5 +1,6 @@
 import { getPool, sql } from '../config/db.js';
 import { handleControllerError } from '../middlewares/error.middleware.js';
+import { ensureTodayFlashPromos, getFlashPromos, promoReservationsSql } from '../services/flashPromo.service.js';
 import {
   formatBookingMeta,
   maskAddress,
@@ -40,13 +41,15 @@ export async function listPublicReviews(req, res, next) {
     const [summaryResult, itemsResult] = await Promise.all([
       pool.request().query(
         `SELECT COUNT(*) AS totalReviews,
+                COUNT(CASE WHEN SoSao = 5 THEN 1 END) AS fiveStarCount,
                 CAST(ISNULL(AVG(CAST(SoSao AS DECIMAL(4,2))), 0) AS DECIMAL(4,2)) AS averageRating
          FROM dbo.vw_DanhGiaDichVu`
       ),
       pool.request().query(
         `SELECT TOP (6) MaDanhGia, TenKhachHang, SoSao, TheNhanXet, NhanXet, ThoiDiemDanhGia
          FROM dbo.vw_DanhGiaDichVu
-         ORDER BY CASE WHEN SoSao >= 4 THEN 0 ELSE 1 END, ThoiDiemDanhGia DESC, MaDanhGia DESC`
+         WHERE SoSao = 5
+         ORDER BY ThoiDiemDanhGia DESC, MaDanhGia DESC`
       ),
     ]);
     const row = summaryResult.recordset?.[0] ?? {};
@@ -63,6 +66,7 @@ export async function listPublicReviews(req, res, next) {
       data: {
         summary: {
           totalReviews: Number(row.totalReviews ?? 0),
+          fiveStarCount: Number(row.fiveStarCount ?? 0),
           averageRating: Number(row.averageRating ?? 0),
         },
         items,
@@ -73,19 +77,32 @@ export async function listPublicReviews(req, res, next) {
   }
 }
 
+export async function listPublicFlashPromos(req, res, next) {
+  try {
+    const data = await getFlashPromos(await getPool());
+    return res.json({ success: true, data });
+  } catch (err) {
+    return handleControllerError(err, res, next);
+  }
+}
+
 export async function listPublicPromos(req, res, next) {
   try {
     const pool = await getPool();
-    const result = await pool.request().query(
-      `SELECT MaKhuyenMai, MaCode, TenChuongTrinh, LoaiGiam, GiaTriGiam, GiamToiDa,
+    const { today, time } = await ensureTodayFlashPromos(pool);
+    const result = await pool.request()
+      .input('Today', sql.VarChar(10), today)
+      .input('StoreTime', sql.VarChar(8), time)
+      .query(`SELECT MaKhuyenMai, MaCode, TenChuongTrinh, LoaiGiam, GiaTriGiam, GiamToiDa,
               DonToiThieu, GioBatDauApDung, GioKetThucApDung, NgayBatDau, NgayKetThuc,
               GioiHanLuot, DaSuDung
-       FROM dbo.KHUYENMAI
+       FROM dbo.KHUYENMAI AS promo
+       ${promoReservationsSql}
        WHERE TrangThai = N'Đang áp dụng'
-         AND CAST(SYSDATETIME() AS DATE) BETWEEN NgayBatDau AND NgayKetThuc
-         AND (GioiHanLuot IS NULL OR DaSuDung < GioiHanLuot)
-       ORDER BY NgayKetThuc ASC`
-    );
+         AND @Today BETWEEN NgayBatDau AND NgayKetThuc
+         AND (GioBatDauApDung IS NULL OR CONVERT(TIME(0), @StoreTime) BETWEEN GioBatDauApDung AND GioKetThucApDung)
+         AND (GioiHanLuot IS NULL OR DaSuDung + ReservedCount < GioiHanLuot)
+       ORDER BY NgayKetThuc ASC`);
     return res.json({
       success: true,
       data: result.recordset ?? [],
@@ -95,23 +112,26 @@ export async function listPublicPromos(req, res, next) {
   }
 }
 
-async function checkPublicPromo(pool, maCode, checkTime) {
-  const result = await pool.request()
+async function checkPublicPromo(connection, maCode, checkTime) {
+  const result = await connection.request()
     .input('MaCode', sql.VarChar(30), maCode)
     .input('CheckTime', sql.Bit, checkTime)
-    .query(`DECLARE @Now DATETIME2(0) = SYSDATETIME();
+    .query(`DECLARE @Now DATETIME2(7) = SYSDATETIME();
+       DECLARE @StoreTime TIME(0) = CONVERT(TIME(0), CONVERT(CHAR(8), @Now, 108));
        SELECT MaKhuyenMai, MaCode, TenChuongTrinh, LoaiGiam, GiaTriGiam, GiamToiDa,
               DonToiThieu, GioBatDauApDung, GioKetThucApDung, NgayBatDau, NgayKetThuc,
               GioiHanLuot, DaSuDung,
               CASE
                 WHEN TrangThai <> N'Đang áp dụng' THEN 'INACTIVE'
                 WHEN CAST(@Now AS DATE) NOT BETWEEN NgayBatDau AND NgayKetThuc THEN 'OUTSIDE_DATES'
-                WHEN @CheckTime = 1 AND (
-                  CAST(@Now AS TIME(0)) < GioBatDauApDung OR CAST(@Now AS TIME(0)) > GioKetThucApDung
+                WHEN (@CheckTime = 1 OR MaKhuyenMai LIKE 'FD%') AND (
+                  @StoreTime < GioBatDauApDung OR @StoreTime > GioKetThucApDung
                 ) THEN 'OUTSIDE_HOURS'
-                WHEN GioiHanLuot IS NOT NULL AND DaSuDung >= GioiHanLuot THEN 'LIMIT_REACHED'
+                WHEN GioiHanLuot IS NOT NULL AND DaSuDung + ReservedCount >= GioiHanLuot THEN 'LIMIT_REACHED'
               END AS InvalidReason
-       FROM dbo.KHUYENMAI WHERE MaCode = @MaCode`);
+       FROM dbo.KHUYENMAI AS promo
+       ${promoReservationsSql}
+       WHERE MaCode = @MaCode`);
   const row = result.recordset?.[0];
   if (!row) {
     return { valid: false, reason: 'NOT_FOUND', message: 'Mã khuyến mãi không tồn tại.' };
@@ -135,7 +155,9 @@ export async function validatePublicPromo(req, res, next) {
         data: { valid: false, reason: 'INVALID_CODE', message: 'Vui lòng nhập mã khuyến mãi hợp lệ.' },
       });
     }
-    const data = await checkPublicPromo(await getPool(), maCode, true);
+    const pool = await getPool();
+    await ensureTodayFlashPromos(pool);
+    const data = await checkPublicPromo(pool, maCode, true);
     if (!data.valid) return res.json({ success: true, data });
 
     const total = parseStrictNumber(req.body.tongTienDuKien);
@@ -393,17 +415,12 @@ export async function createOnlineBooking(req, res, next) {
       }
       nhomDichVuDuKien = names.join(', ');
     }
-    let promoCode = null;
-    if (rawPromo != null && rawPromo !== '') {
-      if (!maCode) return invalid('Mã khuyến mãi không hợp lệ.');
-      const promoCheck = await checkPublicPromo(pool, maCode, false);
-      if (!promoCheck.valid) return invalid(promoCheck.message);
-      promoCode = promoCheck.promo.MaCode;
-    }
-    const ghiChu = formatBookingMeta(services, promoCode, ghiChuKhach);
+    if (rawPromo != null && rawPromo !== '' && !maCode) return invalid('Mã khuyến mãi không hợp lệ.');
+    // Only server-validated codes can produce reservation tags in a booking note.
+    const ghiChu = formatBookingMeta(services, maCode, ghiChuKhach?.replace(/\[KM:/gi, '(KM:'));
     if (ghiChu === null) return invalid('Danh sách dịch vụ vượt quá dung lượng ghi chú của đặt lịch.');
 
-    const result = await pool
+    const saveBooking = (connection) => connection
       .request()
       .input('MaDatLich', sql.VarChar(20), maDatLich)
       .input('HoTenKhach', sql.NVarChar(100), hoTenKhach)
@@ -413,6 +430,34 @@ export async function createOnlineBooking(req, res, next) {
       .input('NhomDichVuDuKien', sql.NVarChar(100), nhomDichVuDuKien.slice(0, 100))
       .input('GhiChu', sql.NVarChar(400), ghiChu || null)
       .execute('dbo.sp_TaoDatLichOnline');
+
+    let result;
+    if (maCode) {
+      await ensureTodayFlashPromos(pool);
+      const transaction = pool.transaction();
+      let rolledBack = false;
+      transaction.on('rollback', () => { rolledBack = true; });
+      await transaction.begin();
+      try {
+        // Hold the promo's update lock through the reservation write.
+        await transaction.request()
+          .input('MaCode', sql.VarChar(30), maCode)
+          .query(`SELECT MaKhuyenMai FROM dbo.KHUYENMAI WITH (UPDLOCK, HOLDLOCK)
+                  WHERE MaCode = @MaCode`);
+        const promoCheck = await checkPublicPromo(transaction, maCode, false);
+        if (!promoCheck.valid) {
+          await transaction.rollback();
+          return res.status(400).json({ success: false, code: promoCheck.reason, message: promoCheck.message });
+        }
+        result = await saveBooking(transaction);
+        await transaction.commit();
+      } catch (err) {
+        if (!rolledBack) await transaction.rollback();
+        throw err;
+      }
+    } else {
+      result = await saveBooking(pool);
+    }
 
     return res.status(201).json({
       success: true,

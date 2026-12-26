@@ -39,10 +39,10 @@
 
 ### Typography
 
-- **Body & UI Font:** Plus Jakarta Sans
-- **Numeric & Monospace Font (`.font-data`):** Fira Code (`tabular-nums`)
+- **Body & UI Font:** Be Vietnam Pro
+- **Numeric & Monospace Font (`.font-data`):** JetBrains Mono (`tabular-nums`)
 - **Mood:** crisp studio POS, data-dense analytics, high legibility
-- **Google Fonts:** [Plus Jakarta Sans + Fira Code](https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap)
+- **Google Fonts:** [Be Vietnam Pro + JetBrains Mono](https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap)
 
 ### Spacing Variables
 

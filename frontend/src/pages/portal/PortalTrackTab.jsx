@@ -3,6 +3,7 @@ import StatusBanner from '../../components/StatusBanner';
 import Modal from '../../components/Modal';
 import { formatCurrency, formatDateTime, getHueDateString, getOrderStatusBadge, getPaymentStatusBadge } from '../../utils/format';
 import { TrackingForm } from './portalShared';
+import OrderStatusStepper from './OrderStatusStepper';
 
 export default function PortalTrackTab({
   trackCode,
@@ -41,9 +42,9 @@ export default function PortalTrackTab({
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <span
-                className={`rounded-full border px-3 py-1 text-xs font-bold ${getOrderStatusBadge(
-                  trackData.order.TrangThaiDon
-                )}`}
+                className={`rounded-full border px-3 py-1 text-xs font-bold ${order.TrangThaiDon === 'Đã trả hàng'
+                  ? 'border-emerald-300 bg-emerald-50 text-emerald-ink'
+                  : getOrderStatusBadge(order.TrangThaiDon)}`}
               >
                 {trackData.order.TrangThaiDon}
               </span>
@@ -57,12 +58,7 @@ export default function PortalTrackTab({
             </div>
           </div>
 
-          {trackData.order.TrangThaiDon !== 'Đã hủy' && <ol className="grid gap-2 text-sm sm:grid-cols-5">
-            {['Tiếp nhận', 'Đang giặt', 'Đang sấy/là', 'Chờ trả hàng', 'Đã trả hàng'].map((label, index) => {
-              const stage = ['Tiếp nhận', 'Đang giặt', 'Đang sấy/là', 'Chờ trả hàng', 'Đã trả hàng'].indexOf(trackData.order.TrangThaiDon);
-              return <li key={label} aria-current={stage === index ? 'step' : undefined} className={stage >= index ? 'rounded-lg bg-sky-100 p-2 font-bold text-primary' : 'rounded-lg bg-canvas p-2'}>{label}</li>;
-            })}
-          </ol>}
+          <OrderStatusStepper status={trackData.order.TrangThaiDon} />
           {trackData.deliveries?.map((item) => <p className="text-sm" key={item.MaYeuCauGiaoNhan || item.LoaiLuot + item.ThoiGianHen}>{item.LoaiLuot} · {item.TrangThaiGiaoNhan} · {formatDateTime(item.ThoiGianHen)}</p>)}
           {isStored && daysInStore >= 10 && <p className="rounded-lg bg-amber-50 p-3 text-amber-ink">Đã lưu tại tiệm {daysInStore} ngày. {order.PhiLuuKhoDuKien > 0 && 'Phí lưu kho dự kiến ' + formatCurrency(order.PhiLuuKhoDuKien)}</p>}
           {trackData.order.GiaHanDenNgay && <p>Hạn lưu kho {formatDateTime(trackData.order.GiaHanDenNgay)}</p>}

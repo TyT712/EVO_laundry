@@ -5,6 +5,7 @@ import {
 import { Router } from 'express';
 import {
   createOnlineBooking,
+  listPublicFlashPromos,
   listPublicPromos,
   listPublicReviews,
   listPublicServices,
@@ -37,6 +38,7 @@ const writeLimiter = createRateLimiter({
 // Bảng giá niêm yết & Mã khuyến mãi công khai
 router.get('/services', lookupLimiter, listPublicServices);
 router.get('/reviews', lookupLimiter, listPublicReviews);
+router.get('/flash-promos', lookupLimiter, listPublicFlashPromos);
 router.get('/promos', lookupLimiter, listPublicPromos);
 router.post('/promos/validate', lookupLimiter, validatePublicPromo);
 
