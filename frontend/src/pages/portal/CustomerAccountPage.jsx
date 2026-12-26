@@ -1,50 +1,17 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Building2, CalendarClock, LogOut, MapPin, Package } from 'lucide-react';
 import { api } from '../../api/client';
 import { useCustomerAuth } from '../../context/CustomerAuthContext';
 import Modal from '../../components/Modal';
 import StatusBanner from '../../components/StatusBanner';
-import { WorkspaceTabs, useWorkspaceTab } from '../../components/WorkspaceNav';
-import { formatCurrency, formatDate, formatDateTime } from '../../utils/format';
+import { useWorkspaceTab } from '../../components/WorkspaceNav';
+import { formatCurrency, formatDate } from '../../utils/format';
+import AccountOtpLogin from './AccountOtpLogin';
+import AccountBookingsTab, { pendingBooking } from './AccountBookingsTab';
+import { AccountAddressBook, AccountMemberBanner } from './AccountMemberHub';
+import { AccountB2bTab, AccountOrdersTab } from './AccountHistoryTabs';
 
-const personalTabs = [['profile', 'Điểm & Sổ địa chỉ'], ['bookings', 'Lịch đặt Online'], ['orders', 'Đơn giặt của tôi']];
 const trackingPath = (code) => '/track/' + encodeURIComponent(code);
-
-function OtpForm() {
-  const { saveToken } = useCustomerAuth();
-  const [phone, setPhone] = useState('');
-  const [sent, setSent] = useState(false);
-  const [demo, setDemo] = useState('');
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  async function submit(event) {
-    event.preventDefault();
-    const fields = new FormData(event.currentTarget);
-    setError('');
-    setBusy(true);
-    try {
-      if (sent) {
-        const data = await api.post('/portal/otp/verify', { soDienThoai: phone.trim(), otp: fields.get('otp') });
-        saveToken(data.token);
-      } else {
-        const data = await api.post('/portal/otp/request', { soDienThoai: phone.trim() });
-        setSent(true);
-        setDemo(data.demoOtp || '');
-      }
-    } catch (err) { setError(err.message); }
-    finally { setBusy(false); }
-  }
-  return <form className="evo-card max-w-lg space-y-3 p-5" onSubmit={submit}>
-    <p>Đăng nhập bằng số điện thoại khách hàng hoặc số đại diện doanh nghiệp đã được cấp quyền.</p>
-    <StatusBanner type="error" message={error} />
-    <label className="block">Số điện thoại<input className="evo-input" type="tel" required pattern="0[0-9]{8,10}" autoComplete="tel" readOnly={sent} value={phone} onChange={(event) => setPhone(event.target.value)} /></label>
-    {sent && <label className="block">Mã OTP<input className="evo-input" name="otp" required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} /></label>}
-    {sent && demo && <p>Mã OTP demo <strong>{demo}</strong></p>}
-    <div className="flex flex-wrap gap-2"><button className="evo-btn-primary" disabled={busy}>{sent ? 'Xác minh OTP' : 'Gửi mã OTP'}</button>
-      {sent && <button type="button" className="evo-btn-secondary" disabled={busy} onClick={() => { setSent(false); setDemo(''); setError(''); }}>Đổi số hoặc gửi lại mã</button>}</div>
-  </form>;
-}
 
 export default function CustomerAccountPage() {
   const { token, meData, authOptions, loading, error, refresh, saveToken } = useCustomerAuth();
@@ -52,8 +19,21 @@ export default function CustomerAccountPage() {
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
   const [completed, setCompleted] = useState(false);
-  const tabs = [...(meData?.profile ? personalTabs : []), ...(meData?.b2b ? [['b2b', 'Doanh nghiệp B2B']] : [])];
-  const [tab, select] = useWorkspaceTab(tabs.length ? tabs : personalTabs);
+  const profile = meData?.profile;
+  const tabs = profile ? [
+    ['profile', 'Hồ sơ & Địa chỉ', MapPin, meData.addresses.length],
+    ['bookings', 'Lịch đặt Online', CalendarClock, meData.bookings.length],
+    ['orders', 'Đơn giặt của tôi', Package, meData.orders.length],
+  ] : [];
+  if (meData?.b2b) tabs.push(['b2b', 'Doanh nghiệp B2B', Building2, meData.b2b.contracts.length]);
+  const [tab, select] = useWorkspaceTab(tabs.length ? tabs : [['profile']]);
+
+  function logout() {
+    setModal(null);
+    setFormError('');
+    setCompleted(false);
+    saveToken('');
+  }
 
   function open(kind, item = null) {
     setFormError('');
@@ -81,67 +61,40 @@ export default function CustomerAccountPage() {
   }
 
   const titles = { name: 'Sửa họ tên', address: 'Địa chỉ tại TP. Huế', delete: 'Xóa địa chỉ', cancel: 'Hủy lịch đặt', statement: 'Bảng kê đối soát A4' };
-  const profile = meData?.profile;
   const address = modal?.kind === 'address' ? modal.item : null;
 
   return <>
-    <div className="flex flex-wrap items-center justify-between gap-2"><h1 className="text-2xl font-extrabold">Tài khoản OTP</h1>
-      {token && <button className="evo-btn-secondary" onClick={() => { setModal(null); setFormError(''); saveToken(''); }}>Đăng xuất</button>}</div>
-    {!token && <OtpForm />}
-    {loading && <p role="status">Đang tải tài khoản…</p>}
-    <StatusBanner type="error" message={error || (!modal && formError)} />
-    {error && <button className="evo-btn-secondary" onClick={refresh}>Thử lại</button>}
-    {meData && !tabs.length && <p>Phiên này hiện không còn hợp đồng được cấp quyền.</p>}
-    {tabs.length > 0 && <WorkspaceTabs {...{ tabs, tab, select }} />}
-    {tab === 'profile' && profile && <>
-      <section className="evo-card space-y-3 p-4"><h2 className="font-bold">{profile.HoTen} · {profile.SoDienThoai}</h2>
-        <p><strong>{Number(profile.DiemTichLuy).toLocaleString('vi-VN')}</strong> điểm · Quy đổi tối đa {formatCurrency(profile.GiaTriDoiToiDa)} (100 điểm = 1.000đ)</p>
-        <button className="evo-btn-secondary" onClick={() => open('name', profile)}>Sửa họ tên</button></section>
-      <section className="evo-card space-y-3 p-4"><h2 className="font-bold">Sổ địa chỉ TP. Huế</h2>
-        {meData.addresses.map((item) => <article className="space-y-1 border-t border-border-subtle py-3" key={item.MaDiaChi}>
-          <h3 className="font-semibold">{item.NhanDiaChi} {item.LaMacDinh ? '· Mặc định' : ''}</h3><p>{item.DiaChiChiTiet}</p><p>{item.GhiChuDiaChi}</p>
-          <div className="flex flex-wrap gap-2"><button className="evo-btn-secondary" onClick={() => open('address', item)}>Sửa</button>
-            {!item.LaMacDinh && <button className="evo-btn-secondary" disabled={busy} onClick={() => perform(() => api.patch('/portal/me/addresses/' + item.MaDiaChi, { laMacDinh: true }, authOptions))}>Đặt mặc định</button>}
-            <button className="evo-btn-secondary" onClick={() => open('delete', item)}>Xóa</button></div>
-        </article>)}
-        <button className="evo-btn-primary" onClick={() => open('address')}>Thêm địa chỉ</button></section>
-    </>}
-    {tab === 'bookings' && profile && <>
-      {!meData.bookings.length && <p>Chưa có lịch đặt online.</p>}
-      {meData.bookings.map((item) => <article className="evo-card space-y-2 p-4" key={item.MaDatLich}>
-        <h2 className="font-bold">{item.MaDatLich} · {item.TrangThaiDatLich}</h2>
-        <p>{formatDateTime(item.ThoiGianHenLay)} · {item.DiaChiLayDo}</p>
-        {item.LyDoHuy && <p>{item.LyDoHuy}</p>}
-        {item.MaTraCuu && <Link className="evo-btn-primary" to={trackingPath(item.MaTraCuu)}>Theo dõi đơn</Link>}
-        {item.TrangThaiDatLich === 'Chờ xác nhận' && <button className="evo-btn-secondary" onClick={() => open('cancel', item)}>Hủy lịch đặt</button>}
-      </article>)}
-    </>}
-    {tab === 'orders' && profile && <>
-      <WorkspaceTabs tabs={[[false, 'Đang xử lý'], [true, 'Hoàn tất']]} tab={completed} select={setCompleted} />
-      {!meData.orders.some((item) => ['Đã trả hàng', 'Đã hủy'].includes(item.TrangThaiDon) === completed) && <p>Chưa có đơn trong nhóm này.</p>}
-      {meData.orders.filter((item) => ['Đã trả hàng', 'Đã hủy'].includes(item.TrangThaiDon) === completed).map((item) => <article key={item.MaDonGiat} className="evo-card space-y-2 p-4">
-        <h2 className="font-bold">{item.MaDonGiat} · {item.TrangThaiDon}</h2><p>{formatDate(item.ThoiDiemTao)} · {formatCurrency(item.TongTienThanhToan)}</p>
-        {item.SoNgayLuuTiem >= 10 && <p className="text-amber-ink">Đã lưu kho {item.SoNgayLuuTiem} ngày · {item.MocCanhBao}</p>}
-        <div className="flex flex-wrap gap-2">
-          {item.MaTraCuu && <Link className="evo-btn-secondary" to={trackingPath(item.MaTraCuu)}>Xem tiến độ</Link>}
-          <Link className="evo-btn-primary" to="/book" state={{ services: item.services }}>Đặt lại nhanh</Link>
-        </div>
-      </article>)}
-    </>}
-    {tab === 'b2b' && meData?.b2b && <>
-      {meData.b2b.contracts.map((contract) => <article key={contract.MaHopDong} className="evo-card space-y-2 p-4">
-        <h2 className="font-bold">{contract.TenDonVi} · {contract.SoHopDong}</h2><p>{contract.TrangThaiHopDong} · {formatDate(contract.NgayBatDau)} – {formatDate(contract.NgayKetThuc)}</p>
-        <label className="block">Dư nợ {formatCurrency(contract.TongCongNoHienTai)} / {formatCurrency(contract.HanMucCongNo)}
-          <progress className="block w-full" value={Math.max(0, contract.TongCongNoHienTai)} max={Math.max(1, contract.HanMucCongNo)} /></label>
-      </article>)}
-      <h2 className="text-lg font-bold">Bảng kê đối soát</h2>
-      {!meData.b2b.statementsSummary.length && <p>Chưa có bảng kê.</p>}
-      {meData.b2b.statementsSummary.map((item) => <article className="evo-card flex flex-wrap items-center justify-between gap-3 p-4" key={item.MaBangKe}>
-        <div><p className="font-bold">{item.MaBangKe} · {item.TenDonVi}</p><p>{formatDate(item.TuNgay)} – {formatDate(item.DenNgay)} · Còn nợ {formatCurrency(item.ConNo)}</p></div>
-        <button className="evo-btn-secondary" disabled={busy} onClick={() => perform(() => api.get('/portal/me/b2b/statements/' + item.MaBangKe, authOptions), (detail) => open('statement', detail))}>Xem bảng kê</button>
-      </article>)}
-    </>}
-    {modal && <Modal open title={titles[modal.kind]} onClose={() => setModal(null)} closeDisabled={busy} maxWidth={modal.kind === 'statement' ? 'max-w-3xl' : undefined}
+    {token ? <>
+      {profile || meData?.b2b ? <AccountMemberBanner profile={profile} onEditName={() => open('name', profile)} onLogout={logout} />
+        : <header className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-2xl font-extrabold">Tài khoản OTP</h1>
+          <button type="button" className="evo-btn-secondary" onClick={logout}><LogOut size={16} aria-hidden="true" />Đăng xuất</button>
+        </header>}
+      {loading && <p role="status">Đang tải tài khoản…</p>}
+      <StatusBanner type="error" message={error || (!modal && formError)} />
+      {error && <button type="button" className="evo-btn-secondary" onClick={refresh}>Thử lại</button>}
+      {meData && !tabs.length && <p>Phiên này hiện không còn hợp đồng được cấp quyền.</p>}
+      {tabs.length > 0 && <div role="group" aria-label="Nội dung tài khoản" className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+        {tabs.map(([id, label, Icon, count]) => {
+          const pending = id === 'bookings' && meData.bookings.some((item) => item.TrangThaiDatLich === pendingBooking);
+          return <button key={id} type="button" aria-pressed={tab === id} onClick={() => select(id)}
+            className={`flex min-h-11 min-w-0 cursor-pointer items-center gap-1.5 rounded-xl border px-2 py-2 text-left text-xs font-semibold transition-colors sm:gap-2 sm:px-3 sm:text-sm ${tab === id ? 'border-primary bg-primary text-white' : 'border-border-subtle bg-white text-muted-foreground hover:border-sky-200 hover:bg-primary-soft hover:text-primary'}`}>
+            <Icon size={17} className="shrink-0" aria-hidden="true" />
+            <span>{label}</span>
+            <span className={`ml-auto shrink-0 rounded-full px-1.5 py-0.5 font-data text-xs ${pending ? 'bg-amber-100 text-amber-ink' : tab === id ? 'bg-white/20 text-white' : 'bg-surface-subtle text-muted-foreground'}`}>{count}</span>
+            {pending && <span className="sr-only">Có lịch chờ xác nhận</span>}
+          </button>;
+        })}
+      </div>}
+      {tab === 'profile' && profile && <AccountAddressBook addresses={meData.addresses} busy={busy}
+        onEdit={(item) => open('address', item)} onDelete={(item) => open('delete', item)}
+        onSetDefault={(item) => perform(() => api.patch('/portal/me/addresses/' + item.MaDiaChi, { laMacDinh: true }, authOptions))} />}
+      {tab === 'bookings' && profile && <AccountBookingsTab bookings={meData.bookings} onCancel={(item) => open('cancel', item)} trackingPath={trackingPath} />}
+      {tab === 'orders' && profile && <AccountOrdersTab orders={meData.orders} trackingPath={trackingPath} completed={completed} setCompleted={setCompleted} />}
+      {tab === 'b2b' && meData?.b2b && <AccountB2bTab b2b={meData.b2b} busy={busy}
+        onStatement={(item) => perform(() => api.get('/portal/me/b2b/statements/' + item.MaBangKe, authOptions), (detail) => open('statement', detail))} />}
+    </> : <AccountOtpLogin onVerified={saveToken} />}
+    {token && modal && <Modal open title={titles[modal.kind]} onClose={() => setModal(null)} closeDisabled={busy} maxWidth={modal.kind === 'statement' ? 'max-w-3xl' : undefined}
       headerRight={modal.kind === 'statement' && <button className="evo-btn-primary no-print" onClick={() => window.print()}>In A4</button>}>
       {modal.kind === 'statement' ? <Statement detail={modal.item} /> :
         <form className="space-y-3 p-5" onSubmit={submit}>
@@ -151,11 +104,13 @@ export default function CustomerAccountPage() {
             <label className="block">Nhãn địa chỉ<input className="evo-input" name="nhanDiaChi" defaultValue={address?.NhanDiaChi} required maxLength={50} /></label>
             <label className="block">Địa chỉ chi tiết, TP. Huế<input className="evo-input" name="diaChiChiTiet" defaultValue={address?.DiaChiChiTiet} required maxLength={255} /></label>
             <label className="block">Ghi chú<input className="evo-input" name="ghiChuDiaChi" defaultValue={address?.GhiChuDiaChi} maxLength={255} /></label>
-            <label className="block"><input name="laMacDinh" type="checkbox" defaultChecked={Boolean(address?.LaMacDinh || !meData.addresses.length)} /> Đặt mặc định</label>
+            <label className="block cursor-pointer"><input className="cursor-pointer" name="laMacDinh" type="checkbox" defaultChecked={Boolean(address?.LaMacDinh || !meData.addresses.length)} /> Đặt mặc định</label>
           </>}
           {modal.kind === 'delete' && <p>Xóa địa chỉ {modal.item.NhanDiaChi} khỏi sổ địa chỉ?</p>}
           {modal.kind === 'cancel' && <label className="block">Lý do hủy lịch {modal.item.MaDatLich}<textarea className="evo-input" name="lyDoHuy" required maxLength={255} /></label>}
-          <button className="evo-btn-primary" disabled={busy}>Xác nhận</button>
+          <button className={modal.kind === 'cancel' || modal.kind === 'delete' ? 'evo-btn-danger' : 'evo-btn-primary'} disabled={busy}>
+            {modal.kind === 'cancel' ? 'Xác nhận hủy lịch' : modal.kind === 'delete' ? 'Xác nhận xóa' : 'Xác nhận'}
+          </button>
         </form>}
     </Modal>}
   </>;

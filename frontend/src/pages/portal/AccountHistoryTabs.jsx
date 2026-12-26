@@ -1,0 +1,75 @@
+import { Link } from 'react-router-dom';
+import { AlertTriangle, FileText, RotateCcw } from 'lucide-react';
+import { formatCurrency, formatDate, getOrderStatusBadge } from '../../utils/format';
+
+const isFinished = (item) => ['Đã trả hàng', 'Đã hủy'].includes(item.TrangThaiDon);
+
+export function AccountOrdersTab({ orders, trackingPath, completed, setCompleted }) {
+  const finished = orders.filter(isFinished);
+  const active = orders.filter((item) => !isFinished(item));
+  const visible = completed ? finished : active;
+
+  return <section aria-label="Đơn giặt của tôi" className="space-y-3">
+    <div role="group" aria-label="Lọc đơn giặt" className="grid w-fit grid-cols-2 gap-1 rounded-xl border border-border-soft bg-surface-subtle p-1">
+      {[[false, 'Đang xử lý', active.length], [true, 'Hoàn tất', finished.length]].map(([value, label, count]) =>
+        <button key={label} type="button" aria-pressed={completed === value}
+          className={`cursor-pointer rounded-lg px-2.5 py-2 text-xs font-semibold transition-colors sm:text-sm ${completed === value ? 'bg-primary text-white' : 'text-muted-foreground hover:bg-primary-soft hover:text-primary'}`}
+          onClick={() => setCompleted(value)}>{label} <span className="font-data">({count})</span></button>)}
+    </div>
+    {!visible.length && <p className="evo-card p-5 text-sm text-muted-foreground">Chưa có đơn trong nhóm này.</p>}
+    {visible.map((item) => {
+      const tone = item.TrangThaiDon === 'Đã trả hàng'
+        ? 'border-emerald-200 bg-emerald-50 text-emerald-ink'
+        : getOrderStatusBadge(item.TrangThaiDon);
+      return <article key={item.MaDonGiat} className="evo-card space-y-3 p-4 sm:p-5">
+        <header className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-data font-bold">{item.MaDonGiat}</h2>
+          <span className={`rounded-full border px-2.5 py-1 text-xs font-bold ${tone}`}>{item.TrangThaiDon}</span>
+        </header>
+        <dl className="grid grid-cols-2 gap-3 rounded-xl border border-border-soft bg-surface-subtle p-3 text-sm">
+          <div><dt className="text-xs text-muted-foreground">Ngày tạo</dt><dd className="mt-1 font-data font-semibold">{formatDate(item.ThoiDiemTao)}</dd></div>
+          <div><dt className="text-xs text-muted-foreground">Tổng thanh toán</dt><dd className="mt-1 font-data font-bold wrap-break-word">{formatCurrency(item.TongTienThanhToan)}</dd></div>
+        </dl>
+        {item.SoNgayLuuTiem >= 10 && <p className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-ink">
+          <AlertTriangle className="mt-0.5 shrink-0" size={16} aria-hidden="true" />
+          <span>Đã lưu kho <strong className="font-data">{item.SoNgayLuuTiem}</strong> ngày{item.MocCanhBao && ` · ${item.MocCanhBao}`}</span>
+        </p>}
+        <div className="flex flex-wrap gap-2">
+          {item.MaTraCuu && <Link className="evo-btn-secondary" to={trackingPath(item.MaTraCuu)}>Xem tiến độ</Link>}
+          <Link className="evo-btn-primary" to="/book" state={{ services: item.services }}><RotateCcw size={15} aria-hidden="true" />Đặt lại nhanh</Link>
+        </div>
+      </article>;
+    })}
+  </section>;
+}
+
+export function AccountB2bTab({ b2b, busy, onStatement }) {
+  return <section aria-label="Doanh nghiệp B2B" className="space-y-3">
+    {b2b.contracts.map((contract) => {
+      const limit = Number(contract.HanMucCongNo) || 0;
+      const debt = Number(contract.TongCongNoHienTai) || 0;
+      const percent = limit > 0 ? Math.max(0, Math.round(debt / limit * 100)) : null;
+      return <article key={contract.MaHopDong} className="evo-card space-y-3 p-4 sm:p-5">
+        <h2 className="font-bold">{contract.TenDonVi} · <span className="font-data">{contract.SoHopDong}</span></h2>
+        <p className="text-sm text-muted-foreground">{contract.TrangThaiHopDong} · <span className="font-data">{formatDate(contract.NgayBatDau)} – {formatDate(contract.NgayKetThuc)}</span></p>
+        <div className="space-y-2 rounded-xl border border-border-soft bg-surface-subtle p-3">
+          <div className="flex flex-wrap justify-between gap-1 text-sm">
+            <p>Dư nợ / Hạn mức <strong className="font-data">{formatCurrency(debt)} / {formatCurrency(limit)}</strong></p>
+            {percent !== null && <p className="font-data font-bold text-primary">{percent}%</p>}
+          </div>
+          <progress aria-label="Tỷ lệ sử dụng hạn mức công nợ" className={`block h-2 w-full appearance-none overflow-hidden rounded-full bg-border-subtle [&::-webkit-progress-bar]:bg-transparent [&::-webkit-progress-value]:rounded-full ${debt > limit ? '[&::-moz-progress-bar]:bg-danger-ink [&::-webkit-progress-value]:bg-danger-ink' : '[&::-moz-progress-bar]:bg-primary [&::-webkit-progress-value]:bg-primary'}`}
+            value={Math.min(100, percent ?? (debt > 0 ? 100 : 0))} max={100} />
+        </div>
+      </article>;
+    })}
+    <h2 className="pt-2 text-lg font-extrabold">Bảng kê đối soát</h2>
+    {!b2b.statementsSummary.length && <p className="evo-card p-5 text-sm text-muted-foreground">Chưa có bảng kê.</p>}
+    {b2b.statementsSummary.map((item) => <article className="evo-card flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5" key={item.MaBangKe}>
+      <div>
+        <h3 className="font-bold"><span className="font-data">{item.MaBangKe}</span> · {item.TenDonVi}</h3>
+        <p className="mt-1 text-sm text-muted-foreground"><span className="font-data">{formatDate(item.TuNgay)} – {formatDate(item.DenNgay)}</span> · Còn nợ <strong className="font-data">{formatCurrency(item.ConNo)}</strong></p>
+      </div>
+      <button type="button" className="evo-btn-secondary" disabled={busy} onClick={() => onStatement(item)}><FileText size={16} aria-hidden="true" />Xem bảng kê</button>
+    </article>)}
+  </section>;
+}
