@@ -1,84 +1,83 @@
-import { CalendarClock, Tag } from 'lucide-react';
-import { formatCurrency, formatDate } from '../../utils/format';
+import { useState } from 'react';
+import { CalendarClock } from 'lucide-react';
+import { formatCurrency } from '../../utils/format';
+import PortalTabs from './PortalTabs';
+import { isExpressService, ServiceGroupIcon, ServiceIcon } from './ServiceIcons';
 
-export default function PortalPricesTab({
-  services,
-  promos,
-  startBookingWithService,
-  startBookingWithPromo,
-}) {
+const groupOrder = ['Áo quần', 'Chăn ga', 'Là hơi'];
+const groupTints = {
+  'Áo quần': 'bg-primary-soft text-primary',
+  'Chăn ga': 'bg-cyan-50 text-cyan-ink',
+  'Là hơi': 'bg-emerald-50 text-emerald-ink',
+};
+
+function ServiceCard({ service, onBook }) {
+  const express = isExpressService(service);
+  const tint = express ? 'bg-amber-50 text-amber-ink' : groupTints[service.NhomDichVu] || groupTints['Áo quần'];
+
+  return (
+    <article className="evo-card flex min-w-0 flex-col gap-4 p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className={`inline-flex h-12 w-12 items-center justify-center rounded-xl ${tint}`}>
+          <ServiceIcon service={service} className="h-7 w-7" />
+        </span>
+        {express && <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-ink">Nhanh &lt; 4H</span>}
+      </div>
+      <h2 className="font-bold text-ink">{service.TenDichVu}</h2>
+      <div className="mt-auto space-y-2">
+        <p className="flex flex-wrap items-baseline gap-x-1 font-data tabular-nums">
+          <strong className="text-2xl text-primary">{formatCurrency(service.DonGiaNiemYet)}</strong>
+          <span className="text-sm text-muted-foreground">/{service.DonViTinh}</span>
+        </p>
+        {Number(service.MucGiaToiThieu) > 0 ? (
+          <p className="inline-block rounded-lg bg-surface-subtle px-2.5 py-1 text-xs font-semibold text-muted-foreground">
+            Sàn tối thiểu <span className="font-data tabular-nums">{formatCurrency(service.MucGiaToiThieu)}</span>
+          </p>
+        ) : service.DonViTinh === 'Chiếc' && (
+          <p className="text-xs font-semibold text-muted-foreground">Tính theo chiếc · nhận là ngay</p>
+        )}
+      </div>
+      <button type="button" onClick={() => onBook(service)}
+        className="evo-btn-primary min-h-11 w-full duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none">
+        <CalendarClock aria-hidden="true" className="h-4 w-4" />
+        Đặt lịch ngay
+      </button>
+    </article>
+  );
+}
+
+export default function PortalPricesTab({ services, startBookingWithService }) {
+  const [selected, setSelected] = useState(null);
+  const groups = new Map(groupOrder.map((group) => [group, []]));
+  for (const service of services) {
+    const group = service.NhomDichVu || 'Khác';
+    if (!groups.has(group)) groups.set(group, []);
+    groups.get(group).push(service);
+  }
+  const firstPopulatedGroup = Array.from(groups.keys()).find((group) => groups.get(group).length > 0);
+  const activeGroup = groups.has(selected) ? selected : firstPopulatedGroup || groupOrder[0];
+  const activeServices = groups.get(activeGroup);
+  const tabs = Array.from(groups, ([group, items]) => ({
+    key: group,
+    content: <>
+      <ServiceGroupIcon group={group} className="h-5 w-5 text-primary" />
+      {group}
+      <span className="rounded-full bg-surface-subtle px-2 py-0.5 font-data text-xs tabular-nums text-muted-foreground"
+        aria-label={`${items.length} dịch vụ`}>{items.length}</span>
+    </>,
+  }));
+
   return (
     <div className="space-y-4">
-      <div className="evo-card overflow-x-auto">
-        <table className="w-full text-left text-sm">
-          <thead className="border-b border-border-subtle bg-surface-subtle text-xs font-bold uppercase text-slate-500">
-            <tr>
-              <th className="px-3 py-2.5">Nhóm</th>
-              <th className="px-3 py-2.5">Dịch vụ</th>
-              <th className="px-3 py-2.5 text-right">Đơn giá</th>
-              <th className="px-3 py-2.5 text-right">Tối thiểu</th>
-              <th className="px-3 py-2.5 text-right">Đặt lịch</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border-subtle">
-            {services.map((s) => (
-              <tr key={s.MaDichVu} className="hover:bg-surface-subtle/60">
-                <td className="px-3 py-2.5 text-xs font-semibold text-slate-600">
-                  {s.NhomDichVu}
-                </td>
-                <td className="px-3 py-2.5 font-semibold text-ink">{s.TenDichVu}</td>
-                <td className="px-3 py-2.5 text-right font-bold text-primary tabular-nums">
-                  {formatCurrency(s.DonGiaNiemYet)}/{s.DonViTinh}
-                </td>
-                <td className="px-3 py-2.5 text-right text-xs text-slate-600 tabular-nums">
-                  {Number(s.MucGiaToiThieu) > 0 ? formatCurrency(s.MucGiaToiThieu) : '—'}
-                </td>
-                <td className="px-3 py-2.5 text-right">
-                  <button
-                    type="button"
-                    onClick={() => startBookingWithService(s)}
-                    className="evo-btn-secondary px-2.5 py-1 text-xs"
-                  >
-                    <CalendarClock aria-hidden="true" className="h-3.5 w-3.5" />
-                    Đặt lịch
-                  </button>
-                </td>
-              </tr>
+      <PortalTabs label="Nhóm dịch vụ" tabs={tabs} selected={activeGroup} onSelect={setSelected}>
+        {activeServices.length > 0 ? (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {activeServices.map((service) => (
+              <ServiceCard key={service.MaDichVu} service={service} onBook={startBookingWithService} />
             ))}
-          </tbody>
-        </table>
-      </div>
-
-      {promos.length > 0 && (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {promos.map((p) => (
-            <div key={p.MaKhuyenMai} className="evo-card p-4 space-y-1">
-              <div className="flex items-center justify-between">
-                <span className="font-mono text-sm font-extrabold text-primary">
-                  {p.MaCode}
-                </span>
-                <span className="text-xs font-bold text-emerald-ink tabular-nums">
-                  {p.LoaiGiam === 'Phần trăm'
-                    ? `Giảm ${p.GiaTriGiam}%`
-                    : `Giảm ${formatCurrency(p.GiaTriGiam)}`}
-                </span>
-              </div>
-              <div className="text-sm font-semibold text-ink">{p.TenChuongTrinh}</div>
-              <div className="text-xs text-slate-500 tabular-nums">
-                Đơn từ {formatCurrency(p.DonToiThieu)} · HSD {formatDate(p.NgayKetThuc)}
-              </div>
-              <button
-                type="button"
-                onClick={() => startBookingWithPromo(p)}
-                className="evo-btn-primary mt-2 w-full py-2 text-xs"
-              >
-                <Tag aria-hidden="true" className="h-3.5 w-3.5" />
-                Dùng mã &amp; Đặt lịch
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
+          </div>
+        ) : <p className="evo-card p-5 text-sm text-muted-foreground">Chưa có dịch vụ trong nhóm này.</p>}
+      </PortalTabs>
     </div>
   );
 }
