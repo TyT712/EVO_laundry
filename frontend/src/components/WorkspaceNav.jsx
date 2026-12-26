@@ -48,8 +48,8 @@ export function NavDrawer({ children }) {
 
 export function WorkspaceLink({ to, end, pill = false, children }) {
   return <NavLink end={end} to={to} className={({ isActive }) =>
-    (pill ? 'inline-flex items-center whitespace-nowrap rounded-full text-xs ' : 'block rounded-lg text-sm ') +
-    'px-3 py-2 font-semibold focus-visible:outline-2 focus-visible:outline-primary ' +
+    (pill ? 'rounded-full text-xs ' : 'rounded-lg text-sm ') +
+    'inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-2 font-semibold focus-visible:outline-2 focus-visible:outline-primary ' +
     (isActive ? 'bg-primary text-white' : 'text-muted-foreground hover:bg-canvas hover:text-primary')
   }>{children}</NavLink>;
 }

@@ -48,13 +48,13 @@ export default function StatusBanner({
       ) : (
         <CheckCircle2 aria-hidden="true" className="h-4 w-4 shrink-0" />
       )}
-      <span className="flex-1">{message}</span>
+      <span className="flex-1 min-w-0 wrap-break-word">{message}</span>
       {onClose && (
         <button
           type="button"
           onClick={onClose}
           aria-label="Đóng thông báo"
-          className="ml-2 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg hover:bg-black/5 cursor-pointer"
+          className="ml-2 inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded-lg hover:bg-black/5 cursor-pointer"
         >
           <X aria-hidden="true" className="h-3.5 w-3.5" />
         </button>
