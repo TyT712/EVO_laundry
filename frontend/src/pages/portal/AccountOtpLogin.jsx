@@ -12,6 +12,13 @@ const benefits = [
 
 const emptyCode = () => Array(6).fill('');
 
+function normalizePhone(raw) {
+  const stripped = String(raw || '').replace(/[\s.()-]+/g, '');
+  if (stripped.startsWith('+84')) return '0' + stripped.slice(3);
+  if (stripped.startsWith('84') && stripped.length >= 10) return '0' + stripped.slice(2);
+  return stripped;
+}
+
 export default function AccountOtpLogin({ onVerified }) {
   const [phone, setPhone] = useState('');
   const [sent, setSent] = useState(false);
@@ -49,7 +56,7 @@ export default function AccountOtpLogin({ onVerified }) {
     setBusy(true);
     setError('');
     try {
-      const cleanPhone = phone.trim();
+      const cleanPhone = normalizePhone(phone);
       const data = await api.post('/portal/otp/verify', { soDienThoai: cleanPhone, otp });
       onVerified(data.token);
     } catch (err) {
@@ -64,7 +71,8 @@ export default function AccountOtpLogin({ onVerified }) {
     setBusy(true);
     setError('');
     try {
-      const cleanPhone = phone.trim();
+      const cleanPhone = normalizePhone(phone);
+      setPhone(cleanPhone);
       const data = await api.post('/portal/otp/request', { soDienThoai: cleanPhone });
       setDigits(emptyCode());
       setDemo(String(data.demoOtp || ''));
@@ -78,19 +86,33 @@ export default function AccountOtpLogin({ onVerified }) {
     }
   }
 
-  function fillCode(code) {
-    setDigits(code.split(''));
+  function fillCode(raw) {
+    const digitsOnly = String(raw || '').replace(/\D/g, '').slice(0, 6);
+    setDigits(Array.from({ length: 6 }, (_, i) => digitsOnly[i] || ''));
+    return digitsOnly.length;
+  }
+
+  function distributeFrom(startIndex, numeric) {
+    const start = Math.max(0, Math.min(5, startIndex));
+    const slice = numeric.slice(0, 6 - start);
+    setDigits((previous) => {
+      const next = Array.from({ length: 6 }, (_, i) => previous[i] || '');
+      for (let offset = 0; offset < slice.length; offset += 1) {
+        next[start + offset] = slice[offset];
+      }
+      return next;
+    });
+    boxes.current[Math.min(5, start + slice.length - 1)]?.focus();
   }
 
   function changeDigit(index, value) {
-    const numeric = value.replace(/[^0-9]/g, '');
-    if (numeric.length === 6) {
-      fillCode(numeric);
-      boxes.current[5]?.focus();
+    const numeric = String(value || '').replace(/\D/g, '');
+    if (numeric.length > 1) {
+      distributeFrom(index, numeric);
       return;
     }
     if (value && !numeric) return;
-    setDigits((previous) => previous.map((digit, position) => position === index ? numeric.slice(-1) : digit));
+    setDigits((previous) => Array.from({ length: 6 }, (_, position) => (position === index ? numeric : previous[position] || '')));
     if (numeric && index < 5) boxes.current[index + 1]?.focus();
   }
 
@@ -107,11 +129,16 @@ export default function AccountOtpLogin({ onVerified }) {
   }
 
   function pasteCode(event) {
-    const code = event.clipboardData.getData('text').trim();
-    if (!/^[0-9]{6}$/.test(code)) return;
+    const numeric = event.clipboardData.getData('text').replace(/\D/g, '');
+    if (numeric.length < 1) return;
     event.preventDefault();
-    fillCode(code);
-    boxes.current[5]?.focus();
+    if (numeric.length >= 6) {
+      fillCode(numeric);
+      boxes.current[5]?.focus();
+      return;
+    }
+    const focusedIndex = boxes.current.indexOf(event.target);
+    distributeFrom(focusedIndex >= 0 ? focusedIndex : 0, numeric);
   }
 
   return <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
@@ -135,7 +162,7 @@ export default function AccountOtpLogin({ onVerified }) {
             <label className="text-sm font-semibold" htmlFor="account-phone">Số điện thoại</label>
             <div className="relative mt-1.5">
               <Phone className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-primary" size={17} aria-hidden="true" />
-              <input id="account-phone" ref={phoneInput} className="evo-input pl-10 font-data" type="tel" required={!sent} pattern="0[0-9]{8,10}" autoComplete="tel" disabled={sent} readOnly={busy} value={phone} onChange={(event) => setPhone(event.target.value)} />
+              <input id="account-phone" ref={phoneInput} className="evo-input pl-10 font-data" type="tel" placeholder="VD: 0905123456" title="Số điện thoại Việt Nam bắt đầu bằng 0 (9–11 chữ số)" required={!sent} pattern="0[0-9]{8,10}" autoComplete="tel" disabled={sent} readOnly={busy} value={phone} onChange={(event) => setPhone(normalizePhone(event.target.value))} />
             </div>
           </div>
           {sent && <>
@@ -153,9 +180,9 @@ export default function AccountOtpLogin({ onVerified }) {
             </div>
             <fieldset disabled={busy}>
               <legend className="mb-2 text-sm font-semibold">Nhập mã OTP gồm 6 chữ số</legend>
-              <div className="grid max-w-sm grid-cols-6 gap-2" onPaste={pasteCode}>
+              <div className="grid max-w-sm grid-cols-6 gap-1.5 sm:gap-2" onPaste={pasteCode}>
                 {digits.map((digit, index) => <input key={index} ref={(element) => { boxes.current[index] = element; }}
-                  className="evo-input aspect-square min-w-0 p-0 text-center font-data text-xl font-bold sm:text-xl"
+                  className="evo-input aspect-square min-h-11 min-w-0 p-0 text-center font-data text-xl font-bold sm:text-xl"
                   aria-label={`Chữ số ${index + 1}`} inputMode="numeric" autoComplete={index === 0 ? 'one-time-code' : 'off'}
                   value={digit} onFocus={(event) => event.target.select()} onChange={(event) => changeDigit(index, event.target.value)} onKeyDown={(event) => navigateDigits(event, index)} />)}
               </div>
@@ -163,8 +190,8 @@ export default function AccountOtpLogin({ onVerified }) {
             {demo && <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-primary-hover">
               <p>Mã OTP demo: <strong className="font-data">{demo}</strong></p>
               <button type="button" className="evo-btn-secondary" disabled={busy} onClick={() => {
-                fillCode(demo);
-                boxes.current[5]?.focus();
+                const filled = fillCode(demo);
+                boxes.current[Math.min(5, Math.max(0, filled - 1))]?.focus();
               }}>Điền nhanh</button>
             </div>}
             {remaining > 0
