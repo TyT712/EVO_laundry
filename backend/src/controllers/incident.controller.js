@@ -1,40 +1,41 @@
 import { getPool, sql } from '../config/db.js';
 import { handleControllerError } from '../middlewares/error.middleware.js';
 import { generateCode, parseStrictNumber, toNullableString } from '../utils/helpers.js';
+import { getOrLoadReadCache, makeReadCacheKey } from '../services/readCache.service.js';
 
 export async function listIncidents(req, res, next) {
   try {
-    const statusFilter = toNullableString(req.query.status);
-    const rawLimit = req.query.limit;
-    const parsedLimit = rawLimit !== undefined && rawLimit !== '' ? parseInt(rawLimit, 10) : 200;
-    const limit = Number.isInteger(parsedLimit)
-      ? Math.min(500, Math.max(1, parsedLimit))
-      : 200;
+    const key = makeReadCacheKey('listIncidents', req);
+    const data = await getOrLoadReadCache(key, req, 60_000, async () => {
+      const statusFilter = toNullableString(req.query.status);
+      const rawLimit = req.query.limit;
+      const parsedLimit = rawLimit !== undefined && rawLimit !== '' ? parseInt(rawLimit, 10) : 200;
+      const limit = Number.isInteger(parsedLimit)
+        ? Math.min(500, Math.max(1, parsedLimit))
+        : 200;
 
-    const pool = await getPool();
-    const request = pool.request().input('Limit', sql.Int, limit);
-    const whereSql = statusFilter ? 'WHERE sc.TrangThaiXuLy = @StatusFilter ' : '';
-    if (statusFilter) {
-      request.input('StatusFilter', sql.NVarChar(30), statusFilter);
-    }
+      const pool = await getPool();
+      const request = pool.request().input('Limit', sql.Int, limit);
+      const whereSql = statusFilter ? 'WHERE sc.TrangThaiXuLy = @StatusFilter ' : '';
+      if (statusFilter) {
+        request.input('StatusFilter', sql.NVarChar(30), statusFilter);
+      }
 
-    const result = await request.query(
-      `SELECT TOP (@Limit)
-          sc.*,
-          dg.TenKhachHang,
-          dg.SoDienThoaiKhach,
-          dg.TongTienDichVu,
-          dg.TongTienThanhToan,
-          dg.TrangThaiDon
-       FROM dbo.SUCOBOITHUONG sc
-       INNER JOIN dbo.vw_DonGiatSay_TongHop dg ON sc.MaDonGiat = dg.MaDonGiat
-       ${whereSql}ORDER BY sc.ThoiDiemGhiNhan DESC`
-    );
-
-    return res.json({
-      success: true,
-      data: result.recordset ?? [],
+      const result = await request.query(
+        `SELECT TOP (@Limit)
+            sc.*,
+            dg.TenKhachHang,
+            dg.SoDienThoaiKhach,
+            dg.TongTienDichVu,
+            dg.TongTienThanhToan,
+            dg.TrangThaiDon
+         FROM dbo.SUCOBOITHUONG sc
+         INNER JOIN dbo.vw_DonGiatSay_TongHop dg ON sc.MaDonGiat = dg.MaDonGiat
+         ${whereSql}ORDER BY sc.ThoiDiemGhiNhan DESC`
+      );
+      return result.recordset ?? [];
     });
+    return res.json({ success: true, data });
   } catch (err) {
     return handleControllerError(err, res, next);
   }

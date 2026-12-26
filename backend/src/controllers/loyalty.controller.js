@@ -9,47 +9,48 @@ import {
   parseStrictSqlDate,
   toNullableString,
 } from '../utils/helpers.js';
+import { getOrLoadReadCache, makeReadCacheKey } from '../services/readCache.service.js';
 
 export async function listCustomerPoints(req, res, next) {
   try {
-    const search = toNullableString(req.query.search);
-    const pool = await getPool();
-    const request = pool.request();
-    const conds = ["kh.LoaiKhachHang = N'Cá nhân'", 'kh.SoDienThoai IS NOT NULL'];
-    if (search) {
-      request.input('Search', sql.NVarChar(120), `%${search}%`);
-      conds.push('(kh.MaKhachHang LIKE @Search OR kh.HoTen LIKE @Search OR kh.SoDienThoai LIKE @Search)');
-    }
+    const key = makeReadCacheKey('listCustomerPoints', req);
+    const data = await getOrLoadReadCache(key, req, 60_000, async () => {
+      const search = toNullableString(req.query.search);
+      const pool = await getPool();
+      const request = pool.request();
+      const conds = ["kh.LoaiKhachHang = N'Cá nhân'", 'kh.SoDienThoai IS NOT NULL'];
+      if (search) {
+        request.input('Search', sql.NVarChar(120), `%${search}%`);
+        conds.push('(kh.MaKhachHang LIKE @Search OR kh.HoTen LIKE @Search OR kh.SoDienThoai LIKE @Search)');
+      }
 
-    const result = await request.query(
-      `SELECT
-          kh.MaKhachHang,
-          kh.HoTen,
-          kh.SoDienThoai,
-          kh.DiaChi,
-          kh.DiemTichLuy,
-          CAST(kh.DiemTichLuy * 10 AS DECIMAL(14, 0)) AS GiaTriDoiToiDa,
-          ISNULL(don.TongSoDon, 0) AS TongSoDon,
-          ISNULL(don.TongDiemDaDung, 0) AS TongDiemDaDung,
-          don.LanGuiGanNhat
-       FROM dbo.KHACHHANG kh
-       OUTER APPLY (
-          SELECT
-              COUNT(*) AS TongSoDon,
-              SUM(dg.DiemSuDung) AS TongDiemDaDung,
-              MAX(dg.ThoiDiemTao) AS LanGuiGanNhat
-          FROM dbo.DONGIATSAY dg
-          WHERE dg.MaKhachHang = kh.MaKhachHang
-            AND dg.TrangThaiDon <> N'Đã hủy'
-       ) don
-       WHERE ${conds.join(' AND ')}
-       ORDER BY kh.DiemTichLuy DESC, kh.MaKhachHang ASC`
-    );
-
-    return res.json({
-      success: true,
-      data: result.recordset ?? [],
+      const result = await request.query(
+        `SELECT
+            kh.MaKhachHang,
+            kh.HoTen,
+            kh.SoDienThoai,
+            kh.DiaChi,
+            kh.DiemTichLuy,
+            CAST(kh.DiemTichLuy * 10 AS DECIMAL(14, 0)) AS GiaTriDoiToiDa,
+            ISNULL(don.TongSoDon, 0) AS TongSoDon,
+            ISNULL(don.TongDiemDaDung, 0) AS TongDiemDaDung,
+            don.LanGuiGanNhat
+         FROM dbo.KHACHHANG kh
+         OUTER APPLY (
+            SELECT
+                COUNT(*) AS TongSoDon,
+                SUM(dg.DiemSuDung) AS TongDiemDaDung,
+                MAX(dg.ThoiDiemTao) AS LanGuiGanNhat
+            FROM dbo.DONGIATSAY dg
+            WHERE dg.MaKhachHang = kh.MaKhachHang
+              AND dg.TrangThaiDon <> N'Đã hủy'
+         ) don
+         WHERE ${conds.join(' AND ')}
+         ORDER BY kh.DiemTichLuy DESC, kh.MaKhachHang ASC`
+      );
+      return result.recordset ?? [];
     });
+    return res.json({ success: true, data });
   } catch (err) {
     return handleControllerError(err, res, next);
   }
@@ -129,19 +130,19 @@ export async function applyVoucherToOrder(req, res, next) {
 
 export async function listVouchers(req, res, next) {
   try {
-    const activeOnly = req.query.activeOnly === '1' || req.query.activeOnly === 'true';
-    const pool = await getPool();
-    const whereSql = activeOnly
-      ? "WHERE TrangThai = N'Đang áp dụng' AND CAST(SYSDATETIME() AS DATE) BETWEEN NgayBatDau AND NgayKetThuc"
-      : '';
-    const result = await pool
-      .request()
-      .query(`SELECT * FROM dbo.KHUYENMAI ${whereSql} ORDER BY NgayKetThuc DESC, MaKhuyenMai DESC`);
-
-    return res.json({
-      success: true,
-      data: result.recordset ?? [],
+    const key = makeReadCacheKey('listVouchers', req);
+    const data = await getOrLoadReadCache(key, req, 120_000, async () => {
+      const activeOnly = req.query.activeOnly === '1' || req.query.activeOnly === 'true';
+      const pool = await getPool();
+      const whereSql = activeOnly
+        ? "WHERE TrangThai = N'Đang áp dụng' AND CAST(SYSDATETIME() AS DATE) BETWEEN NgayBatDau AND NgayKetThuc"
+        : '';
+      const result = await pool
+        .request()
+        .query(`SELECT * FROM dbo.KHUYENMAI ${whereSql} ORDER BY NgayKetThuc DESC, MaKhuyenMai DESC`);
+      return result.recordset ?? [];
     });
+    return res.json({ success: true, data });
   } catch (err) {
     return handleControllerError(err, res, next);
   }
@@ -255,24 +256,24 @@ export async function toggleVoucherStatus(req, res, next) {
 
 export async function listOnlineBookings(req, res, next) {
   try {
-    const status = toNullableString(req.query.status);
-    const pool = await getPool();
-    const request = pool.request();
-    const whereSql = status ? 'WHERE dl.TrangThaiDatLich = @Status' : '';
-    if (status) request.input('Status', sql.NVarChar(30), status);
+    const key = makeReadCacheKey('listOnlineBookings', req);
+    const data = await getOrLoadReadCache(key, req, 60_000, async () => {
+      const status = toNullableString(req.query.status);
+      const pool = await getPool();
+      const request = pool.request();
+      const whereSql = status ? 'WHERE dl.TrangThaiDatLich = @Status' : '';
+      if (status) request.input('Status', sql.NVarChar(30), status);
 
-    const result = await request.query(
-      `SELECT dl.*, nv.HoTen AS TenNhanVienXuLy
-       FROM dbo.DATLICHONLINE dl
-       LEFT JOIN dbo.NHANVIEN nv ON nv.MaNhanVien = dl.MaNhanVienXuLy
-       ${whereSql}
-       ORDER BY CASE WHEN dl.TrangThaiDatLich = N'Chờ xác nhận' THEN 0 ELSE 1 END, dl.ThoiDiemTao DESC`
-    );
-
-    return res.json({
-      success: true,
-      data: (result.recordset ?? []).map(withBookingMeta),
+      const result = await request.query(
+        `SELECT dl.*, nv.HoTen AS TenNhanVienXuLy
+         FROM dbo.DATLICHONLINE dl
+         LEFT JOIN dbo.NHANVIEN nv ON nv.MaNhanVien = dl.MaNhanVienXuLy
+         ${whereSql}
+         ORDER BY CASE WHEN dl.TrangThaiDatLich = N'Chờ xác nhận' THEN 0 ELSE 1 END, dl.ThoiDiemTao DESC`
+      );
+      return (result.recordset ?? []).map(withBookingMeta);
     });
+    return res.json({ success: true, data });
   } catch (err) {
     return handleControllerError(err, res, next);
   }
@@ -398,17 +399,17 @@ export async function processOnlineBooking(req, res, next) {
 
 export async function listCustomerReviews(req, res, next) {
   try {
-    const pool = await getPool();
-    const result = await pool.request().query(
-      `SELECT TOP 100 *
-       FROM dbo.vw_DanhGiaDichVu
-       ORDER BY ThoiDiemDanhGia DESC`
-    );
-
-    return res.json({
-      success: true,
-      data: result.recordset ?? [],
+    const key = makeReadCacheKey('listCustomerReviews', req);
+    const data = await getOrLoadReadCache(key, req, 60_000, async () => {
+      const pool = await getPool();
+      const result = await pool.request().query(
+        `SELECT TOP 100 *
+         FROM dbo.vw_DanhGiaDichVu
+         ORDER BY ThoiDiemDanhGia DESC`
+      );
+      return result.recordset ?? [];
     });
+    return res.json({ success: true, data });
   } catch (err) {
     return handleControllerError(err, res, next);
   }

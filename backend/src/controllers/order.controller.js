@@ -15,10 +15,15 @@ import {
   parseStrictSqlDate,
   toNullableString,
 } from '../utils/helpers.js';
+import { getOrLoadReadCache, makeReadCacheKey } from '../services/readCache.service.js';
 
 export async function listOrders(req, res, next) {
   try {
-    return res.json(await fetchOrders(req.query));
+    const key = makeReadCacheKey('listOrders', req);
+    const payload = await getOrLoadReadCache(key, req, 60_000, () =>
+      fetchOrders(req.query)
+    );
+    return res.json(payload);
   } catch (err) {
     return handleControllerError(err, res, next);
   }

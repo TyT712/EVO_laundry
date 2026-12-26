@@ -8,6 +8,7 @@ import {
   parseStrictSqlDate,
   toNullableString,
 } from '../utils/helpers.js';
+import { getOrLoadReadCache, makeReadCacheKey } from '../services/readCache.service.js';
 
 export async function createB2BOrder(req, res, next) {
   try {
@@ -90,28 +91,28 @@ export async function createB2BOrder(req, res, next) {
 
 export async function listB2BStatements(req, res, next) {
   try {
-    const maHopDong = toNullableString(req.query.maHopDong);
-    const status = toNullableString(req.query.status);
-    const pool = await getPool();
-    const request = pool.request();
-    const conds = [];
-    if (maHopDong) {
-      request.input('MaHopDong', sql.VarChar(20), maHopDong);
-      conds.push('MaHopDong = @MaHopDong');
-    }
-    if (status) {
-      request.input('Status', sql.NVarChar(30), status);
-      conds.push('TrangThaiThanhToan = @Status');
-    }
-    const whereSql = conds.length > 0 ? `WHERE ${conds.join(' AND ')}` : '';
-    const result = await request.query(
-      `SELECT * FROM dbo.vw_BangKeCongNoB2B ${whereSql} ORDER BY ThoiDiemChot DESC`
-    );
-
-    return res.json({
-      success: true,
-      data: result.recordset ?? [],
+    const key = makeReadCacheKey('listB2BStatements', req);
+    const data = await getOrLoadReadCache(key, req, 60_000, async () => {
+      const maHopDong = toNullableString(req.query.maHopDong);
+      const status = toNullableString(req.query.status);
+      const pool = await getPool();
+      const request = pool.request();
+      const conds = [];
+      if (maHopDong) {
+        request.input('MaHopDong', sql.VarChar(20), maHopDong);
+        conds.push('MaHopDong = @MaHopDong');
+      }
+      if (status) {
+        request.input('Status', sql.NVarChar(30), status);
+        conds.push('TrangThaiThanhToan = @Status');
+      }
+      const whereSql = conds.length > 0 ? `WHERE ${conds.join(' AND ')}` : '';
+      const result = await request.query(
+        `SELECT * FROM dbo.vw_BangKeCongNoB2B ${whereSql} ORDER BY ThoiDiemChot DESC`
+      );
+      return result.recordset ?? [];
     });
+    return res.json({ success: true, data });
   } catch (err) {
     return handleControllerError(err, res, next);
   }

@@ -1,121 +1,17 @@
 import { getPool, sql } from '../config/db.js';
 import { handleControllerError } from '../middlewares/error.middleware.js';
 import { generateCode, toNullableString } from '../utils/helpers.js';
+import { getOrLoadReadCache, makeReadCacheKey } from '../services/readCache.service.js';
 
-const ADMIN_CACHE_TTL_MS = 300_000;
-const adminCache = new Map();
-const inflightAdminQueries = new Map();
-let adminCacheEpoch = 0;
+export { invalidateReadCache as invalidateAdminCache } from '../services/readCache.service.js';
 
-export function invalidateAdminCache() {
-  adminCacheEpoch += 1;
-  adminCache.clear();
-  inflightAdminQueries.clear();
-}
-
-function shouldBypassCache(req) {
-  return (
-    req.query?.refresh === '1' ||
-    String(req.headers['cache-control'] || '').toLowerCase().includes('no-cache')
-  );
-}
-
-export async function getCachedAdminData(key, req, loader) {
-  const bypass = shouldBypassCache(req);
-  if (!bypass) {
-    const cached = adminCache.get(key);
-    if (cached && cached.expiresAt > Date.now()) {
-      return cached.data;
-    }
-  }
-
-  const inflightKey = bypass ? `${key}:refresh` : key;
-  if (inflightAdminQueries.has(inflightKey)) {
-    return inflightAdminQueries.get(inflightKey);
-  }
-
-  const startEpoch = adminCacheEpoch;
-  const promise = loader()
-    .then((data) => {
-      if (startEpoch === adminCacheEpoch) {
-        adminCache.set(key, {
-          data,
-          expiresAt: Date.now() + ADMIN_CACHE_TTL_MS,
-        });
-      }
-      return data;
-    })
-    .finally(() => {
-      if (inflightAdminQueries.get(inflightKey) === promise) {
-        inflightAdminQueries.delete(inflightKey);
-      }
-    });
-
-  inflightAdminQueries.set(inflightKey, promise);
-  return promise;
+export function getCachedAdminData(key, req, loader) {
+  return getOrLoadReadCache(key, req, 300_000, loader);
 }
 
 export async function getDashboard(req, res, next) {
   try {
-    const data = await getCachedAdminData('dashboard', req, async () => {
-      const pool = await getPool();
-      const result = await pool.request().query(
-        `SELECT
-            ISNULL((
-              SELECT SUM(ISNULL(dg.TongTienThanhToan, 0))
-              FROM dbo.vw_DonGiatSay_Nguon dg
-              WHERE dg.TrangThaiThanhToan = N'Đã thanh toán'
-                AND dg.ThoiDiemThanhToan >= CAST(SYSDATETIME() AS DATE)
-                AND dg.ThoiDiemThanhToan < DATEADD(DAY, 1, CAST(SYSDATETIME() AS DATE))
-            ), 0) AS DoanhThuHomNay,
-            (
-              SELECT COUNT(*)
-              FROM dbo.DONGIATSAY
-              WHERE TrangThaiDon IN (N'Tiếp nhận', N'Đang giặt', N'Đang sấy/là', N'Chờ trả hàng')
-            ) AS SoDonDangXuLy,
-            (
-              SELECT COUNT(*)
-              FROM dbo.VATTU
-              WHERE SoLuongTon <= MucTonToiThieu
-            ) AS SoVatTuCanhBao,
-            (
-              SELECT COUNT(*)
-              FROM dbo.vw_CanhBaoDoTonQuaHan
-              WHERE MaThanhLy IS NULL
-            ) AS SoDonQuaHan,
-            (
-              SELECT COUNT(*)
-              FROM dbo.PHIEUNHAPVATTU
-              WHERE TrangThaiDuyet = N'Chờ duyệt'
-            ) AS SoPhieuNhapChoDuyet,
-            (
-              SELECT COUNT(*)
-              FROM dbo.SUCOBOITHUONG
-              WHERE TrangThaiXuLy = N'Chờ duyệt'
-            ) AS SoSuCoChoDuyet;
-
-         SELECT CONVERT(CHAR(7), NgayLamViec, 120) AS Thang, COUNT(*) AS SoCa
-         FROM dbo.CALAMVIEC
-         WHERE TrangThaiChotCa <> N'Không giữ két'
-         GROUP BY CONVERT(CHAR(7), NgayLamViec, 120)
-         ORDER BY Thang ASC;`
-      );
-
-      const kpi = result.recordsets?.[0]?.[0] ?? {
-        DoanhThuHomNay: 0,
-        SoDonDangXuLy: 0,
-        SoVatTuCanhBao: 0,
-        SoDonQuaHan: 0,
-        SoPhieuNhapChoDuyet: 0,
-        SoSuCoChoDuyet: 0,
-      };
-
-      return {
-        ...kpi,
-        BaoCao14Ngay: [],
-        CaTheoThang: result.recordsets?.[1] ?? [],
-      };
-    });
+    const data = await loadDashboard(req);
 
     return res.json({
       success: true,
@@ -124,6 +20,68 @@ export async function getDashboard(req, res, next) {
   } catch (err) {
     return handleControllerError(err, res, next);
   }
+}
+
+export function loadDashboard(req) {
+  return getCachedAdminData('dashboard', req, async () => {
+    const pool = await getPool();
+    const result = await pool.request().query(
+      `SELECT
+          ISNULL((
+            SELECT SUM(ISNULL(dg.TongTienThanhToan, 0))
+            FROM dbo.vw_DonGiatSay_Nguon dg
+            WHERE dg.TrangThaiThanhToan = N'Đã thanh toán'
+              AND dg.ThoiDiemThanhToan >= CAST(SYSDATETIME() AS DATE)
+              AND dg.ThoiDiemThanhToan < DATEADD(DAY, 1, CAST(SYSDATETIME() AS DATE))
+          ), 0) AS DoanhThuHomNay,
+          (
+            SELECT COUNT(*)
+            FROM dbo.DONGIATSAY
+            WHERE TrangThaiDon IN (N'Tiếp nhận', N'Đang giặt', N'Đang sấy/là', N'Chờ trả hàng')
+          ) AS SoDonDangXuLy,
+          (
+            SELECT COUNT(*)
+            FROM dbo.VATTU
+            WHERE SoLuongTon <= MucTonToiThieu
+          ) AS SoVatTuCanhBao,
+          (
+            SELECT COUNT(*)
+            FROM dbo.vw_CanhBaoDoTonQuaHan
+            WHERE MaThanhLy IS NULL
+          ) AS SoDonQuaHan,
+          (
+            SELECT COUNT(*)
+            FROM dbo.PHIEUNHAPVATTU
+            WHERE TrangThaiDuyet = N'Chờ duyệt'
+          ) AS SoPhieuNhapChoDuyet,
+          (
+            SELECT COUNT(*)
+            FROM dbo.SUCOBOITHUONG
+            WHERE TrangThaiXuLy = N'Chờ duyệt'
+          ) AS SoSuCoChoDuyet;
+
+       SELECT CONVERT(CHAR(7), NgayLamViec, 120) AS Thang, COUNT(*) AS SoCa
+       FROM dbo.CALAMVIEC
+       WHERE TrangThaiChotCa <> N'Không giữ két'
+       GROUP BY CONVERT(CHAR(7), NgayLamViec, 120)
+       ORDER BY Thang ASC;`
+    );
+
+    const kpi = result.recordsets?.[0]?.[0] ?? {
+      DoanhThuHomNay: 0,
+      SoDonDangXuLy: 0,
+      SoVatTuCanhBao: 0,
+      SoDonQuaHan: 0,
+      SoPhieuNhapChoDuyet: 0,
+      SoSuCoChoDuyet: 0,
+    };
+
+    return {
+      ...kpi,
+      BaoCao14Ngay: [],
+      CaTheoThang: result.recordsets?.[1] ?? [],
+    };
+  });
 }
 
 export async function getDailyReports(req, res, next) {
@@ -149,25 +107,7 @@ export async function getDailyReports(req, res, next) {
       });
     }
 
-    const cacheKey = `dailyReports:${rawFrom || '*'}:${rawTo || '*'}`;
-    const data = await getCachedAdminData(cacheKey, req, async () => {
-      const pool = await getPool();
-      const request = pool.request();
-      const conds = [];
-      if (rawFrom) {
-        request.input('FromDate', sql.Date, rawFrom);
-        conds.push('NgayBaoCao >= @FromDate');
-      }
-      if (rawTo) {
-        request.input('ToDate', sql.Date, rawTo);
-        conds.push('NgayBaoCao <= @ToDate');
-      }
-      const whereSql = conds.length > 0 ? `WHERE ${conds.join(' AND ')} ` : '';
-      const result = await request.query(
-        `SELECT * FROM dbo.vw_BaoCaoTaiChinhTheoNgay ${whereSql}ORDER BY NgayBaoCao DESC`
-      );
-      return result.recordset ?? [];
-    });
+    const data = await loadDailyReports(req, rawFrom, rawTo);
 
     return res.json({
       success: true,
@@ -178,23 +118,45 @@ export async function getDailyReports(req, res, next) {
   }
 }
 
+export function loadDailyReports(req, rawFrom, rawTo) {
+  const cacheKey = `dailyReports:${rawFrom || '*'}:${rawTo || '*'}`;
+  return getCachedAdminData(cacheKey, req, async () => {
+    const pool = await getPool();
+    const request = pool.request();
+    const conds = [];
+    if (rawFrom) {
+      request.input('FromDate', sql.Date, rawFrom);
+      conds.push('NgayBaoCao >= @FromDate');
+    }
+    if (rawTo) {
+      request.input('ToDate', sql.Date, rawTo);
+      conds.push('NgayBaoCao <= @ToDate');
+    }
+    const whereSql = conds.length > 0 ? `WHERE ${conds.join(' AND ')} ` : '';
+    const result = await request.query(
+      `SELECT * FROM dbo.vw_BaoCaoTaiChinhTheoNgay ${whereSql}ORDER BY NgayBaoCao DESC`
+    );
+    return result.recordset ?? [];
+  });
+}
+
 export async function getAuditLogs(req, res, next) {
   try {
-    const pool = await getPool();
-    const result = await pool.request().query(
-      `SELECT TOP 100
-          nk.*,
-          nv.HoTen AS TenNhanVien,
-          nv.VaiTro
-       FROM dbo.NHATKYTHAOTAC nk
-       INNER JOIN dbo.NHANVIEN nv ON nk.MaNhanVien = nv.MaNhanVien
-       ORDER BY nk.ThoiDiemThaoTac DESC, nk.MaNhatKy DESC`
-    );
-
-    return res.json({
-      success: true,
-      data: result.recordset ?? [],
+    const key = makeReadCacheKey('getAuditLogs', req);
+    const data = await getOrLoadReadCache(key, req, 60_000, async () => {
+      const pool = await getPool();
+      const result = await pool.request().query(
+        `SELECT TOP 100
+            nk.*,
+            nv.HoTen AS TenNhanVien,
+            nv.VaiTro
+         FROM dbo.NHATKYTHAOTAC nk
+         INNER JOIN dbo.NHANVIEN nv ON nk.MaNhanVien = nv.MaNhanVien
+         ORDER BY nk.ThoiDiemThaoTac DESC, nk.MaNhatKy DESC`
+      );
+      return result.recordset ?? [];
     });
+    return res.json({ success: true, data });
   } catch (err) {
     return handleControllerError(err, res, next);
   }
@@ -202,18 +164,18 @@ export async function getAuditLogs(req, res, next) {
 
 export async function listStaff(req, res, next) {
   try {
-    const pool = await getPool();
-    const result = await pool.request().query(
-      `SELECT MaNhanVien, HoTen, SoDienThoai, SoCCCD, TenDangNhap, VaiTro, TrangThaiLamViec,
-              LuongCoBan, DonGiaMoiCa, TyLeHoaHongDon, HoaHongMoiLuotShip
-       FROM dbo.NHANVIEN
-       ORDER BY MaNhanVien`
-    );
-
-    return res.json({
-      success: true,
-      data: result.recordset ?? [],
+    const key = makeReadCacheKey('listStaff', req);
+    const data = await getOrLoadReadCache(key, req, 60_000, async () => {
+      const pool = await getPool();
+      const result = await pool.request().query(
+        `SELECT MaNhanVien, HoTen, SoDienThoai, SoCCCD, TenDangNhap, VaiTro, TrangThaiLamViec,
+                LuongCoBan, DonGiaMoiCa, TyLeHoaHongDon, HoaHongMoiLuotShip
+         FROM dbo.NHANVIEN
+         ORDER BY MaNhanVien`
+      );
+      return result.recordset ?? [];
     });
+    return res.json({ success: true, data });
   } catch (err) {
     return handleControllerError(err, res, next);
   }

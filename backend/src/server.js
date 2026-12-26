@@ -4,8 +4,9 @@ import dotenv from 'dotenv';
 import express from 'express';
 import { closePool, warmUpPool } from './config/db.js';
 import { getCorsOrigins, getJwtSecret } from './config/env.js';
-import { invalidateAdminCache } from './controllers/admin.controller.js';
+import { loadDailyReports, loadDashboard } from './controllers/admin.controller.js';
 import { healthCheck } from './controllers/auth.controller.js';
+import { loadMonthlyPnL } from './controllers/finance.controller.js';
 import { errorHandler } from './middlewares/error.middleware.js';
 import adminRoutes from './routes/admin.routes.js';
 import authRoutes from './routes/auth.routes.js';
@@ -22,6 +23,7 @@ import portalRoutes from './routes/portal.routes.js';
 import serviceRoutes from './routes/service.routes.js';
 import shiftRoutes from './routes/shift.routes.js';
 import { invalidatePortalCache } from './services/portalCache.service.js';
+import { invalidateReadCache } from './services/readCache.service.js';
 import { storeDateJsonReplacer } from './utils/helpers.js';
 
 dotenv.config();
@@ -119,7 +121,8 @@ app.use((req, res, next) => {
   if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
     res.on('finish', () => {
       if (res.statusCode < 400) {
-        invalidateAdminCache();
+        // The admin helpers use the same read cache.
+        invalidateReadCache();
         invalidatePortalCache();
       }
     });
@@ -155,9 +158,16 @@ app.use(errorHandler);
 
 const PORT = Number(process.env.PORT || 5000);
 
+function warmReadCache() {
+  void Promise.allSettled([loadDashboard(), loadDailyReports(), loadMonthlyPnL()]);
+}
+
 const server = app.listen(PORT, () => {
   console.log(`EVO Laundry Backend API listening on http://localhost:${PORT}`);
   warmUpPool();
+  if (process.env.NODE_ENV !== 'test') {
+    setTimeout(warmReadCache, 1_500).unref();
+  }
 });
 
 for (const signal of ['SIGINT', 'SIGTERM']) {

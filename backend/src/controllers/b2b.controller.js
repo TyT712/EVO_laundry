@@ -10,6 +10,7 @@ import {
   parseStrictNumber,
   toNullableString,
 } from '../utils/helpers.js';
+import { getOrLoadReadCache, makeReadCacheKey } from '../services/readCache.service.js';
 
 /** Gắn các trường lịch cố định (đã parse) lên bản ghi hợp đồng trả về cho client. */
 function attachScheduleFields(contract) {
@@ -46,20 +47,20 @@ function invalidScheduleTimeResponse(res) {
 
 export async function listB2BContracts(req, res, next) {
   try {
-    const status = toNullableString(req.query.status);
-    const pool = await getPool();
-    const request = pool.request();
-    const whereSql = status ? 'WHERE TrangThaiHopDong = @Status' : '';
-    if (status) request.input('Status', sql.NVarChar(30), status);
+    const key = makeReadCacheKey('listB2BContracts', req);
+    const data = await getOrLoadReadCache(key, req, 60_000, async () => {
+      const status = toNullableString(req.query.status);
+      const pool = await getPool();
+      const request = pool.request();
+      const whereSql = status ? 'WHERE TrangThaiHopDong = @Status' : '';
+      if (status) request.input('Status', sql.NVarChar(30), status);
 
-    const result = await request.query(
-      `SELECT * FROM dbo.vw_HopDongB2B_CongNo ${whereSql} ORDER BY ThoiDiemTao DESC`
-    );
-
-    return res.json({
-      success: true,
-      data: (result.recordset ?? []).map(attachScheduleFields),
+      const result = await request.query(
+        `SELECT * FROM dbo.vw_HopDongB2B_CongNo ${whereSql} ORDER BY ThoiDiemTao DESC`
+      );
+      return (result.recordset ?? []).map(attachScheduleFields);
     });
+    return res.json({ success: true, data });
   } catch (err) {
     return handleControllerError(err, res, next);
   }

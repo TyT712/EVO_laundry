@@ -1,24 +1,13 @@
 import { getPool, queryWithSessionContext, sql } from '../config/db.js';
 import { handleControllerError } from '../middlewares/error.middleware.js';
 import { generateCode, parseStrictNumber, toNullableString } from '../utils/helpers.js';
-import { getCachedAdminData } from './admin.controller.js';
+import { getOrLoadReadCache, makeReadCacheKey } from '../services/readCache.service.js';
 
 export async function getMonthlyPnL(req, res, next) {
   try {
     const year = toNullableString(req.query.year);
     const validYear = year && /^\d{4}$/.test(year) ? year : null;
-    const cacheKey = `finance:pnl:${validYear || '*'}`;
-    const data = await getCachedAdminData(cacheKey, req, async () => {
-      const pool = await getPool();
-      const request = pool.request();
-      const whereSql = validYear ? 'WHERE ThangNam LIKE @YearPrefix' : '';
-      if (whereSql) request.input('YearPrefix', sql.VarChar(6), `${validYear}-%`);
-
-      const result = await request.query(
-        `SELECT * FROM dbo.vw_BaoCaoPnLThang ${whereSql} ORDER BY ThangNam DESC`
-      );
-      return result.recordset ?? [];
-    });
+    const data = await loadMonthlyPnL(req, validYear);
 
     return res.json({
       success: true,
@@ -29,36 +18,51 @@ export async function getMonthlyPnL(req, res, next) {
   }
 }
 
-export async function listOperatingExpenses(req, res, next) {
-  try {
-    const month = toNullableString(req.query.month);
-    const nhom = toNullableString(req.query.nhomChiPhi);
+export function loadMonthlyPnL(req, validYear) {
+  const cacheKey = `finance:pnl:${validYear || '*'}`;
+  return getOrLoadReadCache(cacheKey, req, 300_000, async () => {
     const pool = await getPool();
     const request = pool.request();
-    const conds = [];
-
-    if (month && /^\d{4}-\d{2}$/.test(month)) {
-      request.input('KyKeToan', sql.Char(7), month);
-      conds.push('cp.KyKeToan = @KyKeToan');
-    }
-    if (nhom) {
-      request.input('NhomChiPhi', sql.NVarChar(40), nhom);
-      conds.push('cp.NhomChiPhi = @NhomChiPhi');
-    }
-    const whereSql = conds.length > 0 ? `WHERE ${conds.join(' AND ')}` : '';
+    const whereSql = validYear ? 'WHERE ThangNam LIKE @YearPrefix' : '';
+    if (whereSql) request.input('YearPrefix', sql.VarChar(6), `${validYear}-%`);
 
     const result = await request.query(
-      `SELECT cp.*, nv.HoTen AS TenNhanVienGhiNhan
-       FROM dbo.vw_ChiPhiVanHanh cp
-       INNER JOIN dbo.NHANVIEN nv ON nv.MaNhanVien = cp.MaNhanVienGhiNhan
-       ${whereSql}
-       ORDER BY cp.NgayChi DESC, cp.ThoiDiemTao DESC`
+      `SELECT * FROM dbo.vw_BaoCaoPnLThang ${whereSql} ORDER BY ThangNam DESC`
     );
+    return result.recordset ?? [];
+  });
+}
 
-    return res.json({
-      success: true,
-      data: result.recordset ?? [],
+export async function listOperatingExpenses(req, res, next) {
+  try {
+    const key = makeReadCacheKey('listOperatingExpenses', req);
+    const data = await getOrLoadReadCache(key, req, 60_000, async () => {
+      const month = toNullableString(req.query.month);
+      const nhom = toNullableString(req.query.nhomChiPhi);
+      const pool = await getPool();
+      const request = pool.request();
+      const conds = [];
+
+      if (month && /^\d{4}-\d{2}$/.test(month)) {
+        request.input('KyKeToan', sql.Char(7), month);
+        conds.push('cp.KyKeToan = @KyKeToan');
+      }
+      if (nhom) {
+        request.input('NhomChiPhi', sql.NVarChar(40), nhom);
+        conds.push('cp.NhomChiPhi = @NhomChiPhi');
+      }
+      const whereSql = conds.length > 0 ? `WHERE ${conds.join(' AND ')}` : '';
+
+      const result = await request.query(
+        `SELECT cp.*, nv.HoTen AS TenNhanVienGhiNhan
+         FROM dbo.vw_ChiPhiVanHanh cp
+         INNER JOIN dbo.NHANVIEN nv ON nv.MaNhanVien = cp.MaNhanVienGhiNhan
+         ${whereSql}
+         ORDER BY cp.NgayChi DESC, cp.ThoiDiemTao DESC`
+      );
+      return result.recordset ?? [];
     });
+    return res.json({ success: true, data });
   } catch (err) {
     return handleControllerError(err, res, next);
   }
@@ -129,36 +133,36 @@ export async function deleteOperatingExpense(req, res, next) {
 
 export async function listAttendance(req, res, next) {
   try {
-    const isOwner = req.user.VaiTro === 'Chủ tiệm';
-    const month = toNullableString(req.query.month);
-    const maNhanVien = isOwner ? toNullableString(req.query.maNhanVien) : req.user.MaNhanVien;
+    const key = makeReadCacheKey('listAttendance', req, { scoped: true });
+    const data = await getOrLoadReadCache(key, req, 60_000, async () => {
+      const isOwner = req.user.VaiTro === 'Chủ tiệm';
+      const month = toNullableString(req.query.month);
+      const maNhanVien = isOwner ? toNullableString(req.query.maNhanVien) : req.user.MaNhanVien;
 
-    const pool = await getPool();
-    const hasMonth = month && /^\d{4}-\d{2}$/.test(month);
-    const conds = [];
+      const pool = await getPool();
+      const hasMonth = month && /^\d{4}-\d{2}$/.test(month);
+      const conds = [];
 
-    if (maNhanVien) {
-      conds.push('MaNhanVien = @MaNhanVien');
-    }
-    if (hasMonth) {
-      conds.push('CONVERT(CHAR(7), NgayLamViec, 120) = @MonthPrefix');
-    }
-
-    const whereSql = conds.length > 0 ? `WHERE ${conds.join(' AND ')}` : '';
-    const result = await queryWithSessionContext(
-      pool,
-      req.user.MaNhanVien,
-      `SELECT TOP 200 * FROM dbo.vw_ChamCongCa ${whereSql} ORDER BY NgayLamViec DESC, GioBatDau DESC`,
-      (request) => {
-        if (maNhanVien) request.input('MaNhanVien', sql.VarChar(20), maNhanVien);
-        if (hasMonth) request.input('MonthPrefix', sql.Char(7), month);
+      if (maNhanVien) {
+        conds.push('MaNhanVien = @MaNhanVien');
       }
-    );
+      if (hasMonth) {
+        conds.push('CONVERT(CHAR(7), NgayLamViec, 120) = @MonthPrefix');
+      }
 
-    return res.json({
-      success: true,
-      data: result.recordset ?? [],
+      const whereSql = conds.length > 0 ? `WHERE ${conds.join(' AND ')}` : '';
+      const result = await queryWithSessionContext(
+        pool,
+        req.user.MaNhanVien,
+        `SELECT TOP 200 * FROM dbo.vw_ChamCongCa ${whereSql} ORDER BY NgayLamViec DESC, GioBatDau DESC`,
+        (request) => {
+          if (maNhanVien) request.input('MaNhanVien', sql.VarChar(20), maNhanVien);
+          if (hasMonth) request.input('MonthPrefix', sql.Char(7), month);
+        }
+      );
+      return result.recordset ?? [];
     });
+    return res.json({ success: true, data });
   } catch (err) {
     return handleControllerError(err, res, next);
   }
@@ -223,18 +227,18 @@ export async function checkOutAttendance(req, res, next) {
 
 export async function listSalaryConfigs(req, res, next) {
   try {
-    const pool = await getPool();
-    const result = await pool.request().query(
-      `SELECT MaNhanVien, HoTen, VaiTro, TrangThaiLamViec,
-              LuongCoBan, DonGiaMoiCa, TyLeHoaHongDon, HoaHongMoiLuotShip
-       FROM dbo.NHANVIEN
-       ORDER BY MaNhanVien`
-    );
-
-    return res.json({
-      success: true,
-      data: result.recordset ?? [],
+    const key = makeReadCacheKey('listSalaryConfigs', req);
+    const data = await getOrLoadReadCache(key, req, 120_000, async () => {
+      const pool = await getPool();
+      const result = await pool.request().query(
+        `SELECT MaNhanVien, HoTen, VaiTro, TrangThaiLamViec,
+                LuongCoBan, DonGiaMoiCa, TyLeHoaHongDon, HoaHongMoiLuotShip
+         FROM dbo.NHANVIEN
+         ORDER BY MaNhanVien`
+      );
+      return result.recordset ?? [];
     });
+    return res.json({ success: true, data });
   } catch (err) {
     return handleControllerError(err, res, next);
   }
@@ -283,36 +287,36 @@ export async function updateSalaryConfig(req, res, next) {
 
 export async function listPayroll(req, res, next) {
   try {
-    const isOwner = req.user.VaiTro === 'Chủ tiệm';
-    const month = toNullableString(req.query.month);
-    const maNhanVien = isOwner ? toNullableString(req.query.maNhanVien) : req.user.MaNhanVien;
+    const key = makeReadCacheKey('listPayroll', req, { scoped: true });
+    const data = await getOrLoadReadCache(key, req, 120_000, async () => {
+      const isOwner = req.user.VaiTro === 'Chủ tiệm';
+      const month = toNullableString(req.query.month);
+      const maNhanVien = isOwner ? toNullableString(req.query.maNhanVien) : req.user.MaNhanVien;
 
-    const pool = await getPool();
-    const hasMonth = month && /^\d{4}-\d{2}$/.test(month);
-    const conds = [];
+      const pool = await getPool();
+      const hasMonth = month && /^\d{4}-\d{2}$/.test(month);
+      const conds = [];
 
-    if (hasMonth) {
-      conds.push('ThangNam = @ThangNam');
-    }
-    if (maNhanVien) {
-      conds.push('MaNhanVien = @MaNhanVien');
-    }
-    const whereSql = conds.length > 0 ? `WHERE ${conds.join(' AND ')}` : '';
-
-    const result = await queryWithSessionContext(
-      pool,
-      req.user.MaNhanVien,
-      `SELECT * FROM dbo.vw_BangLuongThang ${whereSql} ORDER BY ThangNam DESC, MaNhanVien ASC`,
-      (request) => {
-        if (hasMonth) request.input('ThangNam', sql.Char(7), month);
-        if (maNhanVien) request.input('MaNhanVien', sql.VarChar(20), maNhanVien);
+      if (hasMonth) {
+        conds.push('ThangNam = @ThangNam');
       }
-    );
+      if (maNhanVien) {
+        conds.push('MaNhanVien = @MaNhanVien');
+      }
+      const whereSql = conds.length > 0 ? `WHERE ${conds.join(' AND ')}` : '';
 
-    return res.json({
-      success: true,
-      data: result.recordset ?? [],
+      const result = await queryWithSessionContext(
+        pool,
+        req.user.MaNhanVien,
+        `SELECT * FROM dbo.vw_BangLuongThang ${whereSql} ORDER BY ThangNam DESC, MaNhanVien ASC`,
+        (request) => {
+          if (hasMonth) request.input('ThangNam', sql.Char(7), month);
+          if (maNhanVien) request.input('MaNhanVien', sql.VarChar(20), maNhanVien);
+        }
+      );
+      return result.recordset ?? [];
     });
+    return res.json({ success: true, data });
   } catch (err) {
     return handleControllerError(err, res, next);
   }
