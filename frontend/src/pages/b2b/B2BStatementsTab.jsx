@@ -22,6 +22,13 @@ export default function B2BStatementsTab({
           </tr>
         </thead>
         <tbody className="divide-y divide-border-subtle">
+          {loading && statements.length === 0 && (
+            <tr>
+              <td colSpan={7} className="px-3 py-8 text-center text-sm text-slate-500">
+                Đang tải danh sách bảng kê công nợ…
+              </td>
+            </tr>
+          )}
           {statements.map((st) => (
             <tr key={st.MaBangKe} className="hover:bg-surface-subtle/60">
               <td className="px-3 py-2.5 font-mono text-xs font-bold text-primary">

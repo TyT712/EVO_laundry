@@ -52,6 +52,7 @@ export default function ReceiptPrintModal({ open, onClose, order, items = [], de
       onClose={onClose}
       title="Phiếu K80"
       maxWidth="max-w-md"
+      bodyClassName=""
       footer={
         <div className="flex items-center justify-end gap-2.5">
           <button
@@ -179,7 +180,7 @@ export default function ReceiptPrintModal({ open, onClose, order, items = [], de
               )}
               {Number(order.SoTienGiamTuDiem) > 0 && (
                 <div className="flex justify-between">
-                  <span>Đổi điểm ({order.DiemSuDung} đ):</span>
+                  <span>Đổi điểm ({order.DiemSuDung} điểm):</span>
                   <span>-{formatCurrency(order.SoTienGiamTuDiem)}</span>
                 </div>
               )}

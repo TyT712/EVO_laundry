@@ -1,4 +1,4 @@
-import { Check, Search, Tag, X } from 'lucide-react';
+import { Check, Tag, X } from 'lucide-react';
 import { formatCurrency, formatDate, formatDateTime, formatTime } from '../../utils/format';
 
 export function LoyaltyTabs({
@@ -9,9 +9,10 @@ export function LoyaltyTabs({
   bookings,
   reviews,
   services,
-  handleToggleVoucher,
+  busyId = '',
+  onRequestToggleVoucher,
   openConfirmBooking,
-  handleCancelBooking,
+  onRequestCancelBooking,
 }) {
   return (
     <>
@@ -31,11 +32,18 @@ export function LoyaltyTabs({
               </tr>
             </thead>
             <tbody className="divide-y divide-border-subtle">
+              {loading && vouchers.length === 0 && (
+                <tr>
+                  <td colSpan={isOwner ? 8 : 7} className="px-3 py-8 text-center text-sm text-slate-500">
+                    Đang tải mã giảm giá…
+                  </td>
+                </tr>
+              )}
               {vouchers.map((v) => (
                 <tr key={v.MaKhuyenMai} className="hover:bg-surface-subtle/60">
-                  <td className="px-3 py-2.5 font-mono font-bold text-primary">{v.MaCode}</td>
+                  <td className="px-3 py-2.5 font-mono font-bold text-primary whitespace-nowrap">{v.MaCode}</td>
                   <td className="px-3 py-2.5 font-medium text-ink">{v.TenChuongTrinh}</td>
-                  <td className="px-3 py-2.5 font-semibold tabular-nums">
+                  <td className="px-3 py-2.5 font-semibold tabular-nums whitespace-nowrap">
                     {v.LoaiGiam === 'Phần trăm'
                       ? `${v.GiaTriGiam}%${v.GiamToiDa ? ` (tối đa ${formatCurrency(v.GiamToiDa)})` : ''}`
                       : formatCurrency(v.GiaTriGiam)}
@@ -46,14 +54,14 @@ export function LoyaltyTabs({
                       ? ` · ${formatTime(v.GioBatDauApDung)}–${formatTime(v.GioKetThucApDung)}`
                       : ''}
                   </td>
-                  <td className="px-3 py-2.5 text-xs tabular-nums text-slate-600">
+                  <td className="px-3 py-2.5 text-xs tabular-nums text-slate-600 whitespace-nowrap">
                     {formatDate(v.NgayBatDau)} – {formatDate(v.NgayKetThuc)}
                   </td>
-                  <td className="px-3 py-2.5 text-right tabular-nums">
+                  <td className="px-3 py-2.5 text-right tabular-nums whitespace-nowrap">
                     {v.DaSuDung}
                     {v.GioiHanLuot ? ` / ${v.GioiHanLuot}` : ''}
                   </td>
-                  <td className="px-3 py-2.5">
+                  <td className="px-3 py-2.5 whitespace-nowrap">
                     <span
                       className={`inline-block rounded-full border px-2 py-0.5 text-xs font-semibold ${
                         v.TrangThai === 'Đang áp dụng'
@@ -65,10 +73,11 @@ export function LoyaltyTabs({
                     </span>
                   </td>
                   {isOwner && (
-                    <td className="px-3 py-2.5 text-right">
+                    <td className="px-3 py-2.5 text-right whitespace-nowrap">
                       <button
                         type="button"
-                        onClick={() => handleToggleVoucher(v)}
+                        disabled={busyId === v.MaKhuyenMai}
+                        onClick={() => onRequestToggleVoucher?.(v)}
                         className="evo-btn-secondary px-2.5 py-1 text-xs"
                       >
                         {v.TrangThai === 'Đang áp dụng' ? 'Tạm dừng' : 'Kích hoạt'}
@@ -103,18 +112,27 @@ export function LoyaltyTabs({
               </tr>
             </thead>
             <tbody className="divide-y divide-border-subtle">
+              {loading && bookings.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="px-3 py-8 text-center text-sm text-slate-500">
+                    Đang tải lịch đặt online…
+                  </td>
+                </tr>
+              )}
               {bookings.map((b) => (
                 <tr key={b.MaDatLich} className="hover:bg-surface-subtle/60">
-                  <td className="px-3 py-2.5 font-mono text-xs font-semibold">{b.MaDatLich}</td>
+                  <td className="px-3 py-2.5 font-mono text-xs font-semibold whitespace-nowrap">{b.MaDatLich}</td>
                   <td className="px-3 py-2.5">
                     <div className="font-semibold text-ink">{b.HoTenKhach}</div>
                     <div className="text-xs text-slate-500 tabular-nums">{b.SoDienThoai}</div>
                   </td>
                   <td className="px-3 py-2.5 text-xs">
-                    <div className="font-medium tabular-nums">
+                    <div className="font-medium tabular-nums whitespace-nowrap">
                       {formatDateTime(b.ThoiGianHenLay)}
                     </div>
-                    <div className="text-slate-500">{b.DiaChiLayDo || '—'}</div>
+                    <div className="text-slate-500 max-w-xs truncate" title={b.DiaChiLayDo || undefined}>
+                      {b.DiaChiLayDo || '—'}
+                    </div>
                   </td>
                   <td className="px-3 py-2.5 text-xs text-slate-700">
                     <div>{b.NhomDichVuDuKien || '—'}</div>
@@ -149,7 +167,7 @@ export function LoyaltyTabs({
                       <div className="mt-1 text-slate-500">{b.GhiChuSach ?? b.GhiChu}</div>
                     )}
                   </td>
-                  <td className="px-3 py-2.5">
+                  <td className="px-3 py-2.5 whitespace-nowrap">
                     <span
                       className={`inline-block rounded-full border px-2 py-0.5 text-xs font-semibold ${
                         b.TrangThaiDatLich === 'Chờ xác nhận'
@@ -165,11 +183,12 @@ export function LoyaltyTabs({
                       <div className="mt-0.5 font-mono text-[11px] text-primary">{b.MaDonGiat}</div>
                     )}
                   </td>
-                  <td className="px-3 py-2.5 text-right">
+                  <td className="px-3 py-2.5 text-right whitespace-nowrap">
                     {b.TrangThaiDatLich === 'Chờ xác nhận' ? (
                       <div className="inline-flex items-center gap-1.5">
                         <button
                           type="button"
+                          disabled={busyId === b.MaDatLich}
                           onClick={() => openConfirmBooking(b)}
                           className="evo-btn-primary px-2.5 py-1 text-xs"
                         >
@@ -178,7 +197,8 @@ export function LoyaltyTabs({
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleCancelBooking(b)}
+                          disabled={busyId === b.MaDatLich}
+                          onClick={() => onRequestCancelBooking?.(b)}
                           className="evo-btn-secondary px-2.5 py-1 text-xs text-danger-ink"
                         >
                           <X aria-hidden="true" className="h-3.5 w-3.5" />
@@ -216,16 +236,23 @@ export function LoyaltyTabs({
               </tr>
             </thead>
             <tbody className="divide-y divide-border-subtle">
+              {loading && reviews.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="px-3 py-8 text-center text-sm text-slate-500">
+                    Đang tải đánh giá khách hàng…
+                  </td>
+                </tr>
+              )}
               {reviews.map((r) => (
                 <tr key={r.MaDanhGia}>
-                  <td className="px-3 py-2.5 font-mono text-xs font-semibold text-primary">
+                  <td className="px-3 py-2.5 font-mono text-xs font-semibold text-primary whitespace-nowrap">
                     {r.MaDonGiat}
                   </td>
                   <td className="px-3 py-2.5">
                     <div className="font-semibold text-ink">{r.TenKhachHang}</div>
                     <div className="text-xs text-slate-500 tabular-nums">{r.SoDienThoai || '—'}</div>
                   </td>
-                  <td className="px-3 py-2.5 font-bold text-amber-500 tabular-nums">
+                  <td className="px-3 py-2.5 font-bold text-amber-500 tabular-nums whitespace-nowrap">
                     {'★'.repeat(Number(r.SoSao || 0))} ({r.SoSao}/5)
                   </td>
                   <td className="px-3 py-2.5 text-xs text-slate-700">
@@ -234,7 +261,7 @@ export function LoyaltyTabs({
                     )}
                     <div>{r.NhanXet || '—'}</div>
                   </td>
-                  <td className="px-3 py-2.5 text-xs tabular-nums text-slate-500">
+                  <td className="px-3 py-2.5 text-xs tabular-nums text-slate-500 whitespace-nowrap">
                     {formatDateTime(r.ThoiDiemDanhGia)}
                   </td>
                 </tr>

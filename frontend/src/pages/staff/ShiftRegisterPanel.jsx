@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, Clock, Lock, Play } from 'lucide-react';
-import { api } from '../../api/client';
+import { AlertTriangle, Clock, Lock, Play, RefreshCw } from 'lucide-react';
+import { api, getErrorMessage, peekGetCacheData } from '../../api/client';
 import Modal from '../../components/Modal';
 import MoneyInput from '../../components/MoneyInput';
 import { PageLoader } from '../../components/PageState';
@@ -18,9 +18,15 @@ export default function ShiftRegisterPanel() {
   const { user } = useAuth();
   const isOwner = user?.VaiTro === 'Chủ tiệm';
 
-  const [catalog, setCatalog] = useState([]);
-  const [currentShift, setCurrentShift] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const cachedCatalog = peekGetCacheData('/api/shifts/catalog');
+  const cachedCurrent = peekGetCacheData('/api/shifts/current');
+
+  const [catalog, setCatalog] = useState(() => (Array.isArray(cachedCatalog) ? cachedCatalog : []));
+  const [currentShift, setCurrentShift] = useState(() => {
+    if (Array.isArray(cachedCurrent)) return cachedCurrent[0] ?? null;
+    return cachedCurrent && typeof cachedCurrent === 'object' ? cachedCurrent : null;
+  });
+  const [loading, setLoading] = useState(() => cachedCurrent === undefined);
   const [banner, setBanner] = useState({ type: 'info', message: '' });
 
   const [selectedMaCa, setSelectedMaCa] = useState(() => getRealtimeShift().maCa);
@@ -30,29 +36,32 @@ export default function ShiftRegisterPanel() {
   const [mismatchReason, setMismatchReason] = useState('');
 
   const [closeOpen, setCloseOpen] = useState(false);
+  const [closeError, setCloseError] = useState('');
   const [actualCash, setActualCash] = useState('');
   const [closeNote, setCloseNote] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
+  const loadData = useCallback(async (force = false) => {
+    if (force || peekGetCacheData('/api/shifts/current') === undefined) {
+      setLoading(true);
+    }
     try {
       const [cat, cur] = await Promise.all([
-        api.get('/api/shifts/catalog'),
-        api.get('/api/shifts/current', { forceRefresh: true }),
+        api.get('/api/shifts/catalog', { forceRefresh: force }),
+        api.get('/api/shifts/current', { forceRefresh: force }),
       ]);
-      setCatalog(cat || []);
+      setCatalog(Array.isArray(cat) ? cat : []);
       const openSh = Array.isArray(cur) ? cur[0] ?? null : cur ?? null;
       setCurrentShift(openSh);
     } catch (err) {
-      setBanner({ type: 'error', message: err.message });
+      setBanner({ type: 'error', message: getErrorMessage(err) });
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    loadData();
+    loadData(false);
   }, [loadData]);
 
   const resetOpeningMismatch = () => {
@@ -96,7 +105,7 @@ export default function ShiftRegisterPanel() {
       setOpeningCash('');
       resetOpeningMismatch();
       window.dispatchEvent(new Event('evo:shift-updated'));
-      await loadData();
+      await loadData(true);
       setBanner({ type: 'success', message: 'Đã mở ca làm việc.' });
     } catch (err) {
       if (err?.code === 'OPENING_CASH_MISMATCH') {
@@ -106,7 +115,7 @@ export default function ShiftRegisterPanel() {
       } else if (err?.code === 'OPENING_MISMATCH_REASON_REQUIRED') {
         setOpeningMismatch(true);
       }
-      setBanner({ type: 'error', message: err.message });
+      setBanner({ type: 'error', message: getErrorMessage(err) });
     } finally {
       setBusy(false);
     }
@@ -115,11 +124,9 @@ export default function ShiftRegisterPanel() {
   const handleCloseShift = async (e) => {
     e.preventDefault();
     if (!currentShift) return;
+    setCloseError('');
     if (String(actualCash).trim() === '') {
-      setBanner({
-        type: 'error',
-        message: 'Vui lòng đếm và nhập tổng tiền mặt hiện có trong két.',
-      });
+      setCloseError('Vui lòng đếm và nhập tổng tiền mặt hiện có trong két.');
       return;
     }
     setBusy(true);
@@ -132,10 +139,10 @@ export default function ShiftRegisterPanel() {
       setActualCash('');
       setCloseNote('');
       window.dispatchEvent(new Event('evo:shift-updated'));
-      await loadData();
+      await loadData(true);
       setBanner({ type: 'success', message: 'Đã chốt ca và bàn giao két.' });
     } catch (err) {
-      setBanner({ type: 'error', message: err.message });
+      setCloseError(getErrorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -145,7 +152,18 @@ export default function ShiftRegisterPanel() {
 
   return (
     <div className="space-y-5">
-      <h1 className="text-xl font-extrabold tracking-tight text-ink">Ca làm việc</h1>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-extrabold tracking-tight text-ink">Trạng thái ca hiện tại</h2>
+        <button
+          type="button"
+          disabled={loading}
+          onClick={() => loadData(true)}
+          className="evo-btn-secondary px-3 py-1.5 text-xs"
+        >
+          <RefreshCw aria-hidden="true" className="h-3.5 w-3.5" />
+          Làm mới
+        </button>
+      </div>
 
       <StatusBanner
         type={banner.type}
@@ -158,10 +176,10 @@ export default function ShiftRegisterPanel() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-ink">
-                <Clock className="h-5 w-5" />
+                <Clock aria-hidden="true" className="h-5 w-5" />
               </div>
               <div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="font-bold text-ink">
                     {currentShift.TenCa} · {formatDate(currentShift.NgayLamViec)}
                   </span>
@@ -178,13 +196,14 @@ export default function ShiftRegisterPanel() {
               type="button"
               onClick={() => {
                 // Chốt ca mù: luôn mở với ô thực đếm trống để nhân viên tự kiểm đếm.
+                setCloseError('');
                 setActualCash('');
                 setCloseNote('');
                 setCloseOpen(true);
               }}
               className="evo-btn-primary"
             >
-              <Lock className="h-4 w-4" />
+              <Lock aria-hidden="true" className="h-4 w-4" />
               Chốt ca
             </button>
           </div>
@@ -245,7 +264,7 @@ export default function ShiftRegisterPanel() {
               />
             </div>
             <button type="submit" disabled={busy} className="evo-btn-gradient">
-              <Play className="h-4 w-4" />
+              <Play aria-hidden="true" className="h-4 w-4" />
               Mở ca két
             </button>
           </div>
@@ -284,6 +303,7 @@ export default function ShiftRegisterPanel() {
                     id="mismatchReason"
                     type="text"
                     required
+                    maxLength={255}
                     value={mismatchReason}
                     onChange={(e) => setMismatchReason(e.target.value)}
                     placeholder="VD: Thiếu tiền lẻ do ca trước chưa bàn giao…"
@@ -296,7 +316,15 @@ export default function ShiftRegisterPanel() {
         </form>
       )}
 
-      <Modal open={closeOpen} onClose={() => setCloseOpen(false)} title="Chốt ca" maxWidth="max-w-md">
+      <Modal
+        open={closeOpen}
+        onClose={() => !busy && setCloseOpen(false)}
+        closeDisabled={busy}
+        title="Chốt ca"
+        error={closeError}
+        onClearError={() => setCloseError('')}
+        maxWidth="max-w-md"
+      >
         <form onSubmit={handleCloseShift} className="space-y-4">
           <div>
             <label
@@ -311,20 +339,24 @@ export default function ShiftRegisterPanel() {
             <MoneyInput id="actualCash" value={actualCash} onChange={setActualCash} required />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Ghi chú</label>
+            <label htmlFor="closeNote" className="block text-xs font-semibold text-slate-700 mb-1">
+              Ghi chú
+            </label>
             <input
+              id="closeNote"
               type="text"
+              maxLength={255}
               value={closeNote}
               onChange={(e) => setCloseNote(e.target.value)}
               className="evo-input"
             />
           </div>
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setCloseOpen(false)} className="evo-btn-secondary">
+            <button type="button" disabled={busy} onClick={() => setCloseOpen(false)} className="evo-btn-secondary">
               Đóng
             </button>
             <button type="submit" disabled={busy} className="evo-btn-primary">
-              Xác nhận chốt ca
+              {busy ? 'Đang chốt…' : 'Xác nhận chốt ca'}
             </button>
           </div>
         </form>

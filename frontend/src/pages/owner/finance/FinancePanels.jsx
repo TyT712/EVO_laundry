@@ -11,7 +11,8 @@ export function FinancePanels({
   payroll,
   salaryConfigs,
   loading,
-  handleDeleteExpense,
+  busyExpenseId = '',
+  onRequestDeleteExpense,
   openPaySalary,
   openSalaryConfig,
 }) {
@@ -34,6 +35,13 @@ export function FinancePanels({
               </tr>
             </thead>
             <tbody className="divide-y divide-border-subtle">
+              {loading && pnl.length === 0 && (
+                <tr>
+                  <td colSpan={9} className="px-3 py-8 text-center text-sm text-slate-500">
+                    Đang tải báo cáo P&L năm {year}…
+                  </td>
+                </tr>
+              )}
               {pnl.map((r) => (
                 <tr key={r.ThangNam} className="hover:bg-surface-subtle/60">
                   <td className="px-3 py-2.5 font-mono font-bold text-ink">{r.ThangNam}</td>
@@ -97,6 +105,13 @@ export function FinancePanels({
               </tr>
             </thead>
             <tbody className="divide-y divide-border-subtle">
+              {loading && expenses.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="px-3 py-8 text-center text-sm text-slate-500">
+                    Đang tải danh sách chi phí tháng {month}…
+                  </td>
+                </tr>
+              )}
               {expenses.map((ex) => (
                 <tr key={ex.MaChiPhi} className="hover:bg-surface-subtle/60">
                   <td className="px-3 py-2.5 tabular-nums">{formatDate(ex.NgayChi)}</td>
@@ -116,9 +131,10 @@ export function FinancePanels({
                   <td className="px-3 py-2.5 text-right">
                     <button
                       type="button"
-                      onClick={() => handleDeleteExpense(ex.MaChiPhi)}
+                      disabled={busyExpenseId === ex.MaChiPhi}
+                      onClick={() => onRequestDeleteExpense?.(ex)}
                       className="evo-icon-btn text-danger-ink"
-                      aria-label="Xóa khoản chi"
+                      aria-label={`Xóa khoản chi ${ex.TenKhoanChi}`}
                     >
                       <Trash2 aria-hidden="true" className="h-4 w-4" />
                     </button>
@@ -152,6 +168,13 @@ export function FinancePanels({
               </tr>
             </thead>
             <tbody className="divide-y divide-border-subtle">
+              {loading && attendance.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="px-3 py-8 text-center text-sm text-slate-500">
+                    Đang tải dữ liệu chấm công tháng {month}…
+                  </td>
+                </tr>
+              )}
               {attendance.map((a) => (
                 <tr key={a.MaCaLamViec}>
                   <td className="px-3 py-2.5 tabular-nums">{formatDate(a.NgayLamViec)}</td>
@@ -199,6 +222,13 @@ export function FinancePanels({
                 </tr>
               </thead>
               <tbody className="divide-y divide-border-subtle">
+                {loading && payroll.length === 0 && (
+                  <tr>
+                    <td colSpan={8} className="px-3 py-8 text-center text-sm text-slate-500">
+                      Đang tải bảng lương tháng {month}…
+                    </td>
+                  </tr>
+                )}
                 {payroll.map((p) => (
                   <tr key={`${p.ThangNam}-${p.MaNhanVien}`} className="hover:bg-surface-subtle/60">
                     <td className="px-3 py-2.5">

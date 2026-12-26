@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { AlertCircle, CheckCircle2, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
 
 export default function StatusBanner({
   type = 'success',
@@ -30,6 +30,13 @@ export default function StatusBanner({
   if (!message) return null;
 
   const isError = type === 'error';
+  const isInfo = type === 'info';
+
+  const toneClass = isError
+    ? 'border-rose-300 bg-rose-50 text-danger-ink'
+    : isInfo
+    ? 'border-sky-300 bg-sky-50 text-primary'
+    : 'border-emerald-300 bg-emerald-50 text-emerald-ink';
 
   return (
     <div
@@ -37,14 +44,12 @@ export default function StatusBanner({
       role={isError ? 'alert' : 'status'}
       aria-live={isError ? 'assertive' : 'polite'}
       tabIndex={-1}
-      className={`rounded-xl border px-4 py-3 text-sm font-medium flex items-center gap-2 focus:outline-none ${
-        isError
-          ? 'border-rose-300 bg-rose-50 text-danger-ink'
-          : 'border-emerald-300 bg-emerald-50 text-emerald-ink'
-      } ${className}`}
+      className={`rounded-xl border px-4 py-3 text-sm font-medium flex items-center gap-2 focus:outline-none ${toneClass} ${className}`}
     >
       {isError ? (
         <AlertCircle aria-hidden="true" className="h-4 w-4 shrink-0" />
+      ) : isInfo ? (
+        <Info aria-hidden="true" className="h-4 w-4 shrink-0" />
       ) : (
         <CheckCircle2 aria-hidden="true" className="h-4 w-4 shrink-0" />
       )}

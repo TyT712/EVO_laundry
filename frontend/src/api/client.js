@@ -4,6 +4,7 @@ const TOKEN_KEY = 'evo_laundry_token';
 const USER_KEY = 'evo_laundry_user';
 const DEFAULT_GET_CACHE_TTL_MS = 60_000;
 const SHORT_GET_CACHE_TTL_MS = 10_000;
+const TRACK_GET_CACHE_TTL_MS = 5_000;
 const ANALYTICS_GET_CACHE_TTL_MS = 300_000;
 
 const inflightGets = new Map();
@@ -51,8 +52,9 @@ export function getStoredToken() {
   return localStorage.getItem(TOKEN_KEY);
 }
 
-function makeCacheKey(url, token = getStoredToken()) {
-  return `${token || 'anon'}::${url}`;
+function makeCacheKey(url, token = getStoredToken(), includeEnvelope = false) {
+  const base = `${token || 'anon'}::${url}`;
+  return includeEnvelope ? `env::${base}` : base;
 }
 
 export function invalidateGetCache(prefix) {
@@ -64,8 +66,9 @@ export function invalidateGetCache(prefix) {
   }
   const normalizedPrefix = normalizeApiUrl(prefix);
   for (const key of getCache.keys()) {
-    const idx = key.indexOf('::');
-    const url = idx >= 0 ? key.slice(idx + 2) : key;
+    const raw = key.startsWith('env::') ? key.slice(5) : key;
+    const idx = raw.indexOf('::');
+    const url = idx >= 0 ? raw.slice(idx + 2) : raw;
     if (url.startsWith(normalizedPrefix)) {
       getCache.delete(key);
     }
@@ -142,6 +145,9 @@ function isPortalRequest(url) {
 
 function resolveDefaultCacheTtlMs(url) {
   const pathname = apiPathname(url);
+  if (/\/api\/portal\/track(?:\/|$)/.test(pathname)) {
+    return TRACK_GET_CACHE_TTL_MS;
+  }
   if (/\/api\/portal\/(?:flash-promos|promos)(?:\/|$)/.test(pathname)) {
     return SHORT_GET_CACHE_TTL_MS;
   }
@@ -161,7 +167,7 @@ export function peekGetCache(url, options = {}) {
     headers,
   } = options;
 
-  if (!url || forceRefresh || skipCache || includeEnvelope) {
+  if (!url || forceRefresh || skipCache) {
     return { hit: false, data: undefined };
   }
 
@@ -170,7 +176,7 @@ export function peekGetCache(url, options = {}) {
   const token =
     getHeaderValue(headers, 'authorization') ||
     (isPortalUrl ? null : getStoredToken());
-  const cacheKey = makeCacheKey(resolvedUrl, token);
+  const cacheKey = makeCacheKey(resolvedUrl, token, includeEnvelope);
   const cached = getCache.get(cacheKey);
   const effectiveCacheTtlMs =
     cacheTtlMs !== undefined ? cacheTtlMs : resolveDefaultCacheTtlMs(resolvedUrl);
@@ -283,13 +289,13 @@ export async function request(url, options = {}) {
   const effectiveCacheTtlMs =
     cacheTtlMs !== undefined ? cacheTtlMs : resolveDefaultCacheTtlMs(resolvedUrl);
 
-  if (method === 'GET' && !includeEnvelope) {
+  if (method === 'GET') {
     const { signal, ...sharedFetchOptions } = fetchOptions;
     if (signal?.aborted) {
       return Promise.reject(createAbortError());
     }
 
-    const cacheKey = makeCacheKey(resolvedUrl, token);
+    const cacheKey = makeCacheKey(resolvedUrl, token, includeEnvelope);
 
     if (!forceRefresh && !skipCache) {
       const cached = getCache.get(cacheKey);
@@ -298,8 +304,8 @@ export async function request(url, options = {}) {
       }
     }
 
-    const refreshInflightKey = makeCacheKey(refreshUrl, token);
-    const inflightKey = makeCacheKey(fetchUrl, token);
+    const refreshInflightKey = makeCacheKey(refreshUrl, token, includeEnvelope);
+    const inflightKey = makeCacheKey(fetchUrl, token, includeEnvelope);
 
     // Nếu đã có cùng request forceRefresh đang bay, GET thường cũng dùng chung để tránh bắn đúp
     if (!forceRefresh && inflightGets.has(refreshInflightKey)) {
@@ -310,7 +316,7 @@ export async function request(url, options = {}) {
     }
 
     const startEpoch = cacheEpoch;
-    const promise = performRequest(fetchUrl, sharedFetchOptions)
+    const promise = performRequest(fetchUrl, sharedFetchOptions, includeEnvelope)
       .then((data) => {
         if (!skipCache && startEpoch === cacheEpoch) {
           getCache.set(cacheKey, {

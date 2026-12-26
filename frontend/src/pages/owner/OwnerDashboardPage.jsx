@@ -3,6 +3,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Archive, DollarSign, LayoutDashboard, Package, RefreshCw, ShoppingBag } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { api, getErrorMessage, peekGetCache } from '../../api/client';
+import ConfirmModal from '../../components/ConfirmModal';
 import StatusBanner from '../../components/StatusBanner';
 import { formatCurrency, formatDateTime, getHueDateString } from '../../utils/format';
 import {
@@ -25,7 +26,7 @@ const COST_GROUPS = [
   { field: 'ChiPhiBoiThuong', label: 'Bồi thường sự cố', color: 'var(--color-chart-negative)' },
 ];
 const CHART_WIDTH = 760;
-const PLOT_LEFT = 56;
+const PLOT_LEFT = 72;
 const PLOT_RIGHT = 752;
 const PLOT_TOP = 18;
 const PLOT_BOTTOM = 186;
@@ -174,12 +175,13 @@ function RevenueChart({ data, mode }) {
             )}
           </ChartTooltip>
         )}
-        <svg
-          viewBox={'0 0 ' + width + ' ' + CHART_HEIGHT}
-          className="h-60 w-full select-none"
-          role="group"
-          aria-label="Doanh thu B2C theo kỳ. Dùng phím mũi tên trái và phải để xem từng mốc."
-        >
+        <div className="overflow-x-auto">
+          <svg
+            viewBox={'0 0 ' + width + ' ' + CHART_HEIGHT}
+            className="h-60 w-full min-w-[600px] select-none"
+            role="group"
+            aria-label="Doanh thu B2C theo kỳ. Dùng phím mũi tên trái và phải để xem từng mốc."
+          >
           <defs>
             <linearGradient id={gradientId} x1="0%" y1="0%" x2="0%" y2="100%">
               <stop offset="0%" stopColor="var(--color-chart-line)" stopOpacity=".28" />
@@ -231,6 +233,7 @@ function RevenueChart({ data, mode }) {
             );
           })}
         </svg>
+        </div>
       </div>
     </div>
   );
@@ -258,12 +261,13 @@ function MonthlyBarChart({ months, field, label, selected, onSelect }) {
           {label} <strong className="tabular-nums">{formatCurrency(activeMonth[field])}</strong>
         </ChartTooltip>
       )}
-      <svg
-        viewBox={'0 0 ' + width + ' ' + CHART_HEIGHT}
-        className="h-60 w-full select-none"
-        role="group"
-        aria-label={label + ' theo tháng. Dùng phím mũi tên để di chuyển.' + (onSelect ? ' Nhấn Enter để chọn tháng.' : '')}
-      >
+      <div className="overflow-x-auto">
+        <svg
+          viewBox={'0 0 ' + width + ' ' + CHART_HEIGHT}
+          className="h-60 w-full min-w-[600px] select-none"
+          role="group"
+          aria-label={label + ' theo tháng. Dùng phím mũi tên để di chuyển.' + (onSelect ? ' Nhấn Enter để chọn tháng.' : '')}
+        >
         <ChartAxis right={right} scale={scale} />
         {months.map((month, index) => {
           const value = Number(month[field]);
@@ -308,6 +312,7 @@ function MonthlyBarChart({ months, field, label, selected, onSelect }) {
           );
         })}
       </svg>
+      </div>
     </div>
   );
 }
@@ -389,7 +394,9 @@ export default function OwnerDashboardPage() {
   const [selectedMonth, setSelectedMonth] = useState(null);
   const [loading, setLoading] = useState(!initialSnapshot.hasWarmSnapshot);
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [busyId, setBusyId] = useState('');
+  const [confirmState, setConfirmState] = useState(null);
+  const [confirmError, setConfirmError] = useState('');
   const [banner, setBanner] = useState({ type: '', message: '' });
   const requestSeqRef = useRef(0);
 
@@ -433,36 +440,59 @@ export default function OwnerDashboardPage() {
     return () => { requestSeqRef.current += 1; };
   }, []);
 
-  async function runApproval(request, message) {
-    setBusy(true);
+  async function handleConfirmApproval() {
+    if (!confirmState) return;
+    setBusyId(confirmState.id);
+    setConfirmError('');
     setBanner({ type: '', message: '' });
     try {
-      await request();
-      setBanner({ type: 'success', message });
+      await confirmState.run();
+      const msg = confirmState.successMessage;
+      setConfirmState(null);
+      setBanner({ type: 'success', message: msg });
       await loadData(true);
       window.dispatchEvent(new Event('evo:owner-badges-updated'));
     } catch (err) {
-      setBanner({ type: 'error', message: getErrorMessage(err) });
+      setConfirmError(getErrorMessage(err));
     } finally {
-      setBusy(false);
+      setBusyId('');
     }
   }
 
-  function handleImportAction(id, action) {
-    return runApproval(
-      () => api.post(`/inventory/imports/${id}/${action}`),
-      `${action === 'approve' ? 'Đã duyệt' : 'Đã hủy'} phiếu nhập ${id}.`,
-    );
+  function requestImportAction(item, action) {
+    setConfirmError('');
+    setConfirmState({
+      id: item.MaPhieuNhap,
+      title: action === 'approve' ? 'Xác nhận duyệt phiếu nhập' : 'Xác nhận hủy phiếu nhập',
+      message:
+        action === 'approve'
+          ? `Duyệt phiếu nhập ${item.MaPhieuNhap} (${item.TenNhaCungCap}) và cộng tồn kho ngay?`
+          : `Hủy phiếu nhập ${item.MaPhieuNhap} (${item.TenNhaCungCap})? Thao tác này không thể hoàn tác.`,
+      confirmLabel: action === 'approve' ? 'Duyệt phiếu' : 'Hủy phiếu',
+      danger: action === 'cancel',
+      successMessage: `${action === 'approve' ? 'Đã duyệt' : 'Đã hủy'} phiếu nhập ${item.MaPhieuNhap}.`,
+      run: () => api.post(`/inventory/imports/${item.MaPhieuNhap}/${action}`),
+    });
   }
 
-  function handleIncidentAction(incident, trangThaiMoi) {
-    return runApproval(
-      () => api.patch(`/incidents/${incident.MaSuCo}`, {
-        trangThaiMoi,
-        mucTienBoiThuong: Number(incident.MucTienBoiThuong ?? 0),
-      }),
-      `${trangThaiMoi === 'Đã duyệt' ? 'Đã duyệt' : 'Đã từ chối'} sự cố ${incident.MaSuCo}.`,
-    );
+  function requestIncidentAction(incident, trangThaiMoi) {
+    setConfirmError('');
+    setConfirmState({
+      id: incident.MaSuCo,
+      title: trangThaiMoi === 'Đã duyệt' ? 'Xác nhận duyệt sự cố' : 'Xác nhận từ chối sự cố',
+      message:
+        trangThaiMoi === 'Đã duyệt'
+          ? `Duyệt sự cố ${incident.MaSuCo} (${incident.MaDonGiat}) với mức bồi thường ${formatCurrency(incident.MucTienBoiThuong)}?`
+          : `Từ chối sự cố ${incident.MaSuCo} (${incident.MaDonGiat})?`,
+      confirmLabel: trangThaiMoi === 'Đã duyệt' ? 'Duyệt sự cố' : 'Từ chối',
+      danger: trangThaiMoi === 'Từ chối',
+      successMessage: `${trangThaiMoi === 'Đã duyệt' ? 'Đã duyệt' : 'Đã từ chối'} sự cố ${incident.MaSuCo}.`,
+      run: () =>
+        api.patch(`/incidents/${incident.MaSuCo}`, {
+          trangThaiMoi,
+          mucTienBoiThuong: Number(incident.MucTienBoiThuong ?? 0),
+        }),
+    });
   }
 
   const safeDaily = Array.isArray(daily) ? daily : [];
@@ -491,14 +521,14 @@ export default function OwnerDashboardPage() {
           <LayoutDashboard aria-hidden="true" className="h-5 w-5 text-primary" />
           <h1 className="text-xl font-extrabold text-ink">Tổng quan vận hành</h1>
         </div>
-        <button type="button" onClick={() => loadData(true)} disabled={loading || busy} className="evo-btn-secondary px-3 py-2 text-xs">
+        <button type="button" onClick={() => loadData(true)} disabled={loading || Boolean(busyId)} className="evo-btn-secondary px-3 py-2 text-xs">
           <RefreshCw aria-hidden="true" className="h-4 w-4" />
           Làm mới
         </button>
       </div>
 
-      <StatusBanner type="error" message={error} />
-      <StatusBanner type={banner.type} message={banner.message} />
+      <StatusBanner type="error" message={error} onClose={() => setError('')} />
+      <StatusBanner type={banner.type} message={banner.message} onClose={() => setBanner({ type: '', message: '' })} />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="evo-card p-4">
@@ -507,7 +537,7 @@ export default function OwnerDashboardPage() {
             <DollarSign aria-hidden="true" className="h-4 w-4 text-emerald-ink" />
           </div>
           <p className="mt-1.5 text-2xl font-extrabold text-emerald-ink tabular-nums">
-            {formatCurrency(kpi?.DoanhThuHomNay)}
+            {kpi ? formatCurrency(kpi.DoanhThuHomNay) : '—'}
           </p>
         </div>
 
@@ -517,7 +547,7 @@ export default function OwnerDashboardPage() {
             <ShoppingBag aria-hidden="true" className="h-4 w-4 text-primary" />
           </div>
           <p className="mt-1.5 text-2xl font-extrabold text-primary tabular-nums">
-            {kpi?.SoDonDangXuLy ?? 0}
+            {kpi ? (kpi.SoDonDangXuLy ?? 0) : '—'}
           </p>
         </Link>
 
@@ -527,7 +557,7 @@ export default function OwnerDashboardPage() {
             <Package aria-hidden="true" className="h-4 w-4 text-amber-ink" />
           </div>
           <p className="mt-1.5 text-2xl font-extrabold text-amber-ink tabular-nums">
-            {kpi?.SoVatTuCanhBao ?? 0}
+            {kpi ? (kpi.SoVatTuCanhBao ?? 0) : '—'}
           </p>
         </Link>
 
@@ -537,7 +567,7 @@ export default function OwnerDashboardPage() {
             <Archive aria-hidden="true" className="h-4 w-4 text-danger-ink" />
           </div>
           <p className="mt-1.5 text-2xl font-extrabold text-danger-ink tabular-nums">
-            {kpi?.SoDonQuaHan ?? 0}
+            {kpi ? (kpi.SoDonQuaHan ?? 0) : '—'}
           </p>
         </Link>
       </div>
@@ -587,11 +617,11 @@ export default function OwnerDashboardPage() {
           </section>
         </div>
 
-        <section className="evo-card flex h-full min-w-0 flex-col gap-3 p-4 lg:col-span-5 lg:[contain:size]" aria-labelledby="owner-approvals-heading">
+        <section className="evo-card flex h-full min-w-0 flex-col gap-3 p-4 lg:col-span-5" aria-labelledby="owner-approvals-heading">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 id="owner-approvals-heading" className="flex items-center gap-2 text-sm font-extrabold text-ink">
               Việc cần duyệt
-              <span className="rounded-full bg-rose-100 px-2 py-0.5 text-xs text-danger-ink">{importCount + incidentCount}</span>
+              <span className="rounded-full bg-rose-100 px-2 py-0.5 text-xs text-danger-ink tabular-nums">{importCount + incidentCount}</span>
             </h2>
             <div className="flex gap-3 text-xs font-semibold text-primary">
               <Link to={targetPath(pendingImportsPath)} className="hover:underline">Tất cả phiếu nhập</Link>
@@ -611,10 +641,10 @@ export default function OwnerDashboardPage() {
                   )}
                 </div>
                 <div className="flex shrink-0 gap-1.5">
-                  <button type="button" disabled={busy || loading} className="evo-btn-primary px-2.5 py-1 text-xs"
-                    onClick={() => handleImportAction(item.MaPhieuNhap, 'approve')}>Duyệt</button>
-                  <button type="button" disabled={busy || loading} className="evo-btn-secondary px-2.5 py-1 text-xs text-danger-ink"
-                    onClick={() => handleImportAction(item.MaPhieuNhap, 'cancel')}>Hủy</button>
+                  <button type="button" disabled={busyId === item.MaPhieuNhap || loading} className="evo-btn-primary px-2.5 py-1 text-xs"
+                    onClick={() => requestImportAction(item, 'approve')}>Duyệt</button>
+                  <button type="button" disabled={busyId === item.MaPhieuNhap || loading} className="evo-btn-secondary px-2.5 py-1 text-xs text-danger-ink"
+                    onClick={() => requestImportAction(item, 'cancel')}>Hủy</button>
                 </div>
               </div>
             ))}
@@ -630,10 +660,10 @@ export default function OwnerDashboardPage() {
                   <p className="text-muted-foreground tabular-nums">Bồi thường {formatCurrency(item.MucTienBoiThuong)}</p>
                 </div>
                 <div className="flex shrink-0 gap-1.5">
-                  <button type="button" disabled={busy || loading} className="evo-btn-primary px-2.5 py-1 text-xs"
-                    onClick={() => handleIncidentAction(item, 'Đã duyệt')}>Duyệt</button>
-                  <button type="button" disabled={busy || loading} className="evo-btn-secondary px-2.5 py-1 text-xs text-danger-ink"
-                    onClick={() => handleIncidentAction(item, 'Từ chối')}>Từ chối</button>
+                  <button type="button" disabled={busyId === item.MaSuCo || loading} className="evo-btn-primary px-2.5 py-1 text-xs"
+                    onClick={() => requestIncidentAction(item, 'Đã duyệt')}>Duyệt</button>
+                  <button type="button" disabled={busyId === item.MaSuCo || loading} className="evo-btn-secondary px-2.5 py-1 text-xs text-danger-ink"
+                    onClick={() => requestIncidentAction(item, 'Từ chối')}>Từ chối</button>
                 </div>
               </div>
             ))}
@@ -676,6 +706,21 @@ export default function OwnerDashboardPage() {
             : <p className="py-8 text-center text-sm text-muted-foreground">{emptyMessage}</p>}
         </section>
       </div>
+
+      <ConfirmModal
+        open={Boolean(confirmState)}
+        title={confirmState?.title || 'Xác nhận'}
+        message={confirmState?.message || ''}
+        confirmLabel={confirmState?.confirmLabel || 'Xác nhận'}
+        danger={Boolean(confirmState?.danger)}
+        busy={Boolean(busyId)}
+        error={confirmError}
+        onConfirm={handleConfirmApproval}
+        onClose={() => {
+          setConfirmError('');
+          setConfirmState(null);
+        }}
+      />
     </div>
   );
 }

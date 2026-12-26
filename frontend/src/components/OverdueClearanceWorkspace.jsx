@@ -1,7 +1,7 @@
 import ShelfLocationEditor from './ShelfLocationEditor';
 import { useCallback, useEffect, useState } from 'react';
-import { Archive, CalendarClock, PhoneCall } from 'lucide-react';
-import { api } from '../api/client';
+import { Archive, CalendarClock, PhoneCall, RefreshCw } from 'lucide-react';
+import { api, getErrorMessage, peekGetCacheData } from '../api/client';
 import Modal from './Modal';
 import MoneyInput from './MoneyInput';
 import { EmptyState, PageLoader } from './PageState';
@@ -13,31 +13,55 @@ const tiers = [
   ['31–365 ngày', (days) => days >= 31 && days <= 365],
   ['Trên 365 ngày', (days) => days > 365],
 ];
-const emptyClearance = { hinhThucXuLy: 'Bán thanh lý', moTaDoTon: '', giaNiemYet: '', tieuDeCongKhai: '', moTaCongKhai: '', tinhTrangDo: '', ghiChu: '' };
+const emptyClearance = {
+  hinhThucXuLy: 'Bán thanh lý',
+  moTaDoTon: '',
+  giaNiemYet: '',
+  tieuDeCongKhai: '',
+  moTaCongKhai: '',
+  tinhTrangDo: '',
+  ghiChu: '',
+};
 
 function legalChecks(row) {
   return [
     ['Quá 365 ngày', row.SoNgayLuuTiem > 365],
     ['Hết hạn gia hạn', !row.GiaHanDenNgay || String(row.GiaHanDenNgay).slice(0, 10) < getHueDateString()],
-    ['Đủ 3 ngày liên hệ hoặc khách xác nhận bỏ đồ', row.SoNgayLienHeKhacNhau >= 3 || row.DaXacNhanBoDo],
+    ['Đủ 3 ngày liên hệ hoặc khách bỏ đồ', row.SoNgayLienHeKhacNhau >= 3 || row.DaXacNhanBoDo],
   ];
 }
 
 export default function OverdueClearanceWorkspace({ isOwner = false }) {
   const [tier, setTier] = useState(null);
   const [lotAction, setLotAction] = useState(null);
+  const [lotSellPrice, setLotSellPrice] = useState('');
   const [formError, setFormError] = useState('');
+  const [contactError, setContactError] = useState('');
+  const [extError, setExtError] = useState('');
+  const [historyError, setHistoryError] = useState('');
   const [tab, setTab] = useState('overdue');
   const [filter, setFilter] = useState('ACTIVE');
-  const [overdue, setOverdue] = useState([]);
-  const [clearances, setClearances] = useState([]);
-  const [activeShift, setActiveShift] = useState(null);
-  const [loading, setLoading] = useState(true);
+
+  const cachedOverdue = peekGetCacheData('/overdue?filter=ACTIVE');
+  const cachedClearances = peekGetCacheData('/overdue/clearances');
+  const cachedShift = peekGetCacheData('/shifts/current');
+
+  const [overdue, setOverdue] = useState(() => (Array.isArray(cachedOverdue) ? cachedOverdue : []));
+  const [clearances, setClearances] = useState(() => (Array.isArray(cachedClearances) ? cachedClearances : []));
+  const [activeShift, setActiveShift] = useState(() => {
+    if (Array.isArray(cachedShift)) return cachedShift[0] ?? null;
+    return cachedShift && typeof cachedShift === 'object' ? cachedShift : null;
+  });
+  const [loading, setLoading] = useState(() => !Array.isArray(cachedOverdue));
   const [banner, setBanner] = useState({ type: 'info', message: '' });
 
   const [history, setHistory] = useState(null);
   const [contactTarget, setContactTarget] = useState(null);
-  const [contactForm, setContactForm] = useState({ kenhLienHe: 'Gọi điện', ketQuaLienHe: 'Không nghe máy', ghiChu: '' });
+  const [contactForm, setContactForm] = useState({
+    kenhLienHe: 'Gọi điện',
+    ketQuaLienHe: 'Không nghe máy',
+    ghiChu: '',
+  });
 
   const [extTarget, setExtTarget] = useState(null);
   const [extForm, setExtForm] = useState(() => ({
@@ -51,49 +75,63 @@ export default function OverdueClearanceWorkspace({ isOwner = false }) {
   const [clearForm, setClearForm] = useState(emptyClearance);
   const [busy, setBusy] = useState(false);
 
-  const loadStatic = useCallback(async () => {
+  const loadStatic = useCallback(async (force = false) => {
     try {
       const [cl, curShift] = await Promise.all([
-        api.get('/overdue/clearances', { forceRefresh: true }),
-        api.get('/shifts/current', { forceRefresh: true }),
+        api.get('/overdue/clearances', { forceRefresh: force }),
+        api.get('/shifts/current', { forceRefresh: force }),
       ]);
-      setClearances(cl || []);
+      setClearances(Array.isArray(cl) ? cl : []);
       setActiveShift(Array.isArray(curShift) ? curShift[0] ?? null : curShift ?? null);
     } catch (err) {
-      setBanner({ type: 'error', message: err.message });
+      setBanner({ type: 'error', message: getErrorMessage(err) });
     }
   }, []);
 
-  const loadOverdue = useCallback(async () => {
-    setLoading(true);
-    try {
-      const ov = await api.get(`/overdue?filter=${filter}`, { forceRefresh: true });
-      setOverdue(ov || []);
-    } catch (err) {
-      setBanner({ type: 'error', message: err.message });
-    } finally {
-      setLoading(false);
-    }
-  }, [filter]);
+  const loadOverdue = useCallback(
+    async (force = false) => {
+      const url = `/overdue?filter=${filter}`;
+      const cached = !force ? peekGetCacheData(url) : undefined;
+      if (Array.isArray(cached)) {
+        setOverdue(cached);
+        setLoading(false);
+      } else {
+        setLoading(true);
+      }
+      try {
+        const ov = await api.get(url, { forceRefresh: force });
+        setOverdue(Array.isArray(ov) ? ov : []);
+      } catch (err) {
+        setBanner({ type: 'error', message: getErrorMessage(err) });
+      } finally {
+        setLoading(false);
+      }
+    },
+    [filter]
+  );
 
-  const loadData = useCallback(async () => {
-    await Promise.all([loadOverdue(), loadStatic()]);
-  }, [loadOverdue, loadStatic]);
+  const loadData = useCallback(
+    async (force = false) => {
+      await Promise.all([loadOverdue(force), loadStatic(force)]);
+    },
+    [loadOverdue, loadStatic]
+  );
 
   useEffect(() => {
-    loadStatic();
+    loadStatic(false);
   }, [loadStatic]);
 
   useEffect(() => {
-    loadOverdue();
+    loadOverdue(false);
   }, [loadOverdue]);
 
-  const openHistory = async (maDonGiat) => {
+  const openHistory = async (maDonGiat, force = false) => {
+    setHistoryError('');
     try {
-      const res = await api.get(`/overdue/${maDonGiat}/history`, { forceRefresh: true });
+      const res = await api.get(`/overdue/${maDonGiat}/history`, { forceRefresh: force });
       setHistory(res);
     } catch (err) {
-      setBanner({ type: 'error', message: err.message });
+      setBanner({ type: 'error', message: getErrorMessage(err) });
     }
   };
 
@@ -101,18 +139,18 @@ export default function OverdueClearanceWorkspace({ isOwner = false }) {
     e.preventDefault();
     if (!contactTarget) return;
     setBusy(true);
+    setContactError('');
     try {
       await api.post(`/overdue/${contactTarget.MaDonGiat}/contacts`, contactForm);
+      const maDon = contactTarget.MaDonGiat;
       setContactTarget(null);
       await Promise.all([
-        loadOverdue(),
-        history?.summary?.MaDonGiat === contactTarget.MaDonGiat
-          ? openHistory(contactTarget.MaDonGiat)
-          : Promise.resolve(),
+        loadOverdue(true),
+        history?.summary?.MaDonGiat === maDon ? openHistory(maDon, true) : Promise.resolve(),
       ]);
       setBanner({ type: 'success', message: 'Đã ghi nhận liên hệ nhắc khách.' });
     } catch (err) {
-      setBanner({ type: 'error', message: err.message });
+      setContactError(getErrorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -122,6 +160,7 @@ export default function OverdueClearanceWorkspace({ isOwner = false }) {
     e.preventDefault();
     if (!extTarget) return;
     setBusy(true);
+    setExtError('');
     try {
       await api.post(`/overdue/${extTarget.MaDonGiat}/extensions`, {
         ...extForm,
@@ -129,11 +168,11 @@ export default function OverdueClearanceWorkspace({ isOwner = false }) {
         maCaLamViec: activeShift?.MaCaLamViec || null,
       });
       setExtTarget(null);
-      await loadData();
+      await loadData(true);
       window.dispatchEvent(new Event('evo:shift-updated'));
       setBanner({ type: 'success', message: 'Đã gia hạn lưu kho.' });
     } catch (err) {
-      setBanner({ type: 'error', message: err.message });
+      setExtError(getErrorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -141,19 +180,20 @@ export default function OverdueClearanceWorkspace({ isOwner = false }) {
 
   const handlePayPendingExt = async (maGiaHan, pttt) => {
     setBusy(true);
+    setHistoryError('');
     try {
       await api.patch(`/overdue/extensions/${maGiaHan}/pay`, {
         phuongThucThanhToan: pttt,
         maCaLamViec: activeShift?.MaCaLamViec || null,
       });
       await Promise.all([
-        loadData(),
-        history?.summary?.MaDonGiat ? openHistory(history.summary.MaDonGiat) : Promise.resolve(),
+        loadData(true),
+        history?.summary?.MaDonGiat ? openHistory(history.summary.MaDonGiat, true) : Promise.resolve(),
       ]);
       window.dispatchEvent(new Event('evo:shift-updated'));
       setBanner({ type: 'success', message: 'Đã thu phí gia hạn lưu kho.' });
     } catch (err) {
-      setBanner({ type: 'error', message: err.message });
+      setHistoryError(getErrorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -176,11 +216,11 @@ export default function OverdueClearanceWorkspace({ isOwner = false }) {
       });
       setClearTarget(null);
       setClearForm(emptyClearance);
-      await loadData();
+      await loadData(true);
       window.dispatchEvent(new Event('evo:shift-updated'));
       setBanner({ type: 'success', message: 'Đã hoàn tất xử lý đồ tồn.' });
     } catch (err) {
-      setFormError(err.message);
+      setFormError(getErrorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -190,13 +230,22 @@ export default function OverdueClearanceWorkspace({ isOwner = false }) {
 
   async function copyReminder(row) {
     try {
-      await navigator.clipboard.writeText('EVO Laundry nhắc quý khách nhận đơn ' + row.MaDonGiat + ' đã lưu tại tiệm ' + row.SoNgayLuuTiem + ' ngày. Vui lòng ghé 42 Lê Lợi, TP. Huế hoặc liên hệ tiệm để hẹn nhận đồ.');
+      await navigator.clipboard.writeText(
+        'EVO Laundry nhắc quý khách nhận đơn ' +
+          row.MaDonGiat +
+          ' đã lưu tại tiệm ' +
+          row.SoNgayLuuTiem +
+          ' ngày. Vui lòng ghé 42 Lê Lợi, TP. Huế hoặc liên hệ tiệm để hẹn nhận đồ.'
+      );
       setBanner({ type: 'success', message: 'Đã sao chép tin nhắn nhắc khách.' });
-    } catch { setBanner({ type: 'error', message: 'Không sao chép được tin nhắn trên trình duyệt này.' }); }
+    } catch {
+      setBanner({ type: 'error', message: 'Không sao chép được tin nhắn trên trình duyệt này.' });
+    }
   }
 
   function openLot(kind, lot) {
     setFormError('');
+    setLotSellPrice(String(lot.GiaNiemYet || ''));
     setLotAction({ kind, lot });
   }
 
@@ -212,13 +261,23 @@ export default function OverdueClearanceWorkspace({ isOwner = false }) {
         const shifts = cash ? await api.get('/shifts/current', { forceRefresh: true }) : [];
         const shift = shifts?.find((item) => item.TrangThaiChotCa === 'Đang mở');
         if (cash && !shift) throw new Error('Cần mở ca thu ngân để ghi nhận tiền mặt.');
-        await api.post(root + '/sell', { ...values, giaThanhLy: Number(values.giaThanhLy), maCaLamViec: shift?.MaCaLamViec || null });
-      } else await api.patch(root + '/withdraw', values);
+        await api.post(root + '/sell', {
+          ...values,
+          giaThanhLy: Number(lotSellPrice || 0),
+          maCaLamViec: shift?.MaCaLamViec || null,
+        });
+      } else {
+        await api.patch(root + '/withdraw', values);
+      }
       setLotAction(null);
-      await loadData();
+      await loadData(true);
+      window.dispatchEvent(new Event('evo:shift-updated'));
       setBanner({ type: 'success', message: 'Đã cập nhật lô thanh lý.' });
-    } catch (error) { setFormError(error.message); }
-    finally { setBusy(false); }
+    } catch (error) {
+      setFormError(getErrorMessage(error));
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -230,7 +289,7 @@ export default function OverdueClearanceWorkspace({ isOwner = false }) {
       />
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex gap-1.5">
+        <div role="group" aria-label="Chọn khu vực đồ tồn" className="flex flex-wrap gap-1.5">
           {[
             { id: 'overdue', label: `Đồ quá hạn (${overdue.length})` },
             { id: 'clearances', label: `Kệ 2hand & Biên bản (${clearances.length})` },
@@ -238,6 +297,7 @@ export default function OverdueClearanceWorkspace({ isOwner = false }) {
             <button
               key={t.id}
               type="button"
+              aria-pressed={tab === t.id}
               onClick={() => setTab(t.id)}
               className={`rounded-xl border px-3.5 py-1.5 text-xs font-semibold cursor-pointer ${
                 tab === t.id
@@ -250,38 +310,62 @@ export default function OverdueClearanceWorkspace({ isOwner = false }) {
           ))}
         </div>
 
-        {tab === 'overdue' && (
-          <div className="flex gap-1.5">
-            {[
-              { id: 'ACTIVE', label: 'Đang tồn' },
-              { id: 'ELIGIBLE', label: 'Đủ ĐK thanh lý' },
-              { id: 'ALL', label: 'Tất cả' },
-            ].map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                onClick={() => setFilter(f.id)}
-                className={`rounded-lg border px-2.5 py-1 text-xs font-semibold cursor-pointer ${
-                  filter === f.id
-                    ? 'border-primary bg-sky-50 text-primary'
-                    : 'border-border-subtle bg-white text-slate-600'
-                }`}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {tab === 'overdue' && (
+            <div role="group" aria-label="Lọc tình trạng đồ quá hạn" className="flex gap-1.5">
+              {[
+                { id: 'ACTIVE', label: 'Đang tồn' },
+                { id: 'ELIGIBLE', label: 'Đủ ĐK thanh lý' },
+                { id: 'ALL', label: 'Tất cả' },
+              ].map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  aria-pressed={filter === f.id}
+                  onClick={() => setFilter(f.id)}
+                  className={`rounded-lg border px-2.5 py-1 text-xs font-semibold cursor-pointer ${
+                    filter === f.id
+                      ? 'border-primary bg-sky-50 text-primary'
+                      : 'border-border-subtle bg-white text-slate-600'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          )}
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => loadData(true)}
+            className="evo-btn-secondary px-2.5 py-1.5 text-xs"
+          >
+            <RefreshCw aria-hidden="true" className="h-3.5 w-3.5" />
+            Làm mới
+          </button>
+        </div>
       </div>
 
-      {tab === 'overdue' && <div className="grid gap-2 sm:grid-cols-3">
-        {tiers.map(([label, test], index) => <button type="button" key={label} aria-pressed={tier === index}
-          className={'evo-card p-3 text-left ' + (tier === index ? 'ring-2 ring-primary' : '')}
-          onClick={() => setTier(tier === index ? null : index)}>
-          <span className="block text-xl font-bold">{overdue.filter((row) => test(row.SoNgayLuuTiem)).length}</span>{label}
-        </button>)}
-      </div>}
-      {loading ? (
+      {tab === 'overdue' && (
+        <div className="grid gap-2 sm:grid-cols-3">
+          {tiers.map(([label, test], index) => (
+            <button
+              type="button"
+              key={label}
+              aria-pressed={tier === index}
+              className={'evo-card p-3 text-left cursor-pointer transition ' + (tier === index ? 'ring-2 ring-primary' : 'hover:border-primary/40')}
+              onClick={() => setTier(tier === index ? null : index)}
+            >
+              <span className="block text-xl font-extrabold text-ink tabular-nums">
+                {loading && overdue.length === 0 ? '—' : overdue.filter((row) => test(row.SoNgayLuuTiem)).length}
+              </span>
+              <span className="text-xs font-semibold text-slate-600">{label}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {loading && overdue.length === 0 && tab === 'overdue' ? (
         <PageLoader label="Đang tải danh sách đồ tồn…" />
       ) : tab === 'overdue' ? (
         <div className="rounded-2xl border border-border-subtle bg-white overflow-x-auto">
@@ -301,87 +385,135 @@ export default function OverdueClearanceWorkspace({ isOwner = false }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border-soft">
-                {visibleOverdue.map((row) => (
-                  <tr key={row.MaDonGiat} className="hover:bg-canvas/60">
-                    <td className="px-4 py-3 font-mono text-xs font-bold">
-                      <button
-                        type="button"
-                        onClick={() => openHistory(row.MaDonGiat)}
-                        className="text-primary hover:underline cursor-pointer"
-                      >
-                        {row.MaDonGiat}
-                      </button>
-                      <div className="mt-2"><ShelfLocationEditor order={row} onSaved={loadOverdue} /></div>
-                    </td>
-                    <td className="px-4 py-3">
-                      <p className="font-semibold text-ink">{row.TenKhachHang}</p>
-                      <p className="text-xs text-slate-500">{row.SoDienThoai || 'Khách vãng lai'}</p>
-                    </td>
-                    <td className="px-4 py-3 text-right font-bold tabular-nums">
-                      <span className={row.SoNgayLuuTiem > 365 ? 'text-danger-ink' : 'text-amber-ink'}>
-                        {row.SoNgayLuuTiem} ngày
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-right font-semibold tabular-nums">
-                      {formatCurrency(row.PhiLuuKhoDuKien)}
-                    </td>
-                    <td className="px-4 py-3 text-center tabular-nums">
-                      <span
-                        className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${
-                          row.SoNgayLienHeKhacNhau >= 3 || row.DaXacNhanBoDo
-                            ? 'border-emerald-300 bg-emerald-50 text-emerald-ink'
-                            : 'border-slate-200 bg-slate-50 text-slate-700'
-                        }`}
-                      >
-                        {row.DaXacNhanBoDo ? 'Bỏ đồ' : `${row.SoNgayLienHeKhacNhau}/3 ngày`}
-                      </span>
-                      <progress className="mt-2 block w-20" aria-label="Tiến độ liên hệ tương ứng ba ngày" max={3} value={Math.min(3, row.SoNgayLienHeKhacNhau || 0)} />
-                    </td>
-                    <td className="px-4 py-3 text-xs tabular-nums">
-                      {row.GiaHanDenNgay ? formatDate(row.GiaHanDenNgay) : '—'}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      {row.MaThanhLy ? (
-                        <span className="rounded-full border border-slate-300 bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
-                          {row.HinhThucXuLy}
-                        </span>
-                      ) : (
-                        <div className="flex flex-wrap justify-end gap-1.5">
-                          <button type="button" className="evo-btn-secondary py-1 px-2 text-xs" onClick={() => copyReminder(row)}>Sao chép tin nhắc</button>
-                          {row.SoNgayLuuTiem > 365 && <ul className="w-full text-left text-xs">
-                            {legalChecks(row).map(([label, pass]) => <li key={label}>{pass ? '✓' : '○'} {label}</li>)}
-                          </ul>}
-                          <button
-                            type="button"
-                            onClick={() => setContactTarget(row)}
-                            className="evo-btn-secondary py-1 px-2.5 text-xs"
-                          >
-                            <PhoneCall className="h-3.5 w-3.5" />
-                            Liên hệ
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setExtTarget(row)}
-                            className="evo-btn-secondary py-1 px-2.5 text-xs"
-                          >
-                            <CalendarClock className="h-3.5 w-3.5" />
-                            Gia hạn
-                          </button>
-                          {isOwner && Boolean(row.DuDieuKienXuLy) && (
-                            <button
-                              type="button"
-                              onClick={() => { setFormError(''); setClearForm(emptyClearance); setClearTarget(row); }}
-                              className="evo-btn-primary py-1 px-2.5 text-xs"
-                            >
-                              <Archive className="h-3.5 w-3.5" />
-                              Thanh lý
-                            </button>
-                          )}
+                {visibleOverdue.map((row) => {
+                  const contactSteps = Math.min(3, Number(row.SoNgayLienHeKhacNhau || 0));
+                  const contactDone = contactSteps >= 3 || Boolean(row.DaXacNhanBoDo);
+                  const pct = row.DaXacNhanBoDo ? 100 : Math.round((contactSteps / 3) * 100);
+                  return (
+                    <tr key={row.MaDonGiat} className="hover:bg-canvas/60">
+                      <td className="px-4 py-3 font-mono text-xs font-bold whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => openHistory(row.MaDonGiat)}
+                          className="text-primary hover:underline cursor-pointer"
+                        >
+                          {row.MaDonGiat}
+                        </button>
+                        <div className="mt-1.5">
+                          <ShelfLocationEditor order={row} onSaved={() => loadOverdue(true)} compact />
                         </div>
-                      )}
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                      <td className="px-4 py-3">
+                        <p className="font-semibold text-ink">{row.TenKhachHang}</p>
+                        <p className="text-xs text-slate-500 tabular-nums">{row.SoDienThoai || 'Khách vãng lai'}</p>
+                      </td>
+                      <td className="px-4 py-3 text-right font-bold tabular-nums whitespace-nowrap">
+                        <span className={row.SoNgayLuuTiem > 365 ? 'text-danger-ink' : 'text-amber-ink'}>
+                          {row.SoNgayLuuTiem} ngày
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-right font-semibold tabular-nums whitespace-nowrap">
+                        {formatCurrency(row.PhiLuuKhoDuKien)}
+                      </td>
+                      <td className="px-4 py-3 text-center tabular-nums">
+                        <div className="inline-flex flex-col items-center gap-1.5">
+                          <span
+                            className={`rounded-full border px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${
+                              contactDone
+                                ? 'border-emerald-300 bg-emerald-50 text-emerald-ink'
+                                : 'border-slate-200 bg-slate-50 text-slate-700'
+                            }`}
+                          >
+                            {row.DaXacNhanBoDo ? 'Bỏ đồ' : `${contactSteps}/3 ngày`}
+                          </span>
+                          <div
+                            role="progressbar"
+                            aria-label="Tiến độ liên hệ 3 ngày khác nhau"
+                            aria-valuemin={0}
+                            aria-valuemax={3}
+                            aria-valuenow={row.DaXacNhanBoDo ? 3 : contactSteps}
+                            className="h-1.5 w-20 overflow-hidden rounded-full bg-slate-100"
+                          >
+                            <div
+                              className={`h-full rounded-full transition-all ${contactDone ? 'bg-emerald-500' : 'bg-primary'}`}
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-xs tabular-nums whitespace-nowrap">
+                        {row.GiaHanDenNgay ? formatDate(row.GiaHanDenNgay) : '—'}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        {row.MaThanhLy ? (
+                          <span className="rounded-full border border-slate-300 bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
+                            {row.HinhThucXuLy}
+                          </span>
+                        ) : (
+                          <div className="flex flex-col items-end gap-1.5">
+                            <div className="flex flex-wrap justify-end gap-1.5">
+                              <button
+                                type="button"
+                                className="evo-btn-secondary py-1 px-2 text-xs"
+                                onClick={() => copyReminder(row)}
+                              >
+                                Tin nhắc
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setContactError('');
+                                  setContactTarget(row);
+                                }}
+                                className="evo-btn-secondary py-1 px-2 text-xs"
+                              >
+                                <PhoneCall aria-hidden="true" className="h-3.5 w-3.5" />
+                                Liên hệ
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setExtError('');
+                                  setExtTarget(row);
+                                }}
+                                className="evo-btn-secondary py-1 px-2 text-xs"
+                              >
+                                <CalendarClock aria-hidden="true" className="h-3.5 w-3.5" />
+                                Gia hạn
+                              </button>
+                              {isOwner && Boolean(row.DuDieuKienXuLy) && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setFormError('');
+                                    setClearForm(emptyClearance);
+                                    setClearTarget(row);
+                                  }}
+                                  className="evo-btn-primary py-1 px-2 text-xs"
+                                >
+                                  <Archive aria-hidden="true" className="h-3.5 w-3.5" />
+                                  Thanh lý
+                                </button>
+                              )}
+                            </div>
+                            {row.SoNgayLuuTiem > 365 && (
+                              <ul className="flex flex-wrap justify-end gap-x-2.5 gap-y-0.5 text-[11px]">
+                                {legalChecks(row).map(([label, pass]) => (
+                                  <li
+                                    key={label}
+                                    className={pass ? 'font-semibold text-emerald-ink' : 'text-slate-500'}
+                                  >
+                                    {pass ? '✓' : '○'} {label}
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           )}
@@ -399,28 +531,53 @@ export default function OverdueClearanceWorkspace({ isOwner = false }) {
                   <th className="px-4 py-3 text-left">Hình thức</th>
                   <th className="px-4 py-3 text-left">Mô tả</th>
                   <th className="px-4 py-3 text-right">Số tiền thu</th>
-                  <th className="px-4 py-3 text-left">Ngày xử lý</th>
+                  <th className="px-4 py-3 text-left">Ngày xử lý & Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border-soft">
                 {clearances.map((c) => (
-                  <tr key={c.MaThanhLy}>
-                    <td className="px-4 py-3 font-mono text-xs font-bold">{c.MaThanhLy}</td>
-                    <td className="px-4 py-3 font-mono text-xs">{c.MaDonGiat}</td>
-                    <td className="px-4 py-3 font-semibold">{c.HinhThucXuLy}</td>
+                  <tr key={c.MaThanhLy} className="hover:bg-canvas/60">
+                    <td className="px-4 py-3 font-mono text-xs font-bold whitespace-nowrap">{c.MaThanhLy}</td>
+                    <td className="px-4 py-3 font-mono text-xs whitespace-nowrap">{c.MaDonGiat}</td>
+                    <td className="px-4 py-3 font-semibold whitespace-nowrap">{c.HinhThucXuLy}</td>
                     <td className="px-4 py-3 text-slate-700">
-                      <p className="font-semibold">{c.TieuDeCongKhai || c.MoTaDoTon}</p>
-                      <p>{c.TrangThaiKe2Hand}{c.GiaNiemYet ? ' · Niêm yết ' + formatCurrency(c.GiaNiemYet) : ''}</p>
+                      <p className="font-semibold text-ink">{c.TieuDeCongKhai || c.MoTaDoTon}</p>
+                      <p className="text-xs text-slate-500">
+                        {c.TrangThaiKe2Hand}
+                        {c.GiaNiemYet ? ' · Niêm yết ' + formatCurrency(c.GiaNiemYet) : ''}
+                      </p>
                     </td>
-                    <td className="px-4 py-3 text-right font-bold tabular-nums">
+                    <td className="px-4 py-3 text-right font-bold tabular-nums whitespace-nowrap">
                       {formatCurrency(c.GiaThanhLy)}
                     </td>
                     <td className="px-4 py-3 text-xs tabular-nums">
-                      {formatDateTime(c.ThoiDiemXuLy)}
-                      <div className="mt-2 flex flex-wrap gap-2">
-                        {c.TrangThaiKe2Hand === 'Đang bán' && <button className="evo-btn-primary" onClick={() => openLot('sell', c)}>Chốt bán</button>}
-                        {isOwner && c.TrangThaiKe2Hand === 'Đang bán' && <button className="evo-btn-secondary" onClick={() => openLot('withdraw', c)}>Gỡ niêm yết</button>}
-                        <button className="evo-btn-secondary" onClick={() => openLot('print', c)}>Biên bản</button>
+                      <div>{formatDateTime(c.ThoiDiemXuLy)}</div>
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        {c.TrangThaiKe2Hand === 'Đang bán' && (
+                          <button
+                            type="button"
+                            className="evo-btn-primary py-1 px-2.5 text-xs"
+                            onClick={() => openLot('sell', c)}
+                          >
+                            Chốt bán
+                          </button>
+                        )}
+                        {isOwner && c.TrangThaiKe2Hand === 'Đang bán' && (
+                          <button
+                            type="button"
+                            className="evo-btn-secondary py-1 px-2.5 text-xs"
+                            onClick={() => openLot('withdraw', c)}
+                          >
+                            Gỡ niêm yết
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="evo-btn-secondary py-1 px-2.5 text-xs"
+                          onClick={() => openLot('print', c)}
+                        >
+                          Biên bản
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -436,6 +593,8 @@ export default function OverdueClearanceWorkspace({ isOwner = false }) {
         open={Boolean(history)}
         onClose={() => setHistory(null)}
         title={history ? `Hồ sơ quá hạn ${history.summary.MaDonGiat}` : ''}
+        error={historyError}
+        onClearError={() => setHistoryError('')}
         maxWidth="max-w-2xl"
       >
         {history && (
@@ -469,7 +628,7 @@ export default function OverdueClearanceWorkspace({ isOwner = false }) {
               ) : (
                 <div className="space-y-1.5">
                   {history.extensions.map((g) => (
-                    <div key={g.MaGiaHan} className="rounded-lg bg-surface-subtle p-2.5 flex items-center justify-between gap-2">
+                    <div key={g.MaGiaHan} className="rounded-lg bg-surface-subtle p-2.5 flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <span className="font-semibold tabular-nums">
                           {formatDate(g.TuNgay)} → {formatDate(g.DenNgay)}
@@ -508,43 +667,65 @@ export default function OverdueClearanceWorkspace({ isOwner = false }) {
       {/* Modal Ghi nhận liên hệ */}
       <Modal
         open={Boolean(contactTarget)}
-        onClose={() => setContactTarget(null)}
+        onClose={() => !busy && setContactTarget(null)}
+        closeDisabled={busy}
         title={`Ghi nhận liên hệ ${contactTarget?.MaDonGiat || ''}`}
+        error={contactError}
+        onClearError={() => setContactError('')}
         maxWidth="max-w-md"
       >
         <form onSubmit={handleRecordContact} className="space-y-3">
-          <select
-            value={contactForm.kenhLienHe}
-            onChange={(e) => setContactForm((f) => ({ ...f, kenhLienHe: e.target.value }))}
-            className="evo-input"
-          >
-            <option value="Gọi điện">Gọi điện</option>
-            <option value="Zalo">Zalo</option>
-            <option value="SMS">SMS</option>
-          </select>
-          <select
-            value={contactForm.ketQuaLienHe}
-            onChange={(e) => setContactForm((f) => ({ ...f, ketQuaLienHe: e.target.value }))}
-            className="evo-input"
-          >
-            <option value="Không nghe máy">Không nghe máy</option>
-            <option value="Đã hẹn ngày đến lấy">Đã hẹn ngày đến lấy</option>
-            <option value="Thuê bao không liên lạc được">Thuê bao không liên lạc được</option>
-            <option value="Khách xác nhận bỏ đồ">Khách xác nhận bỏ đồ</option>
-          </select>
-          <input
-            type="text"
-            placeholder="Ghi chú"
-            value={contactForm.ghiChu}
-            onChange={(e) => setContactForm((f) => ({ ...f, ghiChu: e.target.value }))}
-            className="evo-input"
-          />
+          <div>
+            <label htmlFor="ov-contact-channel" className="mb-1 block text-xs font-bold text-slate-700">
+              Kênh liên hệ
+            </label>
+            <select
+              id="ov-contact-channel"
+              value={contactForm.kenhLienHe}
+              onChange={(e) => setContactForm((f) => ({ ...f, kenhLienHe: e.target.value }))}
+              className="evo-input"
+            >
+              <option value="Gọi điện">Gọi điện</option>
+              <option value="Zalo">Zalo</option>
+              <option value="SMS">SMS</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="ov-contact-result" className="mb-1 block text-xs font-bold text-slate-700">
+              Kết quả liên hệ
+            </label>
+            <select
+              id="ov-contact-result"
+              value={contactForm.ketQuaLienHe}
+              onChange={(e) => setContactForm((f) => ({ ...f, ketQuaLienHe: e.target.value }))}
+              className="evo-input"
+            >
+              <option value="Không nghe máy">Không nghe máy</option>
+              <option value="Đã hẹn ngày đến lấy">Đã hẹn ngày đến lấy</option>
+              <option value="Thuê bao không liên lạc được">Thuê bao không liên lạc được</option>
+              <option value="Khách xác nhận bỏ đồ">Khách xác nhận bỏ đồ</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="ov-contact-note" className="mb-1 block text-xs font-bold text-slate-700">
+              Ghi chú
+            </label>
+            <input
+              id="ov-contact-note"
+              type="text"
+              maxLength={255}
+              placeholder="Ghi chú thêm (nếu có)"
+              value={contactForm.ghiChu}
+              onChange={(e) => setContactForm((f) => ({ ...f, ghiChu: e.target.value }))}
+              className="evo-input"
+            />
+          </div>
           <div className="flex justify-end gap-2 pt-2">
-            <button type="button" onClick={() => setContactTarget(null)} className="evo-btn-secondary">
+            <button type="button" disabled={busy} onClick={() => setContactTarget(null)} className="evo-btn-secondary">
               Đóng
             </button>
             <button type="submit" disabled={busy} className="evo-btn-primary">
-              Lưu liên hệ
+              {busy ? 'Đang lưu…' : 'Lưu liên hệ'}
             </button>
           </div>
         </form>
@@ -553,54 +734,76 @@ export default function OverdueClearanceWorkspace({ isOwner = false }) {
       {/* Modal Gia hạn lưu kho */}
       <Modal
         open={Boolean(extTarget)}
-        onClose={() => setExtTarget(null)}
+        onClose={() => !busy && setExtTarget(null)}
+        closeDisabled={busy}
         title={`Gia hạn lưu kho ${extTarget?.MaDonGiat || ''}`}
+        error={extError}
+        onClearError={() => setExtError('')}
         maxWidth="max-w-md"
       >
         <form onSubmit={handleExtend} className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Từ ngày</label>
+              <label htmlFor="ov-ext-from" className="block text-xs font-bold text-slate-700 mb-1">
+                Từ ngày *
+              </label>
               <input
+                id="ov-ext-from"
                 type="date"
                 required
                 value={extForm.tuNgay}
                 onChange={(e) => setExtForm((f) => ({ ...f, tuNgay: e.target.value }))}
-                className="evo-input"
+                className="evo-input tabular-nums"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Đến ngày</label>
+              <label htmlFor="ov-ext-to" className="block text-xs font-bold text-slate-700 mb-1">
+                Đến ngày *
+              </label>
               <input
+                id="ov-ext-to"
                 type="date"
                 required
                 value={extForm.denNgay}
                 onChange={(e) => setExtForm((f) => ({ ...f, denNgay: e.target.value }))}
-                className="evo-input"
+                className="evo-input tabular-nums"
               />
             </div>
           </div>
-          <select
-            value={extForm.phuongThucThanhToan}
-            onChange={(e) => setExtForm((f) => ({ ...f, phuongThucThanhToan: e.target.value }))}
-            className="evo-input"
-          >
-            <option value="Tiền mặt">Tiền mặt</option>
-            <option value="Chuyển khoản">Chuyển khoản</option>
-          </select>
-          <input
-            type="text"
-            placeholder="Ghi chú"
-            value={extForm.ghiChu}
-            onChange={(e) => setExtForm((f) => ({ ...f, ghiChu: e.target.value }))}
-            className="evo-input"
-          />
+          <div>
+            <label htmlFor="ov-ext-method" className="block text-xs font-bold text-slate-700 mb-1">
+              Phương thức thanh toán
+            </label>
+            <select
+              id="ov-ext-method"
+              value={extForm.phuongThucThanhToan}
+              onChange={(e) => setExtForm((f) => ({ ...f, phuongThucThanhToan: e.target.value }))}
+              className="evo-input"
+            >
+              <option value="Tiền mặt">Tiền mặt</option>
+              <option value="Chuyển khoản">Chuyển khoản</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="ov-ext-note" className="block text-xs font-bold text-slate-700 mb-1">
+              Ghi chú
+            </label>
+            <input
+              id="ov-ext-note"
+              type="text"
+              maxLength={255}
+              placeholder="Ghi chú gia hạn"
+              value={extForm.ghiChu}
+              onChange={(e) => setExtForm((f) => ({ ...f, ghiChu: e.target.value }))}
+              className="evo-input"
+            />
+          </div>
           <div className="flex justify-end gap-2 pt-2">
-            <button type="button" onClick={() => setExtTarget(null)} className="evo-btn-secondary">
+            <button type="button" disabled={busy} onClick={() => setExtTarget(null)} className="evo-btn-secondary">
               Đóng
             </button>
             <button type="submit" disabled={busy} className="evo-btn-primary">
-              Xác nhận gia hạn
+              {busy ? 'Đang xử lý…' : 'Xác nhận gia hạn'}
             </button>
           </div>
         </form>
@@ -609,75 +812,205 @@ export default function OverdueClearanceWorkspace({ isOwner = false }) {
       {/* Modal Thanh lý 1 bước (Chủ tiệm) */}
       <Modal
         open={Boolean(clearTarget)}
-        onClose={() => setClearTarget(null)}
+        onClose={() => !busy && setClearTarget(null)}
+        closeDisabled={busy}
         title={`Xử lý đồ tồn ${clearTarget?.MaDonGiat || ''}`}
+        error={formError}
+        onClearError={() => setFormError('')}
         maxWidth="max-w-md"
       >
-        <form onSubmit={handleClear} className="space-y-3 p-5">
-          <StatusBanner type="error" message={formError} />
-          <ul className="text-sm">{clearTarget && legalChecks(clearTarget).map(([label, pass]) => <li key={label}>{pass ? '✓' : '○'} {label}</li>)}</ul>
-          <select
-            value={clearForm.hinhThucXuLy}
-            onChange={(e) => setClearForm((f) => ({ ...f, hinhThucXuLy: e.target.value }))}
-            className="evo-input"
-          >
-            <option value="Bán thanh lý">Bán thanh lý</option>
-            <option value="Từ thiện">Từ thiện</option>
-            <option value="Tiêu hủy">Tiêu hủy</option>
-          </select>
-          <input
-            type="text"
-            required
-            placeholder="Mô tả lô đồ / đơn vị tiếp nhận"
-            value={clearForm.moTaDoTon}
-            onChange={(e) => setClearForm((f) => ({ ...f, moTaDoTon: e.target.value }))}
-            className="evo-input"
-          />
+        <form onSubmit={handleClear} className="space-y-3">
+          {clearTarget && (
+            <ul className="rounded-xl border border-border-subtle bg-surface-subtle p-3 space-y-1 text-xs">
+              {legalChecks(clearTarget).map(([label, pass]) => (
+                <li key={label} className={pass ? 'font-semibold text-emerald-ink' : 'text-slate-500'}>
+                  {pass ? '✓' : '○'} {label}
+                </li>
+              ))}
+            </ul>
+          )}
+          <div>
+            <label htmlFor="ov-clear-type" className="mb-1 block text-xs font-bold text-slate-700">
+              Hình thức xử lý *
+            </label>
+            <select
+              id="ov-clear-type"
+              value={clearForm.hinhThucXuLy}
+              onChange={(e) => setClearForm((f) => ({ ...f, hinhThucXuLy: e.target.value }))}
+              className="evo-input"
+            >
+              <option value="Bán thanh lý">Bán thanh lý</option>
+              <option value="Từ thiện">Từ thiện</option>
+              <option value="Tiêu hủy">Tiêu hủy</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="ov-clear-desc" className="mb-1 block text-xs font-bold text-slate-700">
+              Mô tả lô đồ / đơn vị tiếp nhận *
+            </label>
+            <input
+              id="ov-clear-desc"
+              type="text"
+              required
+              maxLength={255}
+              placeholder="Mô tả nội bộ lô đồ"
+              value={clearForm.moTaDoTon}
+              onChange={(e) => setClearForm((f) => ({ ...f, moTaDoTon: e.target.value }))}
+              className="evo-input"
+            />
+          </div>
           {clearForm.hinhThucXuLy === 'Bán thanh lý' && (
-            <fieldset className="space-y-2"><legend className="font-bold">Lô thanh lý công khai</legend>
-              {[['tieuDeCongKhai', 'Tiêu đề', 150], ['moTaCongKhai', 'Mô tả công khai', 255], ['tinhTrangDo', 'Tình trạng đồ', 100]].map(([key, label, max]) =>
-                <label className="block" key={key}>{label}<input className="evo-input" required maxLength={max} value={clearForm[key]} onChange={(event) => setClearForm((form) => ({ ...form, [key]: event.target.value }))} /></label>
-              )}
-              <label className="block">Giá niêm yết<MoneyInput value={clearForm.giaNiemYet} onChange={(value) => setClearForm((form) => ({ ...form, giaNiemYet: value }))} required /></label>
+            <fieldset className="space-y-2.5 rounded-xl border border-border-subtle bg-surface-subtle/60 p-3">
+              <legend className="px-1 text-xs font-bold text-slate-700">Lô thanh lý công khai (Zero PII)</legend>
+              {[
+                ['tieuDeCongKhai', 'Tiêu đề công khai *', 150],
+                ['moTaCongKhai', 'Mô tả công khai *', 255],
+                ['tinhTrangDo', 'Tình trạng đồ *', 100],
+              ].map(([key, label, max]) => (
+                <div key={key}>
+                  <label htmlFor={`ov-clear-${key}`} className="mb-1 block text-xs font-semibold text-slate-700">
+                    {label}
+                  </label>
+                  <input
+                    id={`ov-clear-${key}`}
+                    className="evo-input text-sm"
+                    required
+                    maxLength={max}
+                    value={clearForm[key]}
+                    onChange={(event) => setClearForm((form) => ({ ...form, [key]: event.target.value }))}
+                  />
+                </div>
+              ))}
+              <div>
+                <label htmlFor="ov-clear-price" className="mb-1 block text-xs font-semibold text-slate-700">
+                  Giá niêm yết (VNĐ) *
+                </label>
+                <MoneyInput
+                  id="ov-clear-price"
+                  value={clearForm.giaNiemYet}
+                  onChange={(value) => setClearForm((form) => ({ ...form, giaNiemYet: value }))}
+                  required
+                />
+              </div>
             </fieldset>
           )}
-          <input
-            type="text"
-            placeholder="Ghi chú"
-            value={clearForm.ghiChu}
-            onChange={(e) => setClearForm((f) => ({ ...f, ghiChu: e.target.value }))}
-            className="evo-input"
-          />
+          <div>
+            <label htmlFor="ov-clear-note" className="mb-1 block text-xs font-bold text-slate-700">
+              Ghi chú
+            </label>
+            <input
+              id="ov-clear-note"
+              type="text"
+              maxLength={255}
+              placeholder="Ghi chú"
+              value={clearForm.ghiChu}
+              onChange={(e) => setClearForm((f) => ({ ...f, ghiChu: e.target.value }))}
+              className="evo-input"
+            />
+          </div>
           <div className="flex justify-end gap-2 pt-2">
-            <button type="button" onClick={() => setClearTarget(null)} className="evo-btn-secondary">
+            <button type="button" disabled={busy} onClick={() => setClearTarget(null)} className="evo-btn-secondary">
               Đóng
             </button>
             <button type="submit" disabled={busy} className="evo-btn-primary">
-              Chốt xử lý
+              {busy ? 'Đang xử lý…' : 'Chốt xử lý'}
             </button>
           </div>
         </form>
       </Modal>
-      {lotAction && <Modal open title={lotAction.kind === 'sell' ? 'Chốt bán lô thanh lý' : lotAction.kind === 'withdraw' ? 'Gỡ niêm yết' : 'Biên bản xử lý đồ tồn'}
-        onClose={() => setLotAction(null)} closeDisabled={busy}
-        headerRight={lotAction.kind === 'print' && <button className="evo-btn-primary no-print" onClick={() => window.print()}>In biên bản</button>}>
-        {lotAction.kind === 'print' ? <div className="print-area space-y-2 p-5">
-          <h2 className="text-xl font-bold">Biên bản xử lý đồ tồn {lotAction.lot.MaThanhLy}</h2>
-          <p>Đơn gốc {lotAction.lot.MaDonGiat} · {formatDateTime(lotAction.lot.ThoiDiemXuLy)}</p>
-          <p>{lotAction.lot.HinhThucXuLy} · {lotAction.lot.TrangThaiKe2Hand}</p>
-          <p>{lotAction.lot.MoTaDoTon}</p>
-          <p>Giá niêm yết {formatCurrency(lotAction.lot.GiaNiemYet)} · Thực thu {formatCurrency(lotAction.lot.GiaThanhLy)}</p>
-          <p>Chủ tiệm {lotAction.lot.TenChuTiem}</p>
-        </div> : <form className="space-y-3 p-5" onSubmit={saveLot}>
-          <StatusBanner type="error" message={formError} />
-          <p className="font-bold">{lotAction.lot.TieuDeCongKhai}</p>
-          {lotAction.kind === 'sell' ? <>
-            <label className="block">Giá thực thu<input className="evo-input" type="number" name="giaThanhLy" min="1" max="999999999999" defaultValue={lotAction.lot.GiaNiemYet} required /></label>
-            <label className="block">Phương thức thanh toán<select className="evo-select" name="phuongThucThanhToan"><option>Tiền mặt</option><option>Chuyển khoản</option></select></label>
-          </> : <label className="block">Hình thức xử lý<select className="evo-select" name="hinhThucXuLy"><option>Từ thiện</option><option>Tiêu hủy</option></select></label>}
-          <button className="evo-btn-primary" disabled={busy}>Xác nhận</button>
-        </form>}
-      </Modal>}
+
+      {lotAction && (
+        <Modal
+          open
+          title={
+            lotAction.kind === 'sell'
+              ? 'Chốt bán lô thanh lý'
+              : lotAction.kind === 'withdraw'
+              ? 'Gỡ niêm yết'
+              : 'Biên bản xử lý đồ tồn'
+          }
+          error={lotAction.kind !== 'print' ? formError : ''}
+          onClearError={() => setFormError('')}
+          onClose={() => !busy && setLotAction(null)}
+          closeDisabled={busy}
+          headerRight={
+            lotAction.kind === 'print' && (
+              <button type="button" className="evo-btn-primary px-3 py-1.5 text-xs no-print" onClick={() => window.print()}>
+                In biên bản
+              </button>
+            )
+          }
+        >
+          {lotAction.kind === 'print' ? (
+            <div className="print-area space-y-2 text-sm">
+              <h3 className="text-xl font-extrabold text-ink">Biên bản xử lý đồ tồn {lotAction.lot.MaThanhLy}</h3>
+              <p className="text-slate-600 tabular-nums">
+                Đơn gốc {lotAction.lot.MaDonGiat} · {formatDateTime(lotAction.lot.ThoiDiemXuLy)}
+              </p>
+              <p className="font-semibold">
+                {lotAction.lot.HinhThucXuLy} · {lotAction.lot.TrangThaiKe2Hand}
+              </p>
+              <p>{lotAction.lot.MoTaDoTon}</p>
+              <p className="tabular-nums">
+                Giá niêm yết {formatCurrency(lotAction.lot.GiaNiemYet)} · Thực thu{' '}
+                <strong>{formatCurrency(lotAction.lot.GiaThanhLy)}</strong>
+              </p>
+              <p>Chủ tiệm: {lotAction.lot.TenChuTiem}</p>
+            </div>
+          ) : (
+            <form className="space-y-3.5" onSubmit={saveLot}>
+              <p className="font-bold text-ink">{lotAction.lot.TieuDeCongKhai}</p>
+              {lotAction.kind === 'sell' ? (
+                <>
+                  <div>
+                    <label htmlFor="ov-lot-price" className="mb-1 block text-xs font-bold text-slate-700">
+                      Giá thực thu (VNĐ) *
+                    </label>
+                    <MoneyInput
+                      id="ov-lot-price"
+                      value={lotSellPrice}
+                      onChange={setLotSellPrice}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="ov-lot-method" className="mb-1 block text-xs font-bold text-slate-700">
+                      Phương thức thanh toán
+                    </label>
+                    <select id="ov-lot-method" className="evo-select" name="phuongThucThanhToan">
+                      <option value="Tiền mặt">Tiền mặt</option>
+                      <option value="Chuyển khoản">Chuyển khoản</option>
+                    </select>
+                  </div>
+                </>
+              ) : (
+                <div>
+                  <label htmlFor="ov-lot-withdraw" className="mb-1 block text-xs font-bold text-slate-700">
+                    Hình thức xử lý
+                  </label>
+                  <select id="ov-lot-withdraw" className="evo-select" name="hinhThucXuLy">
+                    <option value="Từ thiện">Từ thiện</option>
+                    <option value="Tiêu hủy">Tiêu hủy</option>
+                  </select>
+                </div>
+              )}
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setLotAction(null)}
+                  className="evo-btn-secondary px-4 py-2 text-sm"
+                >
+                  Hủy
+                </button>
+                <button type="submit" className="evo-btn-primary px-4 py-2 text-sm" disabled={busy}>
+                  {busy ? 'Đang xử lý…' : 'Xác nhận'}
+                </button>
+              </div>
+            </form>
+          )}
+        </Modal>
+      )}
     </div>
   );
 }
