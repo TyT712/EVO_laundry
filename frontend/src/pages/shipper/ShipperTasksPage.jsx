@@ -18,24 +18,60 @@ export default function ShipperTasksPage() {
   const [action, setAction] = useState(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [bagCount, setBagCount] = useState('1');
+  const [condition, setCondition] = useState('Nguyên vẹn');
+  const [handoffNote, setHandoffNote] = useState('');
+  const [bagError, setBagError] = useState('');
+  const [snapshots, setSnapshots] = useState({});
   const [copiedId, setCopiedId] = useState(null);
   const copyTimerRef = useRef(null);
 
   const pool = tab === 'pool';
   const query = new URLSearchParams({ scope: pool ? 'pool' : 'mine', group: 'pending', limit: '500' });
   if (tab !== 'all' && !pool) query.set('loaiLuot', tab);
-  const { data, loading, error } = useApiData('/deliveries?' + query, revision);
-  const mineSummary = useApiData(tab === 'all' ? null : '/deliveries?scope=mine&group=pending&limit=500', revision);
-  const poolSummary = useApiData(tab === 'pool' ? null : '/deliveries?scope=pool&group=pending&limit=500', revision);
-  const codSummary = useApiData('/deliveries?scope=mine&codStatus=pending&paged=1&limit=25&page=1', revision);
+  const dataUrl = '/deliveries?' + query;
+  const mineUrl = '/deliveries?scope=mine&group=pending&limit=500';
+  const poolUrl = '/deliveries?scope=pool&group=pending&limit=500';
+  const codUrl = '/deliveries?scope=mine&codStatus=pending&paged=1&limit=25&page=1';
+  const taskResult = useApiData(dataUrl, revision);
+  const mineSummary = useApiData(tab === 'all' ? null : mineUrl, revision);
+  const poolSummary = useApiData(tab === 'pool' ? null : poolUrl, revision);
+  const codSummary = useApiData(codUrl, revision);
+
+  useEffect(() => {
+    const received = [
+      [dataUrl, taskResult.data],
+      [mineUrl, mineSummary.data],
+      [poolUrl, poolSummary.data],
+      [codUrl, codSummary.data],
+    ].filter(([, value]) => value !== undefined);
+    if (!received.length) return;
+    setSnapshots((current) => {
+      let changed = false;
+      const next = { ...current };
+      for (const [url, value] of received) {
+        if (next[url] !== value) {
+          next[url] = value;
+          changed = true;
+        }
+      }
+      return changed ? next : current;
+    });
+  }, [dataUrl, mineUrl, mineSummary.data, poolUrl, poolSummary.data, codUrl, codSummary.data, taskResult.data]);
 
   useEffect(() => () => {
     if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
   }, []);
 
-  const waitingCount = tab === 'all' ? data?.length : mineSummary.data?.length;
-  const poolCount = tab === 'pool' ? data?.length : poolSummary.data?.length;
-  const codAmount = codSummary.data?.counts?.pendingCodAmount;
+  const data = taskResult.data ?? snapshots[dataUrl];
+  const waitingData = mineSummary.data ?? snapshots[mineUrl];
+  const poolData = poolSummary.data ?? snapshots[poolUrl];
+  const codData = codSummary.data ?? snapshots[codUrl];
+  const loading = taskResult.loading && !Array.isArray(data);
+  const error = taskResult.error;
+  const waitingCount = tab === 'all' ? data?.length : waitingData?.length;
+  const poolCount = tab === 'pool' ? data?.length : poolData?.length;
+  const codAmount = codData?.counts?.pendingCodAmount;
 
   async function copyAddress(id, address) {
     if (!address) return;
@@ -61,6 +97,19 @@ export default function ShipperTasksPage() {
       if (status === 'claim') select('all');
     } catch (err) { setMessage(err.message); }
     finally { setBusy(false); }
+  }
+
+  function openAction(item, status) {
+    setBagCount('1');
+    setCondition('Nguyên vẹn');
+    setHandoffNote('');
+    setBagError('');
+    setMessage('');
+    setAction({ item, status });
+  }
+
+  function appendHandoffNote(text) {
+    setHandoffNote((current) => [current.trim(), text].filter(Boolean).join(' · ').slice(0, 255));
   }
 
   return (
@@ -149,8 +198,8 @@ export default function ShipperTasksPage() {
                   <span
                     className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-bold ${
                       pickup
-                        ? 'border-sky-200 bg-sky-50 text-[#0369a1]'
-                        : 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                        ? 'border-sky-200 bg-sky-100 text-sky-800'
+                        : 'border-emerald-200 bg-emerald-100 text-emerald-800'
                     }`}
                   >
                     {pickup ? (
@@ -161,11 +210,15 @@ export default function ShipperTasksPage() {
                     {item.LoaiLuot}
                   </span>
                   {pool ? (
-                    <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-bold text-amber-700">
+                    <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-800">
                       Chờ nhận
                     </span>
                   ) : (
-                    <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-100/80 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
+                    <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+                      pickup
+                        ? 'border-sky-200 bg-sky-100 text-sky-800'
+                        : 'border-emerald-200 bg-emerald-100 text-emerald-800'
+                    }`}>
                       {stage}
                     </span>
                   )}
@@ -195,7 +248,7 @@ export default function ShipperTasksPage() {
                 {pool ? (
                   <p className="flex items-start gap-1.5 text-slate-700">
                     <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-sky-700" />
-                    <span>{item.KhuVuc || 'Khu vực TP. Huế'}</span>
+                    <span>{item.DiaChiLayGiao || item.KhuVuc || 'Khu vực TP. Huế'}</span>
                   </p>
                 ) : (
                   <>
@@ -246,9 +299,9 @@ export default function ShipperTasksPage() {
                   type="button"
                   disabled={busy}
                   onClick={() => update(item, 'claim')}
-                  className="flex min-h-[44px] w-full items-center justify-center rounded-2xl bg-gradient-to-r from-[#0369a1] to-[#0ea5e9] px-4 py-2.5 text-sm font-bold text-white shadow-sm shadow-sky-900/15 hover:brightness-105 disabled:opacity-60 cursor-pointer transition-all"
+                  className="flex min-h-[44px] w-full items-center justify-center rounded-2xl bg-gradient-to-r from-[#d97706] to-[#f59e0b] px-4 py-2.5 text-sm font-bold text-white shadow-sm shadow-amber-900/15 hover:brightness-105 disabled:opacity-60 cursor-pointer transition-all"
                 >
-                  Nhận lượt
+                  {busy ? 'Đang xác nhận...' : 'Nhận lượt'}
                 </button>
               ) : (
                 <>
@@ -317,8 +370,7 @@ export default function ShipperTasksPage() {
                         onClick={() => {
                           const status = pickup ? 'Đã lấy đồ' : 'Giao thành công';
                           if (pickup || item.SoTienThuHo > 0) {
-                            setMessage('');
-                            setAction({ item, status });
+                            openAction(item, status);
                           } else {
                             update(item, status);
                           }
@@ -333,7 +385,7 @@ export default function ShipperTasksPage() {
                           ? 'Xác nhận đã lấy'
                           : item.SoTienThuHo > 0
                             ? 'Đã giao · Thu COD'
-                            : 'Giao thành công'}
+                            : 'Xác nhận đã giao'}
                       </button>
                     )}
 
@@ -353,8 +405,7 @@ export default function ShipperTasksPage() {
                         type="button"
                         disabled={busy}
                         onClick={() => {
-                          setMessage('');
-                          setAction({ item, status: 'Giao thất bại' });
+                          openAction(item, 'Giao thất bại');
                         }}
                         className="inline-flex min-h-[44px] items-center justify-center rounded-2xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm font-bold text-[#e11d48] hover:bg-rose-100 disabled:opacity-60 cursor-pointer transition-colors"
                       >
@@ -386,14 +437,28 @@ export default function ShipperTasksPage() {
           closeDisabled={busy}
         >
           <form
+            noValidate={action.status === 'Đã lấy đồ'}
             className="space-y-3 p-4"
             onSubmit={(event) => {
               event.preventDefault();
               const fields = Object.fromEntries(new FormData(event.currentTarget));
-              if (fields.soTuiNhan) {
-                fields.soTuiNhan = Number(fields.soTuiNhan);
+              if (action.status === 'Đã lấy đồ') {
+                const count = Number(fields.soTuiNhan);
+                if (!Number.isInteger(count) || count < 1 || count > 2147483647) {
+                  setBagError('Vui lòng nhập số túi từ 1 trở lên.');
+                  return;
+                }
+                fields.soTuiNhan = count;
                 fields.ghiChuBanGiao = [fields.tinhTrang, fields.ghiChuBanGiao?.trim()].filter(Boolean).join(' · ').slice(0, 255);
                 delete fields.tinhTrang;
+              }
+              if (action.status === 'Giao thành công' && !fields.xacNhanDaThuCOD) {
+                setMessage('Vui lòng xác nhận đã thu đủ COD.');
+                return;
+              }
+              if (action.status === 'Giao thất bại' && !fields.lyDoThatBai) {
+                setMessage('Vui lòng chọn lý do giao thất bại.');
+                return;
               }
               if (fields.xacNhanDaThuCOD) fields.xacNhanDaThuCOD = true;
               update(action.item, action.status, fields);
@@ -402,21 +467,143 @@ export default function ShipperTasksPage() {
             <StatusBanner type="error" message={message} />
             {action.status === 'Đã lấy đồ' && (
               <>
-                <label className="block space-y-1 text-xs font-bold text-slate-700">
-                  <span>Số túi đã nhận</span>
-                  <input className="evo-input" name="soTuiNhan" type="number" min="1" max="2147483647" required />
-                </label>
-                <label className="block space-y-1 text-xs font-bold text-slate-700">
-                  <span>Tình trạng đồ</span>
-                  <select className="evo-select" name="tinhTrang">
-                    <option>Nguyên vẹn</option>
-                    <option>Đồ ẩm</option>
-                    <option>Túi hở hoặc rách</option>
-                  </select>
-                </label>
+                <div className="space-y-1">
+                  <label htmlFor="handoff-bag-count" className="block text-xs font-bold text-slate-700">
+                    Số túi đã nhận
+                  </label>
+                  <span className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      aria-label="Giảm số túi"
+                      onClick={() => {
+                        setBagCount((value) => String(Math.max(1, (Number(value) || 1) - 1)));
+                        setBagError('');
+                      }}
+                      className="evo-btn-secondary min-h-11 min-w-11 px-0 text-lg"
+                    >
+                      −
+                    </button>
+                    <input
+                      id="handoff-bag-count"
+                      className="evo-input text-center tabular-nums"
+                      name="soTuiNhan"
+                      type="number"
+                      min="1"
+                      max="2147483647"
+                      step="1"
+                      value={bagCount}
+                      onChange={(event) => {
+                        setBagCount(event.target.value);
+                        setBagError('');
+                      }}
+                      aria-invalid={Boolean(bagError)}
+                      aria-describedby={bagError ? 'bag-count-error' : undefined}
+                    />
+                    <button
+                      type="button"
+                      aria-label="Tăng số túi"
+                      onClick={() => {
+                        setBagCount((value) => String(Math.min(2147483647, (Number(value) || 0) + 1)));
+                        setBagError('');
+                      }}
+                      className="evo-btn-secondary min-h-11 min-w-11 px-0 text-lg"
+                    >
+                      +
+                    </button>
+                  </span>
+                  {bagError && (
+                    <span id="bag-count-error" className="block text-[11px] font-medium text-rose-600">
+                      {bagError}
+                    </span>
+                  )}
+                  <div className="grid grid-cols-4 gap-1.5 pt-1">
+                    {[1, 2, 3, 4].map((count) => (
+                      <button
+                        key={count}
+                        type="button"
+                        aria-pressed={bagCount === String(count)}
+                        onClick={() => {
+                          setBagCount(String(count));
+                          setBagError('');
+                        }}
+                        className={`min-h-10 rounded-xl border px-2 text-xs font-bold transition-colors cursor-pointer ${
+                          bagCount === String(count)
+                            ? 'border-sky-300 bg-sky-50 text-sky-800'
+                            : 'border-border-subtle bg-white text-slate-700 hover:bg-sky-50'
+                        }`}
+                      >
+                        {count} túi
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <fieldset className="space-y-1.5">
+                  <legend className="text-xs font-bold text-slate-700">Tình trạng đồ</legend>
+                  <input type="hidden" name="tinhTrang" value={condition} />
+                  <div className="grid grid-cols-1 gap-2">
+                    {[
+                      ['Nguyên vẹn', 'emerald'],
+                      ['Hơi ẩm / ướt', 'sky'],
+                      ['Vết bẩn nặng', 'amber'],
+                    ].map(([label, color]) => {
+                      const selected = condition === label;
+                      const colors = {
+                        emerald: {
+                          button: selected
+                            ? 'border-emerald-400 bg-emerald-50 text-emerald-800'
+                            : 'border-emerald-200 bg-white text-slate-700',
+                          dot: 'bg-emerald-500',
+                        },
+                        sky: {
+                          button: selected
+                            ? 'border-sky-400 bg-sky-50 text-sky-800'
+                            : 'border-sky-200 bg-white text-slate-700',
+                          dot: 'bg-sky-500',
+                        },
+                        amber: {
+                          button: selected
+                            ? 'border-amber-400 bg-amber-50 text-amber-800'
+                            : 'border-amber-200 bg-white text-slate-700',
+                          dot: 'bg-amber-500',
+                        },
+                      };
+                      return (
+                        <button
+                          key={label}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => setCondition(label)}
+                          className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-3 text-left text-sm font-semibold transition-colors cursor-pointer ${colors[color].button}`}
+                        >
+                          <span className={`size-2.5 rounded-full ${colors[color].dot}`} aria-hidden="true" />
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </fieldset>
                 <label className="block space-y-1 text-xs font-bold text-slate-700">
                   <span>Ghi chú bàn giao</span>
-                  <textarea className="evo-input" name="ghiChuBanGiao" maxLength={255} />
+                  <textarea
+                    className="evo-input"
+                    name="ghiChuBanGiao"
+                    rows="2"
+                    maxLength={255}
+                    value={handoffNote}
+                    onChange={(event) => setHandoffNote(event.target.value)}
+                  />
+                  <span className="flex flex-wrap gap-1.5 pt-1">
+                    {['Đủ túi', 'Đã kiểm đếm', 'Đồ ướt/dễ ra màu'].map((note) => (
+                      <button
+                        key={note}
+                        type="button"
+                        onClick={() => appendHandoffNote(note)}
+                        className="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-[11px] font-semibold text-sky-800 hover:bg-sky-100 transition-colors cursor-pointer"
+                      >
+                        + {note}
+                      </button>
+                    ))}
+                  </span>
                 </label>
               </>
             )}
@@ -446,7 +633,7 @@ export default function ShipperTasksPage() {
               </label>
             )}
             <button type="submit" className="evo-btn-primary w-full py-2.5" disabled={busy}>
-              Xác nhận
+              {busy ? 'Đang xác nhận...' : 'Xác nhận'}
             </button>
           </form>
         </Modal>
