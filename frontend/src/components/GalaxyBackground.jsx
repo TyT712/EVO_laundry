@@ -18,6 +18,10 @@ function initGalaxy(canvasEl) {
   const gShooting = [];
   let rafId = null;
   let disposed = false;
+  const motionQuery = typeof window !== 'undefined'
+    ? window.matchMedia?.('(prefers-reduced-motion: reduce)')
+    : null;
+  let reducedMotion = Boolean(motionQuery?.matches);
 
   function createGalaxyParticles() {
     const maxR = Math.hypot(gWidth, gHeight) * 0.6;
@@ -69,18 +73,21 @@ function initGalaxy(canvasEl) {
     canvasEl.height = Math.floor(gHeight * dpr);
     galaxyCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
     createGalaxyParticles();
+    if (reducedMotion) {
+      drawGalaxyFrame(true);
+    }
   }
 
-  function animateGalaxy() {
-    if (disposed) return;
-
+  function drawGalaxyFrame(isStatic) {
     const mult = GALAXY_SPEED;
 
-    gPointer.x += (gPointer.tx - gPointer.x) * 0.05;
-    gPointer.y += (gPointer.ty - gPointer.y) * 0.05;
+    if (!isStatic) {
+      gPointer.x += (gPointer.tx - gPointer.x) * 0.05;
+      gPointer.y += (gPointer.ty - gPointer.y) * 0.05;
+    }
 
-    const cx = gWidth * 0.5 + gPointer.x * 36;
-    const cy = gHeight * 0.46 + gPointer.y * 24;
+    const cx = gWidth * 0.5 + (isStatic ? 0 : gPointer.x * 36);
+    const cy = gHeight * 0.46 + (isStatic ? 0 : gPointer.y * 24);
     const maxR = Math.hypot(gWidth, gHeight) * 0.64;
 
     // Lớp 1: Nền chuyển sắc xanh băng dịu mắt khớp màu trang EVO Laundry
@@ -131,7 +138,9 @@ function initGalaxy(canvasEl) {
     // 2c. 4 nhánh bụi sao xoắn mềm mại
     for (let i = 0; i < gDust.length; i++) {
       const p = gDust[i];
-      p.angle += 0.0018 * p.speedFactor * mult;
+      if (!isStatic) {
+        p.angle += 0.0018 * p.speedFactor * mult;
+      }
       const px = Math.cos(p.angle) * p.radius;
       const py = Math.sin(p.angle) * p.radius;
       const twinkle = 0.65 + 0.35 * Math.sin(gAngle * 4 + p.phase);
@@ -154,7 +163,9 @@ function initGalaxy(canvasEl) {
     // Lớp 3: Sao nền lấp lánh dịu mắt
     for (let i = 0; i < gStars.length; i++) {
       const s = gStars[i];
-      s.phase += s.speed;
+      if (!isStatic) {
+        s.phase += s.speed;
+      }
       const a = 0.25 + 0.75 * Math.abs(Math.sin(s.phase));
       if (s.bright) {
         galaxyCtx.globalAlpha = a * 0.72;
@@ -169,55 +180,84 @@ function initGalaxy(canvasEl) {
     }
 
     // Lớp 4: Sao băng xanh biển lướt nhẹ
-    if (Math.random() < 0.004 * mult && gShooting.length < 2) {
-      gShooting.push({
-        x: Math.random() * gWidth * 0.75,
-        y: Math.random() * gHeight * 0.35,
-        vx: 5.2 + Math.random() * 4.2,
-        vy: 2.1 + Math.random() * 2.2,
-        life: 1,
-        len: 70 + Math.random() * 55,
-      });
-    }
-    for (let i = gShooting.length - 1; i >= 0; i--) {
-      const ss = gShooting[i];
-      ss.x += ss.vx;
-      ss.y += ss.vy;
-      ss.life -= 0.017;
-      if (ss.life <= 0) {
-        gShooting.splice(i, 1);
-        continue;
+    if (!isStatic) {
+      if (Math.random() < 0.004 * mult && gShooting.length < 2) {
+        gShooting.push({
+          x: Math.random() * gWidth * 0.75,
+          y: Math.random() * gHeight * 0.35,
+          vx: 5.2 + Math.random() * 4.2,
+          vy: 2.1 + Math.random() * 2.2,
+          life: 1,
+          len: 70 + Math.random() * 55,
+        });
       }
-      const tx = ss.x - ss.vx * (ss.len / 6);
-      const ty = ss.y - ss.vy * (ss.len / 6);
-      const sg = galaxyCtx.createLinearGradient(ss.x, ss.y, tx, ty);
-      sg.addColorStop(0, `rgba(3,105,161,${ss.life * 0.45})`);
-      sg.addColorStop(1, 'rgba(56,189,248,0)');
-      galaxyCtx.globalAlpha = 1;
-      galaxyCtx.strokeStyle = sg;
-      galaxyCtx.lineWidth = 2;
-      galaxyCtx.beginPath();
-      galaxyCtx.moveTo(ss.x, ss.y);
-      galaxyCtx.lineTo(tx, ty);
-      galaxyCtx.stroke();
+      for (let i = gShooting.length - 1; i >= 0; i--) {
+        const ss = gShooting[i];
+        ss.x += ss.vx;
+        ss.y += ss.vy;
+        ss.life -= 0.017;
+        if (ss.life <= 0) {
+          gShooting.splice(i, 1);
+          continue;
+        }
+        const tx = ss.x - ss.vx * (ss.len / 6);
+        const ty = ss.y - ss.vy * (ss.len / 6);
+        const sg = galaxyCtx.createLinearGradient(ss.x, ss.y, tx, ty);
+        sg.addColorStop(0, `rgba(3,105,161,${ss.life * 0.45})`);
+        sg.addColorStop(1, 'rgba(56,189,248,0)');
+        galaxyCtx.globalAlpha = 1;
+        galaxyCtx.strokeStyle = sg;
+        galaxyCtx.lineWidth = 2;
+        galaxyCtx.beginPath();
+        galaxyCtx.moveTo(ss.x, ss.y);
+        galaxyCtx.lineTo(tx, ty);
+        galaxyCtx.stroke();
+      }
     }
 
     galaxyCtx.globalAlpha = 1;
-    gAngle += 0.005 * mult;
-    if (!disposed) {
+    if (!isStatic) {
+      gAngle += 0.005 * mult;
+    }
+  }
+
+  function animateGalaxy() {
+    if (disposed || reducedMotion) {
+      rafId = null;
+      return;
+    }
+
+    drawGalaxyFrame(false);
+    if (!disposed && !reducedMotion) {
       rafId = requestAnimationFrame(animateGalaxy);
     }
   }
 
   const onPointerMove = (e) => {
+    if (reducedMotion) return;
     gPointer.tx = (e.clientX / Math.max(1, window.innerWidth) - 0.5) * 2;
     gPointer.ty = (e.clientY / Math.max(1, window.innerHeight) - 0.5) * 2;
   };
 
   const onTouchMove = (e) => {
+    if (reducedMotion) return;
     if (e.touches && e.touches[0]) {
       gPointer.tx = (e.touches[0].clientX / Math.max(1, window.innerWidth) - 0.5) * 2;
       gPointer.ty = (e.touches[0].clientY / Math.max(1, window.innerHeight) - 0.5) * 2;
+    }
+  };
+
+  const onMotionChange = (e) => {
+    reducedMotion = Boolean(e.matches);
+    if (reducedMotion) {
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      gShooting.length = 0;
+      drawGalaxyFrame(true);
+    } else if (!disposed && rafId === null) {
+      animateGalaxy();
     }
   };
 
@@ -225,7 +265,16 @@ function initGalaxy(canvasEl) {
   window.addEventListener('resize', resizeGalaxy);
   window.addEventListener('pointermove', onPointerMove, { passive: true });
   window.addEventListener('touchmove', onTouchMove, { passive: true });
-  animateGalaxy();
+  if (motionQuery) {
+    if (motionQuery.addEventListener) {
+      motionQuery.addEventListener('change', onMotionChange);
+    } else if (motionQuery.addListener) {
+      motionQuery.addListener(onMotionChange);
+    }
+  }
+  if (!reducedMotion) {
+    animateGalaxy();
+  }
 
   return () => {
     disposed = true;
@@ -233,6 +282,13 @@ function initGalaxy(canvasEl) {
     window.removeEventListener('resize', resizeGalaxy);
     window.removeEventListener('pointermove', onPointerMove);
     window.removeEventListener('touchmove', onTouchMove);
+    if (motionQuery) {
+      if (motionQuery.removeEventListener) {
+        motionQuery.removeEventListener('change', onMotionChange);
+      } else if (motionQuery.removeListener) {
+        motionQuery.removeListener(onMotionChange);
+      }
+    }
   };
 }
 

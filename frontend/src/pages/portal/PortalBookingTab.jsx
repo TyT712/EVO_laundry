@@ -1,13 +1,37 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Check, Minus, Plus, Tag, X } from 'lucide-react';
-import { formatCurrency, formatDate } from '../../utils/format';
+import { formatCurrency, formatDate, toLocalDateTimeInputValue } from '../../utils/format';
 import { formatPromoDiscount } from './portalShared';
+
+const STEPS = ['Liên hệ & lịch hẹn', 'Chọn dịch vụ', 'Ưu đãi & xác nhận'];
+export const PICKUP_FEE_NOTE = 'Phí lấy đồ tận nơi: 20.000đ/lượt · Dịch vụ tính theo Kg sẽ cân chính xác sau khi giặt';
+
+export function normalizePhoneInput(value) {
+  return value.replace(/[\s.-]/g, '').replace(/^\+84|^84(?=\d{9}$)/, '0');
+}
+
+function getContactError(form) {
+  if (!form.hoTenKhach.trim()) return 'Vui lòng nhập họ tên.';
+  if (!/^0\d{8,10}$/.test(normalizePhoneInput(form.soDienThoai))) {
+    return 'Vui lòng nhập số điện thoại bắt đầu bằng 0, gồm 9–11 chữ số.';
+  }
+  if (!form.diaChiLayDo.trim()) return 'Vui lòng nhập địa chỉ lấy đồ tại TP. Huế.';
+  const pickupTime = Date.parse(`${form.thoiGianHenLay}+07:00`);
+  if (!Number.isFinite(pickupTime) || pickupTime < Date.now()) {
+    return 'Vui lòng chọn thời gian hẹn lấy trong tương lai.';
+  }
+  const time = form.thoiGianHenLay.slice(11, 16);
+  if (time < '07:00' || time > '22:00') return 'Vui lòng chọn giờ lấy đồ từ 07:00 đến 22:00 (giờ Huế).';
+  return '';
+}
 
 export default function PortalBookingTab({
   addresses,
   bookForm,
   setBookForm,
   servicesLoading,
+  catalogError,
+  retryCatalog,
   serviceGroups,
   selectedServices,
   selectedServiceEntries,
@@ -25,13 +49,34 @@ export default function PortalBookingTab({
   busy,
 }) {
   const [step, setStep] = useState(1);
+  const [contactError, setContactError] = useState('');
+  const fieldId = useId();
+  const updateContact = (fields) => {
+    setBookForm((form) => ({ ...form, ...fields }));
+    setContactError('');
+  };
+  const validateContact = () => {
+    const error = getContactError(bookForm);
+    setContactError(error);
+    if (error) {
+      setStep(1);
+      return false;
+    }
+    return true;
+  };
+  const goToServices = () => {
+    if (step !== 1 || validateContact()) setStep(2);
+  };
+
   return (
-    <form onSubmit={(event) => {
+    <form noValidate onSubmit={(event) => {
       event.preventDefault();
-      if (step === 1) setStep(2);
+      if (busy) return;
+      if (step === 1) goToServices();
       else if (step === 2 && selectedServiceEntries.length) setStep(3);
-      else if (step === 3) handleBookingSubmit(event);
-    }} className="evo-card mx-auto max-w-2xl p-5 space-y-4">
+      else if (step === 3 && validateContact()) void handleBookingSubmit();
+    }} className="evo-card mx-auto max-w-2xl p-3 sm:p-5">
+      <fieldset disabled={busy} className="min-w-0 space-y-4">
       <div>
         <h2 className="text-base font-extrabold text-ink">Đặt lịch lấy đồ tận nơi</h2>
         <p className="text-xs text-slate-500">
@@ -39,70 +84,142 @@ export default function PortalBookingTab({
         </p>
       </div>
 
-      <p className="font-bold text-primary">Bước {step}/3 · {['Liên hệ và lịch hẹn', 'Chọn dịch vụ', 'Ưu đãi và xác nhận'][step - 1]}</p>
-      <fieldset hidden={step !== 1} disabled={step !== 1} className="space-y-3">
+      <ol aria-label="Tiến trình đặt lịch" className="grid grid-cols-3 gap-1.5 sm:gap-2">
+        {STEPS.map((label, index) => {
+          const number = index + 1;
+          const current = number === step;
+          const completed = number < step;
+          const className = `flex h-full min-w-0 items-center justify-center gap-1 rounded-lg border px-1.5 py-2 text-center text-xs font-bold leading-snug sm:px-2 ${
+            current ? 'border-primary bg-sky-50 text-primary' : 'border-border-subtle text-slate-700'
+          }`;
+          return (
+            <li key={label} aria-current={current ? 'step' : undefined} className="min-w-0">
+              {completed ? (
+                <button type="button" className={`${className} w-full cursor-pointer hover:bg-sky-50`} onClick={() => setStep(number)}>
+                  {number}. {label}
+                </button>
+              ) : <span className={className}>{number}. {label}</span>}
+            </li>
+          );
+        })}
+      </ol>
+
+      {(selectedServiceEntries.length > 0 || bookPromoCode.trim()) && (
+        <div className="flex min-w-0 flex-wrap items-center gap-2 rounded-xl border border-sky-200 bg-sky-50 p-2.5 text-xs">
+          {selectedServiceEntries.length > 0 && (
+            <button type="button" onClick={goToServices} className="min-w-0 cursor-pointer text-left font-semibold wrap-break-word text-primary underline underline-offset-2">
+              Đã chọn {selectedServiceEntries.length} dịch vụ: {selectedServiceEntries.map(({ service }) => service.TenDichVu).join(', ')}
+            </button>
+          )}
+          {bookPromoCode.trim() && (
+            <span role="status" className={`min-w-0 max-w-full rounded-lg px-2 py-1 font-semibold wrap-break-word ${
+              promoCheck.status === 'invalid' ? 'bg-rose-100 text-danger-ink'
+                : promoCheck.status === 'valid' ? 'bg-emerald-100 text-emerald-900' : 'bg-white text-slate-700'
+            }`}>
+              {promoCheck.status === 'checking' ? 'Đang kiểm tra mã...'
+                : `Mã ${bookPromoCode.trim()}: ${promoCheck.status === 'valid' ? 'Hợp lệ'
+                  : promoCheck.status === 'invalid' ? promoCheck.message : 'Chưa kiểm tra'}`}
+            </span>
+          )}
+        </div>
+      )}
+
+      <fieldset hidden={step !== 1} disabled={step !== 1} className="min-w-0 space-y-3">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
-          <label className="mb-1 block text-xs font-bold text-slate-700">Họ tên *</label>
+          <label htmlFor={`${fieldId}-name`} className="mb-1 block text-xs font-bold text-slate-700">Họ tên *</label>
           <input
+            id={`${fieldId}-name`}
             type="text"
             required
+            maxLength={100}
+            autoComplete="name"
             value={bookForm.hoTenKhach}
-            onChange={(e) => setBookForm({ ...bookForm, hoTenKhach: e.target.value })}
-            className="evo-input text-sm"
+            onChange={(e) => updateContact({ hoTenKhach: e.target.value })}
+            className="evo-input"
           />
         </div>
         <div>
-          <label className="mb-1 block text-xs font-bold text-slate-700">Số điện thoại *</label>
+          <label htmlFor={`${fieldId}-phone`} className="mb-1 block text-xs font-bold text-slate-700">Số điện thoại *</label>
           <input
+            id={`${fieldId}-phone`}
             type="tel"
             required
+            pattern="0[0-9]{8,10}"
+            maxLength={15}
+            autoComplete="tel"
+            placeholder="VD: 0905123456"
+            title="Số điện thoại Việt Nam bắt đầu bằng 0 (9–11 chữ số)"
             value={bookForm.soDienThoai}
-            onChange={(e) => setBookForm({ ...bookForm, soDienThoai: e.target.value })}
-            className="evo-input text-sm tabular-nums"
+            onChange={(e) => updateContact({ soDienThoai: normalizePhoneInput(e.target.value) })}
+            onBlur={(e) => {
+              const phone = normalizePhoneInput(e.target.value);
+              if (phone !== bookForm.soDienThoai) updateContact({ soDienThoai: phone });
+            }}
+            className="evo-input font-data tabular-nums"
           />
         </div>
       </div>
 
-      {addresses.length > 0 && <label className="block">Sổ địa chỉ TP. Huế<select className="evo-select" value={addresses.find((address) => address.DiaChiChiTiet === bookForm.diaChiLayDo)?.MaDiaChi || ''} onChange={(event) => setBookForm({ ...bookForm, diaChiLayDo: addresses.find((address) => address.MaDiaChi === event.target.value)?.DiaChiChiTiet || '' })}>
-        <option value="">Nhập địa chỉ khác</option>{addresses.map((address) => <option key={address.MaDiaChi} value={address.MaDiaChi}>{address.NhanDiaChi} · {address.DiaChiChiTiet}</option>)}
-      </select></label>}
+      {addresses.length > 0 && <div>
+        <label htmlFor={`${fieldId}-saved-address`} className="mb-1 block text-xs font-bold text-slate-700">Sổ địa chỉ TP. Huế</label>
+        <select id={`${fieldId}-saved-address`} className="evo-select min-w-0 max-w-full cursor-pointer" value={bookForm.selectedAddressId} onChange={(event) => {
+          const selectedAddressId = event.target.value;
+          const address = addresses.find((item) => String(item.MaDiaChi) === selectedAddressId);
+          updateContact({ selectedAddressId, diaChiLayDo: address?.DiaChiChiTiet || '' });
+        }}>
+          <option value="">Nhập địa chỉ khác</option>
+          {addresses.map((address) => <option key={address.MaDiaChi} value={address.MaDiaChi}>{address.NhanDiaChi} · {address.DiaChiChiTiet}</option>)}
+        </select>
+      </div>}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
-          <label className="mb-1 block text-xs font-bold text-slate-700">
+          <label htmlFor={`${fieldId}-address`} className="mb-1 block text-xs font-bold text-slate-700">
             Địa chỉ lấy đồ (TP. Huế) *
           </label>
           <input
+            id={`${fieldId}-address`}
             type="text"
             required
+            maxLength={255}
+            autoComplete="street-address"
             value={bookForm.diaChiLayDo}
-            onChange={(e) => setBookForm({ ...bookForm, diaChiLayDo: e.target.value })}
-            className="evo-input text-sm"
+            onChange={(e) => updateContact({ diaChiLayDo: e.target.value, selectedAddressId: '' })}
+            className="evo-input"
           />
         </div>
-        <div>
-          <label className="mb-1 block text-xs font-bold text-slate-700">
+        <div className="min-w-0">
+          <label htmlFor={`${fieldId}-pickup`} className="mb-1 block text-xs font-bold text-slate-700">
             Thời gian hẹn lấy *
           </label>
           <input
+            id={`${fieldId}-pickup`}
             type="datetime-local"
             required
+            min={toLocalDateTimeInputValue(new Date())}
             value={bookForm.thoiGianHenLay}
-            onChange={(e) => setBookForm({ ...bookForm, thoiGianHenLay: e.target.value })}
-            className="evo-input text-sm tabular-nums"
+            onChange={(e) => updateContact({ thoiGianHenLay: e.target.value })}
+            className="evo-input min-w-0 max-w-full font-data tabular-nums"
           />
+          <p className="mt-1 text-xs text-slate-600">07:00–22:00 (giờ Huế)</p>
         </div>
       </div>
 
+      {contactError && <p role="alert" className="rounded-lg bg-rose-50 p-2 text-sm font-semibold text-danger-ink">{contactError}</p>}
       </fieldset>
       <div hidden={step !== 2}>
         <div className="mb-1.5 flex items-center justify-between gap-2">
-          <label className="block text-xs font-bold text-slate-700">Dịch vụ cần đặt *</label>
+          <h3 className="text-xs font-bold text-slate-700">Dịch vụ cần đặt *</h3>
           <span className="text-[11px] font-semibold text-slate-500">
             Đã chọn {selectedServiceEntries.length}
           </span>
         </div>
-        {serviceGroups.length === 0 ? (
+        {catalogError ? (
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3">
+            <p role="alert" className="text-xs font-semibold text-danger-ink">Không tải được danh sách dịch vụ.</p>
+            <button type="button" className="evo-btn-secondary cursor-pointer" onClick={retryCatalog}>Thử lại</button>
+          </div>
+        ) : serviceGroups.length === 0 ? (
           <p className="rounded-xl border border-dashed border-border-subtle p-3 text-xs text-slate-500">
             {servicesLoading
               ? 'Đang tải danh sách dịch vụ...'
@@ -132,10 +249,10 @@ export default function PortalBookingTab({
                           type="button"
                           aria-pressed={picked}
                           onClick={() => toggleService(s)}
-                          className="flex w-full items-start justify-between gap-2 text-left"
+                          className="flex w-full cursor-pointer items-start justify-between gap-2 text-left"
                         >
                           <span className="min-w-0">
-                            <span className="block truncate text-xs font-bold text-ink">
+                            <span className="line-clamp-2 text-xs font-bold leading-snug wrap-break-word text-ink">
                               {s.TenDichVu}
                             </span>
                             <span className="block text-[11px] text-slate-500 tabular-nums">
@@ -167,7 +284,7 @@ export default function PortalBookingTab({
                                   aria-label={`Giảm số chiếc ${s.TenDichVu}`}
                                   disabled={qty <= 1}
                                   onClick={() => changeServiceQty(s.MaDichVu, -1)}
-                                  className="flex h-7 w-7 items-center justify-center rounded-lg border border-border-subtle bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                                  className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-border-subtle bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 sm:h-8 sm:w-8"
                                 >
                                   <Minus aria-hidden="true" className="h-3.5 w-3.5" />
                                 </button>
@@ -179,7 +296,7 @@ export default function PortalBookingTab({
                                   aria-label={`Tăng số chiếc ${s.TenDichVu}`}
                                   disabled={qty >= 999}
                                   onClick={() => changeServiceQty(s.MaDichVu, 1)}
-                                  className="flex h-7 w-7 items-center justify-center rounded-lg border border-border-subtle bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                                  className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-border-subtle bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 sm:h-8 sm:w-8"
                                 >
                                   <Plus aria-hidden="true" className="h-3.5 w-3.5" />
                                 </button>
@@ -208,15 +325,15 @@ export default function PortalBookingTab({
           {selectedServiceEntries.map(({ service, soLuong }) => (
             <div
               key={service.MaDichVu}
-              className="flex items-start justify-between gap-2 text-xs"
+              className="flex min-w-0 flex-wrap items-start justify-between gap-x-2 gap-y-0.5 text-xs wrap-break-word"
             >
-              <span className="text-slate-700">
+              <span className="min-w-0 flex-1 basis-36 text-slate-700">
                 <span className="font-semibold text-ink">{service.TenDichVu}</span>
                 {service.DonViTinh === 'Chiếc'
                   ? ` × ${Math.max(1, soLuong)} chiếc`
                   : ' · cân chính xác sau khi giặt'}
               </span>
-              <span className="shrink-0 text-right tabular-nums text-slate-600">
+              <span className="min-w-0 text-left font-data tabular-nums text-slate-600 sm:text-right">
                 {formatCurrency(service.DonGiaNiemYet)}/{service.DonViTinh}
                 {Number(service.MucGiaToiThieu) > 0
                   ? ` · sàn ${formatCurrency(service.MucGiaToiThieu)}`
@@ -225,19 +342,20 @@ export default function PortalBookingTab({
             </div>
           ))}
           {estimatedTotal > 0 && (
-            <div className="flex justify-between border-t border-sky-200 pt-1.5 text-xs font-extrabold text-primary tabular-nums">
+            <div className="flex flex-wrap justify-between gap-x-2 border-t border-sky-200 pt-1.5 text-xs font-extrabold text-primary tabular-nums">
               <span>Tạm tính dịch vụ tính theo chiếc</span>
               <span>{formatCurrency(estimatedTotal)}</span>
             </div>
           )}
+          <p className="border-t border-sky-200 pt-2 text-xs text-slate-700">{PICKUP_FEE_NOTE}</p>
         </div>
       )}
 
-      <fieldset hidden={step !== 3} disabled={step !== 3} className="space-y-3">
+      <fieldset hidden={step !== 3} disabled={step !== 3} className="min-w-0 space-y-3">
       <div className="space-y-2.5 rounded-xl border border-border-subtle bg-surface-subtle p-3">
         <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
           <Tag aria-hidden="true" className="h-3.5 w-3.5 text-primary" />
-          Mã giảm giá (tùy chọn)
+          <label htmlFor={`${fieldId}-promo`}>Mã giảm giá (tùy chọn)</label>
         </div>
 
         {promos.length > 0 && (
@@ -249,7 +367,7 @@ export default function PortalBookingTab({
                   key={p.MaKhuyenMai}
                   type="button"
                   onClick={() => validatePromoCode(p.MaCode)}
-                  className={`rounded-full border px-2.5 py-1 font-mono text-[11px] font-bold transition ${
+                  className={`min-h-10 max-w-full cursor-pointer rounded-full border px-3 py-1.5 font-data text-[11px] font-bold wrap-break-word transition ${
                     active
                       ? 'border-primary bg-primary text-white'
                       : 'border-border-subtle bg-white text-primary hover:bg-sky-50'
@@ -265,28 +383,39 @@ export default function PortalBookingTab({
           </div>
         )}
 
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
           <input
+            id={`${fieldId}-promo`}
             type="text"
             value={bookPromoCode}
             onChange={(e) => changeBookPromoCode(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') {
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
                 e.preventDefault();
-                validatePromoCode(bookPromoCode);
+                if (promoCheck.status !== 'checking') void validatePromoCode(bookPromoCode);
               }
             }}
             placeholder="Nhập mã giảm giá, VD: EVO2026"
-            className="evo-input flex-1 font-mono text-sm uppercase"
+            className="evo-input min-w-0 flex-1 font-mono uppercase"
           />
           <button
             type="button"
             disabled={promoCheck.status === 'checking' || !bookPromoCode.trim()}
             onClick={() => validatePromoCode(bookPromoCode)}
-            className="evo-btn-secondary shrink-0 px-3.5 py-2 text-xs"
+            className="evo-btn-secondary min-h-10 shrink-0 cursor-pointer px-3.5 py-2 text-xs"
           >
             {promoCheck.status === 'checking' ? 'Đang kiểm tra...' : 'Áp dụng'}
           </button>
+          {bookPromoCode.trim() && (
+            <button
+              type="button"
+              onClick={clearPromo}
+              aria-label="Gỡ mã giảm giá"
+              className="inline-flex min-h-10 min-w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100"
+            >
+              <X aria-hidden="true" className="size-4" />
+            </button>
+          )}
         </div>
 
         {promoCheck.status === 'valid' && (
@@ -294,7 +423,7 @@ export default function PortalBookingTab({
             role="status"
             className="flex items-start justify-between gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs text-emerald-ink"
           >
-            <div className="space-y-0.5">
+            <div className="min-w-0 space-y-0.5 wrap-break-word">
               <div className="flex items-center gap-1 font-bold">
                 <Check aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
                 <span>
@@ -315,14 +444,6 @@ export default function PortalBookingTab({
                   : ''}
               </div>
             </div>
-            <button
-              type="button"
-              onClick={clearPromo}
-              aria-label="Gỡ mã giảm giá"
-              className="shrink-0 rounded-lg p-1 text-emerald-ink hover:bg-emerald-100"
-            >
-              <X aria-hidden="true" className="h-3.5 w-3.5" />
-            </button>
           </div>
         )}
 
@@ -346,24 +467,33 @@ export default function PortalBookingTab({
       </div>
 
       <div>
-        <label className="mb-1 block text-xs font-bold text-slate-700">Ghi chú</label>
+        <label htmlFor={`${fieldId}-note`} className="mb-1 block text-xs font-bold text-slate-700">Ghi chú</label>
         <input
+          id={`${fieldId}-note`}
           type="text"
+          maxLength={300}
           value={bookForm.ghiChu}
           onChange={(e) => setBookForm({ ...bookForm, ghiChu: e.target.value })}
-          className="evo-input text-sm"
+          className="evo-input"
         />
       </div>
 
       </fieldset>
-      {step > 1 && <button type="button" className="evo-btn-secondary" onClick={() => setStep(step - 1)}>Quay lại</button>}
-      <button type="submit" disabled={busy || (step === 2 && !selectedServiceEntries.length)} className="evo-btn-primary w-full py-2.5 text-sm">
-        {step < 3 ? 'Tiếp tục' : busy
-          ? 'Đang gửi...'
-          : validPromoCode
-          ? `Gửi yêu cầu đặt lịch (kèm mã ${validPromoCode})`
-          : 'Gửi yêu cầu đặt lịch'}
-      </button>
+      {step === 2 && !selectedServiceEntries.length && (
+        <p className="text-xs font-semibold text-slate-700">Vui lòng chọn ít nhất 1 dịch vụ để tiếp tục</p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {step > 1 && <button type="button" className="evo-btn-secondary min-h-10 cursor-pointer" onClick={() => setStep(step - 1)}>Quay lại</button>}
+        <button
+          type="submit"
+          disabled={(step === 2 && !selectedServiceEntries.length) || (step === 3 && promoCheck.status === 'checking')}
+          className="evo-btn-primary min-h-10 min-w-0 cursor-pointer py-2.5 text-sm wrap-break-word"
+        >
+          {step < 3 ? 'Tiếp tục' : busy ? 'Đang gửi...'
+            : validPromoCode ? `Gửi yêu cầu đặt lịch (kèm mã ${validPromoCode})` : 'Gửi yêu cầu đặt lịch'}
+        </button>
+      </div>
+      </fieldset>
     </form>
   );
 }

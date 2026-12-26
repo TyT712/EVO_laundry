@@ -59,7 +59,7 @@ const steps = [
   { label: 'Đang giặt', caption: 'Đang giặt sạch', Icon: WashingIcon },
   { label: 'Đang sấy/là', caption: 'Đang sấy khô & là phẳng', Icon: DryingIcon },
   { label: 'Chờ trả hàng', caption: 'Đóng gói xong, chờ trả', Icon: ParcelIcon },
-  { label: 'Đã trả hàng', Icon: DeliveredIcon },
+  { label: 'Đã trả hàng', caption: 'Đã bàn giao hoàn tất', Icon: DeliveredIcon },
 ];
 
 function StepConnector({ completed, active, isDelivered }) {

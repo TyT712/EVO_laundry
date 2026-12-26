@@ -29,6 +29,7 @@
 }
 
 :root {
+  color-scheme: light;
   --color-background: var(--color-canvas);
   --color-foreground: var(--color-ink);
   --color-ring: var(--color-primary);
@@ -114,6 +115,21 @@
   .evo-icon-btn {
     min-height: 44px;
     min-width: 44px;
+  }
+
+  .evo-btn-primary,
+  .evo-btn-secondary,
+  .evo-btn-danger,
+  .evo-btn-gradient {
+    min-height: 44px;
+  }
+}
+
+@media (forced-colors: active) {
+  progress {
+    appearance: auto;
+    border: 1px solid CanvasText;
+    accent-color: Highlight;
   }
 }
 

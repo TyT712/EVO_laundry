@@ -1,20 +1,28 @@
 ﻿import { useNavigate } from 'react-router-dom';
+import { useState } from 'react';
+import { Truck } from 'lucide-react';
 import { useApiData } from '../../api/useApiData';
 import StatusBanner from '../../components/StatusBanner';
 import PortalPricesTab from './PortalPricesTab';
+import { PortalCardSkeletons } from './portalShared';
 
 export default function CustomerPricesPage() {
   const navigate = useNavigate();
-  const services = useApiData('/portal/services');
+  const [refreshKey, setRefreshKey] = useState(0);
+  const services = useApiData('/portal/services', refreshKey);
   return <>
     <header className="space-y-2 rounded-3xl border border-border-subtle bg-primary-soft px-5 py-7 sm:px-8">
       <h1 className="text-3xl font-extrabold text-ink sm:text-4xl">Bảng giá dịch vụ</h1>
-      <p className="text-sm text-muted-foreground sm:text-base">
-        Minh bạch theo từng nhóm dịch vụ · Áo quần &amp; Chăn ga cân chính xác sau khi giặt
+      <p className="inline-flex items-start gap-2 rounded-xl bg-white px-3 py-2 text-sm font-semibold text-ink">
+        <Truck aria-hidden="true" className="h-5 w-5 shrink-0 text-primary" />
+        <span>Giao nhận tận nơi TP. Huế: <span className="font-data">20.000đ</span>/lượt · Cân chính xác sau khi giặt</span>
       </p>
     </header>
     <StatusBanner type="error" message={services.error} />
-    {services.loading && <p role="status">Đang tải bảng giá…</p>}
+    {services.error && (
+      <button type="button" className="evo-btn-secondary self-start" onClick={() => setRefreshKey((key) => key + 1)}>Thử lại</button>
+    )}
+    {services.loading && <PortalCardSkeletons label="Đang tải bảng giá…" />}
     {services.data && <PortalPricesTab services={services.data}
       startBookingWithService={(service) => navigate('/book', { state: { services: [{ ...service, SoLuong: 1 }] } })} />}
   </>;
