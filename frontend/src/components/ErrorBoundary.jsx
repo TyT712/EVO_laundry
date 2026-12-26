@@ -20,7 +20,7 @@ export default class ErrorBoundary extends Component {
     }
 
     return (
-      <div className="min-h-screen bg-canvas flex items-center justify-center p-4">
+      <div className="min-h-screen bg-transparent flex items-center justify-center p-4">
         <div
           role="alert"
           className="evo-card w-full max-w-md p-6 text-center space-y-4"

@@ -123,10 +123,10 @@ export default function StaffLayout() {
     finally { setBusy(false); }
   }
 
-  return <div className="min-h-screen bg-canvas text-ink">
+  return <div className="min-h-screen bg-transparent text-ink">
     <a href="#main-content" className="sr-only focus:not-sr-only">Đến nội dung chính</a>
-    <div className="sticky top-0 z-30 bg-canvas px-3 pt-3 sm:px-6 lg:px-8">
-      <header className="mx-auto max-w-[1440px] rounded-2xl border border-border-subtle bg-white/95 px-3 shadow-sm shadow-sky-900/5 backdrop-blur-md sm:px-5">
+    <div className="sticky top-0 z-30 bg-transparent px-3 pt-3 sm:px-6 lg:px-8">
+      <header className="mx-auto max-w-[1440px] rounded-2xl border border-sky-200/50 bg-white/75 px-3 shadow-sm shadow-sky-900/5 backdrop-blur-md sm:px-5">
         <div className="relative z-10 flex min-h-15 flex-wrap items-center gap-x-3 gap-y-2 py-2.5">
           <NavDrawer>{groups.flatMap(([, items]) => links(items))}</NavDrawer>
           <Link aria-label="EVO Laundry — Trang chủ" className="flex shrink-0 items-center gap-2.5 rounded-xl focus-visible:outline-2 focus-visible:outline-primary" to={getDefaultRouteByRole(user.VaiTro)}>
@@ -163,7 +163,7 @@ export default function StaffLayout() {
         </nav>
       </header>
     </div>
-    <main id="main-content" tabIndex={-1} className="mx-auto max-w-screen-2xl space-y-4 p-3 sm:p-6">
+    <main id="main-content" tabIndex={-1} className="mx-auto max-w-screen-2xl space-y-4 bg-transparent p-3 sm:p-6">
       {!owner && ready && current.isOperatingHours && (!shift || (!attendance && shift.MaNhanVien !== user.MaNhanVien)) &&
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 p-3">
           <span className="font-semibold">{current.tenCa}</span>

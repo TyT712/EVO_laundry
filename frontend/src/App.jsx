@@ -6,9 +6,13 @@ import { PageLoader } from './components/PageState';
 import { AuthProvider, getDefaultRouteByRole, useAuth } from './context/AuthContext';
 import { APP_TARGET, TARGET_META, targetPath } from './config/appTarget';
 
-function page(load) {
+function page(load, { fullScreen = false } = {}) {
   const Component = lazy(load);
-  return <Suspense fallback={<PageLoader label="Đang tải…" />}><Component /></Suspense>;
+  return (
+    <Suspense fallback={<PageLoader fullScreen={fullScreen} transparent={!fullScreen} label="Đang tải…" />}>
+      <Component />
+    </Suspense>
+  );
 }
 
 function RootShell() {
@@ -28,14 +32,7 @@ function RootShell() {
       window.removeEventListener('appinstalled', clear);
     };
   }, []);
-  return (
-    <>
-      <GalaxyBackground />
-      <div className="relative z-10">
-        <ErrorBoundary><Outlet context={{ installPrompt, setInstallPrompt }} /></ErrorBoundary>
-      </div>
-    </>
-  );
+  return <ErrorBoundary><Outlet context={{ installPrompt, setInstallPrompt }} /></ErrorBoundary>;
 }
 
 function Protected({ roles, children }) {
@@ -69,7 +66,7 @@ const shipper = TARGET_META.shipper.allowedRoles;
 
 const routes = [
   ...(import.meta.env.VITE_APP_TARGET === 'all' || import.meta.env.VITE_APP_TARGET === 'customer' ? [{
-    path: '/', element: page(() => import('./components/CustomerLayout')),
+    path: '/', element: page(() => import('./components/CustomerLayout'), { fullScreen: true }),
     children: [
       { index: true, element: page(() => import('./pages/portal/CustomerHomePage')) },
       { path: 'prices', element: page(() => import('./pages/portal/CustomerPricesPage')) },
@@ -80,12 +77,12 @@ const routes = [
     ],
   }] : []),
   ...(import.meta.env.VITE_APP_TARGET !== 'customer' ? [
-    { path: '/login', element: page(() => import('./pages/LoginPage')) },
+    { path: '/login', element: page(() => import('./pages/LoginPage'), { fullScreen: true }) },
   ] : []),
   ...(import.meta.env.VITE_APP_TARGET === 'all' || import.meta.env.VITE_APP_TARGET === 'staff' ? [
     { path: '/owner/*', element: <LegacyStaff space="owner" /> },
     { path: '/pos/*', element: <LegacyStaff space="pos" /> },
-    { path: targetPath('/app'), element: <Protected roles={staff}>{page(() => import('./components/StaffLayout'))}</Protected>, children: [
+    { path: targetPath('/app'), element: <Protected roles={staff}>{page(() => import('./components/StaffLayout'), { fullScreen: true })}</Protected>, children: [
       { index: true, element: <StaffHome /> },
       ...[
         ['dashboard', () => import('./pages/owner/OwnerDashboardPage'), owner],
@@ -107,7 +104,7 @@ const routes = [
     ] },
   ] : []),
   ...(import.meta.env.VITE_APP_TARGET === 'all' || import.meta.env.VITE_APP_TARGET === 'shipper' ? [{
-    path: targetPath('/shipper'), element: <Protected roles={shipper}>{page(() => import('./components/ShipperMobileLayout'))}</Protected>,
+    path: targetPath('/shipper'), element: <Protected roles={shipper}>{page(() => import('./components/ShipperMobileLayout'), { fullScreen: true })}</Protected>,
     children: [
       { index: true, element: page(() => import('./pages/shipper/ShipperTasksPage')) },
       { path: 'cod', element: page(() => import('./pages/shipper/ShipperCodPage')) },
@@ -120,6 +117,13 @@ const routes = [
 const router = createBrowserRouter([{ element: <RootShell />, hydrateFallbackElement: <PageLoader fullScreen label="Đang tải…" />, children: routes }]);
 
 export default function App() {
-  const app = <RouterProvider router={router} />;
+  const app = (
+    <>
+      <GalaxyBackground />
+      <div className="relative z-10 min-h-screen bg-transparent">
+        <RouterProvider router={router} />
+      </div>
+    </>
+  );
   return APP_TARGET === 'customer' ? app : <AuthProvider>{app}</AuthProvider>;
 }

@@ -8,7 +8,7 @@ export default function CustomerHomePage() {
   const navigate = useNavigate();
   const reviews = useApiData('/portal/reviews');
   return <>
-    <section className="grid items-center gap-6 rounded-3xl bg-sky-100 px-5 py-10 sm:grid-cols-2 sm:p-12">
+    <section className="grid items-center gap-6 rounded-3xl border border-sky-200/60 bg-[#dff1fe]/68 px-5 py-10 backdrop-blur-sm sm:grid-cols-2 sm:p-12">
       <div className="space-y-4"><h1 className="text-3xl font-extrabold sm:text-5xl">Giặt sấy và giao nhận tận nơi tại Huế</h1>
         <p>Đặt lịch lấy đồ hoặc ghé EVO Laundry tại 42 Lê Lợi.</p>
         <Link className="evo-btn-primary" to="/book">Đặt lịch lấy đồ</Link></div>
