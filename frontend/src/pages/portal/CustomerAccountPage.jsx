@@ -39,7 +39,11 @@ export default function CustomerAccountPage() {
     setFormError('');
     setModal({ kind, item });
   }
-  async function perform(operation, done = () => { refresh(); setModal(null); }) {
+  function closeModal() {
+    setModal(null);
+    setFormError('');
+  }
+  async function perform(operation, done = () => { refresh(); closeModal(); }) {
     setBusy(true);
     setFormError('');
     try { done(await operation()); }
@@ -88,7 +92,7 @@ export default function CustomerAccountPage() {
     {token ? <>
       {profile || meData?.b2b ? <AccountMemberBanner profile={profile} onEditName={() => open('name', profile)} onLogout={logout} />
         : <header className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-2xl font-extrabold">Tài khoản OTP</h1>
+          <h1 className="text-2xl font-extrabold">Tài khoản</h1>
           <button type="button" className="evo-btn-secondary" onClick={logout}><LogOut size={16} aria-hidden="true" />Đăng xuất</button>
         </header>}
       {loading && <p role="status">Đang tải tài khoản…</p>}
@@ -115,7 +119,7 @@ export default function CustomerAccountPage() {
       {tab === 'b2b' && meData?.b2b && <AccountB2bTab b2b={meData.b2b} busy={busy}
         onStatement={(item) => perform(() => api.get('/portal/me/b2b/statements/' + item.MaBangKe, authOptions), (detail) => open('statement', detail))} />}
     </> : <AccountOtpLogin onVerified={saveToken} />}
-    {token && modal && <Modal open title={titles[modal.kind]} onClose={() => setModal(null)} closeDisabled={busy} maxWidth={modal.kind === 'statement' ? 'max-w-3xl' : undefined}
+    {token && modal && <Modal open title={titles[modal.kind]} onClose={closeModal} closeDisabled={busy} maxWidth={modal.kind === 'statement' ? 'max-w-3xl' : undefined}
       headerRight={modal.kind === 'statement' && <button className="evo-btn-primary no-print" onClick={() => window.print()}>In A4</button>}>
       {modal.kind === 'statement' ? <Statement detail={modal.item} /> :
         <form className="space-y-3 p-5" onSubmit={submit}>
@@ -130,7 +134,7 @@ export default function CustomerAccountPage() {
           {modal.kind === 'delete' && <p className="text-sm wrap-break-word">Xóa địa chỉ <strong>{modal.item.NhanDiaChi}</strong> khỏi sổ địa chỉ?</p>}
           {modal.kind === 'cancel' && <label className="block">Lý do hủy lịch {modal.item.MaDatLich}<textarea className="evo-input" name="lyDoHuy" required maxLength={255} /></label>}
           <div className="flex justify-end gap-2 pt-2">
-            <button type="button" className="evo-btn-secondary" disabled={busy} onClick={() => setModal(null)}>Hủy</button>
+            <button type="button" className="evo-btn-secondary" disabled={busy} onClick={closeModal}>Hủy</button>
             <button type="submit" className={modal.kind === 'cancel' || modal.kind === 'delete' ? 'evo-btn-danger' : 'evo-btn-primary'} disabled={busy}>
               {modal.kind === 'cancel' ? 'Xác nhận hủy lịch' : modal.kind === 'delete' ? 'Xác nhận xóa' : 'Xác nhận'}
             </button>
