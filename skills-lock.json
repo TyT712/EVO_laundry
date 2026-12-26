@@ -1,11 +1,27 @@
 {
   "skills": {
+    "break-ui": {
+      "commit": "82d613b20ae1ef6e8c1951232d8f8edabf784f95",
+      "computedHash": "90992bd71726c52f6c5e06291c8784c13e52f048519b82666fe1350b6b233767",
+      "installMode": "copy",
+      "skillPath": "skills/break-ui/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
     "e2e-testing-patterns": {
       "commit": "ec7a90c03fcb6a453bf79e14de611b23d04c1c53",
       "computedHash": "4cbd1f5464140eceee76fb75df11e3a30a4d6b3386bfc51af062688aaa425d92",
       "installMode": "copy",
       "skillPath": "plugins/developer-essentials/skills/e2e-testing-patterns/SKILL.md",
       "source": "wshobson/agents",
+      "sourceType": "github"
+    },
+    "impeccable": {
+      "commit": "c4038dfd98efdee945831b8d91a91db6cbe25466",
+      "computedHash": "15cf2d33fb76c6778f85707788206038de0a85d522e0469fd215100c5390c454",
+      "installMode": "copy",
+      "skillPath": ".agents/skills/impeccable/SKILL.md",
+      "source": "pbakaus/impeccable",
       "sourceType": "github"
     },
     "vercel-react-best-practices": {

@@ -67,7 +67,7 @@ CSDL `EVO_Laundry` gồm **29 bảng · 255 cột · 42 khóa ngoại · 73 `CHE
 
 Toàn bộ công cụ kích hoạt riêng cho `EVO_laundry` nằm trong `.agents/`:
 
-### A. Project-Local Skills (`.agents/skills/` — 14 skills)
+### A. Project-Local Skills (`.agents/skills/` — 16 skills)
 
 1. **Nhóm lõi nghiệp vụ & stack EVO Laundry (6 skills):**
    - `sqlserver-schema-and-tsql`: Thiết kế/sửa `.sql`, viết SP/Trigger/View/Function theo lược đồ 29 bảng 100% BCNF và chạy `sqlcmd`.
@@ -81,8 +81,8 @@ Toàn bộ công cụ kích hoạt riêng cho `EVO_laundry` nằm trong `.agents
    - `express-api-security`: Bảo mật API Express + `mssql` (JWT/OTP, RBAC, anti-IDOR Shipper/Khách hàng/B2B, rate-limit, Zero-PII, audit).
    - `sqlserver-migrations-and-tuning`: Viết migration T-SQL idempotent, khóa đồng thời (`UPDLOCK, HOLDLOCK`) và tối ưu index trên `.\SQLEXPRESS`.
    - `e2e-testing-patterns`: Thiết kế và kiểm chứng E2E tự động xuyên suốt SQL – API – UI.
-3. **Nhóm giao diện & tiêu chuẩn UI code (4 skills):**
-   - `ui-ux-pro-max`, `ui-styling`, `web-design-guidelines`, `design-system` (`design-system/evo-laundry/MASTER.md`).
+3. **Nhóm giao diện, đánh giá & tiêu chuẩn UI code (6 skills):**
+   - `ui-ux-pro-max`, `ui-styling`, `web-design-guidelines`, `design-system` (`design-system/evo-laundry/MASTER.md`), `impeccable` (critique/audit/polish/harden), `break-ui` (stress-test worst-case data & UI edge cases).
 
 ### B. Workspace MCP Plugin (`.agents/plugins/evo-laundry-mcp/`)
 
