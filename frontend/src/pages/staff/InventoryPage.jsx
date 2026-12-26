@@ -1,16 +1,23 @@
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { WorkspaceTabs, useWorkspaceTab } from '../../components/WorkspaceNav';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Building2,
+  AlertTriangle,
   Check,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Clock3,
   FilePlus2,
+  History,
   MinusCircle,
   Package,
   Plus,
   RefreshCw,
+  Search,
   Trash2,
+  UserRound,
   X,
 } from 'lucide-react';
 import { api, getErrorMessage } from '../../api/client';
@@ -18,13 +25,26 @@ import Modal from '../../components/Modal';
 import StatusBanner from '../../components/StatusBanner';
 import { formatCurrency, formatDateTime } from '../../utils/format';
 
+const USAGE_PAGE_SIZE = 12;
+
+function formatQty(val) {
+  const num = Number(val);
+  if (!Number.isFinite(num)) return '0';
+  return Number.isInteger(num) ? String(num) : num.toFixed(2).replace(/\.?0+$/, '');
+}
+
 export default function InventoryPage() {
   const { user } = useAuth();
   const owner = user.VaiTro === 'Chủ tiệm';
   const [params] = useSearchParams();
-  const tabs = [['materials', 'Tồn kho & Xuất dùng'], ['imports', 'Phiếu nhập kho']];
+  const tabs = [
+    ['materials', 'Tồn kho vật tư'],
+    ['usage', 'Lịch sử xuất dùng'],
+    ['imports', 'Phiếu nhập kho'],
+  ];
   if (owner) tabs.push(['suppliers', 'Nhà cung cấp']);
   const [tab, select] = useWorkspaceTab(tabs);
+
   const [usage, setUsage] = useState([]);
   const [materials, setMaterials] = useState([]);
   const [imports, setImports] = useState([]);
@@ -32,15 +52,26 @@ export default function InventoryPage() {
   const [importStatus, setImportStatus] = useState('ALL');
   const pendingOnly = params.get('status') === 'pending';
   useEffect(() => setImportStatus(pendingOnly ? 'Chờ duyệt' : 'ALL'), [pendingOnly]);
+
   const [suppliers, setSuppliers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [banner, setBanner] = useState({ type: '', message: '' });
 
+  // Filters for Tab 1 (Tồn kho vật tư)
+  const [matFilter, setMatFilter] = useState('ALL');
+  const [matSearch, setMatSearch] = useState('');
+
+  // Filters & pagination for Tab 2 (Lịch sử xuất dùng)
+  const [usageMatFilter, setUsageMatFilter] = useState('ALL');
+  const [usageSearch, setUsageSearch] = useState('');
+  const [usagePage, setUsagePage] = useState(1);
+
   const [matOpen, setMatOpen] = useState(false);
   const [matForm, setMatForm] = useState({ tenVatTu: '', donViTinh: 'Can', mucTonToiThieu: '2' });
 
   const [useTarget, setUseTarget] = useState(null);
+  const [useMatId, setUseMatId] = useState('');
   const [useQty, setUseQty] = useState('1');
 
   const [supOpen, setSupOpen] = useState(false);
@@ -104,6 +135,69 @@ export default function InventoryPage() {
     return () => controller.abort();
   }, [loadImports]);
 
+  // Derived stats & filters for Materials tab
+  const materialStats = useMemo(() => {
+    const total = materials.length;
+    const low = materials.filter((m) => m.TrangThaiTonKho !== 'Đủ dùng').length;
+    return { total, low, ok: total - low };
+  }, [materials]);
+
+  const filteredMaterials = useMemo(() => {
+    const q = matSearch.trim().toLowerCase();
+    return materials.filter((m) => {
+      if (matFilter === 'OK' && m.TrangThaiTonKho !== 'Đủ dùng') return false;
+      if (matFilter === 'LOW' && m.TrangThaiTonKho === 'Đủ dùng') return false;
+      if (!q) return true;
+      return (
+        String(m.TenVatTu || '').toLowerCase().includes(q) ||
+        String(m.MaVatTu || '').toLowerCase().includes(q)
+      );
+    });
+  }, [materials, matFilter, matSearch]);
+
+  // Derived filters & pagination for Usage tab
+  const filteredUsage = useMemo(() => {
+    const q = usageSearch.trim().toLowerCase();
+    return usage.filter((item) => {
+      if (usageMatFilter !== 'ALL' && item.MaVatTu !== usageMatFilter) return false;
+      if (!q) return true;
+      return (
+        String(item.MaLanSuDung || '').toLowerCase().includes(q) ||
+        String(item.TenVatTu || '').toLowerCase().includes(q) ||
+        String(item.MaVatTu || '').toLowerCase().includes(q) ||
+        String(item.TenNhanVien || '').toLowerCase().includes(q) ||
+        String(item.MaNhanVien || '').toLowerCase().includes(q)
+      );
+    });
+  }, [usage, usageMatFilter, usageSearch]);
+
+  const usageTotalPages = Math.max(1, Math.ceil(filteredUsage.length / USAGE_PAGE_SIZE));
+  const safeUsagePage = Math.min(usagePage, usageTotalPages);
+  const pagedUsage = useMemo(() => {
+    const start = (safeUsagePage - 1) * USAGE_PAGE_SIZE;
+    return filteredUsage.slice(start, start + USAGE_PAGE_SIZE);
+  }, [filteredUsage, safeUsagePage]);
+
+  useEffect(() => {
+    setUsagePage(1);
+  }, [usageMatFilter, usageSearch]);
+
+  const openUsageModal = (material = null) => {
+    const picked = material || materials[0] || null;
+    if (!picked) {
+      setBanner({ type: 'error', message: 'Chưa có vật tư nào trong kho để xuất dùng.' });
+      return;
+    }
+    setUseTarget(picked);
+    setUseMatId(picked.MaVatTu);
+    setUseQty('1');
+  };
+
+  const selectedUsageMaterial = useMemo(
+    () => materials.find((m) => m.MaVatTu === useMatId) || useTarget,
+    [materials, useMatId, useTarget]
+  );
+
   const handleCreateMaterial = async (e) => {
     e.preventDefault();
     setSaving(true);
@@ -127,16 +221,19 @@ export default function InventoryPage() {
 
   const handleUsage = async (e) => {
     e.preventDefault();
-    if (!useTarget) return;
+    if (!selectedUsageMaterial) return;
     setSaving(true);
     setBanner({ type: '', message: '' });
     try {
       await api.post('/inventory/usage', {
-        maVatTu: useTarget.MaVatTu,
+        maVatTu: selectedUsageMaterial.MaVatTu,
         soLuongXuatDung: Number(useQty),
       });
       setUseTarget(null);
-      setBanner({ type: 'success', message: `Đã xuất dùng ${useQty} ${useTarget.DonViTinh} ${useTarget.TenVatTu}.` });
+      setBanner({
+        type: 'success',
+        message: `Đã xuất dùng ${useQty} ${selectedUsageMaterial.DonViTinh} ${selectedUsageMaterial.TenVatTu}.`,
+      });
       await loadData();
     } catch (err) {
       setBanner({ type: 'error', message: getErrorMessage(err) });
@@ -187,7 +284,7 @@ export default function InventoryPage() {
         })),
       });
       setImpOpen(false);
-      setTab('imports');
+      select('imports');
       setBanner({ type: 'success', message: 'Đã lập phiếu nhập vật tư (Chờ duyệt).' });
       await loadData();
     } catch (err) {
@@ -228,6 +325,12 @@ export default function InventoryPage() {
               Thêm vật tư
             </button>
           )}
+          {tab === 'usage' && (
+            <button type="button" onClick={() => openUsageModal()} className="evo-btn-primary px-3 py-2 text-xs">
+              <MinusCircle aria-hidden="true" className="h-4 w-4" />
+              Ghi nhận xuất dùng
+            </button>
+          )}
           {tab === 'imports' && (
             <button type="button" onClick={openCreateImport} className="evo-btn-primary px-3 py-2 text-xs">
               <FilePlus2 aria-hidden="true" className="h-4 w-4" />
@@ -252,65 +355,282 @@ export default function InventoryPage() {
       <WorkspaceTabs {...{ tabs, tab, select }} />
 
       {tab === 'materials' && (
-        <div className="evo-card overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-border-subtle bg-surface-subtle text-xs font-bold uppercase text-slate-500">
-              <tr>
-                <th className="px-3 py-2.5">Mã</th>
-                <th className="px-3 py-2.5">Tên vật tư</th>
-                <th className="px-3 py-2.5">ĐVT</th>
-                <th className="px-3 py-2.5 text-right">Tồn kho</th>
-                <th className="px-3 py-2.5 text-right">Tối thiểu</th>
-                <th className="px-3 py-2.5">Trạng thái</th>
-                <th className="px-3 py-2.5 text-right">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border-subtle">
-              {materials.map((m) => (
-                <tr key={m.MaVatTu} className="hover:bg-surface-subtle/60">
-                  <td className="px-3 py-2.5 font-mono text-xs text-slate-600">{m.MaVatTu}</td>
-                  <td className="px-3 py-2.5 font-semibold text-ink">{m.TenVatTu}</td>
-                  <td className="px-3 py-2.5 text-xs text-slate-600">{m.DonViTinh}</td>
-                  <td className="px-3 py-2.5 text-right font-bold tabular-nums">{m.SoLuongTon}</td>
-                  <td className="px-3 py-2.5 text-right tabular-nums text-slate-600">
-                    {m.MucTonToiThieu}
-                  </td>
-                  <td className="px-3 py-2.5">
-                    <span
-                      className={`inline-block rounded-full border px-2 py-0.5 text-xs font-semibold ${
-                        m.TrangThaiTonKho === 'Đủ dùng'
-                          ? 'border-emerald-300 bg-emerald-50 text-emerald-ink'
-                          : 'border-rose-300 bg-rose-50 text-danger-ink'
-                      }`}
-                    >
-                      {m.TrangThaiTonKho}
-                    </span>
-                  </td>
-                  <td className="px-3 py-2.5 text-right">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setUseTarget(m);
-                        setUseQty('1');
-                      }}
-                      className="evo-btn-secondary px-2.5 py-1 text-xs"
-                    >
-                      <MinusCircle aria-hidden="true" className="h-3.5 w-3.5" />
-                      Xuất dùng
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="space-y-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <button
+              type="button"
+              onClick={() => setMatFilter('ALL')}
+              className={`evo-card flex items-center justify-between p-4 text-left transition ${
+                matFilter === 'ALL' ? 'ring-2 ring-primary/40 border-primary/40' : 'hover:border-sky-300'
+              }`}
+            >
+              <div>
+                <p className="text-xs font-semibold text-slate-500">Tổng danh mục vật tư</p>
+                <p className="mt-1 text-2xl font-extrabold tabular-nums text-ink">{materialStats.total}</p>
+              </div>
+              <span className="grid h-10 w-10 place-items-center rounded-xl bg-sky-50 text-primary">
+                <Package aria-hidden="true" className="h-5 w-5" />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setMatFilter('OK')}
+              className={`evo-card flex items-center justify-between p-4 text-left transition ${
+                matFilter === 'OK' ? 'ring-2 ring-emerald-400/50 border-emerald-400/60' : 'hover:border-emerald-300'
+              }`}
+            >
+              <div>
+                <p className="text-xs font-semibold text-slate-500">Đủ dùng</p>
+                <p className="mt-1 text-2xl font-extrabold tabular-nums text-emerald-ink">{materialStats.ok}</p>
+              </div>
+              <span className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-50 text-emerald-ink">
+                <CheckCircle2 aria-hidden="true" className="h-5 w-5" />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setMatFilter('LOW')}
+              className={`evo-card flex items-center justify-between p-4 text-left transition ${
+                matFilter === 'LOW' ? 'ring-2 ring-rose-400/50 border-rose-400/60' : 'hover:border-rose-300'
+              }`}
+            >
+              <div>
+                <p className="text-xs font-semibold text-slate-500">Sắp hết · Cần nhập</p>
+                <p className="mt-1 text-2xl font-extrabold tabular-nums text-danger-ink">{materialStats.low}</p>
+              </div>
+              <span className="grid h-10 w-10 place-items-center rounded-xl bg-rose-50 text-danger-ink">
+                <AlertTriangle aria-hidden="true" className="h-5 w-5" />
+              </span>
+            </button>
+          </div>
+
+          <div className="evo-card overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle px-4 py-3">
+              <div className="relative w-full max-w-xs">
+                <Search
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                />
+                <input
+                  type="search"
+                  value={matSearch}
+                  onChange={(e) => setMatSearch(e.target.value)}
+                  placeholder="Tìm mã hoặc tên vật tư..."
+                  aria-label="Tìm vật tư"
+                  className="evo-input py-1.5 pl-9 text-xs"
+                />
+              </div>
+              <p className="text-xs font-medium text-slate-500">
+                Hiển thị <span className="font-bold text-ink">{filteredMaterials.length}</span> / {materials.length} vật tư
+              </p>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-border-subtle bg-surface-subtle text-xs font-bold uppercase text-slate-500">
+                  <tr>
+                    <th className="px-4 py-2.5">Mã</th>
+                    <th className="px-4 py-2.5">Tên vật tư</th>
+                    <th className="px-4 py-2.5">ĐVT</th>
+                    <th className="px-4 py-2.5 text-right">Tồn kho</th>
+                    <th className="px-4 py-2.5 text-right">Tối thiểu</th>
+                    <th className="px-4 py-2.5">Trạng thái</th>
+                    <th className="px-4 py-2.5 text-right">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border-subtle">
+                  {filteredMaterials.map((m) => {
+                    const isOk = m.TrangThaiTonKho === 'Đủ dùng';
+                    const stock = Number(m.SoLuongTon || 0);
+                    const min = Math.max(Number(m.MucTonToiThieu || 0), 0.01);
+                    const pct = Math.min(100, Math.max(6, Math.round((stock / (min * 2)) * 100)));
+                    return (
+                      <tr key={m.MaVatTu} className="hover:bg-surface-subtle/60">
+                        <td className="px-4 py-3 font-mono text-xs text-slate-600 whitespace-nowrap">{m.MaVatTu}</td>
+                        <td className="px-4 py-3 font-semibold text-ink">{m.TenVatTu}</td>
+                        <td className="px-4 py-3 text-xs text-slate-600 whitespace-nowrap">{m.DonViTinh}</td>
+                        <td className="px-4 py-3 text-right whitespace-nowrap">
+                          <div className="inline-flex flex-col items-end gap-1">
+                            <span className="font-bold tabular-nums text-ink">{formatQty(stock)}</span>
+                            <span className="h-1.5 w-16 overflow-hidden rounded-full bg-slate-100">
+                              <span
+                                className={`block h-full rounded-full ${isOk ? 'bg-emerald-500' : 'bg-rose-500'}`}
+                                style={{ width: `${pct}%` }}
+                              />
+                            </span>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 text-right tabular-nums text-slate-600 whitespace-nowrap">
+                          {formatQty(m.MucTonToiThieu)}
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <span
+                            className={`inline-block rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+                              isOk
+                                ? 'border-emerald-300 bg-emerald-50 text-emerald-ink'
+                                : 'border-rose-300 bg-rose-50 text-danger-ink'
+                            }`}
+                          >
+                            {m.TrangThaiTonKho}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-right whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => openUsageModal(m)}
+                            className="evo-btn-secondary px-2.5 py-1 text-xs"
+                          >
+                            <MinusCircle aria-hidden="true" className="h-3.5 w-3.5" />
+                            Xuất dùng
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {filteredMaterials.length === 0 && (
+                    <tr>
+                      <td colSpan={7} className="px-4 py-10 text-center text-sm text-slate-500">
+                        Không có vật tư phù hợp với bộ lọc hiện tại.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
       )}
 
-      {tab === 'materials' && <section className="evo-card space-y-2 p-4">
-        <h2 className="font-bold">Xuất dùng gần đây</h2>
-        {!usage.length && <p>Chưa có lượt xuất dùng.</p>}
-        {usage.slice(0, 20).map((item, index) => <p key={item.MaSuDung || index}>{item.TenVatTu || item.MaVatTu} · {item.SoLuongXuatDung} {item.DonViTinh}</p>)}
-      </section>}
+      {tab === 'usage' && (
+        <div className="evo-card overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle px-4 py-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative w-full sm:w-64">
+                <Search
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                />
+                <input
+                  type="search"
+                  value={usageSearch}
+                  onChange={(e) => setUsageSearch(e.target.value)}
+                  placeholder="Tìm mã lượt, vật tư, nhân viên..."
+                  aria-label="Tìm lịch sử xuất dùng"
+                  className="evo-input py-1.5 pl-9 text-xs"
+                />
+              </div>
+
+              <select
+                value={usageMatFilter}
+                onChange={(e) => setUsageMatFilter(e.target.value)}
+                aria-label="Lọc theo vật tư"
+                className="evo-input w-auto min-w-44 py-1.5 text-xs"
+              >
+                <option value="ALL">Tất cả vật tư ({usage.length})</option>
+                {materials.map((m) => (
+                  <option key={m.MaVatTu} value={m.MaVatTu}>
+                    {m.TenVatTu}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex items-center gap-2 text-xs text-slate-500">
+              <History aria-hidden="true" className="h-4 w-4 text-primary" />
+              <span>
+                <strong className="font-bold text-ink">{filteredUsage.length}</strong> lượt xuất dùng gần nhất
+              </span>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-border-subtle bg-surface-subtle text-xs font-bold uppercase text-slate-500">
+                <tr>
+                  <th className="px-4 py-2.5">Mã lượt</th>
+                  <th className="px-4 py-2.5">Thời điểm</th>
+                  <th className="px-4 py-2.5">Vật tư</th>
+                  <th className="px-4 py-2.5 text-right">Số lượng xuất</th>
+                  <th className="px-4 py-2.5">Nhân viên thực hiện</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border-subtle">
+                {pagedUsage.map((item) => (
+                  <tr key={item.MaLanSuDung} className="hover:bg-surface-subtle/60">
+                    <td className="px-4 py-3 font-mono text-xs font-semibold text-slate-600 whitespace-nowrap">
+                      {item.MaLanSuDung}
+                    </td>
+                    <td className="px-4 py-3 text-xs tabular-nums text-slate-600 whitespace-nowrap">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Clock3 aria-hidden="true" className="h-3.5 w-3.5 text-slate-400" />
+                        {formatDateTime(item.ThoiDiemCapNhat)}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="font-semibold text-ink">{item.TenVatTu || item.MaVatTu}</div>
+                      <div className="font-mono text-[11px] text-slate-500">{item.MaVatTu}</div>
+                    </td>
+                    <td className="px-4 py-3 text-right whitespace-nowrap">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-bold tabular-nums text-amber-ink">
+                        -{formatQty(item.SoLuongXuatDung)} {item.DonViTinh}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700">
+                        <UserRound aria-hidden="true" className="h-3.5 w-3.5 text-slate-400" />
+                        <span>{item.TenNhanVien || item.MaNhanVien}</span>
+                        {item.MaNhanVien && (
+                          <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-500">
+                            {item.MaNhanVien}
+                          </span>
+                        )}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+                {pagedUsage.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="px-4 py-10 text-center text-sm text-slate-500">
+                      Chưa có lượt xuất dùng nào phù hợp.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {filteredUsage.length > USAGE_PAGE_SIZE && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle bg-surface-subtle/50 px-4 py-2.5 text-xs text-slate-600">
+              <span>
+                Trang <strong className="text-ink">{safeUsagePage}</strong> / {usageTotalPages}
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={safeUsagePage <= 1}
+                  onClick={() => setUsagePage((p) => Math.max(1, p - 1))}
+                  className="evo-btn-secondary px-2.5 py-1 text-xs disabled:opacity-45"
+                >
+                  <ChevronLeft aria-hidden="true" className="h-3.5 w-3.5" />
+                  Trước
+                </button>
+                <button
+                  type="button"
+                  disabled={safeUsagePage >= usageTotalPages}
+                  onClick={() => setUsagePage((p) => Math.min(usageTotalPages, p + 1))}
+                  className="evo-btn-secondary px-2.5 py-1 text-xs disabled:opacity-45"
+                >
+                  Sau
+                  <ChevronRight aria-hidden="true" className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
       {tab === 'imports' && (
         <div className="space-y-3">
           <div className="flex flex-wrap gap-1.5">
@@ -433,7 +753,7 @@ export default function InventoryPage() {
             </thead>
             <tbody className="divide-y divide-border-subtle">
               {suppliers.map((s) => (
-                <tr key={s.MaNhaCungCap}>
+                <tr key={s.MaNhaCungCap} className="hover:bg-surface-subtle/60">
                   <td className="px-3 py-2.5 font-mono text-xs text-slate-600">{s.MaNhaCungCap}</td>
                   <td className="px-3 py-2.5 font-semibold text-ink">{s.TenNhaCungCap}</td>
                   <td className="px-3 py-2.5 tabular-nums">{s.SoDienThoai}</td>
@@ -493,11 +813,30 @@ export default function InventoryPage() {
         </form>
       </Modal>
 
-      <Modal open={Boolean(useTarget)} onClose={() => !saving && setUseTarget(null)} title={useTarget ? `Xuất dùng — ${useTarget.TenVatTu}` : ''} maxWidth="max-w-sm">
+      <Modal
+        open={Boolean(useTarget)}
+        onClose={() => !saving && setUseTarget(null)}
+        title={selectedUsageMaterial ? `Xuất dùng — ${selectedUsageMaterial.TenVatTu}` : 'Ghi nhận xuất dùng'}
+        maxWidth="max-w-sm"
+      >
         <form onSubmit={handleUsage} className="p-5 space-y-3.5">
           <div>
+            <label className="mb-1 block text-xs font-bold text-slate-700">Vật tư *</label>
+            <select
+              value={useMatId}
+              onChange={(e) => setUseMatId(e.target.value)}
+              className="evo-input text-sm"
+            >
+              {materials.map((m) => (
+                <option key={m.MaVatTu} value={m.MaVatTu}>
+                  {m.TenVatTu} (Tồn: {formatQty(m.SoLuongTon)} {m.DonViTinh})
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
             <label className="mb-1 block text-xs font-bold text-slate-700">
-              Số lượng ({useTarget?.DonViTinh}) *
+              Số lượng ({selectedUsageMaterial?.DonViTinh}) *
             </label>
             <input
               type="number"

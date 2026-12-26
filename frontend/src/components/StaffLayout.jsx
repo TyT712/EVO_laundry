@@ -4,10 +4,36 @@ import { LogOut, Sparkles } from 'lucide-react';
 import { api } from '../api/client';
 import { targetPath } from '../config/appTarget';
 import { getDefaultRouteByRole, useAuth } from '../context/AuthContext';
-import { getHueDateString, getHueMonthString, getRealtimeShift } from '../utils/format';
+import { getHueDateString, getHueMonthString, getRealtimeShift, parseDateYmd } from '../utils/format';
 import { HeaderPhoneSearch } from './HeaderPhoneSearch';
 import { NavDrawer, NavDropdown, WorkspaceLink } from './WorkspaceNav';
 import StatusBanner from './StatusBanner';
+
+const SHIFT_HOURS_BY_CODE = {
+  CA_SANG: '07:00–12:00',
+  CA_CHIEU: '12:00–17:00',
+  CA_TOI: '17:00–22:00',
+};
+
+function extractSqlTimeHm(value) {
+  if (!value) return '';
+  const text = String(value);
+  const iso = text.match(/T(\d{2}:\d{2})/);
+  if (iso) return iso[1];
+  const plain = text.match(/^(\d{2}:\d{2})/);
+  return plain ? plain[1] : '';
+}
+
+function formatShiftHours(shift) {
+  if (!shift) return '';
+  const start = extractSqlTimeHm(shift.GioBatDau);
+  const end = extractSqlTimeHm(shift.GioKetThuc);
+  const range = start && end ? `${start}–${end}` : SHIFT_HOURS_BY_CODE[shift.MaCa] || '';
+  if (!shift.LaCaQuaNgay) return range;
+  const ymd = parseDateYmd(shift.NgayLamViec);
+  const dayTag = ymd ? `${String(ymd.day).padStart(2, '0')}/${String(ymd.month).padStart(2, '0')}` : '';
+  return [dayTag, range].filter(Boolean).join(' · ');
+}
 
 function useStaffQueue(owner) {
   const [counts, setCounts] = useState({});
@@ -84,23 +110,36 @@ export default function StaffLayout() {
 
   const oldShift = Boolean(shift?.LaCaQuaNgay);
   const mismatchedShift = Boolean(shift) && (!current.isOperatingHours || shift.MaCa !== current.maCa);
-  let shiftLabel = 'Két mở · ' + current.tenCa;
+  const openShiftHours = formatShiftHours(shift);
+  let shiftLabel = 'Két mở · ' + (shift?.TenCa || current.tenCa);
+  let shiftHoursText = openShiftHours || current.khungGio;
   let shiftTone = 'border-cyan-200 bg-cyan-50 text-cyan-ink';
   let shiftDot = 'bg-cyan-accent';
-  if (shiftLoadError || !shift || oldShift || mismatchedShift) {
+  if (shiftLoadError) {
+    shiftLabel = 'Lỗi tải trạng thái ca';
+    shiftHoursText = '';
+    shiftTone = 'border-rose-200 bg-rose-50 text-danger-ink';
+    shiftDot = 'bg-rose-600';
+  } else if (oldShift) {
+    shiftLabel = 'Ca cũ chưa chốt · ' + shift.TenCa;
+    shiftHoursText = openShiftHours;
     shiftTone = 'border-amber-200 bg-amber-50 text-amber-ink';
     shiftDot = 'bg-amber-600';
-    if (shiftLoadError) {
-      shiftLabel = 'Lỗi tải trạng thái ca';
-      shiftTone = 'border-rose-200 bg-rose-50 text-danger-ink';
-      shiftDot = 'bg-rose-600';
-    } else if (oldShift) {
-      shiftLabel = 'Ca cũ chưa chốt · ' + shift.TenCa;
-    } else if (mismatchedShift) {
-      shiftLabel = 'Lệch ca · ' + shift.TenCa;
-    } else {
-      shiftLabel = 'Két chưa mở · ' + current.tenCa;
-    }
+  } else if (mismatchedShift) {
+    shiftLabel = 'Lệch ca · ' + shift.TenCa;
+    shiftHoursText = openShiftHours;
+    shiftTone = 'border-amber-200 bg-amber-50 text-amber-ink';
+    shiftDot = 'bg-amber-600';
+  } else if (!shift && !current.isOperatingHours) {
+    shiftLabel = 'Ngoài giờ mở cửa';
+    shiftHoursText = current.khungGio;
+    shiftTone = 'border-slate-200 bg-slate-100/90 text-slate-700';
+    shiftDot = 'bg-slate-400';
+  } else if (!shift) {
+    shiftLabel = 'Két chưa mở · ' + current.tenCa;
+    shiftHoursText = current.khungGio;
+    shiftTone = 'border-amber-200 bg-amber-50 text-amber-ink';
+    shiftDot = 'bg-amber-600';
   }
 
   const groups = [
@@ -125,8 +164,8 @@ export default function StaffLayout() {
 
   return <div className="min-h-screen bg-transparent text-ink">
     <a href="#main-content" className="sr-only focus:not-sr-only">Đến nội dung chính</a>
-    <div className="sticky top-0 z-30 bg-transparent px-3 pt-3 sm:px-6 lg:px-8">
-      <header className="mx-auto max-w-[1440px] rounded-2xl border border-sky-200/50 bg-white/75 px-3 shadow-sm shadow-sky-900/5 backdrop-blur-md sm:px-5">
+    <header className="sticky top-0 z-30 border-b border-sky-200/60 bg-white/85 shadow-sm shadow-sky-900/5 backdrop-blur-md">
+      <div className="mx-auto max-w-[1440px] px-3 sm:px-5 lg:px-8">
         <div className="relative z-10 flex min-h-15 flex-wrap items-center gap-x-3 gap-y-2 py-2.5">
           <NavDrawer>{groups.flatMap(([, items]) => links(items))}</NavDrawer>
           <Link aria-label="EVO Laundry — Trang chủ" className="flex shrink-0 items-center gap-2.5 rounded-xl focus-visible:outline-2 focus-visible:outline-primary" to={getDefaultRouteByRole(user.VaiTro)}>
@@ -145,7 +184,10 @@ export default function StaffLayout() {
           <Link className={`inline-flex items-center gap-2 rounded-full border px-2.5 py-1.5 text-xs font-semibold hover:brightness-95 focus-visible:outline-2 focus-visible:outline-primary ${shiftTone}`}
             to={targetPath('/app/shifts')}>
             <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${shiftDot}`} />
-            <span>{shiftLabel}<span className="ml-1.5 whitespace-nowrap font-data">({current.khungGio})</span></span>
+            <span>
+              {shiftLabel}
+              {shiftHoursText && <span className="ml-1.5 whitespace-nowrap font-data">({shiftHoursText})</span>}
+            </span>
           </Link>
           <div className="ml-auto flex min-w-0 items-center gap-2 rounded-full border border-border-subtle bg-surface-subtle py-1 pl-3 pr-1">
             <div className="min-w-0 text-right leading-tight" title={user.HoTen}>
@@ -161,8 +203,8 @@ export default function StaffLayout() {
         <nav aria-label="Điều hướng nội bộ" className="hidden items-center gap-1 border-t border-border-soft py-2 lg:flex">
           {groups.map(([label, items]) => label ? <NavDropdown key={label} label={label}>{links(items)}</NavDropdown> : links(items, true))}
         </nav>
-      </header>
-    </div>
+      </div>
+    </header>
     <main id="main-content" tabIndex={-1} className="mx-auto max-w-screen-2xl space-y-4 bg-transparent p-3 sm:p-6">
       {!owner && ready && current.isOperatingHours && (!shift || (!attendance && shift.MaNhanVien !== user.MaNhanVien)) &&
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 p-3">
