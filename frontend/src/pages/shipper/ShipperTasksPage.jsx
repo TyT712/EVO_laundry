@@ -188,6 +188,7 @@ export default function ShipperTasksPage() {
   }
 
   async function submitUpdate(item, status, details = {}, kind = '') {
+    if (busy) return;
     setBusy(true);
     setModalError('');
     setFeedback({ type: '', message: '' });
@@ -626,7 +627,7 @@ export default function ShipperTasksPage() {
                       ) : (
                         <Copy aria-hidden="true" className="size-3.5 shrink-0 text-slate-600" />
                       )}
-                      <span className="truncate">{copied ? 'Đã chép' : 'Chép Đ/C'}</span>
+                      <span className="truncate">{copied ? 'Đã chép' : 'Sao chép'}</span>
                     </button>
 
                     <button
@@ -727,7 +728,7 @@ export default function ShipperTasksPage() {
             </button>
           }
         >
-          <div className="p-4">
+          <div>
             <DeliveryTimeline id={timeline} />
           </div>
         </Modal>
@@ -745,7 +746,7 @@ export default function ShipperTasksPage() {
           closeDisabled={busy}
         >
           <form
-            className="space-y-4 p-4"
+            className="space-y-4"
             onSubmit={(event) => {
               event.preventDefault();
               const fields = Object.fromEntries(new FormData(event.currentTarget));

@@ -99,6 +99,7 @@ export default function StaffAttendancePage() {
   };
 
   const handleCheckIn = async () => {
+    if (busy) return;
     setBusy(true);
     setBanner({ type: '', message: '' });
     try {
@@ -113,6 +114,7 @@ export default function StaffAttendancePage() {
   };
 
   const handleCheckOut = async (maCaLamViec) => {
+    if (busy) return;
     setBusy(true);
     setBanner({ type: '', message: '' });
     try {
@@ -138,7 +140,7 @@ export default function StaffAttendancePage() {
             type="month"
             aria-label="Chọn tháng"
             value={month}
-            onChange={(e) => setMonth(e.target.value)}
+            onChange={(e) => { if (e.target.value) setMonth(e.target.value); }}
             className="evo-input min-h-11 flex-1 text-base tabular-nums sm:w-44 sm:flex-none sm:text-sm"
           />
           <button

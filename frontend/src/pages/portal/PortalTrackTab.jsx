@@ -413,8 +413,8 @@ export function PortalTrackModals({
         title="Đánh giá dịch vụ"
         maxWidth="max-w-md"
       >
-        <form onSubmit={handleSubmitReview} className="p-5 space-y-3.5">
-          <StatusBanner type="error" message={error} />
+        <form onSubmit={handleSubmitReview} className="space-y-3.5">
+          <StatusBanner type="error" message={error} autoScroll={false} />
           <div>
             <span id={`${modalId}-stars`} className="mb-1.5 block text-xs font-bold text-slate-700">
               Số sao
@@ -507,8 +507,8 @@ export function PortalTrackModals({
         title="Gia hạn lưu kho"
         maxWidth="max-w-md"
       >
-        <form noValidate onSubmit={handleSubmitExtension} className="p-5 space-y-3.5">
-          <StatusBanner type="error" message={error} />
+        <form noValidate onSubmit={handleSubmitExtension} className="space-y-3.5">
+          <StatusBanner type="error" message={error} autoScroll={false} />
           <p className="rounded-xl border border-sky-200 bg-primary-soft/60 px-3.5 py-2.5 text-xs font-medium text-primary">
             Phí lưu kho: 5.000đ/tuần sau 30 ngày kể từ ngày nhận đồ.
           </p>

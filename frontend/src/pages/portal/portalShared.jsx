@@ -88,7 +88,7 @@ export function TrackingForm({ value, onChange, onTrack, busy = false, showLabel
             aria-invalid={Boolean(error)}
             aria-describedby={error ? `${id}-error` : undefined}
             placeholder="Nhập mã đơn (DG...) hoặc mã tra cứu"
-            className="evo-input min-h-11 min-w-0 flex-1 pr-11 uppercase placeholder:text-xs placeholder:normal-case sm:placeholder:text-sm"
+            className="evo-input min-h-11 min-w-0 flex-1 pr-12 uppercase placeholder:text-xs placeholder:normal-case sm:placeholder:text-sm"
           />
           {value && (
             <button
@@ -99,7 +99,7 @@ export function TrackingForm({ value, onChange, onTrack, busy = false, showLabel
                 onChange('');
                 inputRef.current?.focus();
               }}
-              className="absolute right-1 inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-200/70 hover:text-slate-800"
+              className="absolute right-0 inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-200/70 hover:text-slate-800"
             >
               <X aria-hidden="true" className="h-4 w-4" />
             </button>

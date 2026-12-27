@@ -428,7 +428,7 @@ export default function ShipperHistoryPage() {
             </button>
           }
         >
-          <div className="p-4">
+          <div>
             <DeliveryTimeline id={timelineId} />
           </div>
         </Modal>

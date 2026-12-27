@@ -295,8 +295,8 @@ export default function CustomerAccountPage() {
         )}
       >
         {modal.kind === 'statement' ? <Statement detail={modal.item} /> : (
-          <form noValidate className="space-y-3.5 p-5" onSubmit={submit}>
-            <StatusBanner type="error" message={formError} />
+          <form noValidate className="space-y-3.5" onSubmit={submit}>
+            <StatusBanner type="error" message={formError} autoScroll={false} />
             {modal.kind === 'name' && (
               <label className="block space-y-1 text-xs font-bold text-slate-700">
                 <span>Họ tên *</span>
@@ -400,7 +400,7 @@ export default function CustomerAccountPage() {
 }
 
 function Statement({ detail: { statement, orders = [] } }) {
-  return <div className="print-area space-y-4 p-5">
+  return <div className="print-area space-y-4">
     <div className="space-y-1">
       <h2 className="text-xl font-bold wrap-break-word">Bảng kê đối soát <span className="font-data">{statement.MaBangKe}</span></h2>
       <p dir="auto" className="text-sm font-medium text-ink wrap-break-word">{statement.TenDonVi} · Hợp đồng <span className="font-data">{statement.SoHopDong}</span></p>
