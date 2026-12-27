@@ -848,4 +848,22 @@ IF NOT EXISTS (
 )
     CREATE NONCLUSTERED INDEX IX_DATLICHONLINE_Perf_TT_Tao
     ON dbo.DATLICHONLINE (TrangThaiDatLich, ThoiDiemTao DESC);
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'IX_YEUCAUGIAONHAN_Perf_HopLe_Phi' AND object_id = OBJECT_ID(N'dbo.YEUCAUGIAONHAN')
+)
+    CREATE NONCLUSTERED INDEX IX_YEUCAUGIAONHAN_Perf_HopLe_Phi
+    ON dbo.YEUCAUGIAONHAN (MaDonGiat)
+    INCLUDE (PhiGiaoNhan)
+    WHERE TrangThaiGiaoNhan <> N'Đã hủy' AND TrangThaiGiaoNhan <> N'Giao thất bại';
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'IX_PHIEUNHAPVATTU_Perf_DaDuyet' AND object_id = OBJECT_ID(N'dbo.PHIEUNHAPVATTU')
+)
+    CREATE NONCLUSTERED INDEX IX_PHIEUNHAPVATTU_Perf_DaDuyet
+    ON dbo.PHIEUNHAPVATTU (MaPhieuNhap)
+    INCLUDE (ThoiDiemNhap)
+    WHERE TrangThaiDuyet = N'Đã duyệt';
 GO

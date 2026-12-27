@@ -106,7 +106,8 @@ RETURN (
             CAST(ISNULL(SUM(yc.PhiGiaoNhan), 0) AS DECIMAL(14, 0)) AS TongPhiGiaoNhan
         FROM dbo.YEUCAUGIAONHAN yc
         WHERE yc.MaDonGiat = dg.MaDonGiat
-          AND yc.TrangThaiGiaoNhan NOT IN (N'Đã hủy', N'Giao thất bại')
+          AND yc.TrangThaiGiaoNhan <> N'Đã hủy'
+          AND yc.TrangThaiGiaoNhan <> N'Giao thất bại'
     ) gn
     WHERE dg.MaDonGiat = @MaDonGiat
 );
@@ -220,22 +221,62 @@ GO
 -- PHẦN 2: CÁC VIEW NGUỒN CHUẨN BCNF (THAY THẾ CỘT DẪN XUẤT)
 -- ============================================================================
 
--- 7. View nguồn Đơn giặt sấy ghép B2B & tính chỉ tiêu tiền tệ
+-- 7. View nguồn Đơn giặt sấy ghép B2B & tính chỉ tiêu tiền tệ (tránh tự join lại DONGIATSAY)
 CREATE OR ALTER VIEW dbo.vw_DonGiatSay_Nguon
 AS
 SELECT
     dg.*,
     b2b.MaHopDong,
     ct.MaBangKe,
-    ISNULL(tt.TongTienDichVu, CAST(0 AS DECIMAL(14, 0))) AS TongTienDichVu,
-    ISNULL(tt.TongPhiGiaoNhan, CAST(0 AS DECIMAL(14, 0))) AS TongPhiGiaoNhan,
-    ISNULL(tt.SoTienGiamTuDiem, CAST(0 AS DECIMAL(14, 0))) AS SoTienGiamTuDiem,
-    ISNULL(tt.TongTienThanhToan, CAST(0 AS DECIMAL(14, 0))) AS TongTienThanhToan,
-    ISNULL(tt.ConChoCanKg, CAST(0 AS BIT)) AS ConChoCanKg
+    ISNULL(dv.TongTienDichVu, CAST(0 AS DECIMAL(14, 0))) AS TongTienDichVu,
+    ISNULL(gn.TongPhiGiaoNhan, CAST(0 AS DECIMAL(14, 0))) AS TongPhiGiaoNhan,
+    CAST(ISNULL(dg.DiemSuDung, 0) * 10 AS DECIMAL(14, 0)) AS SoTienGiamTuDiem,
+    CAST(
+        CASE
+            WHEN (
+                ISNULL(dv.TongTienDichVu, 0)
+                + ISNULL(gn.TongPhiGiaoNhan, 0)
+                - ISNULL(dg.SoTienGiam, 0)
+                - CAST(ISNULL(dg.DiemSuDung, 0) * 10 AS DECIMAL(14, 0))
+            ) > 0
+            THEN (
+                ISNULL(dv.TongTienDichVu, 0)
+                + ISNULL(gn.TongPhiGiaoNhan, 0)
+                - ISNULL(dg.SoTienGiam, 0)
+                - CAST(ISNULL(dg.DiemSuDung, 0) * 10 AS DECIMAL(14, 0))
+            )
+            ELSE 0
+        END AS DECIMAL(14, 0)
+    ) AS TongTienThanhToan,
+    ISNULL(dv.ConChoCanKg, CAST(0 AS BIT)) AS ConChoCanKg
 FROM dbo.DONGIATSAY dg
 LEFT JOIN dbo.DONGIATB2B b2b ON b2b.MaDonGiat = dg.MaDonGiat
 LEFT JOIN dbo.CHITIETBANGKEB2B ct ON ct.MaDonGiat = dg.MaDonGiat
-OUTER APPLY dbo.fn_TinhTienDonGiat_ITVF(dg.MaDonGiat) tt;
+OUTER APPLY (
+    SELECT
+        CAST(ISNULL(SUM(
+            CASE
+                WHEN c.SoLuong IS NULL OR c.SoLuong <= 0 THEN 0
+                WHEN nhom.DonViTinh = N'Kg'
+                     AND ROUND(c.SoLuong * c.DonGiaApDung, 0) < c.MucGiaToiThieuApDung
+                    THEN c.MucGiaToiThieuApDung
+                ELSE ROUND(c.SoLuong * c.DonGiaApDung, 0)
+            END
+        ), 0) AS DECIMAL(14, 0)) AS TongTienDichVu,
+        CAST(ISNULL(MAX(CASE WHEN nhom.DonViTinh = N'Kg' AND c.SoLuong = 0 THEN 1 ELSE 0 END), 0) AS BIT) AS ConChoCanKg
+    FROM dbo.CHITIETDONGIAT c
+    INNER JOIN dbo.DICHVU d ON d.MaDichVu = c.MaDichVu
+    INNER JOIN dbo.NHOMDICHVU nhom ON nhom.NhomDichVu = d.NhomDichVu
+    WHERE c.MaDonGiat = dg.MaDonGiat
+) dv
+OUTER APPLY (
+    SELECT
+        CAST(ISNULL(SUM(yc.PhiGiaoNhan), 0) AS DECIMAL(14, 0)) AS TongPhiGiaoNhan
+    FROM dbo.YEUCAUGIAONHAN yc
+    WHERE yc.MaDonGiat = dg.MaDonGiat
+      AND yc.TrangThaiGiaoNhan <> N'Đã hủy'
+      AND yc.TrangThaiGiaoNhan <> N'Giao thất bại'
+) gn;
 GO
 
 -- 8. View Gia hạn lưu kho kèm số tuần tính phí dẫn xuất

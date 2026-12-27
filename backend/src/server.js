@@ -116,9 +116,13 @@ app.use((req, res, next) => {
   return next();
 });
 
-// Xóa cache quản trị và cổng khách hàng sau khi ghi thành công.
+// Xóa cache quản trị và cổng khách hàng sau khi ghi thành công (bỏ qua các route đăng nhập/OTP/validate không ghi dữ liệu nghiệp vụ).
+const NON_MUTATION_POST_RE = /^\/api\/(auth\/login|portal\/otp\/(request|verify)|portal\/promos\/validate)$/i;
 app.use((req, res, next) => {
-  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
+  if (
+    ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) &&
+    !NON_MUTATION_POST_RE.test(req.path)
+  ) {
     res.on('finish', () => {
       if (res.statusCode < 400) {
         // The admin helpers use the same read cache.
