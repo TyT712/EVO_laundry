@@ -1,6 +1,11 @@
-import { getPool, queryWithSessionContext, sql } from '../config/db.js';
 import { parseB2BSchedule } from '../utils/domainTags.js';
 import { parseStrictSqlDate, toNullableString } from '../utils/helpers.js';
+
+let dbModulePromise = null;
+function loadDbModule() {
+  if (!dbModulePromise) dbModulePromise = import('../config/db.js');
+  return dbModulePromise;
+}
 
 // ============================================================================
 // Ưu tiên Khung giờ giao nhận cố định của Hợp đồng B2B trên màn hình Shipper
@@ -152,8 +157,13 @@ function compareDeliveryPriority(a, b) {
   return String(a.MaYeuCauGiaoNhan ?? '').localeCompare(String(b.MaYeuCauGiaoNhan ?? ''));
 }
 
-export async function fetchDeliveries(query, user) {
-  const pool = await getPool();
+export async function fetchDeliveries(query, user, deps = {}) {
+  const hasFullDeps = deps.getPool && deps.queryWithSessionContext && deps.sql;
+  const db = hasFullDeps ? deps : await loadDbModule();
+  const getPoolFn = deps.getPool ?? db.getPool;
+  const queryWithSessionContextFn = deps.queryWithSessionContext ?? db.queryWithSessionContext;
+  const sql = deps.sql ?? db.sql;
+  const pool = await getPoolFn();
   const pendingCod = query.pendingCod === '1' || query.codStatus === 'pending';
   const poolScope = query.scope === 'pool';
   const from = parseStrictSqlDate(query.fromDate);
@@ -269,7 +279,7 @@ export async function fetchDeliveries(query, user) {
     const pendingCodSql =
       "TrangThaiGiaoNhan = N'Giao thành công' AND MaCaThuHoiCOD IS NULL AND SoTienThuHo > 0";
 
-    const countsRes = await queryWithSessionContext(
+    const countsRes = await queryWithSessionContextFn(
       pool,
       user.MaNhanVien,
       `SELECT
@@ -277,7 +287,7 @@ export async function fetchDeliveries(query, user) {
           SUM(CASE WHEN ${pendingSql} THEN 1 ELSE 0 END) AS pendingCount,
           SUM(CASE WHEN ${doneSql} THEN 1 ELSE 0 END) AS doneCount,
           SUM(CASE WHEN ${pendingCodSql} THEN 1 ELSE 0 END) AS pendingCodCount,
-          ISNULL(SUM(CASE WHEN ${pendingCodSql} THEN SoTienCanThuHo ELSE 0 END), 0) AS pendingCodAmount
+          ISNULL(SUM(CASE WHEN ${pendingCodSql} THEN SoTienThuHo ELSE 0 END), 0) AS pendingCodAmount
        FROM dbo.vw_LichGiaoNhanShipper
        ${baseWhereSql}`,
       bindBase
@@ -306,7 +316,7 @@ export async function fetchDeliveries(query, user) {
     if (shouldPrioritizeB2BWindow) {
       // Nhóm lượt đang chờ thường nhỏ: tải toàn bộ, enrich + sắp xếp ưu tiên khung giờ B2B rồi mới cắt trang
       // để đơn B2B đang trong/gần khung giờ cố định luôn nằm đầu trang 1.
-      const allRes = await queryWithSessionContext(
+      const allRes = await queryWithSessionContextFn(
         pool,
         user.MaNhanVien,
         `SELECT *
@@ -321,7 +331,7 @@ export async function fetchDeliveries(query, user) {
       enriched.sort(compareDeliveryPriority);
       items = enriched.slice(offset, offset + limit);
     } else if (total > 0 && offset < total) {
-      const itemsRes = await queryWithSessionContext(
+      const itemsRes = await queryWithSessionContextFn(
         pool,
         user.MaNhanVien,
         `SELECT *
@@ -358,7 +368,7 @@ export async function fetchDeliveries(query, user) {
 
   if (groupFilter === 'pending' && !pendingCod) {
     // Non-paged nhóm đang chờ: sắp xếp ưu tiên khung giờ B2B trước khi cắt TOP limit
-    const pendingRes = await queryWithSessionContext(
+    const pendingRes = await queryWithSessionContextFn(
       pool,
       user.MaNhanVien,
       `SELECT *
@@ -375,7 +385,7 @@ export async function fetchDeliveries(query, user) {
     };
   }
 
-  const result = await queryWithSessionContext(
+  const result = await queryWithSessionContextFn(
     pool,
     user.MaNhanVien,
     `SELECT TOP (@Limit) * FROM dbo.vw_LichGiaoNhanShipper ${listWhereSql}${orderBySql}`,

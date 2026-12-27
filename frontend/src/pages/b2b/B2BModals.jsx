@@ -1,5 +1,6 @@
 import { Printer, Trash2 } from 'lucide-react';
 import Modal from '../../components/Modal';
+import VnDateTimeInput from '../../components/VnDateTimeInput';
 import { formatCurrency, formatDate, formatDateTime } from '../../utils/format';
 
 export { default as B2BContractModal } from './B2BContractModal';
@@ -7,6 +8,8 @@ export { default as B2BContractModal } from './B2BContractModal';
 export default function B2BModals({
   orderModalContract,
   setOrderModalContract,
+  orderError = '',
+  onClearOrderError,
   orderItems,
   setOrderItems,
   orderDue,
@@ -20,11 +23,15 @@ export default function B2BModals({
   handleCreateB2BOrder,
   closeStmtContract,
   setCloseStmtContract,
+  stmtError = '',
+  onClearStmtError,
   stmtForm,
   setStmtForm,
   handleCloseStatement,
   payStmt,
   setPayStmt,
+  payError = '',
+  onClearPayError,
   payMethod,
   setPayMethod,
   payNote,
@@ -41,10 +48,13 @@ export default function B2BModals({
       <Modal
         open={Boolean(orderModalContract)}
         onClose={() => !saving && setOrderModalContract(null)}
+        closeDisabled={saving}
         title={orderModalContract ? `Lập đơn B2B — ${orderModalContract.TenDonVi}` : ''}
+        error={orderError}
+        onClearError={onClearOrderError}
         maxWidth="max-w-xl"
       >
-        <form onSubmit={handleCreateB2BOrder} className="p-5 space-y-3.5">
+        <form onSubmit={handleCreateB2BOrder} className="space-y-3.5">
           {orderModalContract && (
             <div className="flex flex-wrap gap-4 rounded-xl border border-border-subtle bg-surface-subtle px-3.5 py-2.5 text-xs">
               <span>
@@ -66,7 +76,7 @@ export default function B2BModals({
 
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-bold text-slate-700">Dịch vụ</label>
+              <span className="text-xs font-bold text-slate-700">Dịch vụ</span>
               <button
                 type="button"
                 onClick={() =>
@@ -75,7 +85,7 @@ export default function B2BModals({
                     { maDichVu: services[0]?.MaDichVu || 'DV_AQ_GS', soLuong: '5' },
                   ])
                 }
-                className="text-xs font-bold text-primary hover:underline"
+                className="text-xs font-bold text-primary hover:underline cursor-pointer"
               >
                 + Thêm dòng
               </button>
@@ -83,13 +93,14 @@ export default function B2BModals({
             {orderItems.map((row, idx) => (
               <div key={idx} className="flex items-center gap-2">
                 <select
+                  aria-label={`Dịch vụ B2B dòng ${idx + 1}`}
                   value={row.maDichVu}
                   onChange={(e) =>
                     setOrderItems((prev) =>
                       prev.map((x, i) => (i === idx ? { ...x, maDichVu: e.target.value } : x))
                     )
                   }
-                  className="evo-input flex-1 text-sm"
+                  className="evo-input flex-1 text-base sm:text-sm"
                 >
                   {services.map((s) => (
                     <option key={s.MaDichVu} value={s.MaDichVu}>
@@ -99,6 +110,7 @@ export default function B2BModals({
                 </select>
                 <input
                   type="number"
+                  aria-label={`Số lượng B2B dòng ${idx + 1}`}
                   step="0.1"
                   min="0"
                   value={row.soLuong}
@@ -107,11 +119,12 @@ export default function B2BModals({
                       prev.map((x, i) => (i === idx ? { ...x, soLuong: e.target.value } : x))
                     )
                   }
-                  className="evo-input w-24 text-sm tabular-nums"
+                  className="evo-input w-24 text-base sm:text-sm tabular-nums"
                 />
                 {orderItems.length > 1 && (
                   <button
                     type="button"
+                    aria-label={`Xóa dòng dịch vụ ${idx + 1}`}
                     onClick={() => setOrderItems((prev) => prev.filter((_, i) => i !== idx))}
                     className="evo-icon-btn text-danger-ink"
                   >
@@ -122,15 +135,16 @@ export default function B2BModals({
             ))}
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-700">Hẹn trả *</label>
-              <input
-                type="datetime-local"
-                required
+              <label htmlFor="b2b-order-due" className="mb-1 block text-xs font-bold text-slate-700">
+                Hẹn trả *
+              </label>
+              <VnDateTimeInput
+                id="b2b-order-due"
                 value={orderDue}
-                onChange={(e) => setOrderDue(e.target.value)}
-                className="evo-input text-sm tabular-nums"
+                onChange={setOrderDue}
+                required
               />
               {orderModalContract?.GioGiaoCoDinh && (
                 <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-amber-ink">
@@ -142,7 +156,7 @@ export default function B2BModals({
                     onClick={() =>
                       setOrderDue(suggestOrderDueFromFixedTime(orderModalContract.GioGiaoCoDinh))
                     }
-                    className="font-bold underline hover:no-underline"
+                    className="font-bold underline hover:no-underline cursor-pointer"
                   >
                     Áp dụng lại
                   </button>
@@ -150,18 +164,22 @@ export default function B2BModals({
               )}
             </div>
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-700">Ghi chú</label>
+              <label htmlFor="b2b-order-note" className="mb-1 block text-xs font-bold text-slate-700">
+                Ghi chú
+              </label>
               <input
+                id="b2b-order-note"
                 type="text"
+                maxLength={500}
                 value={orderNote}
                 onChange={(e) => setOrderNote(e.target.value)}
-                className="evo-input text-sm"
+                className="evo-input text-base sm:text-sm"
               />
             </div>
           </div>
 
           {isOwner && (
-            <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+            <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
               <input
                 type="checkbox"
                 checked={overrideCredit}
@@ -182,7 +200,7 @@ export default function B2BModals({
               Hủy
             </button>
             <button type="submit" disabled={saving} className="evo-btn-primary px-4 py-2 text-sm">
-              {saving ? 'Đang tạo...' : 'Tạo đơn B2B'}
+              {saving ? 'Đang tạo…' : 'Tạo đơn B2B'}
             </button>
           </div>
         </form>
@@ -192,49 +210,66 @@ export default function B2BModals({
       <Modal
         open={Boolean(closeStmtContract)}
         onClose={() => !saving && setCloseStmtContract(null)}
+        closeDisabled={saving}
         title={closeStmtContract ? `Chốt bảng kê — ${closeStmtContract.TenDonVi}` : ''}
+        error={stmtError}
+        onClearError={onClearStmtError}
         maxWidth="max-w-md"
       >
-        <form onSubmit={handleCloseStatement} className="p-5 space-y-3.5">
-          <div className="grid grid-cols-2 gap-3">
+        <form onSubmit={handleCloseStatement} className="space-y-3.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-700">Từ ngày *</label>
+              <label htmlFor="b2b-stmt-from" className="mb-1 block text-xs font-bold text-slate-700">
+                Từ ngày *
+              </label>
               <input
+                id="b2b-stmt-from"
                 type="date"
                 required
                 value={stmtForm.tuNgay}
                 onChange={(e) => setStmtForm({ ...stmtForm, tuNgay: e.target.value })}
-                className="evo-input text-sm tabular-nums"
+                className="evo-input text-base sm:text-sm tabular-nums"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-700">Đến ngày *</label>
+              <label htmlFor="b2b-stmt-to" className="mb-1 block text-xs font-bold text-slate-700">
+                Đến ngày *
+              </label>
               <input
+                id="b2b-stmt-to"
                 type="date"
                 required
+                min={stmtForm.tuNgay || undefined}
                 value={stmtForm.denNgay}
                 onChange={(e) => setStmtForm({ ...stmtForm, denNgay: e.target.value })}
-                className="evo-input text-sm tabular-nums"
+                className="evo-input text-base sm:text-sm tabular-nums"
               />
             </div>
           </div>
           <div>
-            <label className="mb-1 block text-xs font-bold text-slate-700">Hạn thanh toán *</label>
+            <label htmlFor="b2b-stmt-due" className="mb-1 block text-xs font-bold text-slate-700">
+              Hạn thanh toán *
+            </label>
             <input
+              id="b2b-stmt-due"
               type="date"
               required
               value={stmtForm.hanThanhToan}
               onChange={(e) => setStmtForm({ ...stmtForm, hanThanhToan: e.target.value })}
-              className="evo-input text-sm tabular-nums"
+              className="evo-input text-base sm:text-sm tabular-nums"
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-bold text-slate-700">Ghi chú</label>
+            <label htmlFor="b2b-stmt-note" className="mb-1 block text-xs font-bold text-slate-700">
+              Ghi chú
+            </label>
             <input
+              id="b2b-stmt-note"
               type="text"
+              maxLength={255}
               value={stmtForm.ghiChu}
               onChange={(e) => setStmtForm({ ...stmtForm, ghiChu: e.target.value })}
-              className="evo-input text-sm"
+              className="evo-input text-base sm:text-sm"
             />
           </div>
           <div className="flex justify-end gap-2 pt-2">
@@ -247,7 +282,7 @@ export default function B2BModals({
               Hủy
             </button>
             <button type="submit" disabled={saving} className="evo-btn-primary px-4 py-2 text-sm">
-              {saving ? 'Đang chốt...' : 'Chốt bảng kê'}
+              {saving ? 'Đang chốt…' : 'Chốt bảng kê'}
             </button>
           </div>
         </form>
@@ -257,10 +292,13 @@ export default function B2BModals({
       <Modal
         open={Boolean(payStmt)}
         onClose={() => !saving && setPayStmt(null)}
+        closeDisabled={saving}
         title={payStmt ? `Tất toán ${payStmt.MaBangKe}` : ''}
+        error={payError}
+        onClearError={onClearPayError}
         maxWidth="max-w-md"
       >
-        <form onSubmit={handlePayStatement} className="p-5 space-y-3.5">
+        <form onSubmit={handlePayStatement} className="space-y-3.5">
           {payStmt && (
             <div className="rounded-xl border border-border-subtle bg-surface-subtle p-3.5 space-y-1 text-sm">
               <div className="font-bold text-ink">{payStmt.TenDonVi}</div>
@@ -271,14 +309,15 @@ export default function B2BModals({
           )}
 
           <div>
-            <label className="mb-1 block text-xs font-bold text-slate-700">Phương thức</label>
-            <div className="grid grid-cols-2 gap-2">
+            <span className="mb-1 block text-xs font-bold text-slate-700">Phương thức</span>
+            <div role="group" aria-label="Phương thức thanh toán bảng kê" className="grid grid-cols-2 gap-2">
               {['Chuyển khoản', 'Tiền mặt'].map((m) => (
                 <button
                   key={m}
                   type="button"
+                  aria-pressed={payMethod === m}
                   onClick={() => setPayMethod(m)}
-                  className={`rounded-xl border py-2.5 text-sm font-bold transition ${
+                  className={`rounded-xl border py-2.5 text-sm font-bold transition cursor-pointer ${
                     payMethod === m
                       ? 'border-primary bg-primary/10 text-primary'
                       : 'border-border-subtle bg-white text-slate-700'
@@ -291,12 +330,16 @@ export default function B2BModals({
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-bold text-slate-700">Ghi chú</label>
+            <label htmlFor="b2b-pay-note" className="mb-1 block text-xs font-bold text-slate-700">
+              Ghi chú
+            </label>
             <input
+              id="b2b-pay-note"
               type="text"
+              maxLength={255}
               value={payNote}
               onChange={(e) => setPayNote(e.target.value)}
-              className="evo-input text-sm"
+              className="evo-input text-base sm:text-sm"
             />
           </div>
 
@@ -310,7 +353,7 @@ export default function B2BModals({
               Hủy
             </button>
             <button type="submit" disabled={saving} className="evo-btn-primary px-4 py-2 text-sm">
-              {saving ? 'Đang thu...' : 'Xác nhận đã thu'}
+              {saving ? 'Đang thu…' : 'Xác nhận đã thu'}
             </button>
           </div>
         </form>
@@ -322,6 +365,7 @@ export default function B2BModals({
         onClose={() => setStmtDetail(null)}
         title={stmtDetail ? `Bảng kê ${stmtDetail.statement.MaBangKe}` : ''}
         maxWidth="max-w-3xl"
+        bodyClassName=""
         headerRight={
           <button
             type="button"
@@ -335,7 +379,7 @@ export default function B2BModals({
       >
         {stmtDetail && (
           <div className="print-area p-6 space-y-4">
-            <div className="flex items-start justify-between border-b border-border-subtle pb-4">
+            <div className="flex flex-wrap items-start justify-between gap-2 border-b border-border-subtle pb-4">
               <div>
                 <h3 className="text-lg font-extrabold text-ink">EVO LAUNDRY — TP. HUẾ</h3>
                 <p className="text-xs text-slate-600">BẢNG KÊ ĐỐI SOÁT CÔNG NỢ B2B</p>
@@ -352,7 +396,7 @@ export default function B2BModals({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 rounded-xl bg-surface-subtle p-3.5 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl bg-surface-subtle p-3.5 text-xs">
               <div>
                 <span className="text-slate-500">Đơn vị:</span>{' '}
                 <strong className="text-ink">{stmtDetail.statement.TenDonVi}</strong>
@@ -375,44 +419,46 @@ export default function B2BModals({
               </div>
             </div>
 
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-border-subtle bg-surface-subtle font-bold uppercase text-slate-500">
-                <tr>
-                  <th className="px-2.5 py-2">Mã đơn</th>
-                  <th className="px-2.5 py-2">Ngày lập</th>
-                  <th className="px-2.5 py-2 text-right">Dịch vụ</th>
-                  <th className="px-2.5 py-2 text-right">Giao nhận</th>
-                  <th className="px-2.5 py-2 text-right">Thành tiền</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border-subtle">
-                {stmtDetail.orders.map((o) => (
-                  <tr key={o.MaDonGiat}>
-                    <td className="px-2.5 py-2 font-mono font-semibold">{o.MaDonGiat}</td>
-                    <td className="px-2.5 py-2 tabular-nums">{formatDateTime(o.ThoiDiemTao)}</td>
-                    <td className="px-2.5 py-2 text-right tabular-nums">
-                      {formatCurrency(o.TongTienDichVu)}
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-border-subtle bg-surface-subtle font-bold uppercase text-slate-500">
+                  <tr>
+                    <th className="px-2.5 py-2 whitespace-nowrap">Mã đơn</th>
+                    <th className="px-2.5 py-2 whitespace-nowrap">Ngày lập</th>
+                    <th className="px-2.5 py-2 text-right whitespace-nowrap">Dịch vụ</th>
+                    <th className="px-2.5 py-2 text-right whitespace-nowrap">Giao nhận</th>
+                    <th className="px-2.5 py-2 text-right whitespace-nowrap">Thành tiền</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border-subtle">
+                  {stmtDetail.orders.map((o) => (
+                    <tr key={o.MaDonGiat}>
+                      <td className="px-2.5 py-2 font-mono font-semibold whitespace-nowrap">{o.MaDonGiat}</td>
+                      <td className="px-2.5 py-2 tabular-nums whitespace-nowrap">{formatDateTime(o.ThoiDiemTao)}</td>
+                      <td className="px-2.5 py-2 text-right tabular-nums whitespace-nowrap">
+                        {formatCurrency(o.TongTienDichVu)}
+                      </td>
+                      <td className="px-2.5 py-2 text-right tabular-nums whitespace-nowrap">
+                        {formatCurrency(o.TongPhiGiaoNhan)}
+                      </td>
+                      <td className="px-2.5 py-2 text-right font-bold tabular-nums whitespace-nowrap">
+                        {formatCurrency(o.TongTienThanhToan)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot className="border-t-2 border-slate-300 font-extrabold">
+                  <tr>
+                    <td colSpan={4} className="px-2.5 py-2.5 text-right">
+                      TỔNG CỘNG
                     </td>
-                    <td className="px-2.5 py-2 text-right tabular-nums">
-                      {formatCurrency(o.TongPhiGiaoNhan)}
-                    </td>
-                    <td className="px-2.5 py-2 text-right font-bold tabular-nums">
-                      {formatCurrency(o.TongTienThanhToan)}
+                    <td className="px-2.5 py-2.5 text-right text-sm text-primary tabular-nums whitespace-nowrap">
+                      {formatCurrency(stmtDetail.statement.TongPhaiThu)}
                     </td>
                   </tr>
-                ))}
-              </tbody>
-              <tfoot className="border-t-2 border-slate-300 font-extrabold">
-                <tr>
-                  <td colSpan={4} className="px-2.5 py-2.5 text-right">
-                    TỔNG CỘNG
-                  </td>
-                  <td className="px-2.5 py-2.5 text-right text-sm text-primary tabular-nums">
-                    {formatCurrency(stmtDetail.statement.TongPhaiThu)}
-                  </td>
-                </tr>
-              </tfoot>
-            </table>
+                </tfoot>
+              </table>
+            </div>
           </div>
         )}
       </Modal>

@@ -2,7 +2,7 @@ import { targetPath } from '../../config/appTarget';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Plus, Printer, Trash2, Truck } from 'lucide-react';
-import { api } from '../../api/client';
+import { api, getErrorMessage, peekGetCacheData } from '../../api/client';
 import { PageLoader } from '../../components/PageState';
 import ReceiptPrintModal from '../../components/ReceiptPrintModal';
 import StatusBanner from '../../components/StatusBanner';
@@ -18,10 +18,16 @@ export default function PosCreateOrderPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const [services, setServices] = useState([]);
-  const [shippers, setShippers] = useState([]);
+  const [services, setServices] = useState(() => {
+    const cached = peekGetCacheData('/services');
+    return Array.isArray(cached) ? cached : [];
+  });
+  const [shippers, setShippers] = useState(() => {
+    const cached = peekGetCacheData('/deliveries/shippers');
+    return Array.isArray(cached) ? cached : [];
+  });
   const [matchedCustomer, setMatchedCustomer] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !Array.isArray(peekGetCacheData('/services')));
   const [activeGroup, setActiveGroup] = useState('Áo quần');
 
   const [hoTenKhach, setHoTenKhach] = useState('');
@@ -54,7 +60,7 @@ export default function PosCreateOrderPage() {
         setShippers(shps || []);
       })
       .catch((err) => {
-        if (active) setBanner({ type: 'error', message: err.message });
+        if (active) setBanner({ type: 'error', message: getErrorMessage(err) });
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -206,6 +212,14 @@ export default function PosCreateOrderPage() {
       setBanner({ type: 'error', message: 'Vui lòng chọn ít nhất một dịch vụ.' });
       return;
     }
+    const needsDeliveryInfo = enablePickup || enableDelivery;
+    if (needsDeliveryInfo && (!diaChiKhach.trim() || !soDienThoaiKhach.trim())) {
+      setBanner({
+        type: 'error',
+        message: 'Vui lòng nhập đầy đủ số điện thoại và địa chỉ tại TP. Huế khi chọn giao nhận tận nơi.',
+      });
+      return;
+    }
 
     const deliveries = [];
     if (enablePickup) {
@@ -309,11 +323,13 @@ export default function PosCreateOrderPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
                 <label htmlFor="soDienThoaiKhach" className="block text-xs font-semibold text-slate-700 mb-1">
-                  Số điện thoại
+                  Số điện thoại {(enablePickup || enableDelivery) ? '*' : ''}
                 </label>
                 <input
                   id="soDienThoaiKhach"
                   type="tel"
+                  maxLength={15}
+                  required={enablePickup || enableDelivery}
                   value={soDienThoaiKhach}
                   onChange={(e) => handlePhoneChange(e.target.value)}
                   placeholder="Để trống nếu không cung cấp"
@@ -328,6 +344,7 @@ export default function PosCreateOrderPage() {
                   id="hoTenKhach"
                   type="text"
                   required
+                  maxLength={100}
                   value={hoTenKhach}
                   onChange={(e) => setHoTenKhach(e.target.value)}
                   placeholder="Nguyễn Văn A"
@@ -336,11 +353,13 @@ export default function PosCreateOrderPage() {
               </div>
               <div>
                 <label htmlFor="diaChiKhach" className="block text-xs font-semibold text-slate-700 mb-1">
-                  Địa chỉ
+                  Địa chỉ {(enablePickup || enableDelivery) ? '*' : ''}
                 </label>
                 <input
                   id="diaChiKhach"
                   type="text"
+                  maxLength={255}
+                  required={enablePickup || enableDelivery}
                   value={diaChiKhach}
                   onChange={(e) => setDiaChiKhach(e.target.value)}
                   placeholder="TP. Huế"
@@ -348,10 +367,10 @@ export default function PosCreateOrderPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label htmlFor="thoiGianHenTra" className="block text-xs font-semibold text-slate-700 mb-1">
                   Hẹn trả *
                 </label>
-                <VnDateTimeInput value={thoiGianHenTra} onChange={setThoiGianHenTra} required />
+                <VnDateTimeInput id="thoiGianHenTra" value={thoiGianHenTra} onChange={setThoiGianHenTra} required />
               </div>
             </div>
 
@@ -362,6 +381,7 @@ export default function PosCreateOrderPage() {
               <input
                 id="ghiChuDon"
                 type="text"
+                maxLength={500}
                 value={ghiChuDon}
                 onChange={(e) => setGhiChuDon(e.target.value)}
                 placeholder="Ghi chú đồ giặt"
@@ -375,11 +395,12 @@ export default function PosCreateOrderPage() {
               <h2 className="text-sm font-bold uppercase tracking-wide text-slate-600">
                 Dịch vụ
               </h2>
-              <div className="inline-flex rounded-xl bg-canvas p-1 border border-border-subtle">
+              <div role="group" aria-label="Nhóm dịch vụ" className="inline-flex rounded-xl bg-canvas p-1 border border-border-subtle">
                 {groups.map((g) => (
                   <button
                     key={g}
                     type="button"
+                    aria-pressed={activeGroup === g}
                     onClick={() => setActiveGroup(g)}
                     className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                       activeGroup === g
@@ -446,35 +467,39 @@ export default function PosCreateOrderPage() {
                     item.DonViTinh
                   );
                   return (
-                    <div key={item.MaDichVu} className="py-3 flex items-center justify-between gap-3">
+                    <div key={item.MaDichVu} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm font-semibold text-ink truncate">{item.TenDichVu}</p>
+                        <p className="text-sm font-semibold text-ink truncate" title={item.TenDichVu}>{item.TenDichVu}</p>
                         <p className="text-xs text-slate-500 tabular-nums">
                           {formatCurrency(item.DonGiaNiemYet)}/{item.DonViTinh}
                         </p>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="number"
-                          step={item.DonViTinh === 'Kg' ? '0.1' : '1'}
-                          min={item.DonViTinh === 'Chiếc' ? '1' : '0'}
-                          value={item.SoLuong}
-                          onChange={(e) => updateQty(item.MaDichVu, e.target.value)}
-                          aria-label={`Số lượng ${item.TenDichVu}`}
-                          className="evo-input w-20 text-right tabular-nums py-1.5 px-2"
-                        />
-                        <span className="text-xs font-medium text-slate-600 w-9">{item.DonViTinh}</span>
-                        <span className="w-20 text-right text-sm font-bold text-ink tabular-nums">
-                          {item.SoLuong === 0 && item.DonViTinh === 'Kg' ? 'Chờ cân' : formatCurrency(lineTotal)}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => removeService(item.MaDichVu)}
-                          aria-label="Xóa dòng"
-                          className="evo-icon-btn text-slate-400 hover:text-danger-ink"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
+                      <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="number"
+                            step={item.DonViTinh === 'Kg' ? '0.1' : '1'}
+                            min={item.DonViTinh === 'Chiếc' ? '1' : '0'}
+                            value={item.SoLuong}
+                            onChange={(e) => updateQty(item.MaDichVu, e.target.value)}
+                            aria-label={`Số lượng ${item.TenDichVu}`}
+                            className="evo-input w-20 text-right tabular-nums py-1.5 px-2"
+                          />
+                          <span className="text-xs font-medium text-slate-600 w-9">{item.DonViTinh}</span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <span className="min-w-[5.5rem] whitespace-nowrap text-right text-sm font-bold text-ink tabular-nums">
+                            {item.SoLuong === 0 && item.DonViTinh === 'Kg' ? 'Chờ cân' : formatCurrency(lineTotal)}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => removeService(item.MaDichVu)}
+                            aria-label={`Xóa ${item.TenDichVu}`}
+                            className="evo-icon-btn text-slate-400 hover:text-danger-ink"
+                          >
+                            <Trash2 aria-hidden="true" className="h-4 w-4" />
+                          </button>
+                        </div>
                       </div>
                     </div>
                   );
@@ -520,18 +545,24 @@ export default function PosCreateOrderPage() {
               </div>
 
               {(enablePickup || enableDelivery) && (
-                <select
-                  value={deliveryShipper}
-                  onChange={(e) => setDeliveryShipper(e.target.value)}
-                  className="evo-input"
-                >
-                  <option value="">Shipper: Chờ điều phối</option>
-                  {shippers.map((s) => (
-                    <option key={s.MaNhanVien} value={s.MaNhanVien}>
-                      {s.HoTen} ({s.SoDienThoai})
-                    </option>
-                  ))}
-                </select>
+                <div>
+                  <label htmlFor="deliveryShipper" className="block text-xs font-semibold text-slate-700 mb-1">
+                    Shipper phụ trách
+                  </label>
+                  <select
+                    id="deliveryShipper"
+                    value={deliveryShipper}
+                    onChange={(e) => setDeliveryShipper(e.target.value)}
+                    className="evo-input"
+                  >
+                    <option value="">Shipper: Chờ điều phối</option>
+                    {shippers.map((s) => (
+                      <option key={s.MaNhanVien} value={s.MaNhanVien}>
+                        {s.HoTen} ({s.SoDienThoai})
+                      </option>
+                    ))}
+                  </select>
+                </div>
               )}
             </div>
 

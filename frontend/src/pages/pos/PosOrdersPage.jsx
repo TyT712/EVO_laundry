@@ -1,8 +1,9 @@
 import { targetPath } from '../../config/appTarget';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Plus, Search } from 'lucide-react';
-import { api } from '../../api/client';
+import { Plus, RefreshCw, Search } from 'lucide-react';
+import { api, getErrorMessage, peekGetCacheData } from '../../api/client';
+import ConfirmModal from '../../components/ConfirmModal';
 import { EmptyState, PageLoader } from '../../components/PageState';
 import StatusBanner from '../../components/StatusBanner';
 import {
@@ -13,9 +14,17 @@ import {
 } from '../../utils/format';
 import PosOrderDetailPanel from './PosOrderDetailPanel';
 import PosOrderModals from './PosOrderModals';
+import {
+  POS_ORDER_TABS,
+  applyLocalSearchToParams,
+  applyLocalTabToParams,
+  computeExternalUrlSync,
+  normalizeUrlTab,
+  resolveInitialTab,
+} from './posSearchSync';
 
-const TABS = ['Đang xử lý', 'Chờ cân Kg', 'Chờ trả hàng', 'Lịch sử'];
-// Chỉ 3 tab đang vận hành mới hiện bộ đếm; tab Lịch sử cố ý ẩn để giao diện nhẹ mắt.
+const TABS = POS_ORDER_TABS;
+// Chỉ 3 tab đang vận hành mới hiện bộ đếm; tab Lịch sử & Tất cả cố ý ẩn để giao diện nhẹ mắt.
 const COUNTED_TABS = new Set(['Đang xử lý', 'Chờ cân Kg', 'Chờ trả hàng']);
 const DATE_RANGES = [
   { id: 'today', label: 'Hôm nay' },
@@ -25,25 +34,78 @@ const DATE_RANGES = [
 ];
 const PAGE_SIZE = 15;
 
+function buildOrdersUrl(targetPage, targetTab, targetSearch, targetDateRange) {
+  const qs = new URLSearchParams({
+    paged: '1',
+    page: String(targetPage),
+    limit: String(PAGE_SIZE),
+    tab: targetTab,
+  });
+  if (targetSearch.trim()) qs.set('search', targetSearch.trim());
+  if (targetTab === 'Lịch sử' && targetDateRange) {
+    qs.set('dateRange', targetDateRange);
+  }
+  return `/orders?${qs.toString()}`;
+}
+
 export default function PosOrdersPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [tab, setTab] = useState('Đang xử lý');
-  const [dateRange, setDateRange] = useState('7d');
-  const [search, setSearch] = useState(() => searchParams.get('search') || '');
-  const [debouncedSearch, setDebouncedSearch] = useState(() => searchParams.get('search') || '');
+  const initialTab = resolveInitialTab(searchParams);
+  const initialSearch = searchParams.get('search') || '';
+  const initialDateRange = searchParams.get('dateRange') || '7d';
+
+  const [tab, setTab] = useState(initialTab);
+  const [dateRange, setDateRange] = useState(
+    DATE_RANGES.some((r) => r.id === initialDateRange) ? initialDateRange : '7d'
+  );
+  const [search, setSearch] = useState(initialSearch);
+  const [debouncedSearch, setDebouncedSearch] = useState(initialSearch);
   const [page, setPage] = useState(1);
-  const [data, setData] = useState({ items: [], total: 0, hasMore: false, counts: {} });
-  const [loading, setLoading] = useState(true);
+
+  const [data, setData] = useState(() => {
+    const cached = peekGetCacheData(
+      buildOrdersUrl(1, initialTab, initialSearch, initialDateRange)
+    );
+    return cached && typeof cached === 'object' && Array.isArray(cached.items)
+      ? cached
+      : { items: [], total: 0, hasMore: false, counts: {} };
+  });
+  const [loading, setLoading] = useState(() => {
+    const cached = peekGetCacheData(
+      buildOrdersUrl(1, initialTab, initialSearch, initialDateRange)
+    );
+    return !(cached && typeof cached === 'object' && Array.isArray(cached.items));
+  });
   const [banner, setBanner] = useState({ type: 'info', message: '' });
 
-  const [activeShift, setActiveShift] = useState(null);
-  const [vouchers, setVouchers] = useState([]);
-  const [shippers, setShippers] = useState([]);
+  const [activeShift, setActiveShift] = useState(() => {
+    const cached = peekGetCacheData('/shifts/current');
+    if (Array.isArray(cached)) return cached[0] ?? null;
+    return cached && typeof cached === 'object' ? cached : null;
+  });
+  const [vouchers, setVouchers] = useState(() => {
+    const cached = peekGetCacheData('/loyalty/vouchers?activeOnly=1');
+    return Array.isArray(cached) ? cached : [];
+  });
+  const [shippers, setShippers] = useState(() => {
+    const cached = peekGetCacheData('/deliveries/shippers');
+    return Array.isArray(cached) ? cached : [];
+  });
 
   const [detail, setDetail] = useState(null);
+  const detailRef = useRef(null);
+  useEffect(() => {
+    detailRef.current = detail;
+  }, [detail]);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState('');
+  const [detailNotice, setDetailNotice] = useState('');
   const [weightMap, setWeightMap] = useState({});
   const [printOpen, setPrintOpen] = useState(false);
+
+  // Cancel confirmation modal
+  const [cancelConfirmOrder, setCancelConfirmOrder] = useState(null);
+  const [cancelError, setCancelError] = useState('');
 
   // Payment modal
   const [payOpen, setPayOpen] = useState(false);
@@ -51,14 +113,17 @@ export default function PosOrdersPage() {
   const [voucherCode, setVoucherCode] = useState('');
   const [diemSuDung, setDiemSuDung] = useState(0);
   const [traDoNgay, setTraDoNgay] = useState(true);
+  const [payError, setPayError] = useState('');
   const [busy, setBusy] = useState(false);
 
   // Incident modal
   const [incOpen, setIncOpen] = useState(false);
+  const [incError, setIncError] = useState('');
   const [incForm, setIncForm] = useState({ hangMucHuHong: '', moTaNguyenNhan: '', mucTienBoiThuong: '' });
 
   // Delivery modal
   const [delOpen, setDelOpen] = useState(false);
+  const [delError, setDelError] = useState('');
   const [delForm, setDelForm] = useState({
     loaiLuot: 'Giao trả tận nơi',
     diaChiLayGiao: '',
@@ -67,12 +132,28 @@ export default function PosOrdersPage() {
     thuHoTienDon: false,
   });
 
+  const lastSyncedUrlSearchRef = useRef(initialSearch);
+  const lastSyncedUrlTabRef = useRef(normalizeUrlTab(searchParams.get('orderTab'), TABS));
+
+  const isFirstSearchEffect = useRef(true);
   useEffect(() => {
+    if (isFirstSearchEffect.current) {
+      isFirstSearchEffect.current = false;
+      return undefined;
+    }
     const t = setTimeout(() => {
       setDebouncedSearch(search);
+      setSearchParams(
+        (prev) => {
+          const { nextParams, syncedUrlSearch, changed } = applyLocalSearchToParams(prev, search);
+          lastSyncedUrlSearchRef.current = syncedUrlSearch;
+          return changed ? nextParams : prev;
+        },
+        { replace: true }
+      );
     }, 250);
     return () => clearTimeout(t);
-  }, [search]);
+  }, [search, setSearchParams]);
 
   const reqSeqRef = useRef(0);
 
@@ -82,27 +163,29 @@ export default function PosOrdersPage() {
       targetTab = tab,
       targetSearch = debouncedSearch,
       targetDateRange = dateRange,
-      signal = undefined
+      signal = undefined,
+      force = false
     ) => {
       const seq = ++reqSeqRef.current;
-      setLoading(true);
+      const url = buildOrdersUrl(targetPage, targetTab, targetSearch, targetDateRange);
+      const cached = !force ? peekGetCacheData(url) : undefined;
+      if (cached && typeof cached === 'object' && Array.isArray(cached.items)) {
+        setData(cached);
+        setLoading(false);
+      } else {
+        setLoading(true);
+      }
       try {
-        const qs = new URLSearchParams({
-          paged: '1',
-          page: String(targetPage),
-          limit: String(PAGE_SIZE),
-          tab: targetTab,
-        });
-        if (targetSearch.trim()) qs.set('search', targetSearch.trim());
-        if (targetTab === 'Lịch sử' && targetDateRange) {
-          qs.set('dateRange', targetDateRange);
-        }
-        const res = await api.get(`/orders?${qs.toString()}`, { forceRefresh: true, signal });
+        const res = await api.get(url, { forceRefresh: force, signal });
         if (seq !== reqSeqRef.current) return;
-        setData(res || { items: [], total: 0, hasMore: false, counts: {} });
+        setData(
+          res && typeof res === 'object' && Array.isArray(res.items)
+            ? res
+            : { items: [], total: 0, hasMore: false, counts: {} }
+        );
       } catch (err) {
         if (err?.name === 'AbortError' || seq !== reqSeqRef.current) return;
-        setBanner({ type: 'error', message: err.message });
+        setBanner({ type: 'error', message: getErrorMessage(err) });
       } finally {
         if (seq === reqSeqRef.current) setLoading(false);
       }
@@ -110,40 +193,63 @@ export default function PosOrdersPage() {
     [page, tab, debouncedSearch, dateRange]
   );
 
-  const loadCurrentShift = useCallback(async () => {
+  const loadCurrentShift = useCallback(async (force = false) => {
     try {
-      const shifts = await api.get('/shifts/current', { forceRefresh: true });
+      const shifts = await api.get('/shifts/current', { forceRefresh: force });
       setActiveShift(Array.isArray(shifts) ? shifts[0] ?? null : shifts ?? null);
-    } catch {}
+    } catch (err) {
+      setBanner({ type: 'error', message: `Không tải được trạng thái ca: ${getErrorMessage(err)}` });
+    }
   }, []);
 
-  const loadMeta = useCallback(async () => {
-    try {
-      const [shifts, vchs, shps] = await Promise.all([
-        api.get('/shifts/current', { forceRefresh: true }),
-        api.get('/loyalty/vouchers?activeOnly=1'),
-        api.get('/deliveries/shippers'),
-      ]);
+  const loadMeta = useCallback(async (force = false) => {
+    const [shiftRes, vchRes, shpRes] = await Promise.allSettled([
+      api.get('/shifts/current', { forceRefresh: force }),
+      api.get('/loyalty/vouchers?activeOnly=1', { forceRefresh: force }),
+      api.get('/deliveries/shippers', { forceRefresh: force }),
+    ]);
+    if (shiftRes.status === 'fulfilled') {
+      const shifts = shiftRes.value;
       setActiveShift(Array.isArray(shifts) ? shifts[0] ?? null : shifts ?? null);
-      setVouchers(vchs || []);
-      setShippers(shps || []);
-    } catch {}
+    } else {
+      setBanner({ type: 'error', message: `Không tải được trạng thái ca: ${getErrorMessage(shiftRes.reason)}` });
+    }
+    if (vchRes.status === 'fulfilled') setVouchers(Array.isArray(vchRes.value) ? vchRes.value : []);
+    if (shpRes.status === 'fulfilled') setShippers(Array.isArray(shpRes.value) ? shpRes.value : []);
   }, []);
 
   useEffect(() => {
     const controller = new AbortController();
-    loadOrders(page, tab, debouncedSearch, dateRange, controller.signal);
+    loadOrders(page, tab, debouncedSearch, dateRange, controller.signal, false);
     return () => controller.abort();
   }, [page, tab, debouncedSearch, dateRange, loadOrders]);
 
   useEffect(() => {
-    loadMeta();
+    loadMeta(false);
   }, [loadMeta]);
 
-  const openDetail = useCallback(async (maDonGiat) => {
-    setDetailLoading(true);
+  const openDetail = useCallback(async (maDonGiat, force = false) => {
+    setDetailError('');
+    if (detailRef.current?.order?.MaDonGiat !== maDonGiat) {
+      setDetailNotice('');
+    }
+    const url = `/orders/${encodeURIComponent(maDonGiat)}`;
+    const cached = !force ? peekGetCacheData(url) : undefined;
+    if (cached && cached.order) {
+      detailRef.current = cached;
+      setDetail(cached);
+      const map = {};
+      for (const it of cached.items || []) map[it.MaDichVu] = it.SoLuong;
+      setWeightMap(map);
+      setVoucherCode(cached.order.MaCodeKhuyenMai || '');
+      setDiemSuDung(0);
+      setDetailLoading(false);
+    } else {
+      setDetailLoading(true);
+    }
     try {
-      const res = await api.get(`/orders/${encodeURIComponent(maDonGiat)}`, { forceRefresh: true });
+      const res = await api.get(url, { forceRefresh: force });
+      detailRef.current = res;
       setDetail(res);
       const map = {};
       for (const it of res?.items || []) {
@@ -153,7 +259,9 @@ export default function PosOrdersPage() {
       setVoucherCode(res?.order?.MaCodeKhuyenMai || '');
       setDiemSuDung(0);
     } catch (err) {
-      setBanner({ type: 'error', message: err.message });
+      const msg = getErrorMessage(err);
+      if (detailRef.current) setDetailError(msg);
+      else setBanner({ type: 'error', message: msg });
     } finally {
       setDetailLoading(false);
     }
@@ -161,24 +269,57 @@ export default function PosOrdersPage() {
 
   useEffect(() => {
     const queryOrder = searchParams.get('order');
-    const querySearch = searchParams.get('search');
-    if (queryOrder || querySearch !== null) {
-      if (queryOrder) openDetail(queryOrder);
-      if (querySearch !== null) {
-        setSearch(querySearch);
-        setDebouncedSearch(querySearch);
-        setTab('Tất cả');
-        setPage(1);
-      }
-      setSearchParams({}, { replace: true });
+    const sync = computeExternalUrlSync({
+      urlSearch: searchParams.get('search'),
+      urlOrderTab: searchParams.get('orderTab'),
+      lastSyncedUrlSearch: lastSyncedUrlSearchRef.current,
+      lastSyncedUrlTab: lastSyncedUrlTabRef.current,
+      validTabs: TABS,
+    });
+    lastSyncedUrlSearchRef.current = sync.nextSyncedUrlSearch;
+    lastSyncedUrlTabRef.current = sync.nextSyncedUrlTab;
+
+    if (queryOrder) {
+      openDetail(queryOrder, false);
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.delete('order');
+          return next;
+        },
+        { replace: true }
+      );
+    }
+    if (sync.applySearch !== undefined) {
+      setSearch(sync.applySearch);
+      setDebouncedSearch(sync.applySearch);
+    }
+    if (sync.applyTab !== undefined) {
+      setTab(sync.applyTab);
+    }
+    if (sync.resetPage) {
+      setPage(1);
     }
   }, [searchParams, setSearchParams, openDetail]);
 
+  const handleSelectTab = (nextTab) => {
+    setTab(nextTab);
+    setPage(1);
+    setSearchParams(
+      (prev) => {
+        const { nextParams, syncedUrlTab } = applyLocalTabToParams(prev, nextTab);
+        lastSyncedUrlTabRef.current = syncedUrlTab;
+        return nextParams;
+      },
+      { replace: true }
+    );
+  };
+
   const refreshAll = async (maDonGiat, { refreshShift = false } = {}) => {
     await Promise.all([
-      loadOrders(page, tab, debouncedSearch, dateRange),
-      refreshShift ? loadCurrentShift() : Promise.resolve(),
-      maDonGiat ? openDetail(maDonGiat) : Promise.resolve(),
+      loadOrders(page, tab, debouncedSearch, dateRange, undefined, true),
+      refreshShift ? loadCurrentShift(true) : Promise.resolve(),
+      maDonGiat ? openDetail(maDonGiat, true) : Promise.resolve(),
     ]);
     if (refreshShift) {
       window.dispatchEvent(new Event('evo:shift-updated'));
@@ -187,28 +328,32 @@ export default function PosOrdersPage() {
 
   const handleSaveWeight = async (maDichVu) => {
     if (!detail?.order) return;
+    const num = Number(weightMap[maDichVu]);
+    if (!Number.isFinite(num) || num <= 0) {
+      setDetailError('Khối lượng cân phải lớn hơn 0 Kg.');
+      return;
+    }
     setBusy(true);
+    setDetailError('');
+    setDetailNotice('');
     try {
       const updated = await api.patch(`/api/orders/${detail.order.MaDonGiat}/weight`, {
         maDichVu,
-        soLuong: Number(weightMap[maDichVu]),
+        soLuong: num,
       });
       await refreshAll(detail.order.MaDonGiat);
       if (updated?.AutoAppliedVoucher) {
-        setBanner({
-          type: 'success',
-          message: `Đã cập nhật khối lượng và tự động áp mã giảm giá ${updated.AutoAppliedVoucher} từ lịch đặt online!`,
-        });
+        const msg = `Đã cập nhật khối lượng và tự động áp mã giảm giá ${updated.AutoAppliedVoucher} từ lịch đặt online!`;
+        setDetailNotice(msg);
+        setBanner({ type: 'success', message: msg });
       } else if (updated?.AutoVoucherWarning) {
-        setBanner({
-          type: 'error',
-          message: `Đã cập nhật khối lượng. Lưu ý mã đặt lịch chưa áp được: ${updated.AutoVoucherWarning}`,
-        });
+        setDetailError(`Đã cập nhật khối lượng. Lưu ý mã đặt lịch chưa áp được: ${updated.AutoVoucherWarning}`);
       } else {
+        setDetailNotice('Đã cập nhật khối lượng.');
         setBanner({ type: 'success', message: 'Đã cập nhật khối lượng.' });
       }
     } catch (err) {
-      setBanner({ type: 'error', message: err.message });
+      setDetailError(getErrorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -217,12 +362,38 @@ export default function PosOrdersPage() {
   const handleStatusChange = async (trangThaiMoi) => {
     if (!detail?.order) return;
     setBusy(true);
+    setDetailError('');
+    setDetailNotice('');
     try {
       await api.patch(`/api/orders/${detail.order.MaDonGiat}/status`, { trangThaiMoi });
       await refreshAll(detail.order.MaDonGiat);
-      setBanner({ type: 'success', message: `Đã chuyển sang ${trangThaiMoi}.` });
+      const msg = `Đã chuyển sang ${trangThaiMoi}.`;
+      setDetailNotice(msg);
+      setBanner({ type: 'success', message: msg });
     } catch (err) {
-      setBanner({ type: 'error', message: err.message });
+      setDetailError(getErrorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleConfirmCancelOrder = async () => {
+    if (!cancelConfirmOrder) return;
+    setBusy(true);
+    setCancelError('');
+    setDetailNotice('');
+    try {
+      await api.patch(`/api/orders/${cancelConfirmOrder.MaDonGiat}/status`, {
+        trangThaiMoi: 'Đã hủy',
+      });
+      const maDon = cancelConfirmOrder.MaDonGiat;
+      setCancelConfirmOrder(null);
+      await refreshAll(maDon);
+      const msg = `Đã hủy đơn ${maDon}.`;
+      setDetailNotice(msg);
+      setBanner({ type: 'success', message: msg });
+    } catch (err) {
+      setCancelError(getErrorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -231,17 +402,18 @@ export default function PosOrdersPage() {
   const handleApplyVoucher = async (codeOrNull) => {
     if (!detail?.order) return;
     setBusy(true);
+    setDetailError('');
+    setDetailNotice('');
     try {
       await api.post(`/api/loyalty/orders/${detail.order.MaDonGiat}/apply-voucher`, {
         maCode: codeOrNull || null,
       });
       await refreshAll(detail.order.MaDonGiat);
-      setBanner({
-        type: 'success',
-        message: codeOrNull ? `Đã áp mã ${codeOrNull}.` : 'Đã gỡ mã khuyến mãi.',
-      });
+      const msg = codeOrNull ? `Đã áp mã ${codeOrNull}.` : 'Đã gỡ mã khuyến mãi.';
+      setDetailNotice(msg);
+      setBanner({ type: 'success', message: msg });
     } catch (err) {
-      setBanner({ type: 'error', message: err.message });
+      setDetailError(getErrorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -250,8 +422,10 @@ export default function PosOrdersPage() {
   const handlePay = async (e) => {
     e.preventDefault();
     if (!detail?.order) return;
+    setPayError('');
+    setDetailNotice('');
     if (!activeShift?.MaCaLamViec) {
-      setBanner({ type: 'error', message: 'Chưa có ca làm việc đang mở.' });
+      setPayError('Chưa có ca làm việc đang mở. Vui lòng mở ca thu ngân trước khi thu tiền.');
       return;
     }
     setBusy(true);
@@ -264,17 +438,21 @@ export default function PosOrdersPage() {
       });
       setPayOpen(false);
       await refreshAll(detail.order.MaDonGiat, { refreshShift: true });
-      setBanner({ type: 'success', message: `Đã thanh toán đơn ${detail.order.MaDonGiat}.` });
+      const msg = `Đã thanh toán đơn ${detail.order.MaDonGiat}.`;
+      setDetailNotice(msg);
+      setBanner({ type: 'success', message: msg });
     } catch (err) {
-      setBanner({ type: 'error', message: err.message });
+      setPayError(getErrorMessage(err));
     } finally {
       setBusy(false);
     }
   };
 
   const handleSettleCod = async (maYeuCau) => {
+    setDetailError('');
+    setDetailNotice('');
     if (!activeShift?.MaCaLamViec) {
-      setBanner({ type: 'error', message: 'Chưa có ca làm việc đang mở.' });
+      setDetailError('Chưa có ca làm việc đang mở. Vui lòng mở ca thu ngân trước khi quy COD.');
       return;
     }
     setBusy(true);
@@ -283,9 +461,11 @@ export default function PosOrdersPage() {
         maCaLamViec: activeShift.MaCaLamViec,
       });
       await refreshAll(detail?.order?.MaDonGiat, { refreshShift: true });
-      setBanner({ type: 'success', message: 'Đã quy tiền COD vào ca.' });
+      const msg = 'Đã quy tiền COD vào ca.';
+      setDetailNotice(msg);
+      setBanner({ type: 'success', message: msg });
     } catch (err) {
-      setBanner({ type: 'error', message: err.message });
+      setDetailError(getErrorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -295,6 +475,8 @@ export default function PosOrdersPage() {
     e.preventDefault();
     if (!detail?.order) return;
     setBusy(true);
+    setDelError('');
+    setDetailNotice('');
     try {
       await api.post('/api/deliveries', {
         maDonGiat: detail.order.MaDonGiat,
@@ -303,9 +485,11 @@ export default function PosOrdersPage() {
       });
       setDelOpen(false);
       await refreshAll(detail.order.MaDonGiat);
-      setBanner({ type: 'success', message: 'Đã tạo lượt giao nhận.' });
+      const msg = 'Đã tạo lượt giao nhận.';
+      setDetailNotice(msg);
+      setBanner({ type: 'success', message: msg });
     } catch (err) {
-      setBanner({ type: 'error', message: err.message });
+      setDelError(getErrorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -315,6 +499,8 @@ export default function PosOrdersPage() {
     e.preventDefault();
     if (!detail?.order) return;
     setBusy(true);
+    setIncError('');
+    setDetailNotice('');
     try {
       await api.post('/api/incidents', {
         maDonGiat: detail.order.MaDonGiat,
@@ -324,9 +510,11 @@ export default function PosOrdersPage() {
       setIncOpen(false);
       setIncForm({ hangMucHuHong: '', moTaNguyenNhan: '', mucTienBoiThuong: '' });
       await refreshAll(detail.order.MaDonGiat);
-      setBanner({ type: 'success', message: 'Đã lập hồ sơ sự cố.' });
+      const msg = 'Đã lập hồ sơ sự cố.';
+      setDetailNotice(msg);
+      setBanner({ type: 'success', message: msg });
     } catch (err) {
-      setBanner({ type: 'error', message: err.message });
+      setIncError(getErrorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -336,11 +524,12 @@ export default function PosOrdersPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-extrabold tracking-tight text-ink">Đơn giặt</h1>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+            <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
             <input
               type="search"
+              aria-label="Tìm đơn giặt theo mã đơn, tên khách hoặc số điện thoại"
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
@@ -350,8 +539,17 @@ export default function PosOrdersPage() {
               className="evo-input pl-9 w-56"
             />
           </div>
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => loadOrders(page, tab, debouncedSearch, dateRange, undefined, true)}
+            className="evo-btn-secondary px-3 py-2 text-xs"
+          >
+            <RefreshCw aria-hidden="true" className="h-4 w-4" />
+            Làm mới
+          </button>
           <Link to={targetPath('/app/orders/new')} className="evo-btn-gradient">
-            <Plus className="h-4 w-4" />
+            <Plus aria-hidden="true" className="h-4 w-4" />
             Lập đơn
           </Link>
         </div>
@@ -364,15 +562,13 @@ export default function PosOrdersPage() {
       />
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap gap-1.5">
+        <div role="group" aria-label="Lọc trạng thái đơn giặt" className="flex flex-wrap gap-1.5">
           {TABS.map((t) => (
             <button
               key={t}
               type="button"
-              onClick={() => {
-                setTab(t);
-                setPage(1);
-              }}
+              aria-pressed={tab === t}
+              onClick={() => handleSelectTab(t)}
               className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                 tab === t
                   ? 'border-primary bg-primary text-white'
@@ -388,11 +584,12 @@ export default function PosOrdersPage() {
         </div>
 
         {tab === 'Lịch sử' && (
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div role="group" aria-label="Khoảng thời gian lịch sử" className="flex flex-wrap items-center gap-1.5">
             {DATE_RANGES.map((r) => (
               <button
                 key={r.id}
                 type="button"
+                aria-pressed={dateRange === r.id}
                 onClick={() => {
                   setDateRange(r.id);
                   setPage(1);
@@ -411,7 +608,7 @@ export default function PosOrdersPage() {
       </div>
 
       <div className="rounded-2xl border border-border-subtle bg-white overflow-hidden">
-        {loading ? (
+        {loading && data.items.length === 0 ? (
           <PageLoader label="Đang tải đơn giặt…" />
         ) : data.items.length === 0 ? (
           <EmptyState title="Không có đơn giặt phù hợp" />
@@ -432,7 +629,7 @@ export default function PosOrdersPage() {
               <tbody className="divide-y divide-border-soft">
                 {data.items.map((row) => (
                   <tr key={row.MaDonGiat} className="hover:bg-canvas/60">
-                    <td className="px-4 py-3 font-mono text-xs font-bold text-ink">
+                    <td className="px-4 py-3 font-mono text-xs font-bold text-ink whitespace-nowrap">
                       {row.MaDonGiat}
                       {row.MaHopDong && (
                         <span className="ml-1.5 rounded bg-sky-100 px-1.5 py-0.5 text-[10px] font-bold text-primary">
@@ -442,14 +639,14 @@ export default function PosOrdersPage() {
                     </td>
                     <td className="px-4 py-3">
                       <p className="font-semibold text-ink">{row.TenKhachHang}</p>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-slate-500 tabular-nums">
                         {row.SoDienThoaiKhach || 'Khách vãng lai'}
                       </p>
                     </td>
-                    <td className="px-4 py-3 text-xs text-slate-600 tabular-nums">
+                    <td className="px-4 py-3 text-xs text-slate-600 tabular-nums whitespace-nowrap">
                       {formatDateTime(row.ThoiDiemTao)}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3 whitespace-nowrap">
                       <span
                         className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold ${getOrderStatusBadge(
                           row.TrangThaiDon
@@ -463,7 +660,7 @@ export default function PosOrdersPage() {
                         </span>
                       )}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3 whitespace-nowrap">
                       <span
                         className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold ${getPaymentStatusBadge(
                           row.TrangThaiThanhToan
@@ -472,10 +669,10 @@ export default function PosOrdersPage() {
                         {row.TrangThaiThanhToan}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-right font-bold text-ink tabular-nums">
+                    <td className="px-4 py-3 text-right font-bold text-ink tabular-nums whitespace-nowrap">
                       {formatCurrency(row.TongTienThanhToan)}
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-4 py-3 text-right whitespace-nowrap">
                       <button
                         type="button"
                         onClick={() => openDetail(row.MaDonGiat)}
@@ -493,7 +690,7 @@ export default function PosOrdersPage() {
 
         {data.total > PAGE_SIZE && (
           <div className="flex items-center justify-between border-t border-border-soft px-4 py-3 text-xs text-slate-600">
-            <span>
+            <span className="tabular-nums">
               Trang {page} · Tổng {data.total} đơn
             </span>
             <div className="flex gap-2">
@@ -521,30 +718,78 @@ export default function PosOrdersPage() {
       <PosOrderDetailPanel
         detail={detail}
         detailLoading={detailLoading}
+        detailError={detailError}
+        onClearDetailError={() => setDetailError('')}
+        detailNotice={detailNotice}
+        onClearNotice={() => setDetailNotice('')}
         reloadDetail={() => refreshAll(detail.order.MaDonGiat)}
-        setDetail={setDetail}
+        setDetail={(v) => {
+          detailRef.current = v;
+          setDetail(v);
+          if (!v) {
+            setDetailError('');
+            setDetailNotice('');
+          }
+        }}
         weightMap={weightMap}
         setWeightMap={setWeightMap}
         handleSaveWeight={handleSaveWeight}
         handleStatusChange={handleStatusChange}
+        onRequestCancel={(ord) => {
+          setCancelError('');
+          setCancelConfirmOrder(ord);
+        }}
         vouchers={vouchers}
         voucherCode={voucherCode}
         setVoucherCode={setVoucherCode}
         handleApplyVoucher={handleApplyVoucher}
-        setPayOpen={setPayOpen}
+        setPayOpen={(open) => {
+          if (open) setPayError('');
+          setPayOpen(open);
+        }}
         setDiemSuDung={setDiemSuDung}
         setPrintOpen={setPrintOpen}
-        setDelOpen={setDelOpen}
+        setDelOpen={(open) => {
+          if (open) setDelError('');
+          setDelOpen(open);
+        }}
         setDelForm={setDelForm}
         handleSettleCod={handleSettleCod}
-        setIncOpen={setIncOpen}
+        setIncOpen={(open) => {
+          if (open) setIncError('');
+          setIncOpen(open);
+        }}
         busy={busy}
+      />
+
+      <ConfirmModal
+        open={Boolean(cancelConfirmOrder)}
+        title="Xác nhận hủy đơn giặt"
+        message={
+          cancelConfirmOrder
+            ? `Bạn có chắc muốn hủy đơn ${cancelConfirmOrder.MaDonGiat} của khách ${cancelConfirmOrder.TenKhachHang}? Thao tác này không thể hoàn tác.`
+            : ''
+        }
+        confirmLabel="Xác nhận hủy đơn"
+        danger
+        busy={busy}
+        error={cancelError}
+        onConfirm={handleConfirmCancelOrder}
+        onClose={() => {
+          setCancelError('');
+          setCancelConfirmOrder(null);
+        }}
       />
 
       <PosOrderModals
         detail={detail}
         payOpen={payOpen}
-        setPayOpen={setPayOpen}
+        setPayOpen={(open) => {
+          if (!open) setPayError('');
+          setPayOpen(open);
+        }}
+        payError={payError}
+        onClearPayError={() => setPayError('')}
         payMethod={payMethod}
         setPayMethod={setPayMethod}
         diemSuDung={diemSuDung}
@@ -553,13 +798,23 @@ export default function PosOrdersPage() {
         setTraDoNgay={setTraDoNgay}
         handlePay={handlePay}
         delOpen={delOpen}
-        setDelOpen={setDelOpen}
+        setDelOpen={(open) => {
+          if (!open) setDelError('');
+          setDelOpen(open);
+        }}
+        delError={delError}
+        onClearDelError={() => setDelError('')}
         delForm={delForm}
         setDelForm={setDelForm}
         shippers={shippers}
         handleCreateDelivery={handleCreateDelivery}
         incOpen={incOpen}
-        setIncOpen={setIncOpen}
+        setIncOpen={(open) => {
+          if (!open) setIncError('');
+          setIncOpen(open);
+        }}
+        incError={incError}
+        onClearIncError={() => setIncError('')}
         incForm={incForm}
         setIncForm={setIncForm}
         handleCreateIncident={handleCreateIncident}

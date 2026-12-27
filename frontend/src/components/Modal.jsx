@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from 'react';
 import { X } from 'lucide-react';
+import StatusBanner from './StatusBanner';
 
 export default function Modal({
   open,
@@ -9,6 +10,9 @@ export default function Modal({
   descriptionId,
   maxWidth = 'max-w-lg',
   headerRight = null,
+  error = '',
+  onClearError,
+  bodyClassName = 'p-5',
   children,
   footer = null,
   closeDisabled = false,
@@ -131,7 +135,18 @@ export default function Modal({
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto overscroll-contain">{children}</div>
+        <div className={`flex-1 overflow-y-auto overscroll-contain ${bodyClassName}`}>
+          {error && (
+            <StatusBanner
+              type="error"
+              message={error}
+              autoScroll={false}
+              onClose={onClearError}
+              className="mb-4"
+            />
+          )}
+          {children}
+        </div>
 
         {footer && (
           <div className="border-t border-border-subtle bg-surface-subtle px-5 py-3.5">

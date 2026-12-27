@@ -20,12 +20,15 @@ import {
   UserRound,
   X,
 } from 'lucide-react';
-import { api, getErrorMessage } from '../../api/client';
+import { api, getErrorMessage, peekGetCacheData } from '../../api/client';
+import ConfirmModal from '../../components/ConfirmModal';
 import Modal from '../../components/Modal';
+import MoneyInput from '../../components/MoneyInput';
 import StatusBanner from '../../components/StatusBanner';
 import { formatCurrency, formatDateTime } from '../../utils/format';
 
 const USAGE_PAGE_SIZE = 12;
+const IMPORTS_PAGE_SIZE = 30;
 
 function formatQty(val) {
   const num = Number(val);
@@ -45,17 +48,35 @@ export default function InventoryPage() {
   if (owner) tabs.push(['suppliers', 'Nhà cung cấp']);
   const [tab, select] = useWorkspaceTab(tabs);
 
-  const [usage, setUsage] = useState([]);
-  const [materials, setMaterials] = useState([]);
-  const [imports, setImports] = useState([]);
-  const [importCounts, setImportCounts] = useState({ all: 0, pending: 0, approved: 0, cancelled: 0 });
-  const [importStatus, setImportStatus] = useState('ALL');
   const pendingOnly = params.get('status') === 'pending';
+  const initialImportStatus = pendingOnly ? 'Chờ duyệt' : 'ALL';
+
+  const cachedMaterials = peekGetCacheData('/inventory/materials');
+  const cachedSuppliers = peekGetCacheData('/inventory/suppliers');
+  const cachedUsage = peekGetCacheData('/inventory/usage');
+  const cachedImports = peekGetCacheData('/inventory/imports', {
+    params: { paged: 1, page: 1, status: initialImportStatus, limit: IMPORTS_PAGE_SIZE },
+  });
+
+  const [usage, setUsage] = useState(() => (Array.isArray(cachedUsage) ? cachedUsage : []));
+  const [materials, setMaterials] = useState(() => (Array.isArray(cachedMaterials) ? cachedMaterials : []));
+  const [materialsLoaded, setMaterialsLoaded] = useState(() => Array.isArray(cachedMaterials));
+  const [imports, setImports] = useState(() => (Array.isArray(cachedImports?.items) ? cachedImports.items : []));
+  const [importCounts, setImportCounts] = useState(() =>
+    cachedImports?.counts && typeof cachedImports.counts === 'object'
+      ? cachedImports.counts
+      : { all: 0, pending: 0, approved: 0, cancelled: 0 }
+  );
+  const [importPage, setImportPage] = useState(1);
+  const [importTotal, setImportTotal] = useState(() => Number(cachedImports?.total || 0));
+  const [importHasMore, setImportHasMore] = useState(() => Boolean(cachedImports?.hasMore));
+  const [importStatus, setImportStatus] = useState(initialImportStatus);
   useEffect(() => setImportStatus(pendingOnly ? 'Chờ duyệt' : 'ALL'), [pendingOnly]);
 
-  const [suppliers, setSuppliers] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [suppliers, setSuppliers] = useState(() => (Array.isArray(cachedSuppliers) ? cachedSuppliers : []));
+  const [loading, setLoading] = useState(() => !Array.isArray(cachedImports?.items));
   const [saving, setSaving] = useState(false);
+  const [busyImportId, setBusyImportId] = useState('');
   const [banner, setBanner] = useState({ type: '', message: '' });
 
   // Filters for Tab 1 (Tồn kho vật tư)
@@ -68,29 +89,37 @@ export default function InventoryPage() {
   const [usagePage, setUsagePage] = useState(1);
 
   const [matOpen, setMatOpen] = useState(false);
+  const [matError, setMatError] = useState('');
   const [matForm, setMatForm] = useState({ tenVatTu: '', donViTinh: 'Can', mucTonToiThieu: '2' });
 
   const [useTarget, setUseTarget] = useState(null);
+  const [useError, setUseError] = useState('');
   const [useMatId, setUseMatId] = useState('');
   const [useQty, setUseQty] = useState('1');
 
   const [supOpen, setSupOpen] = useState(false);
+  const [supError, setSupError] = useState('');
   const [supForm, setSupForm] = useState({ tenNhaCungCap: '', soDienThoai: '', diaChi: '', ghiChu: '' });
 
   const [impOpen, setImpOpen] = useState(false);
+  const [impError, setImpError] = useState('');
   const [impSupplier, setImpSupplier] = useState('');
   const [impItems, setImpItems] = useState([{ maVatTu: '', soLuongNhap: '5', donGiaNhap: '150000' }]);
 
-  const loadStatic = useCallback(async () => {
+  const [confirmImport, setConfirmImport] = useState(null); // { pn, action: 'approve' | 'cancel' }
+  const [confirmImportError, setConfirmImportError] = useState('');
+
+  const loadStatic = useCallback(async (force = false) => {
     try {
       const [mRes, sRes, usageRes] = await Promise.all([
-        api.get('/inventory/materials', { forceRefresh: true }),
-        api.get('/inventory/suppliers', { forceRefresh: true }),
-        api.get('/inventory/usage', { forceRefresh: true }),
+        api.get('/inventory/materials', { forceRefresh: force }),
+        api.get('/inventory/suppliers', { forceRefresh: force }),
+        api.get('/inventory/usage', { forceRefresh: force }),
       ]);
-      setUsage(usageRes || []);
-      setMaterials(mRes || []);
-      setSuppliers(sRes || []);
+      setUsage(Array.isArray(usageRes) ? usageRes : []);
+      setMaterials(Array.isArray(mRes) ? mRes : []);
+      setMaterialsLoaded(true);
+      setSuppliers(Array.isArray(sRes) ? sRes : []);
     } catch (err) {
       setBanner({ type: 'error', message: getErrorMessage(err) });
     }
@@ -99,17 +128,32 @@ export default function InventoryPage() {
   const reqSeqRef = useRef(0);
 
   const loadImports = useCallback(
-    async (signal) => {
+    async (targetPage = 1, append = false, force = false, signal = undefined) => {
       const seq = ++reqSeqRef.current;
-      setLoading(true);
+      const reqParams = { paged: 1, page: targetPage, status: importStatus, limit: IMPORTS_PAGE_SIZE };
+      const cached = !append && !force ? peekGetCacheData('/inventory/imports', { params: reqParams }) : undefined;
+      if (cached && Array.isArray(cached.items)) {
+        setImports(cached.items);
+        setImportPage(Number(cached.page || targetPage));
+        setImportTotal(Number(cached.total || cached.items.length));
+        setImportHasMore(Boolean(cached.hasMore));
+        if (cached.counts) setImportCounts(cached.counts);
+        setLoading(false);
+      } else {
+        setLoading(true);
+      }
       try {
         const iRes = await api.get('/inventory/imports', {
-          params: { paged: 1, status: importStatus, limit: 30 },
-          forceRefresh: true,
+          params: reqParams,
+          forceRefresh: force,
           signal,
         });
         if (seq !== reqSeqRef.current) return;
-        setImports(iRes?.items || []);
+        const nextItems = Array.isArray(iRes?.items) ? iRes.items : [];
+        setImports((prev) => (append ? [...prev, ...nextItems] : nextItems));
+        setImportPage(Number(iRes?.page || targetPage));
+        setImportTotal(Number(iRes?.total || nextItems.length));
+        setImportHasMore(Boolean(iRes?.hasMore));
         if (iRes?.counts) setImportCounts(iRes.counts);
       } catch (err) {
         if (err?.name === 'AbortError' || seq !== reqSeqRef.current) return;
@@ -121,17 +165,20 @@ export default function InventoryPage() {
     [importStatus]
   );
 
-  const loadData = useCallback(async () => {
-    await Promise.all([loadStatic(), loadImports()]);
-  }, [loadStatic, loadImports]);
+  const loadData = useCallback(
+    async (force = false) => {
+      await Promise.all([loadStatic(force), loadImports(1, false, force)]);
+    },
+    [loadStatic, loadImports]
+  );
 
   useEffect(() => {
-    loadStatic();
+    loadStatic(false);
   }, [loadStatic]);
 
   useEffect(() => {
     const controller = new AbortController();
-    loadImports(controller.signal);
+    loadImports(1, false, false, controller.signal);
     return () => controller.abort();
   }, [loadImports]);
 
@@ -188,6 +235,7 @@ export default function InventoryPage() {
       setBanner({ type: 'error', message: 'Chưa có vật tư nào trong kho để xuất dùng.' });
       return;
     }
+    setUseError('');
     setUseTarget(picked);
     setUseMatId(picked.MaVatTu);
     setUseQty('1');
@@ -201,7 +249,7 @@ export default function InventoryPage() {
   const handleCreateMaterial = async (e) => {
     e.preventDefault();
     setSaving(true);
-    setBanner({ type: '', message: '' });
+    setMatError('');
     try {
       await api.post('/inventory/materials', {
         tenVatTu: matForm.tenVatTu.trim(),
@@ -211,9 +259,9 @@ export default function InventoryPage() {
       setMatOpen(false);
       setMatForm({ tenVatTu: '', donViTinh: 'Can', mucTonToiThieu: '2' });
       setBanner({ type: 'success', message: 'Đã thêm vật tư mới.' });
-      await loadData();
+      await loadData(true);
     } catch (err) {
-      setBanner({ type: 'error', message: getErrorMessage(err) });
+      setMatError(getErrorMessage(err));
     } finally {
       setSaving(false);
     }
@@ -223,7 +271,7 @@ export default function InventoryPage() {
     e.preventDefault();
     if (!selectedUsageMaterial) return;
     setSaving(true);
-    setBanner({ type: '', message: '' });
+    setUseError('');
     try {
       await api.post('/inventory/usage', {
         maVatTu: selectedUsageMaterial.MaVatTu,
@@ -234,9 +282,9 @@ export default function InventoryPage() {
         type: 'success',
         message: `Đã xuất dùng ${useQty} ${selectedUsageMaterial.DonViTinh} ${selectedUsageMaterial.TenVatTu}.`,
       });
-      await loadData();
+      await loadData(true);
     } catch (err) {
-      setBanner({ type: 'error', message: getErrorMessage(err) });
+      setUseError(getErrorMessage(err));
     } finally {
       setSaving(false);
     }
@@ -245,7 +293,7 @@ export default function InventoryPage() {
   const handleCreateSupplier = async (e) => {
     e.preventDefault();
     setSaving(true);
-    setBanner({ type: '', message: '' });
+    setSupError('');
     try {
       await api.post('/inventory/suppliers', {
         tenNhaCungCap: supForm.tenNhaCungCap.trim(),
@@ -256,15 +304,16 @@ export default function InventoryPage() {
       setSupOpen(false);
       setSupForm({ tenNhaCungCap: '', soDienThoai: '', diaChi: '', ghiChu: '' });
       setBanner({ type: 'success', message: 'Đã thêm nhà cung cấp.' });
-      await loadData();
+      await loadData(true);
     } catch (err) {
-      setBanner({ type: 'error', message: getErrorMessage(err) });
+      setSupError(getErrorMessage(err));
     } finally {
       setSaving(false);
     }
   };
 
   const openCreateImport = () => {
+    setImpError('');
     setImpSupplier(suppliers[0]?.MaNhaCungCap || '');
     setImpItems([{ maVatTu: materials[0]?.MaVatTu || '', soLuongNhap: '5', donGiaNhap: '150000' }]);
     setImpOpen(true);
@@ -273,7 +322,7 @@ export default function InventoryPage() {
   const handleCreateImport = async (e) => {
     e.preventDefault();
     setSaving(true);
-    setBanner({ type: '', message: '' });
+    setImpError('');
     try {
       await api.post('/inventory/imports', {
         maNhaCungCap: impSupplier,
@@ -286,28 +335,32 @@ export default function InventoryPage() {
       setImpOpen(false);
       select('imports');
       setBanner({ type: 'success', message: 'Đã lập phiếu nhập vật tư (Chờ duyệt).' });
-      await loadData();
+      await loadData(true);
     } catch (err) {
-      setBanner({ type: 'error', message: getErrorMessage(err) });
+      setImpError(getErrorMessage(err));
     } finally {
       setSaving(false);
     }
   };
 
-  const handleImportAction = async (maPhieuNhap, action) => {
-    setSaving(true);
-    setBanner({ type: '', message: '' });
+  const handleConfirmImportAction = async () => {
+    if (!confirmImport) return;
+    const { pn, action } = confirmImport;
+    setBusyImportId(pn.MaPhieuNhap);
+    setConfirmImportError('');
     try {
-      await api.post(`/inventory/imports/${maPhieuNhap}/${action}`);
+      await api.post(`/inventory/imports/${pn.MaPhieuNhap}/${action}`);
+      setConfirmImport(null);
       setBanner({
         type: 'success',
-        message: `${action === 'approve' ? 'Đã duyệt' : 'Đã hủy'} phiếu ${maPhieuNhap}.`,
+        message: `${action === 'approve' ? 'Đã duyệt' : 'Đã hủy'} phiếu ${pn.MaPhieuNhap}.`,
       });
-      await loadData();
+      await loadData(true);
+      window.dispatchEvent(new Event('evo:owner-badges-updated'));
     } catch (err) {
-      setBanner({ type: 'error', message: getErrorMessage(err) });
+      setConfirmImportError(getErrorMessage(err));
     } finally {
-      setSaving(false);
+      setBusyImportId('');
     }
   };
 
@@ -320,7 +373,14 @@ export default function InventoryPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {owner && tab === 'materials' && (
-            <button type="button" onClick={() => setMatOpen(true)} className="evo-btn-primary px-3 py-2 text-xs">
+            <button
+              type="button"
+              onClick={() => {
+                setMatError('');
+                setMatOpen(true);
+              }}
+              className="evo-btn-primary px-3 py-2 text-xs"
+            >
               <Plus aria-hidden="true" className="h-4 w-4" />
               Thêm vật tư
             </button>
@@ -338,19 +398,30 @@ export default function InventoryPage() {
             </button>
           )}
           {tab === 'suppliers' && (
-            <button type="button" onClick={() => setSupOpen(true)} className="evo-btn-primary px-3 py-2 text-xs">
+            <button
+              type="button"
+              onClick={() => {
+                setSupError('');
+                setSupOpen(true);
+              }}
+              className="evo-btn-primary px-3 py-2 text-xs"
+            >
               <Plus aria-hidden="true" className="h-4 w-4" />
               Thêm NCC
             </button>
           )}
-          <button type="button" onClick={loadData} className="evo-btn-secondary px-3 py-2 text-xs">
+          <button type="button" disabled={loading} onClick={() => loadData(true)} className="evo-btn-secondary px-3 py-2 text-xs">
             <RefreshCw aria-hidden="true" className="h-4 w-4" />
             Làm mới
           </button>
         </div>
       </div>
 
-      <StatusBanner type={banner.type} message={banner.message} />
+      <StatusBanner
+        type={banner.type}
+        message={banner.message}
+        onClose={() => setBanner({ type: '', message: '' })}
+      />
 
       <WorkspaceTabs {...{ tabs, tab, select }} />
 
@@ -359,14 +430,17 @@ export default function InventoryPage() {
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <button
               type="button"
+              aria-pressed={matFilter === 'ALL'}
               onClick={() => setMatFilter('ALL')}
-              className={`evo-card flex items-center justify-between p-4 text-left transition ${
+              className={`evo-card flex items-center justify-between p-4 text-left transition cursor-pointer ${
                 matFilter === 'ALL' ? 'ring-2 ring-primary/40 border-primary/40' : 'hover:border-sky-300'
               }`}
             >
               <div>
                 <p className="text-xs font-semibold text-slate-500">Tổng danh mục vật tư</p>
-                <p className="mt-1 text-2xl font-extrabold tabular-nums text-ink">{materialStats.total}</p>
+                <p className="mt-1 text-2xl font-extrabold tabular-nums text-ink">
+                  {materialsLoaded ? materialStats.total : '—'}
+                </p>
               </div>
               <span className="grid h-10 w-10 place-items-center rounded-xl bg-sky-50 text-primary">
                 <Package aria-hidden="true" className="h-5 w-5" />
@@ -375,14 +449,17 @@ export default function InventoryPage() {
 
             <button
               type="button"
+              aria-pressed={matFilter === 'OK'}
               onClick={() => setMatFilter('OK')}
-              className={`evo-card flex items-center justify-between p-4 text-left transition ${
+              className={`evo-card flex items-center justify-between p-4 text-left transition cursor-pointer ${
                 matFilter === 'OK' ? 'ring-2 ring-emerald-400/50 border-emerald-400/60' : 'hover:border-emerald-300'
               }`}
             >
               <div>
                 <p className="text-xs font-semibold text-slate-500">Đủ dùng</p>
-                <p className="mt-1 text-2xl font-extrabold tabular-nums text-emerald-ink">{materialStats.ok}</p>
+                <p className="mt-1 text-2xl font-extrabold tabular-nums text-emerald-ink">
+                  {materialsLoaded ? materialStats.ok : '—'}
+                </p>
               </div>
               <span className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-50 text-emerald-ink">
                 <CheckCircle2 aria-hidden="true" className="h-5 w-5" />
@@ -391,14 +468,17 @@ export default function InventoryPage() {
 
             <button
               type="button"
+              aria-pressed={matFilter === 'LOW'}
               onClick={() => setMatFilter('LOW')}
-              className={`evo-card flex items-center justify-between p-4 text-left transition ${
+              className={`evo-card flex items-center justify-between p-4 text-left transition cursor-pointer ${
                 matFilter === 'LOW' ? 'ring-2 ring-rose-400/50 border-rose-400/60' : 'hover:border-rose-300'
               }`}
             >
               <div>
                 <p className="text-xs font-semibold text-slate-500">Sắp hết · Cần nhập</p>
-                <p className="mt-1 text-2xl font-extrabold tabular-nums text-danger-ink">{materialStats.low}</p>
+                <p className="mt-1 text-2xl font-extrabold tabular-nums text-danger-ink">
+                  {materialsLoaded ? materialStats.low : '—'}
+                </p>
               </div>
               <span className="grid h-10 w-10 place-items-center rounded-xl bg-rose-50 text-danger-ink">
                 <AlertTriangle aria-hidden="true" className="h-5 w-5" />
@@ -419,7 +499,7 @@ export default function InventoryPage() {
                   onChange={(e) => setMatSearch(e.target.value)}
                   placeholder="Tìm mã hoặc tên vật tư..."
                   aria-label="Tìm vật tư"
-                  className="evo-input py-1.5 pl-9 text-xs"
+                  className="evo-input py-1.5 pl-9 text-base sm:text-xs"
                 />
               </div>
               <p className="text-xs font-medium text-slate-500">
@@ -441,6 +521,13 @@ export default function InventoryPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border-subtle">
+                  {!materialsLoaded && (
+                    <tr>
+                      <td colSpan={7} className="px-4 py-10 text-center text-sm text-slate-500">
+                        Đang tải danh mục vật tư…
+                      </td>
+                    </tr>
+                  )}
                   {filteredMaterials.map((m) => {
                     const isOk = m.TrangThaiTonKho === 'Đủ dùng';
                     const stock = Number(m.SoLuongTon || 0);
@@ -489,7 +576,7 @@ export default function InventoryPage() {
                       </tr>
                     );
                   })}
-                  {filteredMaterials.length === 0 && (
+                  {materialsLoaded && filteredMaterials.length === 0 && (
                     <tr>
                       <td colSpan={7} className="px-4 py-10 text-center text-sm text-slate-500">
                         Không có vật tư phù hợp với bộ lọc hiện tại.
@@ -518,7 +605,7 @@ export default function InventoryPage() {
                   onChange={(e) => setUsageSearch(e.target.value)}
                   placeholder="Tìm mã lượt, vật tư, nhân viên..."
                   aria-label="Tìm lịch sử xuất dùng"
-                  className="evo-input py-1.5 pl-9 text-xs"
+                  className="evo-input py-1.5 pl-9 text-base sm:text-xs"
                 />
               </div>
 
@@ -526,7 +613,7 @@ export default function InventoryPage() {
                 value={usageMatFilter}
                 onChange={(e) => setUsageMatFilter(e.target.value)}
                 aria-label="Lọc theo vật tư"
-                className="evo-input w-auto min-w-44 py-1.5 text-xs"
+                className="evo-input w-auto min-w-44 py-1.5 text-base sm:text-xs"
               >
                 <option value="ALL">Tất cả vật tư ({usage.length})</option>
                 {materials.map((m) => (
@@ -557,6 +644,13 @@ export default function InventoryPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border-subtle">
+                {!materialsLoaded && pagedUsage.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="px-4 py-10 text-center text-sm text-slate-500">
+                      Đang tải lịch sử xuất dùng…
+                    </td>
+                  </tr>
+                )}
                 {pagedUsage.map((item) => (
                   <tr key={item.MaLanSuDung} className="hover:bg-surface-subtle/60">
                     <td className="px-4 py-3 font-mono text-xs font-semibold text-slate-600 whitespace-nowrap">
@@ -590,7 +684,7 @@ export default function InventoryPage() {
                     </td>
                   </tr>
                 ))}
-                {pagedUsage.length === 0 && (
+                {materialsLoaded && pagedUsage.length === 0 && (
                   <tr>
                     <td colSpan={5} className="px-4 py-10 text-center text-sm text-slate-500">
                       Chưa có lượt xuất dùng nào phù hợp.
@@ -633,7 +727,7 @@ export default function InventoryPage() {
 
       {tab === 'imports' && (
         <div className="space-y-3">
-          <div className="flex flex-wrap gap-1.5">
+          <div role="group" aria-label="Lọc trạng thái phiếu nhập" className="flex flex-wrap gap-1.5">
             {[
               { id: 'ALL', label: `Tất cả (${importCounts.all})` },
               { id: 'Chờ duyệt', label: `Chờ duyệt (${importCounts.pending})` },
@@ -643,8 +737,9 @@ export default function InventoryPage() {
               <button
                 key={f.id}
                 type="button"
+                aria-pressed={importStatus === f.id}
                 onClick={() => setImportStatus(f.id)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
                   importStatus === f.id
                     ? 'bg-primary text-white'
                     : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
@@ -669,13 +764,20 @@ export default function InventoryPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border-subtle">
+                {loading && imports.length === 0 && (
+                  <tr>
+                    <td colSpan={7} className="px-3 py-8 text-center text-sm text-slate-500">
+                      Đang tải danh sách phiếu nhập…
+                    </td>
+                  </tr>
+                )}
                 {imports.map((pn) => (
                   <tr key={pn.MaPhieuNhap} className="hover:bg-surface-subtle/60">
-                    <td className="px-3 py-2.5 font-mono text-xs font-bold text-primary">
+                    <td className="px-3 py-2.5 font-mono text-xs font-bold text-primary whitespace-nowrap">
                       {pn.MaPhieuNhap}
                     </td>
                     <td className="px-3 py-2.5 font-semibold text-ink">{pn.TenNhaCungCap}</td>
-                    <td className="px-3 py-2.5 text-xs tabular-nums text-slate-600">
+                    <td className="px-3 py-2.5 text-xs tabular-nums text-slate-600 whitespace-nowrap">
                       {formatDateTime(pn.ThoiDiemNhap)}
                     </td>
                     <td className="px-3 py-2.5 text-xs text-slate-600">
@@ -683,10 +785,10 @@ export default function InventoryPage() {
                         .map((it) => `${it.TenVatTu} × ${it.SoLuongNhap}`)
                         .join(', ')}
                     </td>
-                    <td className="px-3 py-2.5 text-right font-bold tabular-nums">
+                    <td className="px-3 py-2.5 text-right font-bold tabular-nums whitespace-nowrap">
                       {formatCurrency(pn.TongTienPhieuNhap)}
                     </td>
-                    <td className="px-3 py-2.5">
+                    <td className="px-3 py-2.5 whitespace-nowrap">
                       <span
                         className={`inline-block rounded-full border px-2 py-0.5 text-xs font-semibold ${
                           pn.TrangThaiDuyet === 'Đã duyệt'
@@ -699,13 +801,16 @@ export default function InventoryPage() {
                         {pn.TrangThaiDuyet}
                       </span>
                     </td>
-                    <td className="px-3 py-2.5 text-right">
+                    <td className="px-3 py-2.5 text-right whitespace-nowrap">
                       {owner && pn.TrangThaiDuyet === 'Chờ duyệt' ? (
                         <div className="inline-flex items-center gap-1.5">
                           <button
                             type="button"
-                            disabled={saving}
-                            onClick={() => handleImportAction(pn.MaPhieuNhap, 'approve')}
+                            disabled={busyImportId === pn.MaPhieuNhap}
+                            onClick={() => {
+                              setConfirmImportError('');
+                              setConfirmImport({ pn, action: 'approve' });
+                            }}
                             className="evo-btn-primary px-2.5 py-1 text-xs"
                           >
                             <Check aria-hidden="true" className="h-3.5 w-3.5" />
@@ -713,8 +818,13 @@ export default function InventoryPage() {
                           </button>
                           <button
                             type="button"
-                            disabled={saving}
-                            onClick={() => handleImportAction(pn.MaPhieuNhap, 'cancel')}
+                            disabled={busyImportId === pn.MaPhieuNhap}
+                            aria-label={`Hủy phiếu nhập ${pn.MaPhieuNhap}`}
+                            title="Hủy phiếu nhập"
+                            onClick={() => {
+                              setConfirmImportError('');
+                              setConfirmImport({ pn, action: 'cancel' });
+                            }}
                             className="evo-btn-secondary px-2 py-1 text-xs text-danger-ink"
                           >
                             <X aria-hidden="true" className="h-3.5 w-3.5" />
@@ -736,6 +846,22 @@ export default function InventoryPage() {
               </tbody>
             </table>
           </div>
+
+          <div className="flex items-center justify-between text-xs text-slate-500">
+            <span className="tabular-nums">
+              Hiển thị {imports.length} / {importTotal} phiếu nhập
+            </span>
+            {importHasMore && (
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => loadImports(importPage + 1, true, false)}
+                className="evo-btn-secondary px-3 py-1.5 text-xs"
+              >
+                Tải thêm
+              </button>
+            )}
+          </div>
         </div>
       )}
 
@@ -752,62 +878,116 @@ export default function InventoryPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border-subtle">
+              {!materialsLoaded && suppliers.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="px-3 py-8 text-center text-sm text-slate-500">
+                    Đang tải nhà cung cấp…
+                  </td>
+                </tr>
+              )}
               {suppliers.map((s) => (
                 <tr key={s.MaNhaCungCap} className="hover:bg-surface-subtle/60">
-                  <td className="px-3 py-2.5 font-mono text-xs text-slate-600">{s.MaNhaCungCap}</td>
+                  <td className="px-3 py-2.5 font-mono text-xs text-slate-600 whitespace-nowrap">{s.MaNhaCungCap}</td>
                   <td className="px-3 py-2.5 font-semibold text-ink">{s.TenNhaCungCap}</td>
-                  <td className="px-3 py-2.5 tabular-nums">{s.SoDienThoai}</td>
+                  <td className="px-3 py-2.5 tabular-nums whitespace-nowrap">{s.SoDienThoai}</td>
                   <td className="px-3 py-2.5 text-xs text-slate-600">{s.DiaChi || '—'}</td>
                   <td className="px-3 py-2.5 text-xs text-slate-500">{s.GhiChu || '—'}</td>
                 </tr>
               ))}
+              {materialsLoaded && suppliers.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="px-3 py-8 text-center text-sm text-slate-500">
+                    Chưa có nhà cung cấp.
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
       )}
 
-      <Modal open={matOpen} onClose={() => !saving && setMatOpen(false)} title="Thêm vật tư" maxWidth="max-w-md">
-        <form onSubmit={handleCreateMaterial} className="p-5 space-y-3.5">
+      <ConfirmModal
+        open={Boolean(confirmImport)}
+        title={confirmImport?.action === 'approve' ? 'Xác nhận duyệt phiếu nhập' : 'Xác nhận hủy phiếu nhập'}
+        message={
+          confirmImport
+            ? confirmImport.action === 'approve'
+              ? `Duyệt phiếu nhập ${confirmImport.pn.MaPhieuNhap} (${confirmImport.pn.TenNhaCungCap}, ${formatCurrency(confirmImport.pn.TongTienPhieuNhap)}) và cộng tồn kho ngay?`
+              : `Hủy phiếu nhập ${confirmImport.pn.MaPhieuNhap} (${confirmImport.pn.TenNhaCungCap})? Thao tác này không thể hoàn tác.`
+            : ''
+        }
+        confirmLabel={confirmImport?.action === 'approve' ? 'Duyệt phiếu nhập' : 'Hủy phiếu nhập'}
+        danger={confirmImport?.action === 'cancel'}
+        busy={Boolean(busyImportId)}
+        error={confirmImportError}
+        onConfirm={handleConfirmImportAction}
+        onClose={() => {
+          setConfirmImportError('');
+          setConfirmImport(null);
+        }}
+      />
+
+      <Modal
+        open={matOpen}
+        onClose={() => !saving && setMatOpen(false)}
+        closeDisabled={saving}
+        title="Thêm vật tư"
+        error={matError}
+        onClearError={() => setMatError('')}
+        maxWidth="max-w-md"
+      >
+        <form onSubmit={handleCreateMaterial} className="space-y-3.5">
           <div>
-            <label className="mb-1 block text-xs font-bold text-slate-700">Tên vật tư *</label>
+            <label htmlFor="inv-mat-name" className="mb-1 block text-xs font-bold text-slate-700">
+              Tên vật tư *
+            </label>
             <input
+              id="inv-mat-name"
               type="text"
               required
+              maxLength={100}
               value={matForm.tenVatTu}
               onChange={(e) => setMatForm({ ...matForm, tenVatTu: e.target.value })}
-              className="evo-input text-sm"
+              className="evo-input text-base sm:text-sm"
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-700">Đơn vị tính *</label>
+              <label htmlFor="inv-mat-unit" className="mb-1 block text-xs font-bold text-slate-700">
+                Đơn vị tính *
+              </label>
               <input
+                id="inv-mat-unit"
                 type="text"
                 required
+                maxLength={30}
                 value={matForm.donViTinh}
                 onChange={(e) => setMatForm({ ...matForm, donViTinh: e.target.value })}
-                className="evo-input text-sm"
+                className="evo-input text-base sm:text-sm"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-700">Mức tồn tối thiểu *</label>
+              <label htmlFor="inv-mat-min" className="mb-1 block text-xs font-bold text-slate-700">
+                Mức tồn tối thiểu *
+              </label>
               <input
+                id="inv-mat-min"
                 type="number"
                 step="0.1"
                 min="0"
                 required
                 value={matForm.mucTonToiThieu}
                 onChange={(e) => setMatForm({ ...matForm, mucTonToiThieu: e.target.value })}
-                className="evo-input text-sm tabular-nums"
+                className="evo-input text-base sm:text-sm tabular-nums"
               />
             </div>
           </div>
           <div className="flex justify-end gap-2 pt-2">
-            <button type="button" onClick={() => setMatOpen(false)} className="evo-btn-secondary px-4 py-2 text-sm">
+            <button type="button" disabled={saving} onClick={() => setMatOpen(false)} className="evo-btn-secondary px-4 py-2 text-sm">
               Hủy
             </button>
             <button type="submit" disabled={saving} className="evo-btn-primary px-4 py-2 text-sm">
-              Lưu
+              {saving ? 'Đang lưu…' : 'Lưu'}
             </button>
           </div>
         </form>
@@ -816,16 +996,22 @@ export default function InventoryPage() {
       <Modal
         open={Boolean(useTarget)}
         onClose={() => !saving && setUseTarget(null)}
+        closeDisabled={saving}
         title={selectedUsageMaterial ? `Xuất dùng — ${selectedUsageMaterial.TenVatTu}` : 'Ghi nhận xuất dùng'}
+        error={useError}
+        onClearError={() => setUseError('')}
         maxWidth="max-w-sm"
       >
-        <form onSubmit={handleUsage} className="p-5 space-y-3.5">
+        <form onSubmit={handleUsage} className="space-y-3.5">
           <div>
-            <label className="mb-1 block text-xs font-bold text-slate-700">Vật tư *</label>
+            <label htmlFor="inv-use-mat" className="mb-1 block text-xs font-bold text-slate-700">
+              Vật tư *
+            </label>
             <select
+              id="inv-use-mat"
               value={useMatId}
               onChange={(e) => setUseMatId(e.target.value)}
-              className="evo-input text-sm"
+              className="evo-input text-base sm:text-sm"
             >
               {materials.map((m) => (
                 <option key={m.MaVatTu} value={m.MaVatTu}>
@@ -835,81 +1021,113 @@ export default function InventoryPage() {
             </select>
           </div>
           <div>
-            <label className="mb-1 block text-xs font-bold text-slate-700">
+            <label htmlFor="inv-use-qty" className="mb-1 block text-xs font-bold text-slate-700">
               Số lượng ({selectedUsageMaterial?.DonViTinh}) *
             </label>
             <input
+              id="inv-use-qty"
               type="number"
               step="0.1"
               min="0.1"
               required
               value={useQty}
               onChange={(e) => setUseQty(e.target.value)}
-              className="evo-input text-sm tabular-nums"
+              className="evo-input text-base sm:text-sm tabular-nums"
             />
           </div>
           <div className="flex justify-end gap-2 pt-2">
-            <button type="button" onClick={() => setUseTarget(null)} className="evo-btn-secondary px-4 py-2 text-sm">
+            <button type="button" disabled={saving} onClick={() => setUseTarget(null)} className="evo-btn-secondary px-4 py-2 text-sm">
               Hủy
             </button>
             <button type="submit" disabled={saving} className="evo-btn-primary px-4 py-2 text-sm">
-              Xác nhận
+              {saving ? 'Đang lưu…' : 'Xác nhận'}
             </button>
           </div>
         </form>
       </Modal>
 
-      <Modal open={supOpen} onClose={() => !saving && setSupOpen(false)} title="Thêm nhà cung cấp" maxWidth="max-w-md">
-        <form onSubmit={handleCreateSupplier} className="p-5 space-y-3.5">
+      <Modal
+        open={supOpen}
+        onClose={() => !saving && setSupOpen(false)}
+        closeDisabled={saving}
+        title="Thêm nhà cung cấp"
+        error={supError}
+        onClearError={() => setSupError('')}
+        maxWidth="max-w-md"
+      >
+        <form onSubmit={handleCreateSupplier} className="space-y-3.5">
           <div>
-            <label className="mb-1 block text-xs font-bold text-slate-700">Tên nhà cung cấp *</label>
+            <label htmlFor="inv-sup-name" className="mb-1 block text-xs font-bold text-slate-700">
+              Tên nhà cung cấp *
+            </label>
             <input
+              id="inv-sup-name"
               type="text"
               required
+              maxLength={120}
               value={supForm.tenNhaCungCap}
               onChange={(e) => setSupForm({ ...supForm, tenNhaCungCap: e.target.value })}
-              className="evo-input text-sm"
+              className="evo-input text-base sm:text-sm"
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-bold text-slate-700">Số điện thoại *</label>
+            <label htmlFor="inv-sup-phone" className="mb-1 block text-xs font-bold text-slate-700">
+              Số điện thoại *
+            </label>
             <input
+              id="inv-sup-phone"
               type="tel"
               required
+              maxLength={15}
               value={supForm.soDienThoai}
               onChange={(e) => setSupForm({ ...supForm, soDienThoai: e.target.value })}
-              className="evo-input text-sm tabular-nums"
+              className="evo-input text-base sm:text-sm tabular-nums"
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-bold text-slate-700">Địa chỉ</label>
+            <label htmlFor="inv-sup-addr" className="mb-1 block text-xs font-bold text-slate-700">
+              Địa chỉ
+            </label>
             <input
+              id="inv-sup-addr"
               type="text"
+              maxLength={255}
               value={supForm.diaChi}
               onChange={(e) => setSupForm({ ...supForm, diaChi: e.target.value })}
-              className="evo-input text-sm"
+              className="evo-input text-base sm:text-sm"
             />
           </div>
           <div className="flex justify-end gap-2 pt-2">
-            <button type="button" onClick={() => setSupOpen(false)} className="evo-btn-secondary px-4 py-2 text-sm">
+            <button type="button" disabled={saving} onClick={() => setSupOpen(false)} className="evo-btn-secondary px-4 py-2 text-sm">
               Hủy
             </button>
             <button type="submit" disabled={saving} className="evo-btn-primary px-4 py-2 text-sm">
-              Lưu
+              {saving ? 'Đang lưu…' : 'Lưu'}
             </button>
           </div>
         </form>
       </Modal>
 
-      <Modal open={impOpen} onClose={() => !saving && setImpOpen(false)} title="Lập phiếu nhập vật tư" maxWidth="max-w-xl">
-        <form onSubmit={handleCreateImport} className="p-5 space-y-3.5">
+      <Modal
+        open={impOpen}
+        onClose={() => !saving && setImpOpen(false)}
+        closeDisabled={saving}
+        title="Lập phiếu nhập vật tư"
+        error={impError}
+        onClearError={() => setImpError('')}
+        maxWidth="max-w-xl"
+      >
+        <form onSubmit={handleCreateImport} className="space-y-3.5">
           <div>
-            <label className="mb-1 block text-xs font-bold text-slate-700">Nhà cung cấp *</label>
+            <label htmlFor="inv-imp-sup" className="mb-1 block text-xs font-bold text-slate-700">
+              Nhà cung cấp *
+            </label>
             <select
+              id="inv-imp-sup"
               required
               value={impSupplier}
               onChange={(e) => setImpSupplier(e.target.value)}
-              className="evo-input text-sm"
+              className="evo-input text-base sm:text-sm"
             >
               {suppliers.map((s) => (
                 <option key={s.MaNhaCungCap} value={s.MaNhaCungCap}>
@@ -921,7 +1139,7 @@ export default function InventoryPage() {
 
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-bold text-slate-700">Danh sách vật tư</label>
+              <span className="text-xs font-bold text-slate-700">Danh sách vật tư</span>
               <button
                 type="button"
                 onClick={() =>
@@ -930,21 +1148,25 @@ export default function InventoryPage() {
                     { maVatTu: materials[0]?.MaVatTu || '', soLuongNhap: '5', donGiaNhap: '150000' },
                   ])
                 }
-                className="text-xs font-bold text-primary hover:underline"
+                className="text-xs font-bold text-primary hover:underline cursor-pointer"
               >
                 + Thêm dòng
               </button>
             </div>
             {impItems.map((row, idx) => (
-              <div key={idx} className="grid grid-cols-12 items-center gap-2">
+              <div
+                key={idx}
+                className="grid grid-cols-1 sm:grid-cols-12 items-center gap-2 rounded-xl border border-border-soft bg-surface-subtle/50 p-2.5 sm:border-0 sm:bg-transparent sm:p-0"
+              >
                 <select
+                  aria-label={`Vật tư dòng ${idx + 1}`}
                   value={row.maVatTu}
                   onChange={(e) =>
                     setImpItems((prev) =>
                       prev.map((x, i) => (i === idx ? { ...x, maVatTu: e.target.value } : x))
                     )
                   }
-                  className="evo-input col-span-6 text-sm"
+                  className="evo-input sm:col-span-6 text-base sm:text-sm"
                 >
                   {materials.map((m) => (
                     <option key={m.MaVatTu} value={m.MaVatTu}>
@@ -954,8 +1176,10 @@ export default function InventoryPage() {
                 </select>
                 <input
                   type="number"
+                  aria-label={`Số lượng nhập dòng ${idx + 1}`}
                   step="0.1"
                   min="0.1"
+                  required
                   value={row.soLuongNhap}
                   onChange={(e) =>
                     setImpItems((prev) =>
@@ -963,24 +1187,27 @@ export default function InventoryPage() {
                     )
                   }
                   placeholder="SL"
-                  className="evo-input col-span-2 text-sm tabular-nums"
+                  className="evo-input sm:col-span-2 text-base sm:text-sm tabular-nums"
                 />
-                <input
-                  type="number"
-                  min="0"
-                  value={row.donGiaNhap}
-                  onChange={(e) =>
-                    setImpItems((prev) =>
-                      prev.map((x, i) => (i === idx ? { ...x, donGiaNhap: e.target.value } : x))
-                    )
-                  }
-                  placeholder="Đơn giá"
-                  className="evo-input col-span-3 text-sm tabular-nums"
-                />
-                <div className="col-span-1 text-right">
+                <div className="sm:col-span-3">
+                  <MoneyInput
+                    aria-label={`Đơn giá nhập dòng ${idx + 1}`}
+                    value={row.donGiaNhap}
+                    onChange={(val) =>
+                      setImpItems((prev) =>
+                        prev.map((x, i) => (i === idx ? { ...x, donGiaNhap: val } : x))
+                      )
+                    }
+                    placeholder="Đơn giá"
+                    className="evo-input text-base sm:text-sm tabular-nums font-semibold"
+                    required
+                  />
+                </div>
+                <div className="flex justify-end sm:col-span-1">
                   {impItems.length > 1 && (
                     <button
                       type="button"
+                      aria-label={`Xóa dòng vật tư ${idx + 1}`}
                       onClick={() => setImpItems((prev) => prev.filter((_, i) => i !== idx))}
                       className="evo-icon-btn text-danger-ink"
                     >
@@ -993,11 +1220,11 @@ export default function InventoryPage() {
           </div>
 
           <div className="flex justify-end gap-2 pt-2">
-            <button type="button" onClick={() => setImpOpen(false)} className="evo-btn-secondary px-4 py-2 text-sm">
+            <button type="button" disabled={saving} onClick={() => setImpOpen(false)} className="evo-btn-secondary px-4 py-2 text-sm">
               Hủy
             </button>
             <button type="submit" disabled={saving} className="evo-btn-primary px-4 py-2 text-sm">
-              Tạo phiếu nhập
+              {saving ? 'Đang tạo…' : 'Tạo phiếu nhập'}
             </button>
           </div>
         </form>

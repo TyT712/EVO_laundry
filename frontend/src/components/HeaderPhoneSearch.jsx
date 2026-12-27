@@ -3,9 +3,10 @@ import { PlusCircle, Search, X } from 'lucide-react';
 import { api } from '../api/client';
 import { formatCurrency, getOrderStatusBadge, getPaymentStatusBadge } from '../utils/format';
 
-export function HeaderPhoneSearch({ canSearchPhone, openOrderRoute }) {
+export function HeaderPhoneSearch({ canSearchPhone, openOrderRoute, inputRef }) {
   const searchRef = useRef(null);
-  const searchInputRef = useRef(null);
+  const internalInputRef = useRef(null);
+  const searchInputRef = inputRef || internalInputRef;
   const listboxId = useId();
   const [activeIdx, setActiveIdx] = useState(-1);
 
@@ -138,11 +139,19 @@ export function HeaderPhoneSearch({ canSearchPhone, openOrderRoute }) {
             setSearchOpen(false);
           }
         }}
-        placeholder="Tra cứu SĐT khách…"
+        placeholder="Tra cứu SĐT…"
         className={`w-full min-h-[40px] rounded-xl border border-slate-300 bg-surface-subtle pl-8 sm:pl-9 ${
-          phoneQuery ? 'pr-8' : 'pr-3'
-        } py-2 text-sm text-ink placeholder:text-slate-500 focus:border-primary focus:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30`}
+          phoneQuery ? 'pr-8' : 'pr-3 sm:pr-9'
+        } py-2 text-base sm:text-sm text-ink placeholder:text-slate-500 focus:border-primary focus:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30`}
       />
+      {!phoneQuery && (
+        <kbd
+          aria-hidden="true"
+          className="hidden sm:inline-flex pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 items-center rounded border border-slate-300 bg-white px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-500"
+        >
+          /
+        </kbd>
+      )}
       {phoneQuery && (
         <button
           type="button"
@@ -222,15 +231,15 @@ export function HeaderPhoneSearch({ canSearchPhone, openOrderRoute }) {
                     : 'hover:bg-sky-50/70'
                 }`}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-bold text-sm text-primary font-data">
+                <div className="flex items-center justify-between gap-2 min-w-0">
+                  <span className="min-w-0 truncate font-bold text-sm text-primary font-data">
                     {order.MaDonGiat}
                   </span>
-                  <span className="font-semibold text-sm text-ink font-data">
+                  <span className="shrink-0 font-semibold text-sm text-ink font-data">
                     {formatCurrency(order.TongTienThanhToan)}
                   </span>
                 </div>
-                <p className="mt-0.5 text-xs text-slate-600">
+                <p className="mt-0.5 min-w-0 truncate text-xs text-slate-600" title={`${order.TenKhachHang} • ${order.SoDienThoaiKhach || 'Khách vãng lai'}`}>
                   {order.TenKhachHang} • {order.SoDienThoaiKhach || 'Khách vãng lai'}
                 </p>
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5">

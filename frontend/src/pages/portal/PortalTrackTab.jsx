@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { CalendarClock, CreditCard, Star, Truck } from 'lucide-react';
+import { CalendarClock, CreditCard, Scale, Star, Truck, XCircle } from 'lucide-react';
 import StatusBanner from '../../components/StatusBanner';
 import Modal from '../../components/Modal';
 import {
@@ -12,6 +12,30 @@ import {
 } from '../../utils/format';
 import { TrackingForm } from './portalShared';
 import OrderStatusStepper from './OrderStatusStepper';
+
+const QUICK_REVIEW_TAGS = ['Thơm sạch', 'Đúng hẹn', 'Gấp gọn đẹp', 'Nhân viên thân thiện'];
+
+function addDaysYmd(ymdStr, days) {
+  const parsed = parseDateYmd(ymdStr);
+  if (!parsed) return ymdStr;
+  const next = new Date(Date.UTC(parsed.year, parsed.month - 1, parsed.day + days));
+  const y = next.getUTCFullYear();
+  const m = String(next.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(next.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function estimateStorageExtension(tuNgay, denNgay) {
+  const start = parseDateYmd(tuNgay);
+  const end = parseDateYmd(denNgay);
+  if (!start || !end) return null;
+  const diffDays = Math.floor(
+    (Date.UTC(end.year, end.month - 1, end.day) - Date.UTC(start.year, start.month - 1, start.day)) / 86400000
+  );
+  if (diffDays <= 0) return { valid: false, days: diffDays, weeks: 0, fee: 0 };
+  const weeks = Math.ceil(diffDays / 7);
+  return { valid: true, days: diffDays, weeks, fee: weeks * 5000 };
+}
 
 export default function PortalTrackTab({
   trackCode,
@@ -90,7 +114,34 @@ export default function PortalTrackTab({
             </div>
           </div>
 
-          <OrderStatusStepper status={order.TrangThaiDon} />
+          {order.TrangThaiDon === 'Đã hủy' ? (
+            <div
+              role="status"
+              className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-sm text-danger-ink"
+            >
+              <XCircle aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0" />
+              <div className="min-w-0 space-y-0.5">
+                <p className="font-bold">Đơn giặt này đã bị hủy</p>
+                <p className="text-xs text-rose-800">
+                  Tiến độ xử lý đã dừng và không phát sinh chi phí thanh toán. Bạn có thể đặt lịch mới bất cứ lúc nào.
+                </p>
+              </div>
+            </div>
+          ) : (
+            <OrderStatusStepper status={order.TrangThaiDon} />
+          )}
+
+          {order.ConChoCanKg === true && order.TrangThaiDon !== 'Đã hủy' && (
+            <div
+              role="status"
+              className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-sm text-amber-ink"
+            >
+              <Scale aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0" />
+              <p className="min-w-0 leading-relaxed font-medium">
+                Đơn có dịch vụ tính theo Kg đang chờ cân sau giặt — tổng thanh toán sẽ được cập nhật chính xác ngay sau khi giặt xong.
+              </p>
+            </div>
+          )}
 
           {isStored && daysInStore >= 10 && (
             <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm font-medium text-amber-ink tabular-nums">
@@ -267,7 +318,7 @@ export default function PortalTrackTab({
           </div>
 
           {trackData.review && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-sm">
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-sm space-y-1.5">
               <div className="flex items-center gap-1.5 font-bold text-amber-700">
                 <span className="inline-flex items-center gap-0.5" aria-hidden="true">
                   {Array.from({ length: safeStars }, (_, idx) => (
@@ -276,8 +327,13 @@ export default function PortalTrackTab({
                 </span>
                 <span className="tabular-nums">({safeStars}/5)</span>
               </div>
+              {trackData.review.TheNhanXet && (
+                <p dir="auto" className="text-xs font-semibold text-amber-900 wrap-break-word">
+                  {trackData.review.TheNhanXet}
+                </p>
+              )}
               {trackData.review.NhanXet && (
-                <p dir="auto" className="mt-1 min-w-0 wrap-break-word text-slate-700">
+                <p dir="auto" className="min-w-0 wrap-break-word text-slate-700">
                   {trackData.review.NhanXet}
                 </p>
               )}
@@ -286,7 +342,7 @@ export default function PortalTrackTab({
 
           <div className="flex flex-wrap gap-2">
             {isStored && (order.TrangThaiDon === 'Chờ trả hàng' || daysInStore >= 10) && !hasActiveReturn && (
-              <button type="button" className="evo-btn-primary" onClick={() => setDeliveryOpen(true)}>
+              <button type="button" className="evo-btn-primary min-h-11" onClick={() => setDeliveryOpen(true)}>
                 Đặt giao trả tận nơi (20.000đ)
               </button>
             )}
@@ -294,7 +350,7 @@ export default function PortalTrackTab({
               <button
                 type="button"
                 onClick={() => setReviewOpen(true)}
-                className="evo-btn-primary px-4 py-2 text-sm"
+                className="evo-btn-primary min-h-11 px-4 text-sm"
               >
                 <Star aria-hidden="true" className="h-4 w-4" />
                 Đánh giá đơn
@@ -304,7 +360,7 @@ export default function PortalTrackTab({
               <button
                 type="button"
                 onClick={() => setExtOpen(true)}
-                className="evo-btn-secondary px-4 py-2 text-sm"
+                className="evo-btn-secondary min-h-11 px-4 text-sm"
               >
                 <CalendarClock aria-hidden="true" className="h-4 w-4" />
                 Gia hạn lưu kho
@@ -333,6 +389,20 @@ export function PortalTrackModals({
 }) {
   const modalId = useId();
   const today = getHueDateString();
+  const selectedTags = String(reviewForm.theNhanXet || '')
+    .split(',')
+    .map((tag) => tag.trim())
+    .filter(Boolean);
+
+  function toggleTag(tag) {
+    const next = selectedTags.includes(tag)
+      ? selectedTags.filter((item) => item !== tag)
+      : [...selectedTags, tag];
+    setReviewForm({ ...reviewForm, theNhanXet: next.join(', ') });
+  }
+
+  const extEstimate = estimateStorageExtension(extForm.tuNgay, extForm.denNgay);
+  const minDenNgay = extForm.tuNgay ? addDaysYmd(extForm.tuNgay, 1) : addDaysYmd(today, 1);
 
   return (
     <>
@@ -343,10 +413,10 @@ export function PortalTrackModals({
         title="Đánh giá dịch vụ"
         maxWidth="max-w-md"
       >
-        <form onSubmit={handleSubmitReview} className="p-5 space-y-3.5">
-          <StatusBanner type="error" message={error} />
+        <form onSubmit={handleSubmitReview} className="space-y-3.5">
+          <StatusBanner type="error" message={error} autoScroll={false} />
           <div>
-            <span id={`${modalId}-stars`} className="mb-1 block text-xs font-bold text-slate-700">
+            <span id={`${modalId}-stars`} className="mb-1.5 block text-xs font-bold text-slate-700">
               Số sao
             </span>
             <div role="group" aria-labelledby={`${modalId}-stars`} className="flex gap-2">
@@ -357,10 +427,10 @@ export function PortalTrackModals({
                   aria-pressed={reviewForm.soSao === n}
                   type="button"
                   onClick={() => setReviewForm({ ...reviewForm, soSao: n })}
-                  className={`flex-1 rounded-xl border py-2 text-lg font-bold transition ${
+                  className={`flex min-h-11 min-w-11 flex-1 cursor-pointer items-center justify-center rounded-xl border text-lg font-bold transition ${
                     reviewForm.soSao >= n
                       ? 'border-amber-400 bg-amber-50 text-amber-500'
-                      : 'border-border-subtle bg-white text-slate-300'
+                      : 'border-border-subtle bg-white text-slate-300 hover:border-amber-300'
                   }`}
                 >
                   ★
@@ -368,13 +438,47 @@ export function PortalTrackModals({
               ))}
             </div>
           </div>
+
           <div>
-            <label htmlFor={`${modalId}-comment`} className="mb-1 block text-xs font-bold text-slate-700">
-              Nhận xét
-            </label>
+            <span id={`${modalId}-tags`} className="mb-1.5 block text-xs font-bold text-slate-700">
+              Điểm hài lòng (chọn nhanh)
+            </span>
+            <div role="group" aria-labelledby={`${modalId}-tags`} className="flex flex-wrap gap-2">
+              {QUICK_REVIEW_TAGS.map((tag) => {
+                const active = selectedTags.includes(tag);
+                return (
+                  <button
+                    key={tag}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => toggleTag(tag)}
+                    className={`min-h-11 cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                      active
+                        ? 'border-primary bg-primary text-white'
+                        : 'border-border-subtle bg-white text-slate-700 hover:border-primary hover:bg-primary-soft hover:text-primary'
+                    }`}
+                  >
+                    {tag}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div>
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <label htmlFor={`${modalId}-comment`} className="block text-xs font-bold text-slate-700">
+                Nhận xét chi tiết
+              </label>
+              <span className="font-data text-xs text-slate-500 tabular-nums">
+                {(reviewForm.nhanXet || '').length}/500
+              </span>
+            </div>
             <textarea
               id={`${modalId}-comment`}
               rows={3}
+              maxLength={500}
+              placeholder="Chia sẻ trải nghiệm giặt sấy hoặc giao nhận của bạn..."
               value={reviewForm.nhanXet}
               onChange={(e) => setReviewForm({ ...reviewForm, nhanXet: e.target.value })}
               className="evo-input"
@@ -385,12 +489,12 @@ export function PortalTrackModals({
               type="button"
               disabled={busy}
               onClick={() => setReviewOpen(false)}
-              className="evo-btn-secondary px-4 py-2 text-sm"
+              className="evo-btn-secondary min-h-11 px-4 text-sm"
             >
               Hủy
             </button>
-            <button type="submit" disabled={busy} className="evo-btn-primary px-4 py-2 text-sm">
-              Gửi đánh giá
+            <button type="submit" disabled={busy} className="evo-btn-primary min-h-11 px-4 text-sm">
+              {busy ? 'Đang gửi…' : 'Gửi đánh giá'}
             </button>
           </div>
         </form>
@@ -403,8 +507,8 @@ export function PortalTrackModals({
         title="Gia hạn lưu kho"
         maxWidth="max-w-md"
       >
-        <form onSubmit={handleSubmitExtension} className="p-5 space-y-3.5">
-          <StatusBanner type="error" message={error} />
+        <form noValidate onSubmit={handleSubmitExtension} className="space-y-3.5">
+          <StatusBanner type="error" message={error} autoScroll={false} />
           <p className="rounded-xl border border-sky-200 bg-primary-soft/60 px-3.5 py-2.5 text-xs font-medium text-primary">
             Phí lưu kho: 5.000đ/tuần sau 30 ngày kể từ ngày nhận đồ.
           </p>
@@ -422,12 +526,12 @@ export function PortalTrackModals({
                 onChange={(e) => {
                   const nextTuNgay = e.target.value;
                   const nextDenNgay =
-                    extForm.denNgay && nextTuNgay && extForm.denNgay < nextTuNgay
-                      ? nextTuNgay
+                    extForm.denNgay && nextTuNgay && extForm.denNgay <= nextTuNgay
+                      ? addDaysYmd(nextTuNgay, 7)
                       : extForm.denNgay;
                   setExtForm({ ...extForm, tuNgay: nextTuNgay, denNgay: nextDenNgay });
                 }}
-                className="evo-input tabular-nums"
+                className="evo-input font-data tabular-nums"
               />
             </div>
             <div>
@@ -438,20 +542,52 @@ export function PortalTrackModals({
                 id={`${modalId}-den-ngay`}
                 type="date"
                 required
-                min={extForm.tuNgay || today}
+                min={minDenNgay}
                 value={extForm.denNgay}
                 onChange={(e) => setExtForm({ ...extForm, denNgay: e.target.value })}
-                className="evo-input tabular-nums"
+                className="evo-input font-data tabular-nums"
               />
             </div>
           </div>
+
+          {extEstimate && (
+            <div
+              role="status"
+              className={`rounded-xl border px-3.5 py-2.5 text-sm ${
+                extEstimate.valid
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-ink'
+                  : 'border-rose-200 bg-rose-50 text-danger-ink'
+              }`}
+            >
+              {extEstimate.valid ? (
+                <div className="flex flex-wrap items-baseline justify-between gap-2 tabular-nums">
+                  <span>
+                    Phí dự kiến (<strong className="font-data">{extEstimate.weeks} tuần</strong> · {extEstimate.days} ngày × 5.000đ/tuần)
+                  </span>
+                  <strong className="font-data text-base font-extrabold whitespace-nowrap">
+                    {formatCurrency(extEstimate.fee)}
+                  </strong>
+                </div>
+              ) : (
+                <span className="text-xs font-semibold">Ngày kết thúc phải sau ngày bắt đầu ít nhất 1 ngày.</span>
+              )}
+            </div>
+          )}
+
           <div>
-            <label htmlFor={`${modalId}-ghi-chu`} className="mb-1 block text-xs font-bold text-slate-700">
-              Ghi chú
-            </label>
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <label htmlFor={`${modalId}-ghi-chu`} className="block text-xs font-bold text-slate-700">
+                Ghi chú
+              </label>
+              <span className="font-data text-xs text-slate-500 tabular-nums">
+                {(extForm.ghiChu || '').length}/300
+              </span>
+            </div>
             <input
               id={`${modalId}-ghi-chu`}
               type="text"
+              maxLength={300}
+              placeholder="VD: Cuối tuần sau tôi ghé lấy đồ..."
               value={extForm.ghiChu}
               onChange={(e) => setExtForm({ ...extForm, ghiChu: e.target.value })}
               className="evo-input"
@@ -462,12 +598,12 @@ export function PortalTrackModals({
               type="button"
               disabled={busy}
               onClick={() => setExtOpen(false)}
-              className="evo-btn-secondary px-4 py-2 text-sm"
+              className="evo-btn-secondary min-h-11 px-4 text-sm"
             >
               Hủy
             </button>
-            <button type="submit" disabled={busy} className="evo-btn-primary px-4 py-2 text-sm">
-              Gửi yêu cầu
+            <button type="submit" disabled={busy} className="evo-btn-primary min-h-11 px-4 text-sm">
+              {busy ? 'Đang gửi…' : 'Gửi yêu cầu'}
             </button>
           </div>
         </form>

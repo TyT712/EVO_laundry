@@ -115,8 +115,8 @@ export default function VnDateTimeInput({
   };
 
   const baseInputClass = compact
-    ? 'w-full rounded-lg border border-slate-300 bg-white pl-8 pr-2.5 py-1.5 text-xs font-semibold font-data text-ink focus:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 aria-[invalid=true]:border-danger-ink'
-    : 'evo-input bg-white pl-9 pr-3 font-semibold font-data aria-[invalid=true]:border-danger-ink';
+    ? 'w-full rounded-lg border border-slate-300 bg-white pl-8 pr-2.5 py-1.5 text-base sm:text-xs font-semibold font-data text-ink focus:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 aria-[invalid=true]:border-danger-ink'
+    : 'evo-input bg-white pl-9 pr-3 text-base sm:text-sm font-semibold font-data aria-[invalid=true]:border-danger-ink';
 
   return (
     <div className="grid grid-cols-12 gap-2">

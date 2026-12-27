@@ -11,7 +11,10 @@ export default function MoneyInput({
   className = 'evo-input font-bold font-data',
   required = false,
   disabled = false,
+  title,
   inputRef,
+  'aria-label': ariaLabel,
+  'aria-labelledby': ariaLabelledBy,
   'aria-invalid': ariaInvalid,
   'aria-describedby': ariaDescribedBy,
   'aria-required': ariaRequired,
@@ -37,6 +40,9 @@ export default function MoneyInput({
       autoComplete="off"
       required={required}
       disabled={disabled}
+      title={title}
+      aria-label={ariaLabel}
+      aria-labelledby={ariaLabelledBy}
       aria-required={ariaRequired ?? (required ? 'true' : undefined)}
       aria-invalid={ariaInvalid}
       aria-describedby={ariaDescribedBy}

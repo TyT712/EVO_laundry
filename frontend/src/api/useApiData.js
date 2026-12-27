@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { api, peekGetCache } from './client.js';
 
 function getInitialCachedResult(url, revision, includeEnvelope) {
-  if (!url || revision > 0 || includeEnvelope) return null;
-  const cached = peekGetCache(url);
+  if (!url || revision > 0) return null;
+  const cached = peekGetCache(url, { includeEnvelope });
   return cached.hit
     ? { url, revision, includeEnvelope, data: cached.data }
     : null;

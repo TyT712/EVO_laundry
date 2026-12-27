@@ -1,23 +1,41 @@
 import { Component } from 'react';
 import { AlertTriangle, Home, RefreshCw } from 'lucide-react';
+import { getStoredUser } from '../api/client';
+import { targetPath } from '../config/appTarget';
+import { getDefaultRouteByRole } from '../context/AuthContext';
+
+function resolveHomeHref() {
+  try {
+    const user = getStoredUser();
+    if (user?.VaiTro) {
+      return getDefaultRouteByRole(user.VaiTro);
+    }
+  } catch {
+    // ignore storage read failure
+  }
+  return targetPath('/');
+}
 
 export default class ErrorBoundary extends Component {
   constructor(props) {
     super(props);
-    this.state = { hasError: false, errorMessage: '' };
+    this.state = { hasError: false };
   }
 
-  static getDerivedStateFromError(error) {
-    return {
-      hasError: true,
-      errorMessage: error?.message || 'Lỗi hiển thị giao diện không mong muốn.',
-    };
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error, info) {
+    console.error('[ErrorBoundary]', error, info);
   }
 
   render() {
     if (!this.state.hasError) {
       return this.props.children;
     }
+
+    const homeHref = resolveHomeHref();
 
     return (
       <div className="min-h-screen bg-transparent flex items-center justify-center p-4">
@@ -32,8 +50,8 @@ export default class ErrorBoundary extends Component {
             <h1 className="text-2xl font-extrabold text-ink">
               Đã xảy ra sự cố giao diện
             </h1>
-            <p className="text-sm text-slate-600">
-              {this.state.errorMessage}
+            <p className="text-sm text-slate-600 leading-relaxed">
+              Trang gặp sự cố hiển thị tạm thời. Bạn có thể tải lại trang hoặc quay về trang chính để tiếp tục làm việc.
             </p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
@@ -46,8 +64,8 @@ export default class ErrorBoundary extends Component {
               Tải lại trang
             </button>
             <a
-              href="/"
-              onClick={() => this.setState({ hasError: false, errorMessage: '' })}
+              href={homeHref}
+              onClick={() => this.setState({ hasError: false })}
               className="evo-btn-secondary"
             >
               <Home aria-hidden="true" className="h-4 w-4" />

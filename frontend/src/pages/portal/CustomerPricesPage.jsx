@@ -20,7 +20,7 @@ export default function CustomerPricesPage() {
     </header>
     <StatusBanner type="error" message={services.error} />
     {services.error && (
-      <button type="button" className="evo-btn-secondary self-start" onClick={() => setRefreshKey((key) => key + 1)}>Thử lại</button>
+      <button type="button" className="evo-btn-secondary min-h-11 self-start" onClick={() => setRefreshKey((key) => key + 1)}>Thử lại</button>
     )}
     {services.loading && <PortalCardSkeletons label="Đang tải bảng giá…" />}
     {services.data && <PortalPricesTab services={services.data}

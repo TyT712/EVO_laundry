@@ -10,9 +10,10 @@ import {
   RefreshCw,
   Truck,
 } from 'lucide-react';
-import { api, getErrorMessage } from '../../api/client';
+import { api, getErrorMessage, peekGetCacheData } from '../../api/client';
 import Modal from '../../components/Modal';
 import StatusBanner from '../../components/StatusBanner';
+import VnDateTimeInput from '../../components/VnDateTimeInput';
 import {
   formatCurrency,
   formatDateTime,
@@ -37,25 +38,47 @@ const DELIVERY_STATUSES = [
   'Đã hủy',
 ];
 
+function buildDeliveryParams(tab, page = 1) {
+  return {
+    paged: 1,
+    page,
+    limit: 25,
+    ...(tab === 'pendingCod'
+      ? { pendingCod: 1 }
+      : tab === 'failed'
+      ? { status: 'Giao thất bại' }
+      : { group: tab }),
+  };
+}
+
 export default function PosDeliveriesPage() {
   const [tab, select] = useWorkspaceTab(TABS.map(({ id, label }) => [id, label]));
   const [timeline, setTimeline] = useState(null);
   const [batch, setBatch] = useState([]);
   const [batchOpen, setBatchOpen] = useState(false);
   const [editError, setEditError] = useState('');
-  const [items, setItems] = useState([]);
-  const [counts, setCounts] = useState({
-    pending: 0,
-    pendingCod: 0,
-    pendingCodAmount: 0,
-    done: 0,
-    all: 0,
-  });
+
+  const initialDeliveries = peekGetCacheData('/deliveries', { params: buildDeliveryParams(tab, 1) });
+  const [items, setItems] = useState(() =>
+    Array.isArray(initialDeliveries?.items) ? initialDeliveries.items : []
+  );
+  const [counts, setCounts] = useState(() =>
+    initialDeliveries?.counts && typeof initialDeliveries.counts === 'object'
+      ? initialDeliveries.counts
+      : null
+  );
   const [page, setPage] = useState(1);
-  const [hasMore, setHasMore] = useState(false);
-  const [shippers, setShippers] = useState([]);
-  const [currentShift, setCurrentShift] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [hasMore, setHasMore] = useState(() => Boolean(initialDeliveries?.hasMore));
+  const [shippers, setShippers] = useState(() => {
+    const cached = peekGetCacheData('/deliveries/shippers');
+    return Array.isArray(cached) ? cached : [];
+  });
+  const [currentShift, setCurrentShift] = useState(() => {
+    const cached = peekGetCacheData('/shifts/current');
+    if (Array.isArray(cached)) return cached[0] || null;
+    return cached && typeof cached === 'object' ? cached : null;
+  });
+  const [loading, setLoading] = useState(() => !Array.isArray(initialDeliveries?.items));
   const [busy, setBusy] = useState(false);
   const [banner, setBanner] = useState({ type: '', message: '' });
 
@@ -63,39 +86,51 @@ export default function PosDeliveriesPage() {
   const [editStatus, setEditStatus] = useState('');
   const [editShipper, setEditShipper] = useState('');
   const [editNote, setEditNote] = useState('');
+  const [rescheduleTime, setRescheduleTime] = useState('');
 
-  const shippersLoadedRef = useRef(false);
+  const shippersLoadedRef = useRef(shippers.length > 0);
   const reqSeqRef = useRef(0);
 
   const loadData = useCallback(
-    async (targetPage = 1, append = false) => {
+    async (targetPage = 1, append = false, force = false) => {
       const seq = ++reqSeqRef.current;
-      setLoading(true);
+      const params = buildDeliveryParams(tab, targetPage);
+      const cached = !append && !force ? peekGetCacheData('/deliveries', { params }) : undefined;
+      if (cached && Array.isArray(cached.items)) {
+        setItems(cached.items);
+        setPage(Number(cached.page || targetPage));
+        setHasMore(Boolean(cached.hasMore));
+        if (cached.counts) setCounts(cached.counts);
+        setLoading(false);
+      } else {
+        setLoading(true);
+      }
       try {
-        const params = {
-          paged: 1,
-          page: targetPage,
-          limit: 25,
-          ...(tab === 'pendingCod' ? { pendingCod: 1 } : tab === 'failed' ? { status: 'Giao thất bại' } : { group: tab }),
-        };
         const [dRes, shRes, shiftRes] = await Promise.allSettled([
-          api.get('/deliveries', { params, forceRefresh: true }),
-          shippersLoadedRef.current ? Promise.resolve(null) : api.get('/deliveries/shippers'),
-          append ? Promise.resolve(null) : api.get('/shifts/current', { forceRefresh: true }),
+          api.get('/deliveries', { params, forceRefresh: force }),
+          shippersLoadedRef.current && !force
+            ? Promise.resolve(null)
+            : api.get('/deliveries/shippers', { forceRefresh: force }),
+          append ? Promise.resolve(null) : api.get('/shifts/current', { forceRefresh: force }),
         ]);
         if (seq !== reqSeqRef.current) return;
         if (shRes.status === 'fulfilled' && shRes.value !== null) {
           shippersLoadedRef.current = true;
-          setShippers(shRes.value || []);
+          setShippers(Array.isArray(shRes.value) ? shRes.value : []);
         }
         if (!append) {
-          setCurrentShift(
-            shiftRes.status === 'fulfilled'
-              ? Array.isArray(shiftRes.value)
+          if (shiftRes.status === 'fulfilled') {
+            setCurrentShift(
+              Array.isArray(shiftRes.value)
                 ? shiftRes.value[0] || null
                 : shiftRes.value || null
-              : null
-          );
+            );
+          } else {
+            setBanner({
+              type: 'error',
+              message: `Không tải được trạng thái ca: ${getErrorMessage(shiftRes.reason)}`,
+            });
+          }
         }
         if (dRes.status === 'rejected') throw dRes.reason;
         const d = dRes.value || {};
@@ -120,16 +155,23 @@ export default function PosDeliveriesPage() {
 
   useEffect(() => {
     setBatch([]);
-    loadData(1, false);
+    loadData(1, false, false);
   }, [loadData]);
 
   const openEdit = (item) => {
     setEditError('');
     setEditTarget(item);
-    setEditStatus(({ 'Chờ điều phối': 'Đã nhận lượt', 'Đã nhận lượt': 'Đang thực hiện', 'Đã lấy đồ': 'Giao thành công' })[item.TrangThaiGiaoNhan] ||
-      (item.LoaiLuot === 'Lấy đồ tận nơi' ? 'Đã lấy đồ' : 'Giao thành công'));
+    setEditStatus(
+      ({
+        'Chờ điều phối': 'Đã nhận lượt',
+        'Đã nhận lượt': 'Đang thực hiện',
+        'Đã lấy đồ': 'Giao thành công',
+      })[item.TrangThaiGiaoNhan] ||
+        (item.LoaiLuot === 'Lấy đồ tận nơi' ? 'Đã lấy đồ' : 'Giao thành công')
+    );
     setEditShipper(item.MaNhanVienGiaoHang || '');
     setEditNote(item.GhiChu || '');
+    setRescheduleTime('');
   };
 
   const handleSaveEdit = async (e) => {
@@ -145,7 +187,7 @@ export default function PosDeliveriesPage() {
         maNhanVienShipper: editShipper && editShipper !== editTarget.MaNhanVienGiaoHang ? editShipper : null,
         ghiChu: editNote.trim() || null,
         lyDoThatBai: details.lyDoThatBai || null,
-        thoiGianHenLaiDeXuat: details.thoiGianHenLaiDeXuat || null,
+        thoiGianHenLaiDeXuat: rescheduleTime || null,
         soTuiNhan: details.soTuiNhan ? Number(details.soTuiNhan) : null,
         ghiChuBanGiao: details.ghiChuBanGiao || null,
         xacNhanDaThuCOD: details.xacNhanDaThuCOD === 'on',
@@ -155,7 +197,7 @@ export default function PosDeliveriesPage() {
         type: 'success',
         message: `Đã cập nhật ${editTarget.MaYeuCauGiaoNhan} → ${editStatus}.`,
       });
-      await loadDataRef.current(1, false);
+      await loadDataRef.current(1, false, true);
     } catch (err) {
       setEditError(getErrorMessage(err));
     } finally {
@@ -176,10 +218,10 @@ export default function PosDeliveriesPage() {
       });
       setBanner({
         type: 'success',
-        message: `Đã quy COD ${formatCurrency((item.SoTienThuHo ?? item.SoTienCanThuHo))} (${item.MaDonGiat}) vào ${currentShift.TenCa}.`,
+        message: `Đã quy COD ${formatCurrency(item.SoTienThuHo ?? item.SoTienCanThuHo)} (${item.MaDonGiat}) vào ${currentShift.TenCa}.`,
       });
       setBatch([]);
-      await loadDataRef.current(1, false);
+      await loadDataRef.current(1, false, true);
       window.dispatchEvent(new Event('evo:shift-updated'));
     } catch (err) {
       setBanner({ type: 'error', message: getErrorMessage(err) });
@@ -201,12 +243,22 @@ export default function PosDeliveriesPage() {
       setBanner({ type: 'success', message: 'Đã thu hồi COD ' + batch.length + ' lượt.' });
       setBatch([]);
       setBatchOpen(false);
-      await loadDataRef.current(1, false);
-    } catch (error) { setEditError(error.message); }
-    finally { setBusy(false); }
+      await loadDataRef.current(1, false, true);
+      window.dispatchEvent(new Event('evo:shift-updated'));
+    } catch (error) {
+      setEditError(getErrorMessage(error));
+    } finally {
+      setBusy(false);
+    }
   }
 
+  const batchTotal = batch.reduce(
+    (sum, row) => sum + Number(row.SoTienThuHo ?? row.SoTienCanThuHo ?? 0),
+    0
+  );
+
   const tabCount = (id) => {
+    if (!counts) return null;
     if (id === 'pending') return counts.pending;
     if (id === 'pendingCod') return counts.pendingCod;
     if (id === 'done') return counts.done;
@@ -223,7 +275,8 @@ export default function PosDeliveriesPage() {
         </div>
         <button
           type="button"
-          onClick={() => loadData(1, false)}
+          disabled={loading}
+          onClick={() => loadData(1, false, true)}
           className="evo-btn-secondary px-3 py-2 text-xs"
         >
           <RefreshCw aria-hidden="true" className="h-4 w-4" />
@@ -231,45 +284,82 @@ export default function PosDeliveriesPage() {
         </button>
       </div>
 
-      <StatusBanner type={banner.type} message={banner.message} />
-      {tab === 'pendingCod' && <div className="flex flex-wrap items-center gap-2">
-        <p>Chọn từ hai lượt của cùng một Shipper để thu hồi gộp.</p>
-        <button className="evo-btn-primary" disabled={busy || batch.length < 2 || !currentShift} onClick={() => { setEditError(''); setBatchOpen(true); }}>Thu hồi COD gộp ({batch.length})</button>
-      </div>}
+      <StatusBanner
+        type={banner.type}
+        message={banner.message}
+        onClose={() => setBanner({ type: '', message: '' })}
+      />
+
+      {tab === 'pendingCod' && (
+        <div className="evo-card flex flex-wrap items-center justify-between gap-3 p-3.5 text-xs">
+          <div className="space-y-0.5">
+            <p className="font-semibold text-ink">
+              Chọn từ 2 lượt của cùng một Shipper để thu hồi COD gộp.
+            </p>
+            {!currentShift && (
+              <p className="font-semibold text-amber-ink">
+                Cần mở ca thu ngân trước khi thu hồi COD gộp.
+              </p>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            {batch.length > 0 && (
+              <span className="font-bold text-primary tabular-nums">
+                Đã chọn {batch.length} lượt · {formatCurrency(batchTotal)}
+              </span>
+            )}
+            <button
+              type="button"
+              className="evo-btn-primary px-3 py-1.5 text-xs"
+              disabled={busy || batch.length < 2 || !currentShift}
+              onClick={() => {
+                setEditError('');
+                setBatchOpen(true);
+              }}
+            >
+              <Coins aria-hidden="true" className="h-3.5 w-3.5" />
+              Thu hồi COD gộp ({batch.length})
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <div className="evo-card p-3.5">
           <p className="text-xs font-semibold text-slate-500">Đang chờ / đi giao</p>
-          <p className="mt-1 text-2xl font-extrabold text-primary tabular-nums">{counts.pending}</p>
+          <p className="mt-1 text-2xl font-extrabold text-primary tabular-nums">
+            {counts ? counts.pending : '—'}
+          </p>
         </div>
         <div className="evo-card p-3.5">
           <p className="text-xs font-semibold text-slate-500">Lượt chờ quy COD</p>
           <p className="mt-1 text-2xl font-extrabold text-amber-ink tabular-nums">
-            {counts.pendingCod}
+            {counts ? counts.pendingCod : '—'}
           </p>
         </div>
         <div className="evo-card col-span-2 p-3.5 sm:col-span-1">
           <p className="text-xs font-semibold text-slate-500">Tổng COD chờ nộp quầy</p>
           <p className="mt-1 text-2xl font-extrabold text-amber-ink tabular-nums">
-            {formatCurrency(counts.pendingCodAmount)}
+            {counts ? formatCurrency(counts.pendingCodAmount) : '—'}
           </p>
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-1.5 border-b border-border-subtle pb-2">
+      <div role="group" aria-label="Lọc trạng thái giao nhận" className="flex flex-wrap gap-1.5 border-b border-border-subtle pb-2">
         {TABS.map((t) => (
           <button
             key={t.id}
             type="button"
             aria-pressed={tab === t.id}
             onClick={() => select(t.id)}
-            className={`rounded-lg px-3.5 py-2 text-xs font-bold transition ${
+            className={`rounded-lg px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
               tab === t.id
                 ? 'bg-primary text-white'
                 : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
             }`}
           >
-            {t.label}{tabCount(t.id) != null ? ' (' + tabCount(t.id) + ')' : ''}
+            {t.label}
+            {tabCount(t.id) != null ? ' (' + tabCount(t.id) + ')' : ''}
           </button>
         ))}
       </div>
@@ -288,8 +378,15 @@ export default function PosDeliveriesPage() {
             </tr>
           </thead>
           <tbody className="divide-y divide-border-subtle">
+            {loading && items.length === 0 && (
+              <tr>
+                <td colSpan={7} className="px-3 py-8 text-center text-sm text-slate-500">
+                  Đang tải danh sách giao nhận…
+                </td>
+              </tr>
+            )}
             {items.map((item) => {
-              const cod = Number((item.SoTienThuHo ?? item.SoTienCanThuHo) || 0);
+              const cod = Number(item.SoTienThuHo ?? item.SoTienCanThuHo ?? 0);
               const canSettleCod =
                 item.TrangThaiGiaoNhan === 'Giao thành công' &&
                 !item.MaCaThuHoiCOD &&
@@ -340,7 +437,10 @@ export default function PosDeliveriesPage() {
                       <Phone aria-hidden="true" className="h-3 w-3" />
                       {item.SoDienThoaiNhan}
                     </a>
-                    <div className="text-xs text-slate-500 max-w-xs truncate">
+                    <div
+                      className="text-xs text-slate-500 max-w-xs truncate"
+                      title={item.DiaChiLayGiao || undefined}
+                    >
                       {item.DiaChiLayGiao}
                     </div>
                   </td>
@@ -352,7 +452,7 @@ export default function PosDeliveriesPage() {
                   <td className="px-3 py-2.5 text-xs tabular-nums text-slate-600 whitespace-nowrap">
                     {formatDateTime(item.ThoiGianHen)}
                   </td>
-                  <td className="px-3 py-2.5 text-right font-bold tabular-nums">
+                  <td className="px-3 py-2.5 text-right font-bold tabular-nums whitespace-nowrap">
                     {cod > 0 ? (
                       <span className="text-amber-ink">{formatCurrency(cod)}</span>
                     ) : (
@@ -361,28 +461,53 @@ export default function PosDeliveriesPage() {
                   </td>
                   <td className="px-3 py-2.5">
                     <span
-                      className={`inline-block rounded-full border px-2 py-0.5 text-xs font-semibold ${getDeliveryStatusBadge(
+                      className={`inline-block rounded-full border px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${getDeliveryStatusBadge(
                         item.TrangThaiGiaoNhan
                       )}`}
                     >
                       {item.TrangThaiGiaoNhan}
                     </span>
-                    {item.LyDoThatBai && <p className="mt-1 text-xs">{item.LyDoThatBai}</p>}
-                    {item.ThoiGianHenLaiDeXuat && <p className="text-xs">Hẹn lại {formatDateTime(item.ThoiGianHenLaiDeXuat)}</p>}
+                    {item.LyDoThatBai && <p className="mt-1 text-xs text-slate-600">{item.LyDoThatBai}</p>}
+                    {item.ThoiGianHenLaiDeXuat && (
+                      <p className="text-xs text-slate-600 tabular-nums">
+                        Hẹn lại {formatDateTime(item.ThoiGianHenLaiDeXuat)}
+                      </p>
+                    )}
                   </td>
-                  <td className="px-3 py-2.5 text-right">
+                  <td className="px-3 py-2.5 text-right whitespace-nowrap">
                     <div className="inline-flex items-center gap-1.5">
-                      <button type="button" className="evo-btn-secondary px-2 py-1 text-xs" onClick={() => setTimeline(item.MaYeuCauGiaoNhan)}>Lịch sử</button>
-                      {tab === 'pendingCod' && canSettleCod && item.MaNhanVienGiaoHang && <label className="flex items-center gap-1 text-xs">
-                        <input type="checkbox" checked={batch.some((row) => row.MaYeuCauGiaoNhan === item.MaYeuCauGiaoNhan)}
-                          disabled={busy || (batch.length > 0 && batch[0].MaNhanVienGiaoHang !== item.MaNhanVienGiaoHang)}
-                          onChange={(event) => setBatch((current) => event.target.checked ? [...current, item] : current.filter((row) => row.MaYeuCauGiaoNhan !== item.MaYeuCauGiaoNhan))} />
-                        Chọn gộp
-                      </label>}
+                      <button
+                        type="button"
+                        className="evo-btn-secondary px-2 py-1 text-xs"
+                        onClick={() => setTimeline(item.MaYeuCauGiaoNhan)}
+                      >
+                        Lịch sử
+                      </button>
+                      {tab === 'pendingCod' && canSettleCod && item.MaNhanVienGiaoHang && (
+                        <label className="inline-flex items-center gap-1 text-xs cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={batch.some((row) => row.MaYeuCauGiaoNhan === item.MaYeuCauGiaoNhan)}
+                            disabled={
+                              busy ||
+                              (batch.length > 0 && batch[0].MaNhanVienGiaoHang !== item.MaNhanVienGiaoHang)
+                            }
+                            onChange={(event) =>
+                              setBatch((current) =>
+                                event.target.checked
+                                  ? [...current, item]
+                                  : current.filter((row) => row.MaYeuCauGiaoNhan !== item.MaYeuCauGiaoNhan)
+                              )
+                            }
+                          />
+                          Chọn gộp
+                        </label>
+                      )}
                       {canSettleCod && (
                         <button
                           type="button"
-                          disabled={busy}
+                          disabled={busy || !currentShift}
+                          title={!currentShift ? 'Cần mở ca thu ngân trước khi quy COD' : undefined}
                           onClick={() => handleSettleCod(item)}
                           className="evo-btn-primary px-2.5 py-1 text-xs"
                         >
@@ -424,7 +549,7 @@ export default function PosDeliveriesPage() {
           <button
             type="button"
             disabled={loading}
-            onClick={() => loadData(page + 1, true)}
+            onClick={() => loadData(page + 1, true, false)}
             className="evo-btn-secondary px-4 py-2 text-xs"
           >
             Tải thêm
@@ -433,39 +558,112 @@ export default function PosDeliveriesPage() {
       )}
 
       <Modal open={Boolean(timeline)} title="Lịch sử giao nhận" onClose={() => setTimeline(null)}>
-        {timeline && <div className="p-4"><DeliveryTimeline id={timeline} /></div>}
+        {timeline && <DeliveryTimeline id={timeline} />}
       </Modal>
-      <Modal open={batchOpen} title="Xác nhận thu hồi COD gộp" onClose={() => setBatchOpen(false)} closeDisabled={busy}>
-        <div className="space-y-3 p-4">
-          <StatusBanner type="error" message={editError} />
-          <p>{batch[0]?.TenNhanVienGiaoHang} · {batch.length} lượt · {formatCurrency(batch.reduce((sum, row) => sum + Number(row.SoTienThuHo), 0))}</p>
-          <p>Tiền mặt · {currentShift?.MaCaLamViec}</p>
-          <button className="evo-btn-primary" disabled={busy} onClick={settleBatch}>Xác nhận đã nhận tiền</button>
+
+      <Modal
+        open={batchOpen}
+        title="Xác nhận thu hồi COD gộp"
+        error={editError}
+        onClearError={() => setEditError('')}
+        onClose={() => !busy && setBatchOpen(false)}
+        closeDisabled={busy}
+        maxWidth="max-w-md"
+      >
+        <div className="space-y-4">
+          <div className="rounded-xl border border-border-subtle bg-surface-subtle p-3.5 text-sm space-y-1">
+            <p className="font-bold text-ink">{batch[0]?.TenNhanVienGiaoHang || 'Shipper'}</p>
+            <p className="text-xs text-slate-600 tabular-nums">
+              {batch.length} lượt giao · Tổng tiền mặt:{' '}
+              <strong className="text-primary">{formatCurrency(batchTotal)}</strong>
+            </p>
+            <p className="text-xs text-slate-600">
+              Quy vào ca: <strong className="font-mono">{currentShift?.TenCa || currentShift?.MaCaLamViec}</strong>
+            </p>
+          </div>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setBatchOpen(false)}
+              className="evo-btn-secondary px-4 py-2 text-sm"
+            >
+              Hủy
+            </button>
+            <button
+              type="button"
+              className="evo-btn-primary px-4 py-2 text-sm"
+              disabled={busy}
+              onClick={settleBatch}
+            >
+              {busy ? 'Đang xử lý…' : 'Xác nhận đã nhận tiền'}
+            </button>
+          </div>
         </div>
       </Modal>
+
       <Modal
         open={Boolean(editTarget)}
         onClose={() => !busy && setEditTarget(null)}
+        closeDisabled={busy}
         title={editTarget ? `Điều phối ${editTarget.MaYeuCauGiaoNhan}` : ''}
+        error={editError}
+        onClearError={() => setEditError('')}
         maxWidth="max-w-md"
       >
-        <form onSubmit={handleSaveEdit} className="p-5 space-y-3.5">
-          <StatusBanner type="error" message={editError} />
-          {editStatus === 'Giao thất bại' && <>
-            <label className="block">Lý do thất bại<input className="evo-input" name="lyDoThatBai" required maxLength={255} /></label>
-            <label className="block">Giờ hẹn lại<input className="evo-input" type="datetime-local" name="thoiGianHenLaiDeXuat" /></label>
-          </>}
-          {editStatus === 'Đã lấy đồ' && <>
-            <label className="block">Số túi nhận<input className="evo-input" name="soTuiNhan" type="number" min="1" required /></label>
-            <label className="block">Tình trạng bàn giao<input className="evo-input" name="ghiChuBanGiao" maxLength={255} /></label>
-          </>}
-          {editStatus === 'Giao thành công' && editTarget?.SoTienThuHo > 0 && <label className="block"><input type="checkbox" name="xacNhanDaThuCOD" required /> Đã thu đủ COD</label>}
+        <form onSubmit={handleSaveEdit} className="space-y-3.5">
+          {editStatus === 'Giao thất bại' && (
+            <>
+              <div>
+                <label htmlFor="del-fail-reason" className="mb-1 block text-xs font-bold text-slate-700">
+                  Lý do thất bại *
+                </label>
+                <input id="del-fail-reason" className="evo-input text-base sm:text-sm" name="lyDoThatBai" required maxLength={255} />
+              </div>
+              <div>
+                <label htmlFor="del-reschedule" className="mb-1 block text-xs font-bold text-slate-700">
+                  Giờ hẹn lại
+                </label>
+                <VnDateTimeInput
+                  id="del-reschedule"
+                  name="thoiGianHenLaiDeXuat"
+                  value={rescheduleTime}
+                  onChange={setRescheduleTime}
+                />
+              </div>
+            </>
+          )}
+          {editStatus === 'Đã lấy đồ' && (
+            <>
+              <div>
+                <label htmlFor="del-bags" className="mb-1 block text-xs font-bold text-slate-700">
+                  Số túi nhận *
+                </label>
+                <input id="del-bags" className="evo-input text-base sm:text-sm tabular-nums" name="soTuiNhan" type="number" min="1" required />
+              </div>
+              <div>
+                <label htmlFor="del-handover" className="mb-1 block text-xs font-bold text-slate-700">
+                  Tình trạng bàn giao
+                </label>
+                <input id="del-handover" className="evo-input text-base sm:text-sm" name="ghiChuBanGiao" maxLength={255} />
+              </div>
+            </>
+          )}
+          {editStatus === 'Giao thành công' && Number(editTarget?.SoTienThuHo ?? editTarget?.SoTienCanThuHo ?? 0) > 0 && (
+            <label className="inline-flex items-center gap-2 text-sm font-medium text-ink cursor-pointer">
+              <input type="checkbox" name="xacNhanDaThuCOD" required className="h-4 w-4 rounded border-slate-300 text-primary" />
+              <span>Đã thu đủ COD ({formatCurrency(editTarget.SoTienThuHo ?? editTarget.SoTienCanThuHo)})</span>
+            </label>
+          )}
           <div>
-            <label className="mb-1 block text-xs font-bold text-slate-700">Shipper</label>
+            <label htmlFor="del-edit-shipper" className="mb-1 block text-xs font-bold text-slate-700">
+              Shipper
+            </label>
             <select
+              id="del-edit-shipper"
               value={editShipper}
               onChange={(e) => setEditShipper(e.target.value)}
-              className="evo-input text-sm"
+              className="evo-input text-base sm:text-sm"
             >
               <option value="">Chưa phân công</option>
               {shippers.map((sh) => (
@@ -477,11 +675,14 @@ export default function PosDeliveriesPage() {
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-bold text-slate-700">Trạng thái</label>
+            <label htmlFor="del-edit-status" className="mb-1 block text-xs font-bold text-slate-700">
+              Trạng thái
+            </label>
             <select
+              id="del-edit-status"
               value={editStatus}
               onChange={(e) => setEditStatus(e.target.value)}
-              className="evo-input text-sm"
+              className="evo-input text-base sm:text-sm"
             >
               {DELIVERY_STATUSES.map((st) => (
                 <option key={st} value={st}>
@@ -492,12 +693,16 @@ export default function PosDeliveriesPage() {
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-bold text-slate-700">Ghi chú</label>
+            <label htmlFor="del-edit-note" className="mb-1 block text-xs font-bold text-slate-700">
+              Ghi chú
+            </label>
             <input
+              id="del-edit-note"
               type="text"
+              maxLength={255}
               value={editNote}
               onChange={(e) => setEditNote(e.target.value)}
-              className="evo-input text-sm"
+              className="evo-input text-base sm:text-sm"
             />
           </div>
 
@@ -511,7 +716,7 @@ export default function PosDeliveriesPage() {
               Hủy
             </button>
             <button type="submit" disabled={busy} className="evo-btn-primary px-4 py-2 text-sm">
-              {busy ? 'Đang lưu...' : 'Lưu'}
+              {busy ? 'Đang lưu…' : 'Lưu'}
             </button>
           </div>
         </form>

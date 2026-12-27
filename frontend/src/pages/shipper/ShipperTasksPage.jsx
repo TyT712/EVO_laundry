@@ -1,156 +1,464 @@
-import { useEffect, useRef, useState } from 'react';
-import { Check, Clock, Copy, MapPin, Navigation, Package, Phone, Truck } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  Check,
+  ChevronRight,
+  Clock,
+  Copy,
+  Info,
+  MapPin,
+  Minus,
+  Navigation,
+  Package,
+  Phone,
+  Plus,
+  RefreshCw,
+  Truck,
+  Wallet,
+} from 'lucide-react';
 import { api } from '../../api/client';
 import { useApiData } from '../../api/useApiData';
 import DeliveryTimeline from '../../components/DeliveryTimeline';
 import Modal from '../../components/Modal';
 import StatusBanner from '../../components/StatusBanner';
-import { formatCurrency, formatDateTime } from '../../utils/format';
+import { targetPath } from '../../config/appTarget';
+import {
+  formatCurrency,
+  formatDateTime,
+  toLocalDateTimeInputValue,
+} from '../../utils/format';
 
 const PICKUP = 'Lấy đồ tận nơi';
-const tabs = [['all', 'Tất cả'], [PICKUP, 'Lấy đồ'], ['Giao trả tận nơi', 'Giao trả'], ['pool', 'Chờ nhận']];
-const reasons = ['Khách không nghe máy', 'Khách vắng mặt', 'Sai địa chỉ', 'Khách đổi lịch', 'Lý do khác'];
+const DELIVERY = 'Giao trả tận nơi';
+const TABS = [
+  ['all', 'Tất cả'],
+  [PICKUP, 'Lấy đồ'],
+  [DELIVERY, 'Giao trả'],
+  ['pool', 'Chờ nhận'],
+];
+const REASONS = [
+  'Khách không nghe máy',
+  'Khách vắng mặt',
+  'Sai địa chỉ',
+  'Khách đổi lịch',
+  'Lý do khác',
+];
+
+function sanitizeTelHref(phone) {
+  return String(phone ?? '').replace(/[^+\d]/g, '');
+}
+
+function useRetainedQuery(url, revision) {
+  const query = useApiData(url, revision);
+  const [saved, setSaved] = useState(undefined);
+
+  useEffect(() => {
+    if (query.data !== undefined) {
+      setSaved(query.data);
+    }
+  }, [query.data]);
+
+  const data = query.data !== undefined ? query.data : saved;
+  return {
+    data,
+    hasData: data !== undefined,
+    loading: Boolean(query.loading),
+    error: query.error || '',
+  };
+}
+
+function getActionSuccessMessage(item, status, kind) {
+  const pickup = item.LoaiLuot === PICKUP;
+  if (status === 'claim') return 'Đã nhận lượt thành công và chuyển vào danh sách của bạn.';
+  if (status === 'Đang thực hiện') {
+    return pickup ? 'Đã bắt đầu đi lấy đồ.' : 'Đã bắt đầu giao trả cho khách.';
+  }
+  if (status === 'Đã lấy đồ') return 'Đã xác nhận lấy đồ thành công.';
+  if (kind === 'handover') return 'Đã bàn giao đồ về quầy thành công.';
+  if (status === 'Giao thành công') return 'Đã xác nhận giao hàng thành công.';
+  if (status === 'Giao thất bại') {
+    return pickup ? 'Đã ghi nhận lấy đồ thất bại.' : 'Đã ghi nhận giao hàng thất bại.';
+  }
+  return 'Đã cập nhật trạng thái giao nhận.';
+}
+
+function getModalTitle(action) {
+  if (!action) return '';
+  if (action.kind === 'handover') return 'Xác nhận bàn giao về quầy';
+  if (action.kind === 'deliver_cod') return 'Xác nhận đã giao & thu COD';
+  if (action.kind === 'deliver_zero') return 'Xác nhận giao thành công';
+  if (action.status === 'Giao thất bại') {
+    return action.item.LoaiLuot === PICKUP ? 'Ghi nhận lấy đồ thất bại' : 'Ghi nhận giao hàng thất bại';
+  }
+  return action.status;
+}
 
 export default function ShipperTasksPage() {
-  const [tab, select] = useState('all');
+  const [tab, setTab] = useState('all');
   const [revision, setRevision] = useState(0);
   const [timeline, setTimeline] = useState(null);
   const [action, setAction] = useState(null);
+  const [bagCount, setBagCount] = useState(1);
+  const [minReschedule, setMinReschedule] = useState('');
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
+  const [modalError, setModalError] = useState('');
+  const [feedback, setFeedback] = useState({ type: '', message: '' });
   const [copiedId, setCopiedId] = useState(null);
   const copyTimerRef = useRef(null);
 
-  const pool = tab === 'pool';
-  const query = new URLSearchParams({ scope: pool ? 'pool' : 'mine', group: 'pending', limit: '500' });
-  if (tab !== 'all' && !pool) query.set('loaiLuot', tab);
-  const { data, loading, error } = useApiData('/deliveries?' + query, revision);
-  const mineSummary = useApiData(tab === 'all' ? null : '/deliveries?scope=mine&group=pending&limit=500', revision);
-  const poolSummary = useApiData(tab === 'pool' ? null : '/deliveries?scope=pool&group=pending&limit=500', revision);
-  const codSummary = useApiData('/deliveries?scope=mine&codStatus=pending&paged=1&limit=25&page=1', revision);
+  const isPool = tab === 'pool';
 
-  useEffect(() => () => {
-    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-  }, []);
+  // Fetch once per scope and filter Lấy đồ / Giao trả client-side (0 extra network calls on tab switch)
+  const mineQuery = useRetainedQuery('/deliveries?scope=mine&group=pending&limit=500', revision);
+  const poolQuery = useRetainedQuery('/deliveries?scope=pool&group=pending&limit=500', revision);
+  const codQuery = useRetainedQuery(
+    '/deliveries?scope=mine&codStatus=pending&paged=1&limit=25&page=1',
+    revision
+  );
 
-  const waitingCount = tab === 'all' ? data?.length : mineSummary.data?.length;
-  const poolCount = tab === 'pool' ? data?.length : poolSummary.data?.length;
-  const codAmount = codSummary.data?.counts?.pendingCodAmount;
+  useEffect(
+    () => () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    },
+    []
+  );
+
+  const mineItems = useMemo(
+    () => (Array.isArray(mineQuery.data) ? mineQuery.data : []),
+    [mineQuery.data]
+  );
+  const poolItems = useMemo(
+    () => (Array.isArray(poolQuery.data) ? poolQuery.data : []),
+    [poolQuery.data]
+  );
+
+  const visibleItems = useMemo(() => {
+    if (isPool) return poolItems;
+    if (tab === 'all') return mineItems;
+    return mineItems.filter((item) => item.LoaiLuot === tab);
+  }, [isPool, poolItems, mineItems, tab]);
+
+  const pickupCount = useMemo(
+    () => mineItems.filter((item) => item.LoaiLuot === PICKUP).length,
+    [mineItems]
+  );
+  const deliveryCount = useMemo(
+    () => mineItems.filter((item) => item.LoaiLuot === DELIVERY).length,
+    [mineItems]
+  );
+
+  const waitingCount = mineQuery.hasData ? mineItems.length : undefined;
+  const poolCount = poolQuery.hasData ? poolItems.length : undefined;
+  const codAmount = codQuery.data?.counts?.pendingCodAmount;
+  const pendingCodCount = codQuery.data?.counts?.pendingCod ?? 0;
+
+  const activeQuery = isPool ? poolQuery : mineQuery;
+  const isRefreshing = mineQuery.loading || poolQuery.loading || codQuery.loading;
+  const activeError = activeQuery.error;
+
+  function openActionModal(item, status, kind) {
+    setModalError('');
+    setBagCount(1);
+    setMinReschedule(toLocalDateTimeInputValue(new Date()));
+    setAction({ item, status, kind });
+  }
+
+  function handleRefresh() {
+    setFeedback({ type: '', message: '' });
+    setRevision((value) => value + 1);
+  }
 
   async function copyAddress(id, address) {
     if (!address) return;
     try {
-      await navigator.clipboard?.writeText(address);
+      if (!navigator.clipboard?.writeText) {
+        throw new Error('Clipboard unavailable');
+      }
+      await navigator.clipboard.writeText(address);
       setCopiedId(id);
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
       copyTimerRef.current = setTimeout(() => setCopiedId(null), 1800);
     } catch {
       setCopiedId(null);
+      setFeedback({
+        type: 'error',
+        message: 'Không thể sao chép địa chỉ trên trình duyệt này. Vui lòng nhấn giữ địa chỉ để chép.',
+      });
     }
   }
 
-  async function update(item, status, details = {}) {
+  async function submitUpdate(item, status, details = {}, kind = '') {
+    if (busy) return;
     setBusy(true);
-    setMessage('');
+    setModalError('');
+    setFeedback({ type: '', message: '' });
     try {
       const path = '/deliveries/' + item.MaYeuCauGiaoNhan;
-      if (status === 'claim') await api.post(path + '/claim');
-      else await api.patch(path + '/status', { trangThaiMoi: status, ...details });
+      if (status === 'claim') {
+        await api.post(path + '/claim');
+      } else {
+        await api.patch(path + '/status', { trangThaiMoi: status, ...details });
+      }
       setAction(null);
       setRevision((value) => value + 1);
-      if (status === 'claim') select('all');
-    } catch (err) { setMessage(err.message); }
-    finally { setBusy(false); }
+      setFeedback({
+        type: 'success',
+        message: getActionSuccessMessage(item, status, kind),
+      });
+      if (status === 'claim') setTab('all');
+    } catch (err) {
+      const errMsg = err?.message || 'Không thể cập nhật trạng thái giao nhận.';
+      if (action) {
+        setModalError(errMsg);
+      } else {
+        setFeedback({ type: 'error', message: errMsg });
+      }
+    } finally {
+      setBusy(false);
+    }
   }
+
+  const tabCounts = {
+    all: waitingCount,
+    [PICKUP]: mineQuery.hasData ? pickupCount : undefined,
+    [DELIVERY]: mineQuery.hasData ? deliveryCount : undefined,
+    pool: poolCount,
+  };
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <h1 className="text-xl font-extrabold text-ink">Nhiệm vụ giao nhận</h1>
-        <span className="inline-flex items-center rounded-full border border-sky-200 bg-white/85 px-3 py-1 text-xs font-bold text-[#0369a1] tabular-nums">
-          {Array.isArray(data) ? `${data.length} lượt` : '—'}
-        </span>
+        <div className="min-w-0">
+          <h1 className="text-xl font-extrabold text-ink">Nhiệm vụ giao nhận</h1>
+        </div>
+        <button
+          type="button"
+          disabled={isRefreshing || busy}
+          onClick={handleRefresh}
+          className="evo-btn-secondary min-h-11 shrink-0 px-3.5 text-xs font-bold"
+        >
+          <RefreshCw
+            aria-hidden="true"
+            className={`size-4 ${isRefreshing ? 'animate-spin' : ''}`}
+          />
+          Làm mới
+        </button>
       </div>
 
-      <section
-        aria-label="Tổng quan nhiệm vụ"
-        className="glass-card grid grid-cols-3 divide-x divide-sky-200/80 rounded-3xl p-3.5 text-center"
-      >
-        <div className="px-2">
-          <p className="text-[11px] font-semibold text-slate-600">Chờ làm</p>
-          <p className="mt-0.5 text-lg font-extrabold text-sky-700 tabular-nums">
-            {waitingCount ?? '—'}
-          </p>
+      {/* Interactive 2-col count row + full-width untruncated COD banner */}
+      <section aria-label="Tổng quan nhiệm vụ" className="space-y-2.5">
+        <div className="grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onClick={() => setTab('all')}
+            aria-pressed={!isPool}
+            className={`evo-card flex min-h-11 flex-col items-start justify-between rounded-2xl p-3.5 text-left transition-all cursor-pointer ${
+              !isPool
+                ? 'border-primary/60 ring-1 ring-primary/20'
+                : 'hover:bg-white'
+            }`}
+          >
+            <span className="text-xs font-semibold text-slate-600">Chờ làm của tôi</span>
+            <div className="mt-1 flex w-full items-baseline justify-between gap-2">
+              <span className="text-2xl font-extrabold text-primary tabular-nums">
+                {waitingCount ?? '—'}
+              </span>
+              <span className="text-[11px] font-bold text-primary">Xem</span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setTab('pool')}
+            aria-pressed={isPool}
+            className={`evo-card flex min-h-11 flex-col items-start justify-between rounded-2xl p-3.5 text-left transition-all cursor-pointer ${
+              isPool
+                ? 'border-amber-400 ring-1 ring-amber-400/30'
+                : 'hover:bg-white'
+            }`}
+          >
+            <span className="text-xs font-semibold text-slate-600">Đang chờ nhận</span>
+            <div className="mt-1 flex w-full items-baseline justify-between gap-2">
+              <span className="text-2xl font-extrabold text-amber-ink tabular-nums">
+                {poolCount ?? '—'}
+              </span>
+              <span className="text-[11px] font-bold text-amber-ink">Nhận lượt</span>
+            </div>
+          </button>
         </div>
-        <div className="px-2">
-          <p className="text-[11px] font-semibold text-slate-600">Chờ nhận</p>
-          <p className="mt-0.5 text-lg font-extrabold text-amber-600 tabular-nums">
-            {poolCount ?? '—'}
-          </p>
-        </div>
-        <div className="px-2">
-          <p className="text-[11px] font-semibold text-slate-600">COD giữ</p>
-          <p className="mt-0.5 truncate text-base sm:text-lg font-extrabold text-emerald-600 tabular-nums">
-            {codAmount !== undefined ? formatCurrency(codAmount) : '—'}
-          </p>
-        </div>
+
+        <Link
+          to={targetPath('/shipper/cod')}
+          className="evo-card flex min-h-11 items-center justify-between gap-3 rounded-2xl border-emerald-200/90 bg-emerald-50/75 px-4 py-3 transition-colors hover:bg-emerald-50"
+        >
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Wallet aria-hidden="true" className="size-4 shrink-0 text-emerald-ink" />
+              <span className="text-xs font-bold text-emerald-ink">COD đang giữ</span>
+              {pendingCodCount > 0 && (
+                <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-ink tabular-nums">
+                  {pendingCodCount} lượt
+                </span>
+              )}
+            </div>
+            <p className="mt-1 text-lg sm:text-xl font-extrabold text-emerald-ink tabular-nums break-words">
+              {codAmount !== undefined ? formatCurrency(codAmount) : '—'}
+            </p>
+          </div>
+          <span className="inline-flex shrink-0 items-center gap-0.5 text-xs font-bold text-emerald-ink">
+            Chi tiết
+            <ChevronRight aria-hidden="true" className="size-4" />
+          </span>
+        </Link>
       </section>
 
+      {/* Filter pills — all >= 44px height */}
       <div
         role="group"
         aria-label="Lọc nhiệm vụ"
         className="flex items-center gap-2 overflow-x-auto pb-1"
       >
-        {tabs.map(([id, label]) => {
+        {TABS.map(([id, label]) => {
           const active = tab === id;
+          const count = tabCounts[id];
           return (
             <button
               key={id}
               type="button"
               aria-pressed={active}
-              onClick={() => select(id)}
-              className={`shrink-0 rounded-full px-4 py-2 text-xs font-bold transition-all cursor-pointer ${
+              onClick={() => setTab(id)}
+              className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-xs font-bold transition-all cursor-pointer ${
                 active
-                  ? 'bg-gradient-to-r from-[#0369a1] to-[#0ea5e9] text-white shadow-sm shadow-sky-900/15'
-                  : 'glass-card text-slate-700 hover:bg-white'
+                  ? 'bg-gradient-to-r from-primary to-cyan-ink text-white shadow-sm shadow-sky-900/15'
+                  : 'evo-card text-slate-700 hover:bg-white'
               }`}
             >
-              {label}
+              <span>{label}</span>
+              {count !== undefined && (
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[11px] font-extrabold tabular-nums ${
+                    active ? 'bg-white/20 text-white' : 'bg-sky-50 text-primary'
+                  }`}
+                >
+                  {count}
+                </span>
+              )}
             </button>
           );
         })}
       </div>
 
-      <StatusBanner type="error" message={error || (!action && message)} />
-      {loading && (
-        <p role="status" className="py-6 text-center text-sm font-medium text-slate-600">
-          Đang tải nhiệm vụ…
-        </p>
+      {/* Feedback & Error banners */}
+      {feedback.message && (
+        <StatusBanner
+          type={feedback.type || 'success'}
+          message={feedback.message}
+          onClose={() => setFeedback({ type: '', message: '' })}
+        />
       )}
-      {data?.length === 0 && (
-        <div className="glass-card rounded-3xl p-8 text-center text-sm font-medium text-slate-600">
-          Chưa có lượt trong nhóm này.
+
+      {activeError && (
+        <div className="space-y-2.5">
+          <StatusBanner type="error" message={activeError} />
+          <button
+            type="button"
+            disabled={isRefreshing}
+            onClick={handleRefresh}
+            className="evo-btn-secondary min-h-11 w-full sm:w-auto"
+          >
+            <RefreshCw aria-hidden="true" className="size-4" />
+            Thử lại
+          </button>
         </div>
       )}
 
+      {/* Initial loading card skeletons */}
+      {activeQuery.loading && !activeQuery.hasData && (
+        <div role="status" aria-label="Đang tải nhiệm vụ" className="space-y-3">
+          {[0, 1, 2].map((idx) => (
+            <div key={idx} className="evo-card rounded-3xl p-4 space-y-3 animate-pulse">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <div className="h-6 w-24 rounded-full bg-slate-200" />
+                  <div className="h-6 w-20 rounded-full bg-slate-200/80" />
+                </div>
+                <div className="h-4 w-24 rounded bg-slate-200/80" />
+              </div>
+              <div className="space-y-2">
+                <div className="h-4 w-40 rounded bg-slate-200" />
+                <div className="h-4 w-56 rounded bg-slate-200/80" />
+                <div className="h-4 w-full rounded bg-slate-200/70" />
+              </div>
+              <div className="h-11 w-full rounded-2xl bg-slate-200/80" />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Helpful empty states */}
+      {!activeQuery.loading && !activeError && activeQuery.hasData && visibleItems.length === 0 && (
+        <div className="evo-card flex flex-col items-center justify-center gap-2.5 rounded-3xl px-5 py-9 text-center">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-border-subtle bg-surface-subtle text-primary">
+            <Truck aria-hidden="true" className="size-6" />
+          </div>
+          <p className="text-sm font-extrabold text-ink">
+            {isPool
+              ? 'Hiện chưa có lượt nào chờ nhận'
+              : tab === 'all'
+                ? 'Bạn đã hoàn thành hết nhiệm vụ hiện tại'
+                : `Chưa có lượt "${tab === PICKUP ? 'Lấy đồ' : 'Giao trả'}" nào đang chờ`}
+          </p>
+          <p className="max-w-xs text-xs text-slate-600">
+            {isPool
+              ? 'Khi quầy tạo lượt giao nhận mới chưa gán shipper, lượt sẽ xuất hiện tại đây.'
+              : poolCount > 0
+                ? `Hiện có ${poolCount} lượt đang chờ nhận trong hàng đợi chung.`
+                : 'Bấm Làm mới để kiểm tra lượt mới từ quầy điều phối.'}
+          </p>
+          <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+            {!isPool && poolCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setTab('pool')}
+                className="evo-btn-primary min-h-11 px-4 text-xs font-bold"
+              >
+                Xem {poolCount} lượt chờ nhận
+              </button>
+            )}
+            {tab !== 'all' && !isPool && waitingCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setTab('all')}
+                className="evo-btn-secondary min-h-11 px-4 text-xs font-bold"
+              >
+                Xem tất cả ({waitingCount})
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Task cards */}
       <div className="space-y-3">
-        {data?.map((item) => {
+        {visibleItems.map((item) => {
           const pickup = item.LoaiLuot === PICKUP;
           const stage = item.TrangThaiGiaoNhan;
           const copied = copiedId === item.MaYeuCauGiaoNhan;
+          const cleanPhone = sanitizeTelHref(item.SoDienThoaiNhan);
 
           return (
             <article
               key={item.MaYeuCauGiaoNhan}
-              className="glass-card rounded-3xl p-4 space-y-3"
+              className="evo-card rounded-3xl p-4 space-y-3"
             >
+              {/* Header row: max 2 pills + order code */}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span
                     className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-bold ${
                       pickup
-                        ? 'border-sky-200 bg-sky-50 text-[#0369a1]'
-                        : 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                        ? 'border-sky-200 bg-sky-50 text-primary'
+                        : 'border-emerald-200 bg-emerald-50 text-emerald-ink'
                     }`}
                   >
                     {pickup ? (
@@ -158,82 +466,116 @@ export default function ShipperTasksPage() {
                     ) : (
                       <Truck aria-hidden="true" className="size-3.5" />
                     )}
-                    {item.LoaiLuot}
+                    {pickup ? 'Lấy đồ' : 'Giao trả'}
                   </span>
-                  {pool ? (
-                    <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-bold text-amber-700">
-                      Chờ nhận
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-100/80 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
-                      {stage}
-                    </span>
-                  )}
+                  <span
+                    className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold ${
+                      isPool
+                        ? 'border-amber-200 bg-amber-50 text-amber-ink'
+                        : 'border-slate-200 bg-slate-100/90 text-slate-700'
+                    }`}
+                  >
+                    {isPool ? 'Chờ nhận' : stage}
+                  </span>
                 </div>
-                <span className="font-mono text-xs font-bold text-slate-600">
+                <span className="font-mono text-xs font-bold text-slate-600 break-all">
                   {item.MaDonGiat || item.MaYeuCauGiaoNhan}
                 </span>
               </div>
 
-              <div className="space-y-1.5 text-sm">
-                <div className="flex flex-wrap items-center gap-2">
+              {/* Body */}
+              <div className="space-y-2 text-sm">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="font-extrabold text-ink tabular-nums">
                     {formatDateTime(item.ThoiGianHen)}
                   </span>
-                  {item.KhungGioCoDinh && (
-                    <span className="rounded-full bg-sky-50 px-2 py-0.5 font-mono text-xs font-semibold text-[#0369a1]">
-                      {item.KhungGioCoDinh}
+                  {item.LaUuTienKhungGioB2B ? (
+                    <span
+                      title="Đơn hợp đồng B2B nằm trong cửa sổ ưu tiên ±60 phút quanh khung giờ cố định"
+                      className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-bold text-amber-ink"
+                    >
+                      Ưu tiên B2B{item.KhungGioCoDinh ? ` · ${item.KhungGioCoDinh}` : ''}
                     </span>
-                  )}
-                  {item.LaUuTienKhungGioB2B && (
-                    <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-bold text-amber-700">
-                      Ưu tiên khung giờ B2B
+                  ) : item.KhungGioCoDinh ? (
+                    <span className="font-mono text-xs font-semibold text-primary">
+                      Khung giờ {item.KhungGioCoDinh}
                     </span>
-                  )}
+                  ) : null}
                 </div>
 
-                {pool ? (
-                  <p className="flex items-start gap-1.5 text-slate-700">
-                    <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-sky-700" />
-                    <span>{item.KhuVuc || 'Khu vực TP. Huế'}</span>
+                {item.LaUuTienKhungGioB2B && (
+                  <p className="flex items-center gap-1.5 text-[11px] font-medium text-amber-ink">
+                    <Info aria-hidden="true" className="size-3.5 shrink-0" />
+                    <span>Đơn B2B ưu tiên theo khung giờ cố định (±60 phút)</span>
+                  </p>
+                )}
+
+                {isPool ? (
+                  <p className="flex min-w-0 items-start gap-1.5 text-slate-700">
+                    <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
+                    <span
+                      dir="auto"
+                      className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]"
+                    >
+                      {item.KhuVuc || 'Khu vực TP. Huế'}
+                    </span>
                   </p>
                 ) : (
                   <>
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-bold text-ink">{item.TenKhachHang}</span>
-                      {item.SoDienThoaiNhan && (
+                      <span
+                        dir="auto"
+                        className="min-w-0 flex-1 font-bold text-ink break-words [overflow-wrap:anywhere]"
+                      >
+                        {item.TenKhachHang || 'Khách hàng'}
+                      </span>
+                      {cleanPhone && (
                         <a
-                          href={'tel:' + item.SoDienThoaiNhan}
-                          className="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-3 py-1 text-xs font-extrabold text-[#0369a1] hover:bg-sky-100"
+                          href={`tel:${cleanPhone}`}
+                          className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-3.5 py-2 text-xs font-extrabold text-primary hover:bg-sky-100 transition-colors"
                         >
-                          <Phone aria-hidden="true" className="size-3.5" />
-                          {item.SoDienThoaiNhan}
+                          <Phone aria-hidden="true" className="size-3.5 shrink-0" />
+                          <span className="tabular-nums">{item.SoDienThoaiNhan}</span>
                         </a>
                       )}
                     </div>
 
                     {item.DiaChiLayGiao && (
-                      <p className="flex items-start gap-1.5 break-words text-slate-700">
-                        <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-slate-500" />
-                        <span>{item.DiaChiLayGiao}</span>
+                      <p className="flex min-w-0 items-start gap-1.5 text-slate-700">
+                        <MapPin
+                          aria-hidden="true"
+                          className="mt-0.5 size-4 shrink-0 text-slate-500"
+                        />
+                        <span
+                          dir="auto"
+                          className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]"
+                        >
+                          {item.DiaChiLayGiao}
+                        </span>
                       </p>
                     )}
 
-                    <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                      {item.SoTuiNhan != null && (
-                        <span className="rounded-full border border-sky-200 bg-sky-50/70 px-2.5 py-0.5 text-xs font-semibold text-slate-700 tabular-nums">
-                          {item.SoTuiNhan} túi đồ
-                        </span>
-                      )}
-                      {item.SoTienThuHo > 0 && (
-                        <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-extrabold text-emerald-700 tabular-nums">
-                          COD {formatCurrency(item.SoTienThuHo)}
-                        </span>
-                      )}
-                    </div>
+                    {(item.SoTuiNhan != null || item.SoTienThuHo > 0) && (
+                      <div className="flex flex-wrap items-center gap-2.5 pt-0.5">
+                        {item.SoTienThuHo > 0 && (
+                          <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-extrabold text-emerald-ink tabular-nums">
+                            COD {formatCurrency(item.SoTienThuHo)}
+                          </span>
+                        )}
+                        {item.SoTuiNhan != null && (
+                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 tabular-nums">
+                            <Package aria-hidden="true" className="size-3.5 text-primary" />
+                            {item.SoTuiNhan} túi đồ
+                          </span>
+                        )}
+                      </div>
+                    )}
 
                     {item.GhiChu && (
-                      <p className="rounded-xl bg-sky-50/60 px-3 py-1.5 text-xs text-slate-600">
+                      <p
+                        dir="auto"
+                        className="min-w-0 rounded-xl bg-sky-50/75 px-3 py-2 text-xs text-slate-700 break-words [overflow-wrap:anywhere]"
+                      >
                         {item.GhiChu}
                       </p>
                     )}
@@ -241,12 +583,13 @@ export default function ShipperTasksPage() {
                 )}
               </div>
 
-              {pool ? (
+              {/* Actions */}
+              {isPool ? (
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => update(item, 'claim')}
-                  className="flex min-h-[44px] w-full items-center justify-center rounded-2xl bg-gradient-to-r from-[#0369a1] to-[#0ea5e9] px-4 py-2.5 text-sm font-bold text-white shadow-sm shadow-sky-900/15 hover:brightness-105 disabled:opacity-60 cursor-pointer transition-all"
+                  onClick={() => submitUpdate(item, 'claim')}
+                  className="flex min-h-11 w-full items-center justify-center rounded-2xl bg-gradient-to-r from-primary to-cyan-ink px-4 py-2.5 text-sm font-bold text-white shadow-sm shadow-sky-900/15 hover:brightness-105 disabled:opacity-60 cursor-pointer transition-[filter]"
                 >
                   Nhận lượt
                 </button>
@@ -257,16 +600,19 @@ export default function ShipperTasksPage() {
                       <a
                         target="_blank"
                         rel="noreferrer"
-                        href={'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(item.DiaChiLayGiao)}
-                        className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-sky-200/80 bg-white/80 px-2 py-2 text-xs font-bold text-slate-700 hover:bg-sky-50 hover:text-[#0369a1] transition-colors"
+                        href={
+                          'https://www.google.com/maps/search/?api=1&query=' +
+                          encodeURIComponent(item.DiaChiLayGiao)
+                        }
+                        className="inline-flex min-h-11 items-center justify-center gap-1 rounded-xl border border-border-subtle bg-white px-2 py-2 text-xs font-bold text-slate-700 hover:bg-sky-50 hover:text-primary transition-colors"
                       >
-                        <Navigation aria-hidden="true" className="size-3.5 text-[#0369a1]" />
-                        Chỉ đường
+                        <Navigation aria-hidden="true" className="size-3.5 shrink-0 text-primary" />
+                        <span className="truncate">Chỉ đường</span>
                       </a>
                     ) : (
-                      <span className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50/70 px-2 py-2 text-xs font-semibold text-slate-400">
-                        <Navigation aria-hidden="true" className="size-3.5" />
-                        Chỉ đường
+                      <span className="inline-flex min-h-11 items-center justify-center gap-1 rounded-xl border border-slate-200 bg-slate-50/70 px-2 py-2 text-xs font-semibold text-slate-400">
+                        <Navigation aria-hidden="true" className="size-3.5 shrink-0" />
+                        <span className="truncate">Chỉ đường</span>
                       </span>
                     )}
 
@@ -274,23 +620,23 @@ export default function ShipperTasksPage() {
                       type="button"
                       disabled={!item.DiaChiLayGiao}
                       onClick={() => copyAddress(item.MaYeuCauGiaoNhan, item.DiaChiLayGiao)}
-                      className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-sky-200/80 bg-white/80 px-2 py-2 text-xs font-bold text-slate-700 hover:bg-sky-50 hover:text-[#0369a1] disabled:opacity-50 cursor-pointer transition-colors"
+                      className="inline-flex min-h-11 items-center justify-center gap-1 rounded-xl border border-border-subtle bg-white px-2 py-2 text-xs font-bold text-slate-700 hover:bg-sky-50 hover:text-primary disabled:opacity-50 cursor-pointer transition-colors"
                     >
                       {copied ? (
-                        <Check aria-hidden="true" className="size-3.5 text-emerald-600" />
+                        <Check aria-hidden="true" className="size-3.5 shrink-0 text-emerald-ink" />
                       ) : (
-                        <Copy aria-hidden="true" className="size-3.5 text-slate-600" />
+                        <Copy aria-hidden="true" className="size-3.5 shrink-0 text-slate-600" />
                       )}
-                      {copied ? 'Đã chép' : 'Chép Đ/C'}
+                      <span className="truncate">{copied ? 'Đã chép' : 'Sao chép'}</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => setTimeline(item.MaYeuCauGiaoNhan)}
-                      className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-sky-200/80 bg-white/80 px-2 py-2 text-xs font-bold text-slate-700 hover:bg-sky-50 hover:text-[#0369a1] cursor-pointer transition-colors"
+                      className="inline-flex min-h-11 items-center justify-center gap-1 rounded-xl border border-border-subtle bg-white px-2 py-2 text-xs font-bold text-slate-700 hover:bg-sky-50 hover:text-primary cursor-pointer transition-colors"
                     >
-                      <Clock aria-hidden="true" className="size-3.5 text-slate-600" />
-                      Lịch sử lượt
+                      <Clock aria-hidden="true" className="size-3.5 shrink-0 text-slate-600" />
+                      <span className="truncate">Lịch sử</span>
                     </button>
                   </div>
 
@@ -299,11 +645,11 @@ export default function ShipperTasksPage() {
                       <button
                         type="button"
                         disabled={busy}
-                        onClick={() => update(item, 'Đang thực hiện')}
-                        className={`flex min-h-[44px] flex-1 items-center justify-center rounded-2xl px-4 py-2.5 text-sm font-bold text-white shadow-sm disabled:opacity-60 cursor-pointer transition-all hover:brightness-105 ${
+                        onClick={() => submitUpdate(item, 'Đang thực hiện')}
+                        className={`flex min-h-11 flex-1 items-center justify-center rounded-2xl px-4 py-2.5 text-sm font-bold text-white shadow-sm disabled:opacity-60 cursor-pointer transition-[filter] hover:brightness-105 ${
                           pickup
-                            ? 'bg-gradient-to-r from-[#0369a1] to-[#0ea5e9] shadow-sky-900/15'
-                            : 'bg-gradient-to-r from-[#059669] to-[#10b981] shadow-emerald-900/15'
+                            ? 'bg-gradient-to-r from-primary to-cyan-ink shadow-sky-900/15'
+                            : 'bg-gradient-to-r from-emerald-ink to-emerald-500 shadow-emerald-900/15'
                         }`}
                       >
                         {pickup ? 'Bắt đầu đi lấy' : 'Bắt đầu giao trả'}
@@ -315,18 +661,18 @@ export default function ShipperTasksPage() {
                         type="button"
                         disabled={busy}
                         onClick={() => {
-                          const status = pickup ? 'Đã lấy đồ' : 'Giao thành công';
-                          if (pickup || item.SoTienThuHo > 0) {
-                            setMessage('');
-                            setAction({ item, status });
+                          if (pickup) {
+                            openActionModal(item, 'Đã lấy đồ', 'pickup');
+                          } else if (item.SoTienThuHo > 0) {
+                            openActionModal(item, 'Giao thành công', 'deliver_cod');
                           } else {
-                            update(item, status);
+                            openActionModal(item, 'Giao thành công', 'deliver_zero');
                           }
                         }}
-                        className={`flex min-h-[44px] flex-1 items-center justify-center rounded-2xl px-4 py-2.5 text-sm font-bold text-white shadow-sm disabled:opacity-60 cursor-pointer transition-all hover:brightness-105 ${
+                        className={`flex min-h-11 flex-1 items-center justify-center rounded-2xl px-4 py-2.5 text-sm font-bold text-white shadow-sm disabled:opacity-60 cursor-pointer transition-[filter] hover:brightness-105 ${
                           pickup
-                            ? 'bg-gradient-to-r from-[#0369a1] to-[#0ea5e9] shadow-sky-900/15'
-                            : 'bg-gradient-to-r from-[#059669] to-[#10b981] shadow-emerald-900/15'
+                            ? 'bg-gradient-to-r from-primary to-cyan-ink shadow-sky-900/15'
+                            : 'bg-gradient-to-r from-emerald-ink to-emerald-500 shadow-emerald-900/15'
                         }`}
                       >
                         {pickup
@@ -341,8 +687,8 @@ export default function ShipperTasksPage() {
                       <button
                         type="button"
                         disabled={busy}
-                        onClick={() => update(item, 'Giao thành công')}
-                        className="flex min-h-[44px] flex-1 items-center justify-center rounded-2xl bg-gradient-to-r from-[#059669] to-[#10b981] px-4 py-2.5 text-sm font-bold text-white shadow-sm shadow-emerald-900/15 hover:brightness-105 disabled:opacity-60 cursor-pointer transition-all"
+                        onClick={() => openActionModal(item, 'Giao thành công', 'handover')}
+                        className="flex min-h-11 flex-1 items-center justify-center rounded-2xl bg-gradient-to-r from-emerald-ink to-emerald-500 px-4 py-2.5 text-sm font-bold text-white shadow-sm shadow-emerald-900/15 hover:brightness-105 disabled:opacity-60 cursor-pointer transition-[filter]"
                       >
                         Đã bàn giao về quầy
                       </button>
@@ -352,11 +698,8 @@ export default function ShipperTasksPage() {
                       <button
                         type="button"
                         disabled={busy}
-                        onClick={() => {
-                          setMessage('');
-                          setAction({ item, status: 'Giao thất bại' });
-                        }}
-                        className="inline-flex min-h-[44px] items-center justify-center rounded-2xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm font-bold text-[#e11d48] hover:bg-rose-100 disabled:opacity-60 cursor-pointer transition-colors"
+                        onClick={() => openActionModal(item, 'Giao thất bại', 'fail')}
+                        className="inline-flex min-h-11 items-center justify-center rounded-2xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm font-bold text-danger-ink hover:bg-rose-100 disabled:opacity-60 cursor-pointer transition-colors"
                       >
                         {pickup ? 'Lấy thất bại' : 'Giao thất bại'}
                       </button>
@@ -369,85 +712,276 @@ export default function ShipperTasksPage() {
         })}
       </div>
 
+      {/* Timeline modal */}
       {timeline && (
-        <Modal open title="Lịch sử giao nhận" onClose={() => setTimeline(null)}>
-          <div className="p-4">
+        <Modal
+          open
+          title="Lịch sử giao nhận"
+          onClose={() => setTimeline(null)}
+          footer={
+            <button
+              type="button"
+              onClick={() => setTimeline(null)}
+              className="evo-btn-secondary min-h-11 w-full"
+            >
+              Đóng
+            </button>
+          }
+        >
+          <div>
             <DeliveryTimeline id={timeline} />
           </div>
         </Modal>
       )}
 
+      {/* Action / Confirmation modal */}
       {action && (
         <Modal
           open
-          title={action.status}
-          onClose={() => { if (!busy) setAction(null); }}
-          bottomSheet={action.status !== 'Giao thành công'}
+          title={getModalTitle(action)}
+          onClose={() => {
+            if (!busy) setAction(null);
+          }}
+          bottomSheet={action.kind === 'pickup' || action.kind === 'fail'}
           closeDisabled={busy}
         >
           <form
-            className="space-y-3 p-4"
+            className="space-y-4"
             onSubmit={(event) => {
               event.preventDefault();
               const fields = Object.fromEntries(new FormData(event.currentTarget));
-              if (fields.soTuiNhan) {
-                fields.soTuiNhan = Number(fields.soTuiNhan);
-                fields.ghiChuBanGiao = [fields.tinhTrang, fields.ghiChuBanGiao?.trim()].filter(Boolean).join(' · ').slice(0, 255);
+              if (action.kind === 'pickup') {
+                const count = Math.min(99, Math.max(1, Number(bagCount) || 1));
+                fields.soTuiNhan = count;
+                fields.ghiChuBanGiao = [fields.tinhTrang, fields.ghiChuBanGiao?.trim()]
+                  .filter(Boolean)
+                  .join(' · ')
+                  .slice(0, 255);
                 delete fields.tinhTrang;
               }
-              if (fields.xacNhanDaThuCOD) fields.xacNhanDaThuCOD = true;
-              update(action.item, action.status, fields);
+              if (fields.xacNhanDaThuCOD) {
+                fields.xacNhanDaThuCOD = true;
+              }
+              submitUpdate(action.item, action.status, fields, action.kind);
             }}
           >
-            <StatusBanner type="error" message={message} />
-            {action.status === 'Đã lấy đồ' && (
+            {/* Prominent Order + Customer Context Box */}
+            <div className="rounded-2xl border border-sky-200/90 bg-surface-subtle p-3.5 space-y-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-mono text-xs font-extrabold text-primary break-all">
+                  {action.item.MaDonGiat || action.item.MaYeuCauGiaoNhan}
+                </span>
+                <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-bold text-slate-600 border border-border-subtle">
+                  {action.item.LoaiLuot}
+                </span>
+              </div>
+              {action.item.TenKhachHang && (
+                <p
+                  dir="auto"
+                  className="text-sm font-extrabold text-ink break-words [overflow-wrap:anywhere]"
+                >
+                  {action.item.TenKhachHang}
+                </p>
+              )}
+              {action.item.DiaChiLayGiao && (
+                <p
+                  dir="auto"
+                  className="text-xs text-slate-600 break-words [overflow-wrap:anywhere]"
+                >
+                  {action.item.DiaChiLayGiao}
+                </p>
+              )}
+              {action.item.SoTienThuHo > 0 && (
+                <p className="pt-0.5 text-xs font-extrabold text-emerald-ink tabular-nums">
+                  Thu hộ COD: {formatCurrency(action.item.SoTienThuHo)}
+                </p>
+              )}
+            </div>
+
+            <StatusBanner type="error" message={modalError} autoScroll={false} />
+
+            {action.kind === 'pickup' && (
               <>
-                <label className="block space-y-1 text-xs font-bold text-slate-700">
-                  <span>Số túi đã nhận</span>
-                  <input className="evo-input" name="soTuiNhan" type="number" min="1" max="2147483647" required />
-                </label>
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="shipper-bag-count"
+                    className="block text-xs font-bold text-slate-700"
+                  >
+                    Số túi đã nhận (1–99)
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      aria-label="Giảm số túi"
+                      disabled={busy || bagCount <= 1}
+                      onClick={() => setBagCount((value) => Math.max(1, value - 1))}
+                      className="evo-btn-secondary min-h-11 min-w-11 shrink-0 p-0"
+                    >
+                      <Minus aria-hidden="true" className="size-4" />
+                    </button>
+                    <input
+                      id="shipper-bag-count"
+                      name="soTuiNhan"
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      max={99}
+                      required
+                      value={bagCount}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        if (raw === '') {
+                          setBagCount('');
+                          return;
+                        }
+                        const parsed = parseInt(raw, 10);
+                        if (!Number.isNaN(parsed)) {
+                          setBagCount(Math.min(99, Math.max(1, parsed)));
+                        }
+                      }}
+                      onBlur={() => {
+                        if (!bagCount || Number(bagCount) < 1) setBagCount(1);
+                      }}
+                      className="evo-input min-h-11 text-center text-base font-extrabold tabular-nums"
+                    />
+                    <button
+                      type="button"
+                      aria-label="Tăng số túi"
+                      disabled={busy || bagCount >= 99}
+                      onClick={() => setBagCount((value) => Math.min(99, (Number(value) || 1) + 1))}
+                      className="evo-btn-secondary min-h-11 min-w-11 shrink-0 p-0"
+                    >
+                      <Plus aria-hidden="true" className="size-4" />
+                    </button>
+                  </div>
+                </div>
+
                 <label className="block space-y-1 text-xs font-bold text-slate-700">
                   <span>Tình trạng đồ</span>
-                  <select className="evo-select" name="tinhTrang">
+                  <select className="evo-select min-h-11 text-base sm:text-sm" name="tinhTrang">
                     <option>Nguyên vẹn</option>
                     <option>Đồ ẩm</option>
                     <option>Túi hở hoặc rách</option>
                   </select>
                 </label>
+
                 <label className="block space-y-1 text-xs font-bold text-slate-700">
                   <span>Ghi chú bàn giao</span>
-                  <textarea className="evo-input" name="ghiChuBanGiao" maxLength={255} />
+                  <textarea
+                    className="evo-input text-base sm:text-sm"
+                    rows={2}
+                    name="ghiChuBanGiao"
+                    maxLength={255}
+                    placeholder="Ghi chú thêm tình trạng túi hoặc yêu cầu đặc biệt của khách…"
+                  />
                 </label>
               </>
             )}
-            {action.status === 'Giao thất bại' && (
+
+            {action.kind === 'fail' && (
               <>
+                <div className="rounded-xl border border-amber-200 bg-amber-50/85 px-3 py-2.5 text-xs text-amber-ink leading-relaxed">
+                  Vui lòng chọn đúng lý do, ghi chú tình huống liên hệ và đề xuất thời gian hẹn lại
+                  (nếu khách yêu cầu) để quầy điều phối lại lượt.
+                </div>
+
                 <label className="block space-y-1 text-xs font-bold text-slate-700">
-                  <span>Lý do</span>
-                  <select className="evo-select" name="lyDoThatBai" required defaultValue="">
-                    <option value="">Chọn lý do</option>
-                    {reasons.map((reason) => <option key={reason}>{reason}</option>)}
+                  <span>Lý do thất bại</span>
+                  <select
+                    className="evo-select min-h-11 text-base sm:text-sm"
+                    name="lyDoThatBai"
+                    required
+                    defaultValue=""
+                  >
+                    <option value="">Chọn lý do…</option>
+                    {REASONS.map((reason) => (
+                      <option key={reason} value={reason}>
+                        {reason}
+                      </option>
+                    ))}
                   </select>
                 </label>
+
                 <label className="block space-y-1 text-xs font-bold text-slate-700">
                   <span>Đề xuất hẹn lại</span>
-                  <input className="evo-input" name="thoiGianHenLaiDeXuat" type="datetime-local" />
+                  <input
+                    className="evo-input min-h-11 text-base sm:text-sm tabular-nums"
+                    name="thoiGianHenLaiDeXuat"
+                    type="datetime-local"
+                    min={minReschedule}
+                  />
                 </label>
+
                 <label className="block space-y-1 text-xs font-bold text-slate-700">
-                  <span>Ghi chú</span>
-                  <textarea className="evo-input" name="ghiChu" maxLength={255} />
+                  <span>Ghi chú chi tiết</span>
+                  <textarea
+                    className="evo-input text-base sm:text-sm"
+                    rows={2}
+                    name="ghiChu"
+                    maxLength={255}
+                    placeholder="Ví dụ: Đã gọi 2 lần không bắt máy, khách hẹn chiều nay…"
+                  />
                 </label>
               </>
             )}
-            {action.status === 'Giao thành công' && (
-              <label className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-semibold text-emerald-800">
-                <input type="checkbox" name="xacNhanDaThuCOD" required className="h-4 w-4 accent-emerald-600" />
-                <span>Tôi đã thu đủ {formatCurrency(action.item.SoTienThuHo)}</span>
+
+            {action.kind === 'deliver_cod' && (
+              <label className="flex min-h-11 items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-3.5 text-sm font-semibold text-emerald-ink cursor-pointer">
+                <input
+                  type="checkbox"
+                  name="xacNhanDaThuCOD"
+                  required
+                  className="h-5 w-5 shrink-0 accent-emerald-600"
+                />
+                <span>
+                  Tôi đã giao đủ đồ và thu đủ{' '}
+                  <strong className="tabular-nums">
+                    {formatCurrency(action.item.SoTienThuHo)}
+                  </strong>{' '}
+                  tiền mặt
+                </span>
               </label>
             )}
-            <button type="submit" className="evo-btn-primary w-full py-2.5" disabled={busy}>
-              Xác nhận
-            </button>
+
+            {action.kind === 'handover' && (
+              <p className="rounded-2xl border border-emerald-200 bg-emerald-50/75 p-3.5 text-sm text-slate-700 leading-relaxed">
+                Xác nhận đã bàn giao{' '}
+                <strong className="text-ink tabular-nums">
+                  {action.item.SoTuiNhan != null
+                    ? `toàn bộ ${action.item.SoTuiNhan} túi đồ`
+                    : 'toàn bộ đồ đã lấy'}
+                </strong>{' '}
+                về quầy tiệm? Thao tác này sẽ hoàn tất lượt lấy đồ và không thể hoàn tác.
+              </p>
+            )}
+
+            {action.kind === 'deliver_zero' && (
+              <p className="rounded-2xl border border-emerald-200 bg-emerald-50/75 p-3.5 text-sm text-slate-700 leading-relaxed">
+                Đơn này <strong className="text-emerald-ink">không thu hộ COD (0đ)</strong>. Xác
+                nhận bạn đã giao trả đầy đủ đồ cho khách? Thao tác này không thể hoàn tác.
+              </p>
+            )}
+
+            {/* Thumb-reachable Cancel + Confirm row */}
+            <div className="flex items-center gap-2.5 pt-1">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setAction(null)}
+                className="evo-btn-secondary min-h-11 flex-1"
+              >
+                Hủy
+              </button>
+              <button
+                type="submit"
+                disabled={busy}
+                className={`min-h-11 flex-1 ${
+                  action.kind === 'fail' ? 'evo-btn-danger' : 'evo-btn-primary'
+                }`}
+              >
+                {busy ? 'Đang xử lý…' : 'Xác nhận'}
+              </button>
+            </div>
           </form>
         </Modal>
       )}

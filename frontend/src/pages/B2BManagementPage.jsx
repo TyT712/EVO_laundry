@@ -1,7 +1,7 @@
 import B2BRepresentatives from './b2b/B2BRepresentatives';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Briefcase, FileSpreadsheet, Plus, RefreshCw } from 'lucide-react';
-import { api, getErrorMessage } from '../api/client';
+import { Briefcase, FileSpreadsheet, Plus, RefreshCw, UserCheck } from 'lucide-react';
+import { api, getErrorMessage, peekGetCacheData } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import StatusBanner from '../components/StatusBanner';
 import { getHueDateString, toLocalDateTimeInputValue } from '../utils/format';
@@ -48,28 +48,43 @@ export default function B2BManagementPage() {
   const { user } = useAuth();
   const isOwner = user?.VaiTro === 'Chủ tiệm';
 
+  const cachedContracts = peekGetCacheData('/b2b/contracts');
+  const cachedStatements = peekGetCacheData('/b2b/statements');
+  const cachedServices = peekGetCacheData('/services');
+  const cachedShippers = peekGetCacheData('/deliveries/shippers');
+  const cachedShift = peekGetCacheData('/shifts/current');
+
   const [tab, setTab] = useState('contracts');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !(Array.isArray(cachedContracts) && Array.isArray(cachedStatements)));
   const [banner, setBanner] = useState({ type: '', message: '' });
 
-  const [contracts, setContracts] = useState([]);
-  const [statements, setStatements] = useState([]);
-  const [customers, setCustomers] = useState([]);
-  const [services, setServices] = useState([]);
-  const [shippers, setShippers] = useState([]);
-  const [currentShift, setCurrentShift] = useState(null);
+  const [contracts, setContracts] = useState(() => (Array.isArray(cachedContracts) ? cachedContracts : []));
+  const [statements, setStatements] = useState(() => (Array.isArray(cachedStatements) ? cachedStatements : []));
+  const [customers, setCustomers] = useState(() => {
+    const cached = peekGetCacheData('/customers');
+    return Array.isArray(cached) ? cached : [];
+  });
+  const [services, setServices] = useState(() => (Array.isArray(cachedServices) ? cachedServices : []));
+  const [shippers, setShippers] = useState(() => (Array.isArray(cachedShippers) ? cachedShippers : []));
+  const [currentShift, setCurrentShift] = useState(() => {
+    if (Array.isArray(cachedShift)) return cachedShift[0] || null;
+    return cachedShift && typeof cachedShift === 'object' ? cachedShift : null;
+  });
 
   const [contractModalOpen, setContractModalOpen] = useState(false);
+  const [contractError, setContractError] = useState('');
   const [editingContract, setEditingContract] = useState(null);
   const [contractForm, setContractForm] = useState(getEmptyContract);
 
   const [orderModalContract, setOrderModalContract] = useState(null);
+  const [orderError, setOrderError] = useState('');
   const [orderItems, setOrderItems] = useState([{ maDichVu: '', soLuong: '10' }]);
   const [orderDue, setOrderDue] = useState('');
   const [orderNote, setOrderNote] = useState('');
   const [overrideCredit, setOverrideCredit] = useState(false);
 
   const [closeStmtContract, setCloseStmtContract] = useState(null);
+  const [stmtError, setStmtError] = useState('');
   const [stmtForm, setStmtForm] = useState({
     tuNgay: '',
     denNgay: '',
@@ -79,41 +94,58 @@ export default function B2BManagementPage() {
 
   const [stmtDetail, setStmtDetail] = useState(null);
   const [payStmt, setPayStmt] = useState(null);
+  const [payError, setPayError] = useState('');
   const [payMethod, setPayMethod] = useState('Chuyển khoản');
   const [payNote, setPayNote] = useState('');
 
   const [saving, setSaving] = useState(false);
 
-  const servicesLoadedRef = useRef(false);
-  const shippersLoadedRef = useRef(false);
+  const servicesLoadedRef = useRef(services.length > 0);
+  const shippersLoadedRef = useRef(shippers.length > 0);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
+  const loadData = useCallback(async (force = false) => {
+    const warmC = !force ? peekGetCacheData('/b2b/contracts') : undefined;
+    const warmS = !force ? peekGetCacheData('/b2b/statements') : undefined;
+    if (Array.isArray(warmC) && Array.isArray(warmS)) {
+      setContracts(warmC);
+      setStatements(warmS);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
+
     try {
       const [cRes, sRes, shiftRes, svcRes, shipperRes] = await Promise.allSettled([
-        api.get('/b2b/contracts', { forceRefresh: true }),
-        api.get('/b2b/statements', { forceRefresh: true }),
-        api.get('/shifts/current', { forceRefresh: true }),
-        servicesLoadedRef.current ? Promise.resolve(null) : api.get('/services'),
-        shippersLoadedRef.current ? Promise.resolve(null) : api.get('/deliveries/shippers'),
+        api.get('/b2b/contracts', { forceRefresh: force }),
+        api.get('/b2b/statements', { forceRefresh: force }),
+        api.get('/shifts/current', { forceRefresh: force }),
+        servicesLoadedRef.current && !force ? Promise.resolve(null) : api.get('/services', { forceRefresh: force }),
+        shippersLoadedRef.current && !force
+          ? Promise.resolve(null)
+          : api.get('/deliveries/shippers', { forceRefresh: force }),
       ]);
-      setCurrentShift(
-        shiftRes.status === 'fulfilled'
-          ? Array.isArray(shiftRes.value)
+      if (shiftRes.status === 'fulfilled') {
+        setCurrentShift(
+          Array.isArray(shiftRes.value)
             ? shiftRes.value[0] || null
             : shiftRes.value || null
-          : null
-      );
+        );
+      } else {
+        setBanner({
+          type: 'error',
+          message: `Không tải được trạng thái ca: ${getErrorMessage(shiftRes.reason)}`,
+        });
+      }
       if (svcRes.status === 'fulfilled' && svcRes.value !== null) {
         servicesLoadedRef.current = true;
-        setServices(svcRes.value || []);
+        setServices(Array.isArray(svcRes.value) ? svcRes.value : []);
       }
       if (shipperRes.status === 'fulfilled' && shipperRes.value !== null) {
         shippersLoadedRef.current = true;
-        setShippers(shipperRes.value || []);
+        setShippers(Array.isArray(shipperRes.value) ? shipperRes.value : []);
       }
-      if (cRes.status === 'fulfilled') setContracts(cRes.value || []);
-      if (sRes.status === 'fulfilled') setStatements(sRes.value || []);
+      if (cRes.status === 'fulfilled') setContracts(Array.isArray(cRes.value) ? cRes.value : []);
+      if (sRes.status === 'fulfilled') setStatements(Array.isArray(sRes.value) ? sRes.value : []);
       if (cRes.status === 'rejected') throw cRes.reason;
       if (sRes.status === 'rejected') throw sRes.reason;
     } catch (err) {
@@ -124,24 +156,26 @@ export default function B2BManagementPage() {
   }, []);
 
   useEffect(() => {
-    loadData();
+    loadData(false);
   }, [loadData]);
 
   const openCreateContract = async () => {
-    if (!customers.length) {
-      try {
-        const list = await api.get('/customers');
-        setCustomers(list || []);
-      } catch {
-        // ignore
-      }
-    }
+    setContractError('');
     setEditingContract(null);
     setContractForm(getEmptyContract());
     setContractModalOpen(true);
+    if (!customers.length) {
+      try {
+        const list = await api.get('/customers');
+        setCustomers(Array.isArray(list) ? list : Array.isArray(list?.items) ? list.items : []);
+      } catch (err) {
+        setContractError(`Không tải được danh sách khách hàng: ${getErrorMessage(err)}`);
+      }
+    }
   };
 
   const openEditContract = (c) => {
+    setContractError('');
     setEditingContract(c);
     setContractForm({
       ...getEmptyContract(),
@@ -161,7 +195,7 @@ export default function B2BManagementPage() {
   const handleSaveContract = async (e) => {
     e.preventDefault();
     setSaving(true);
-    setBanner({ type: '', message: '' });
+    setContractError('');
     try {
       const schedulePayload = {
         gioLayCoDinh: contractForm.gioLayCoDinh || null,
@@ -198,15 +232,16 @@ export default function B2BManagementPage() {
         setBanner({ type: 'success', message: 'Đã tạo hợp đồng B2B mới.' });
       }
       setContractModalOpen(false);
-      await loadData();
+      await loadData(true);
     } catch (err) {
-      setBanner({ type: 'error', message: getErrorMessage(err) });
+      setContractError(getErrorMessage(err));
     } finally {
       setSaving(false);
     }
   };
 
   const openCreateOrder = (c) => {
+    setOrderError('');
     setOrderModalContract(c);
     setOrderItems([{ maDichVu: services[0]?.MaDichVu || 'DV_CG_GS', soLuong: '10' }]);
     setOrderDue(
@@ -222,7 +257,7 @@ export default function B2BManagementPage() {
     e.preventDefault();
     if (!orderModalContract) return;
     setSaving(true);
-    setBanner({ type: '', message: '' });
+    setOrderError('');
     try {
       const created = await api.post('/b2b/orders', {
         maHopDong: orderModalContract.MaHopDong,
@@ -234,20 +269,22 @@ export default function B2BManagementPage() {
           SoLuong: Number(it.soLuong) || 0,
         })),
       });
+      const tenDonVi = orderModalContract.TenDonVi;
       setOrderModalContract(null);
       setBanner({
         type: 'success',
-        message: `Đã lập đơn B2B ${created?.MaDonGiat || ''} cho ${orderModalContract.TenDonVi}.`,
+        message: `Đã lập đơn B2B ${created?.MaDonGiat || ''} cho ${tenDonVi}.`,
       });
-      await loadData();
+      await loadData(true);
     } catch (err) {
-      setBanner({ type: 'error', message: getErrorMessage(err) });
+      setOrderError(getErrorMessage(err));
     } finally {
       setSaving(false);
     }
   };
 
   const openCloseStatement = (c) => {
+    setStmtError('');
     const today = getHueDateString();
     setCloseStmtContract(c);
     setStmtForm({
@@ -262,7 +299,7 @@ export default function B2BManagementPage() {
     e.preventDefault();
     if (!closeStmtContract) return;
     setSaving(true);
-    setBanner({ type: '', message: '' });
+    setStmtError('');
     try {
       const created = await api.post(`/b2b/contracts/${closeStmtContract.MaHopDong}/statements`, {
         tuNgay: stmtForm.tuNgay,
@@ -276,9 +313,9 @@ export default function B2BManagementPage() {
         message: `Đã chốt bảng kê ${created?.MaBangKe || ''}.`,
       });
       setTab('statements');
-      await loadData();
+      await loadData(true);
     } catch (err) {
-      setBanner({ type: 'error', message: getErrorMessage(err) });
+      setStmtError(getErrorMessage(err));
     } finally {
       setSaving(false);
     }
@@ -286,7 +323,7 @@ export default function B2BManagementPage() {
 
   const openStatementDetail = async (maBangKe) => {
     try {
-      const detail = await api.get(`/b2b/statements/${maBangKe}`, { forceRefresh: true });
+      const detail = await api.get(`/b2b/statements/${maBangKe}`);
       setStmtDetail(detail);
     } catch (err) {
       setBanner({ type: 'error', message: getErrorMessage(err) });
@@ -297,25 +334,28 @@ export default function B2BManagementPage() {
     e.preventDefault();
     if (!payStmt) return;
     setSaving(true);
-    setBanner({ type: '', message: '' });
+    setPayError('');
     try {
       await api.post(`/b2b/statements/${payStmt.MaBangKe}/pay`, {
         phuongThucThanhToan: payMethod,
         maCaLamViec: currentShift?.MaCaLamViec || null,
         ghiChu: payNote.trim() || null,
       });
+      const maBk = payStmt.MaBangKe;
       setPayStmt(null);
       setPayNote('');
-      setBanner({ type: 'success', message: `Đã tất toán bảng kê ${payStmt.MaBangKe}.` });
-      await loadData();
+      setBanner({ type: 'success', message: `Đã tất toán bảng kê ${maBk}.` });
+      await loadData(true);
+      window.dispatchEvent(new Event('evo:shift-updated'));
     } catch (err) {
-      setBanner({ type: 'error', message: getErrorMessage(err) });
+      setPayError(getErrorMessage(err));
     } finally {
       setSaving(false);
     }
   };
 
   const openPayStatement = (statement) => {
+    setPayError('');
     setPayStmt(statement);
     setPayMethod('Chuyển khoản');
     setPayNote('');
@@ -339,20 +379,30 @@ export default function B2BManagementPage() {
               Tạo hợp đồng
             </button>
           )}
-          <button type="button" onClick={loadData} className="evo-btn-secondary px-3 py-2 text-xs">
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => loadData(true)}
+            className="evo-btn-secondary px-3 py-2 text-xs"
+          >
             <RefreshCw aria-hidden="true" className="h-4 w-4" />
             Làm mới
           </button>
         </div>
       </div>
 
-      <StatusBanner type={banner.type} message={banner.message} />
+      <StatusBanner
+        type={banner.type}
+        message={banner.message}
+        onClose={() => setBanner({ type: '', message: '' })}
+      />
 
-      <div className="flex gap-1.5 border-b border-border-subtle pb-2">
+      <div role="group" aria-label="Chọn mục quản lý đối tác B2B" className="flex flex-wrap gap-1.5 border-b border-border-subtle pb-2">
         <button
           type="button"
+          aria-pressed={tab === 'contracts'}
           onClick={() => setTab('contracts')}
-          className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition ${
+          className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
             tab === 'contracts' ? 'bg-primary text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
           }`}
         >
@@ -361,15 +411,28 @@ export default function B2BManagementPage() {
         </button>
         <button
           type="button"
+          aria-pressed={tab === 'statements'}
           onClick={() => setTab('statements')}
-          className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition ${
+          className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
             tab === 'statements' ? 'bg-primary text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
           }`}
         >
           <FileSpreadsheet aria-hidden="true" className="h-4 w-4" />
           Bảng kê công nợ ({statements.length})
         </button>
-        {isOwner && <button type="button" className={tab === 'representatives' ? 'evo-btn-primary' : 'evo-btn-secondary'} onClick={() => setTab('representatives')}>Đại diện B2B</button>}
+        {isOwner && (
+          <button
+            type="button"
+            aria-pressed={tab === 'representatives'}
+            onClick={() => setTab('representatives')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
+              tab === 'representatives' ? 'bg-primary text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+            }`}
+          >
+            <UserCheck aria-hidden="true" className="h-4 w-4" />
+            Đại diện B2B
+          </button>
+        )}
       </div>
 
       {isOwner && tab === 'representatives' && <B2BRepresentatives contracts={contracts} />}
@@ -395,7 +458,12 @@ export default function B2BManagementPage() {
 
       <B2BContractModal
         contractModalOpen={contractModalOpen}
-        setContractModalOpen={setContractModalOpen}
+        setContractModalOpen={(open) => {
+          if (!open) setContractError('');
+          setContractModalOpen(open);
+        }}
+        contractError={contractError}
+        onClearContractError={() => setContractError('')}
         editingContract={editingContract}
         contractForm={contractForm}
         setContractForm={setContractForm}
@@ -407,7 +475,12 @@ export default function B2BManagementPage() {
 
       <B2BModals
         orderModalContract={orderModalContract}
-        setOrderModalContract={setOrderModalContract}
+        setOrderModalContract={(val) => {
+          if (!val) setOrderError('');
+          setOrderModalContract(val);
+        }}
+        orderError={orderError}
+        onClearOrderError={() => setOrderError('')}
         orderItems={orderItems}
         setOrderItems={setOrderItems}
         orderDue={orderDue}
@@ -420,12 +493,22 @@ export default function B2BManagementPage() {
         services={services}
         handleCreateB2BOrder={handleCreateB2BOrder}
         closeStmtContract={closeStmtContract}
-        setCloseStmtContract={setCloseStmtContract}
+        setCloseStmtContract={(val) => {
+          if (!val) setStmtError('');
+          setCloseStmtContract(val);
+        }}
+        stmtError={stmtError}
+        onClearStmtError={() => setStmtError('')}
         stmtForm={stmtForm}
         setStmtForm={setStmtForm}
         handleCloseStatement={handleCloseStatement}
         payStmt={payStmt}
-        setPayStmt={setPayStmt}
+        setPayStmt={(val) => {
+          if (!val) setPayError('');
+          setPayStmt(val);
+        }}
+        payError={payError}
+        onClearPayError={() => setPayError('')}
         payMethod={payMethod}
         setPayMethod={setPayMethod}
         payNote={payNote}
