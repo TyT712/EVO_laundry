@@ -4,6 +4,31 @@ import { useApiData } from '../api/useApiData';
 import StatusBanner from './StatusBanner';
 import { formatDateTime } from '../utils/format';
 
+function parseNote(value) {
+  const badges = [];
+  const note = String(value || '')
+    .replace(/\[(DV|KM):([^\]]+)\]/g, (_, type, code) => {
+      const parts = code.split(':').map((part) => part.trim()).filter(Boolean);
+      badges.push({
+        type,
+        label:
+          type === 'DV'
+            ? `Dịch vụ · ${parts[0]?.replace(/_/g, ' ')}${parts.length > 1 ? ` · ${parts.slice(1).join(' · ')}` : ''}`
+            : `Ưu đãi · ${parts.join(' · ')}`,
+      });
+      return ' ';
+    })
+    .replace(/Lượt chưa gán shipper để demo tự nhận/gi, ' ')
+    .replace(/\s*[·|,]\s*(?=[·|,]|$)/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  return {
+    badges,
+    notes: note.split('·').map((part) => part.trim()).filter(Boolean),
+  };
+}
+
 function getDotTone(status) {
   switch (status) {
     case 'Giao thành công':
@@ -92,7 +117,21 @@ export default function DeliveryTimeline({ id }) {
       {Array.isArray(data) && data.length > 0 && (
         <ol className="relative ml-2 space-y-4 border-l-2 border-sky-200/90 pl-5">
           {data.map((entry, idx) => {
-            const notes = [entry.LyDo, entry.GhiChu].filter(Boolean).join(' · ');
+            const parsed = parseNote(entry.GhiChu);
+            const details = [
+              ...parsed.notes.map((text) => ({
+                text,
+                tone: 'border-slate-200 bg-white text-slate-700',
+              })),
+              ...parsed.badges.map((badge) => ({
+                text: badge.label,
+                tone:
+                  badge.type === 'DV'
+                    ? 'border-sky-200 bg-sky-50 text-sky-800'
+                    : 'border-amber-200 bg-amber-50 text-amber-800',
+              })),
+            ];
+
             return (
               <li key={entry.MaLichSuGiaoNhan ?? idx} className="relative">
                 <span
@@ -101,7 +140,7 @@ export default function DeliveryTimeline({ id }) {
                     entry.TrangThaiSau
                   )}`}
                 />
-                <div className="min-w-0 space-y-1.5 rounded-2xl border border-border-subtle bg-surface-subtle/80 p-3">
+                <div className="min-w-0 space-y-2 rounded-2xl border border-border-subtle bg-surface-subtle/80 p-3">
                   <p
                     dir="auto"
                     className="text-sm font-extrabold text-ink break-words [overflow-wrap:anywhere]"
@@ -128,20 +167,37 @@ export default function DeliveryTimeline({ id }) {
                     </span>
                   </div>
 
-                  {entry.SoTuiNhan != null && (
-                    <p className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-xs font-bold text-primary tabular-nums">
-                      <Package aria-hidden="true" className="size-3.5" />
-                      Số túi nhận: {entry.SoTuiNhan}
-                    </p>
+                  {(entry.SoTuiNhan != null || entry.LyDo) && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {entry.SoTuiNhan != null && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-xs font-bold text-primary tabular-nums">
+                          <Package aria-hidden="true" className="size-3.5" />
+                          {entry.SoTuiNhan} túi
+                        </span>
+                      )}
+                      {entry.LyDo && (
+                        <span
+                          dir="auto"
+                          className="inline-flex max-w-full items-center rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-danger-ink break-words [overflow-wrap:anywhere]"
+                        >
+                          {entry.LyDo}
+                        </span>
+                      )}
+                    </div>
                   )}
 
-                  {notes && (
-                    <p
-                      dir="auto"
-                      className="rounded-xl border border-border-subtle/80 bg-white px-2.5 py-1.5 text-xs text-slate-700 break-words [overflow-wrap:anywhere]"
-                    >
-                      {notes}
-                    </p>
+                  {details.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {details.map((detail, detailIndex) => (
+                        <span
+                          key={`${detail.text}-${detailIndex}`}
+                          dir="auto"
+                          className={`inline-flex max-w-full rounded-xl border px-2.5 py-1 text-xs font-medium break-words [overflow-wrap:anywhere] ${detail.tone}`}
+                        >
+                          {detail.text}
+                        </span>
+                      ))}
+                    </div>
                   )}
 
                   {entry.ThoiGianHenLaiDeXuat && (

@@ -43,6 +43,13 @@ const REASONS = [
   'Khách đổi lịch',
   'Lý do khác',
 ];
+const BAG_PRESETS = [1, 2, 3, 4];
+const CONDITION_OPTIONS = [
+  ['Nguyên vẹn', 'emerald'],
+  ['Hơi ẩm / ướt', 'sky'],
+  ['Vết bẩn nặng', 'amber'],
+];
+const HANDOFF_QUICK_NOTES = ['Đủ túi', 'Đã kiểm đếm', 'Đồ ướt/dễ ra màu'];
 
 function sanitizeTelHref(phone) {
   return String(phone ?? '').replace(/[^+\d]/g, '');
@@ -98,7 +105,10 @@ export default function ShipperTasksPage() {
   const [revision, setRevision] = useState(0);
   const [timeline, setTimeline] = useState(null);
   const [action, setAction] = useState(null);
-  const [bagCount, setBagCount] = useState(1);
+  const [bagCount, setBagCount] = useState('1');
+  const [bagError, setBagError] = useState('');
+  const [condition, setCondition] = useState('Nguyên vẹn');
+  const [handoffNote, setHandoffNote] = useState('');
   const [minReschedule, setMinReschedule] = useState('');
   const [busy, setBusy] = useState(false);
   const [modalError, setModalError] = useState('');
@@ -158,9 +168,23 @@ export default function ShipperTasksPage() {
 
   function openActionModal(item, status, kind) {
     setModalError('');
-    setBagCount(1);
+    setBagCount('1');
+    setBagError('');
+    setCondition('Nguyên vẹn');
+    setHandoffNote('');
     setMinReschedule(toLocalDateTimeInputValue(new Date()));
     setAction({ item, status, kind });
+  }
+
+  function appendHandoffNote(text) {
+    setHandoffNote((current) => {
+      const existing = current
+        .split('·')
+        .map((part) => part.trim())
+        .filter(Boolean);
+      if (existing.includes(text)) return current;
+      return [...existing, text].join(' · ').slice(0, 255);
+    });
   }
 
   function handleRefresh() {
@@ -457,8 +481,8 @@ export default function ShipperTasksPage() {
                   <span
                     className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-bold ${
                       pickup
-                        ? 'border-sky-200 bg-sky-50 text-primary'
-                        : 'border-emerald-200 bg-emerald-50 text-emerald-ink'
+                        ? 'border-sky-200 bg-sky-100 text-sky-800'
+                        : 'border-emerald-200 bg-emerald-100 text-emerald-800'
                     }`}
                   >
                     {pickup ? (
@@ -471,8 +495,10 @@ export default function ShipperTasksPage() {
                   <span
                     className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold ${
                       isPool
-                        ? 'border-amber-200 bg-amber-50 text-amber-ink'
-                        : 'border-slate-200 bg-slate-100/90 text-slate-700'
+                        ? 'border-amber-200 bg-amber-100 text-amber-800'
+                        : pickup
+                          ? 'border-sky-200 bg-sky-50 text-sky-800'
+                          : 'border-emerald-200 bg-emerald-50 text-emerald-800'
                     }`}
                   >
                     {isPool ? 'Chờ nhận' : stage}
@@ -517,7 +543,7 @@ export default function ShipperTasksPage() {
                       dir="auto"
                       className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]"
                     >
-                      {item.KhuVuc || 'Khu vực TP. Huế'}
+                      {item.DiaChiLayGiao || item.KhuVuc || 'Khu vực TP. Huế'}
                     </span>
                   </p>
                 ) : (
@@ -589,9 +615,9 @@ export default function ShipperTasksPage() {
                   type="button"
                   disabled={busy}
                   onClick={() => submitUpdate(item, 'claim')}
-                  className="flex min-h-11 w-full items-center justify-center rounded-2xl bg-gradient-to-r from-primary to-cyan-ink px-4 py-2.5 text-sm font-bold text-white shadow-sm shadow-sky-900/15 hover:brightness-105 disabled:opacity-60 cursor-pointer transition-[filter]"
+                  className="flex min-h-11 w-full items-center justify-center rounded-2xl bg-gradient-to-r from-[#d97706] to-[#f59e0b] px-4 py-2.5 text-sm font-bold text-white shadow-sm shadow-amber-900/15 hover:brightness-105 disabled:opacity-60 cursor-pointer transition-[filter]"
                 >
-                  Nhận lượt
+                  {busy ? 'Đang xác nhận…' : 'Nhận lượt'}
                 </button>
               ) : (
                 <>
@@ -679,7 +705,7 @@ export default function ShipperTasksPage() {
                           ? 'Xác nhận đã lấy'
                           : item.SoTienThuHo > 0
                             ? 'Đã giao · Thu COD'
-                            : 'Giao thành công'}
+                            : 'Xác nhận đã giao'}
                       </button>
                     )}
 
@@ -746,18 +772,31 @@ export default function ShipperTasksPage() {
           closeDisabled={busy}
         >
           <form
+            noValidate={action.kind === 'pickup'}
             className="space-y-4"
             onSubmit={(event) => {
               event.preventDefault();
               const fields = Object.fromEntries(new FormData(event.currentTarget));
               if (action.kind === 'pickup') {
-                const count = Math.min(99, Math.max(1, Number(bagCount) || 1));
+                const count = Number(fields.soTuiNhan);
+                if (!Number.isInteger(count) || count < 1 || count > 99) {
+                  setBagError('Vui lòng nhập số túi nguyên từ 1 đến 99.');
+                  return;
+                }
                 fields.soTuiNhan = count;
                 fields.ghiChuBanGiao = [fields.tinhTrang, fields.ghiChuBanGiao?.trim()]
                   .filter(Boolean)
                   .join(' · ')
                   .slice(0, 255);
                 delete fields.tinhTrang;
+              }
+              if (action.kind === 'deliver_cod' && !fields.xacNhanDaThuCOD) {
+                setModalError('Vui lòng xác nhận đã thu đủ COD.');
+                return;
+              }
+              if (action.kind === 'fail' && !fields.lyDoThatBai) {
+                setModalError('Vui lòng chọn lý do thất bại.');
+                return;
               }
               if (fields.xacNhanDaThuCOD) {
                 fields.xacNhanDaThuCOD = true;
@@ -813,8 +852,11 @@ export default function ShipperTasksPage() {
                     <button
                       type="button"
                       aria-label="Giảm số túi"
-                      disabled={busy || bagCount <= 1}
-                      onClick={() => setBagCount((value) => Math.max(1, value - 1))}
+                      disabled={busy || Number(bagCount) <= 1}
+                      onClick={() => {
+                        setBagCount((value) => String(Math.max(1, (Number(value) || 1) - 1)));
+                        setBagError('');
+                      }}
                       className="evo-btn-secondary min-h-11 min-w-11 shrink-0 p-0"
                     >
                       <Minus aria-hidden="true" className="size-4" />
@@ -826,55 +868,134 @@ export default function ShipperTasksPage() {
                       inputMode="numeric"
                       min={1}
                       max={99}
-                      required
+                      step={1}
                       value={bagCount}
                       onChange={(e) => {
-                        const raw = e.target.value;
-                        if (raw === '') {
-                          setBagCount('');
-                          return;
-                        }
-                        const parsed = parseInt(raw, 10);
-                        if (!Number.isNaN(parsed)) {
-                          setBagCount(Math.min(99, Math.max(1, parsed)));
-                        }
+                        setBagCount(e.target.value);
+                        setBagError('');
                       }}
-                      onBlur={() => {
-                        if (!bagCount || Number(bagCount) < 1) setBagCount(1);
-                      }}
+                      aria-invalid={Boolean(bagError)}
+                      aria-describedby={bagError ? 'bag-count-error' : undefined}
                       className="evo-input min-h-11 text-center text-base font-extrabold tabular-nums"
                     />
                     <button
                       type="button"
                       aria-label="Tăng số túi"
-                      disabled={busy || bagCount >= 99}
-                      onClick={() => setBagCount((value) => Math.min(99, (Number(value) || 1) + 1))}
+                      disabled={busy || Number(bagCount) >= 99}
+                      onClick={() => {
+                        setBagCount((value) => String(Math.min(99, (Number(value) || 0) + 1)));
+                        setBagError('');
+                      }}
                       className="evo-btn-secondary min-h-11 min-w-11 shrink-0 p-0"
                     >
                       <Plus aria-hidden="true" className="size-4" />
                     </button>
                   </div>
+                  {bagError && (
+                    <span id="bag-count-error" className="block text-xs font-medium text-danger-ink">
+                      {bagError}
+                    </span>
+                  )}
+                  <div className="grid grid-cols-4 gap-1.5 pt-1">
+                    {BAG_PRESETS.map((count) => {
+                      const active = bagCount === String(count);
+                      return (
+                        <button
+                          key={count}
+                          type="button"
+                          disabled={busy}
+                          aria-pressed={active}
+                          onClick={() => {
+                            setBagCount(String(count));
+                            setBagError('');
+                          }}
+                          className={`min-h-11 rounded-xl border px-2 text-xs font-bold transition-colors cursor-pointer ${
+                            active
+                              ? 'border-sky-300 bg-sky-50 text-sky-800'
+                              : 'border-border-subtle bg-white text-slate-700 hover:bg-sky-50'
+                          }`}
+                        >
+                          {count} túi
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
 
-                <label className="block space-y-1 text-xs font-bold text-slate-700">
-                  <span>Tình trạng đồ</span>
-                  <select className="evo-select min-h-11 text-base sm:text-sm" name="tinhTrang">
-                    <option>Nguyên vẹn</option>
-                    <option>Đồ ẩm</option>
-                    <option>Túi hở hoặc rách</option>
-                  </select>
-                </label>
+                <fieldset className="space-y-1.5">
+                  <legend className="text-xs font-bold text-slate-700">Tình trạng đồ</legend>
+                  <input type="hidden" name="tinhTrang" value={condition} />
+                  <div className="grid grid-cols-1 gap-2">
+                    {CONDITION_OPTIONS.map(([label, color]) => {
+                      const selected = condition === label;
+                      const colors = {
+                        emerald: {
+                          button: selected
+                            ? 'border-emerald-400 bg-emerald-50 text-emerald-800'
+                            : 'border-emerald-200 bg-white text-slate-700 hover:bg-emerald-50/40',
+                          dot: 'bg-emerald-500',
+                        },
+                        sky: {
+                          button: selected
+                            ? 'border-sky-400 bg-sky-50 text-sky-800'
+                            : 'border-sky-200 bg-white text-slate-700 hover:bg-sky-50/40',
+                          dot: 'bg-sky-500',
+                        },
+                        amber: {
+                          button: selected
+                            ? 'border-amber-400 bg-amber-50 text-amber-800'
+                            : 'border-amber-200 bg-white text-slate-700 hover:bg-amber-50/40',
+                          dot: 'bg-amber-500',
+                        },
+                      };
+                      return (
+                        <button
+                          key={label}
+                          type="button"
+                          disabled={busy}
+                          aria-pressed={selected}
+                          onClick={() => setCondition(label)}
+                          className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-3 text-left text-sm font-semibold transition-colors cursor-pointer ${colors[color].button}`}
+                        >
+                          <span className={`size-2.5 shrink-0 rounded-full ${colors[color].dot}`} aria-hidden="true" />
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </fieldset>
 
-                <label className="block space-y-1 text-xs font-bold text-slate-700">
-                  <span>Ghi chú bàn giao</span>
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="shipper-handoff-note"
+                    className="block text-xs font-bold text-slate-700"
+                  >
+                    Ghi chú bàn giao
+                  </label>
                   <textarea
+                    id="shipper-handoff-note"
                     className="evo-input text-base sm:text-sm"
                     rows={2}
                     name="ghiChuBanGiao"
                     maxLength={255}
+                    value={handoffNote}
+                    onChange={(event) => setHandoffNote(event.target.value)}
                     placeholder="Ghi chú thêm tình trạng túi hoặc yêu cầu đặc biệt của khách…"
                   />
-                </label>
+                  <div className="flex flex-wrap gap-1.5 pt-0.5">
+                    {HANDOFF_QUICK_NOTES.map((note) => (
+                      <button
+                        key={note}
+                        type="button"
+                        disabled={busy}
+                        onClick={() => appendHandoffNote(note)}
+                        className="inline-flex min-h-9 items-center rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-800 hover:bg-sky-100 transition-colors cursor-pointer"
+                      >
+                        + {note}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </>
             )}
 
