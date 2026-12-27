@@ -212,8 +212,8 @@ function Tracking({ code }) {
     />
 
     <Modal open={deliveryOpen} title="Đặt giao trả tận nơi (20.000đ)" onClose={closeDelivery} closeDisabled={busy}>
-      <form noValidate className="space-y-3.5 p-5" onSubmit={handleDeliverySubmit}>
-        <StatusBanner type="error" message={modalError} />
+      <form noValidate className="space-y-3.5" onSubmit={handleDeliverySubmit}>
+        <StatusBanner type="error" message={modalError} autoScroll={false} />
         <div>
           <label htmlFor={`${deliveryId}-address`} className="mb-1 block text-xs font-bold text-slate-700">
             Địa chỉ giao trả tại TP. Huế *

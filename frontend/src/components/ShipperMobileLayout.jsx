@@ -232,7 +232,7 @@ export default function ShipperMobileLayout() {
           </div>
         }
       >
-        <div className="space-y-3 p-5 text-sm text-slate-700">
+        <div className="space-y-3 text-sm text-slate-700">
           {user?.HoTen && (
             <div className="rounded-xl border border-border-subtle bg-surface-subtle px-3.5 py-2.5">
               <p className="text-xs font-semibold text-slate-500">Tài khoản hiện tại</p>

@@ -69,8 +69,10 @@ function CustomerShell() {
   ));
 
   const drawerLinks = [
-    <WorkspaceLink key="/" to="/" end>Trang chủ</WorkspaceLink>,
-    ...desktopLinks,
+    <WorkspaceLink key="/" to="/" end className="min-h-11">Trang chủ</WorkspaceLink>,
+    ...navItems.map(([to, label]) => (
+      <WorkspaceLink key={to} to={to} className="min-h-11">{label}</WorkspaceLink>
+    )),
   ];
 
   return <div className="flex min-h-screen flex-col bg-transparent text-ink">
@@ -79,7 +81,7 @@ function CustomerShell() {
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
         <Link to="/" className="text-xl font-extrabold text-primary">EVO Laundry</Link>
         <nav aria-label="Cổng khách hàng" className="hidden items-center gap-1 lg:flex">{desktopLinks}</nav>
-        <NavDrawer>{drawerLinks}</NavDrawer>
+        <NavDrawer subtitle="TP. Huế · Cổng khách hàng">{drawerLinks}</NavDrawer>
       </div>
     </header>
     <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 space-y-5 bg-transparent p-4 sm:p-6"><Outlet /></main>
@@ -123,7 +125,7 @@ function CustomerShell() {
         </div>
       }
     >
-      <div className="space-y-3 p-5">
+      <div className="space-y-3">
         {POLICY_ITEMS.map(({ icon: Icon, title, body }) => (
           <section key={title} className="flex items-start gap-3 rounded-xl border border-border-soft bg-surface-subtle p-3.5">
             <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary">
