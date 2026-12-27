@@ -514,28 +514,72 @@ WHERE (
 );
 GO
 
--- 9. View Báo cáo Tài chính theo Ngày (Doanh thu 4 nguồn vs Chi phí vật tư & bồi thường)
+-- 9. View Báo cáo Tài chính theo Ngày (Set-based Pre-Aggregation: Doanh thu 4 nguồn vs Chi phí vật tư & bồi thường)
 CREATE OR ALTER VIEW dbo.vw_BaoCaoTaiChinhTheoNgay
 AS
-WITH DongTaiChinh AS (
-    -- 1. Đơn B2C đã thanh toán
+WITH DichVuTheoDon AS (
+    SELECT
+        ct.MaDonGiat,
+        CAST(ISNULL(SUM(
+            CASE
+                WHEN ct.SoLuong IS NULL OR ct.SoLuong <= 0 THEN 0
+                WHEN nhom.DonViTinh = N'Kg'
+                     AND ROUND(ct.SoLuong * ct.DonGiaApDung, 0) < ct.MucGiaToiThieuApDung
+                    THEN ct.MucGiaToiThieuApDung
+                ELSE ROUND(ct.SoLuong * ct.DonGiaApDung, 0)
+            END
+        ), 0) AS DECIMAL(14, 0)) AS TongTienDichVu
+    FROM dbo.CHITIETDONGIAT ct
+    INNER JOIN dbo.DICHVU dv ON dv.MaDichVu = ct.MaDichVu
+    INNER JOIN dbo.NHOMDICHVU nhom ON nhom.NhomDichVu = dv.NhomDichVu
+    GROUP BY ct.MaDonGiat
+),
+GiaoNhanTheoDon AS (
+    SELECT
+        yc.MaDonGiat,
+        CAST(ISNULL(SUM(yc.PhiGiaoNhan), 0) AS DECIMAL(14, 0)) AS TongPhiGiaoNhan
+    FROM dbo.YEUCAUGIAONHAN yc
+    WHERE yc.TrangThaiGiaoNhan <> N'Đã hủy'
+      AND yc.TrangThaiGiaoNhan <> N'Giao thất bại'
+    GROUP BY yc.MaDonGiat
+),
+DongTaiChinh AS (
+    -- 1. Đơn B2C đã thanh toán (Set-based Hash/Merge Join thay cho OUTER APPLY lặp từng đơn)
     SELECT
         CAST(dg.ThoiDiemThanhToan AS DATE) AS NgayBaoCao,
         1 AS SoDonDaThanhToan,
-        dg.TongTienDichVu AS DoanhThuDichVu,
-        dg.TongPhiGiaoNhan AS DoanhThuGiaoNhan,
-        CAST(dg.SoTienGiam + dg.SoTienGiamTuDiem AS DECIMAL(14, 0)) AS TongGiamGia,
-        dg.TongTienThanhToan AS DoanhThuB2CThucThu,
+        ISNULL(dv.TongTienDichVu, CAST(0 AS DECIMAL(14, 0))) AS DoanhThuDichVu,
+        ISNULL(gn.TongPhiGiaoNhan, CAST(0 AS DECIMAL(14, 0))) AS DoanhThuGiaoNhan,
+        CAST(ISNULL(dg.SoTienGiam, 0) + CAST(ISNULL(dg.DiemSuDung, 0) * 10 AS DECIMAL(14, 0)) AS DECIMAL(14, 0)) AS TongGiamGia,
+        CAST(
+            CASE
+                WHEN (
+                    ISNULL(dv.TongTienDichVu, 0)
+                    + ISNULL(gn.TongPhiGiaoNhan, 0)
+                    - ISNULL(dg.SoTienGiam, 0)
+                    - CAST(ISNULL(dg.DiemSuDung, 0) * 10 AS DECIMAL(14, 0))
+                ) > 0
+                THEN (
+                    ISNULL(dv.TongTienDichVu, 0)
+                    + ISNULL(gn.TongPhiGiaoNhan, 0)
+                    - ISNULL(dg.SoTienGiam, 0)
+                    - CAST(ISNULL(dg.DiemSuDung, 0) * 10 AS DECIMAL(14, 0))
+                )
+                ELSE 0
+            END AS DECIMAL(14, 0)
+        ) AS DoanhThuB2CThucThu,
         CAST(0 AS DECIMAL(14, 0)) AS DoanhThuB2B,
         CAST(0 AS DECIMAL(14, 0)) AS DoanhThuLuuKho,
         CAST(0 AS DECIMAL(14, 0)) AS DoanhThuThanhLy,
         CAST(0 AS DECIMAL(14, 0)) AS ChiPhiNhapVatTu,
         CAST(0 AS DECIMAL(14, 0)) AS ChiPhiBoiThuong
-    FROM dbo.vw_DonGiatSay_Nguon dg
+    FROM dbo.DONGIATSAY dg
+    LEFT JOIN DichVuTheoDon dv ON dv.MaDonGiat = dg.MaDonGiat
+    LEFT JOIN GiaoNhanTheoDon gn ON gn.MaDonGiat = dg.MaDonGiat
     WHERE dg.TrangThaiThanhToan = N'Đã thanh toán'
       AND dg.TrangThaiDon <> N'Đã hủy'
-      AND dg.MaHopDong IS NULL
       AND dg.ThoiDiemThanhToan IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM dbo.DONGIATB2B b2b WHERE b2b.MaDonGiat = dg.MaDonGiat)
 
     UNION ALL
 
@@ -614,14 +658,56 @@ WHERE NgayBaoCao IS NOT NULL
 GROUP BY NgayBaoCao;
 GO
 
--- 10. View Báo cáo Lãi/Lỗ P&L hàng tháng (4 nguồn thu + 4 nguồn chi phí)
+-- 10. View Báo cáo Lãi/Lỗ P&L hàng tháng (Set-based Pre-Aggregation: 4 nguồn thu + 4 nguồn chi phí)
 CREATE OR ALTER VIEW dbo.vw_BaoCaoPnLThang
 AS
-WITH DongPnL AS (
+WITH DichVuTheoDon AS (
+    SELECT
+        ct.MaDonGiat,
+        CAST(ISNULL(SUM(
+            CASE
+                WHEN ct.SoLuong IS NULL OR ct.SoLuong <= 0 THEN 0
+                WHEN nhom.DonViTinh = N'Kg'
+                     AND ROUND(ct.SoLuong * ct.DonGiaApDung, 0) < ct.MucGiaToiThieuApDung
+                    THEN ct.MucGiaToiThieuApDung
+                ELSE ROUND(ct.SoLuong * ct.DonGiaApDung, 0)
+            END
+        ), 0) AS DECIMAL(14, 0)) AS TongTienDichVu
+    FROM dbo.CHITIETDONGIAT ct
+    INNER JOIN dbo.DICHVU dv ON dv.MaDichVu = ct.MaDichVu
+    INNER JOIN dbo.NHOMDICHVU nhom ON nhom.NhomDichVu = dv.NhomDichVu
+    GROUP BY ct.MaDonGiat
+),
+GiaoNhanTheoDon AS (
+    SELECT
+        yc.MaDonGiat,
+        CAST(ISNULL(SUM(yc.PhiGiaoNhan), 0) AS DECIMAL(14, 0)) AS TongPhiGiaoNhan
+    FROM dbo.YEUCAUGIAONHAN yc
+    WHERE yc.TrangThaiGiaoNhan <> N'Đã hủy'
+      AND yc.TrangThaiGiaoNhan <> N'Giao thất bại'
+    GROUP BY yc.MaDonGiat
+),
+DongPnL AS (
     -- 1. Doanh thu B2C thực thu (sau giảm mã khuyến mãi & đổi điểm)
     SELECT
         CONVERT(CHAR(7), dg.ThoiDiemThanhToan, 120) AS ThangNam,
-        dg.TongTienThanhToan AS DoanhThuB2C,
+        CAST(
+            CASE
+                WHEN (
+                    ISNULL(dv.TongTienDichVu, 0)
+                    + ISNULL(gn.TongPhiGiaoNhan, 0)
+                    - ISNULL(dg.SoTienGiam, 0)
+                    - CAST(ISNULL(dg.DiemSuDung, 0) * 10 AS DECIMAL(14, 0))
+                ) > 0
+                THEN (
+                    ISNULL(dv.TongTienDichVu, 0)
+                    + ISNULL(gn.TongPhiGiaoNhan, 0)
+                    - ISNULL(dg.SoTienGiam, 0)
+                    - CAST(ISNULL(dg.DiemSuDung, 0) * 10 AS DECIMAL(14, 0))
+                )
+                ELSE 0
+            END AS DECIMAL(14, 0)
+        ) AS DoanhThuB2C,
         CAST(0 AS DECIMAL(14, 0)) AS DoanhThuB2B,
         CAST(0 AS DECIMAL(14, 0)) AS DoanhThuLuuKho,
         CAST(0 AS DECIMAL(14, 0)) AS DoanhThuThanhLy,
@@ -629,11 +715,13 @@ WITH DongPnL AS (
         CAST(0 AS DECIMAL(14, 0)) AS ChiPhiBoiThuong,
         CAST(0 AS DECIMAL(14, 0)) AS ChiPhiVanHanhKhac,
         CAST(0 AS DECIMAL(14, 0)) AS ChiPhiLuong
-    FROM dbo.vw_DonGiatSay_Nguon dg
+    FROM dbo.DONGIATSAY dg
+    LEFT JOIN DichVuTheoDon dv ON dv.MaDonGiat = dg.MaDonGiat
+    LEFT JOIN GiaoNhanTheoDon gn ON gn.MaDonGiat = dg.MaDonGiat
     WHERE dg.TrangThaiThanhToan = N'Đã thanh toán'
       AND dg.TrangThaiDon <> N'Đã hủy'
-      AND dg.MaHopDong IS NULL
       AND dg.ThoiDiemThanhToan IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM dbo.DONGIATB2B b2b WHERE b2b.MaDonGiat = dg.MaDonGiat)
 
     UNION ALL
 
