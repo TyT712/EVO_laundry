@@ -283,7 +283,7 @@ export default function OwnerFinanceHrPage() {
               max="2035"
               value={year}
               onChange={(e) => setYear(e.target.value)}
-              className="evo-input w-24 text-xs tabular-nums"
+              className="evo-input w-24 text-base sm:text-xs tabular-nums"
             />
           ) : (
             <input
@@ -291,7 +291,7 @@ export default function OwnerFinanceHrPage() {
               aria-label="Chọn tháng xem dữ liệu"
               value={month}
               onChange={(e) => setMonth(e.target.value)}
-              className="evo-input w-40 text-xs tabular-nums"
+              className="evo-input w-40 text-base sm:text-xs tabular-nums"
             />
           )}
           {tab === 'expenses' && (

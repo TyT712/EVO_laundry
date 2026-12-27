@@ -302,7 +302,7 @@ export default function CustomersPage() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Tìm tên, SĐT, mã KH, địa chỉ..."
-              className="evo-input pl-9 text-sm"
+              className="evo-input pl-9 text-base sm:text-sm"
             />
           </div>
         </div>
@@ -443,7 +443,7 @@ export default function CustomersPage() {
               autoFocus
               value={form.hoTen}
               onChange={(e) => setForm({ ...form, hoTen: e.target.value })}
-              className="evo-input text-sm"
+              className="evo-input text-base sm:text-sm"
               placeholder="Nguyễn Văn A"
             />
           </div>
@@ -459,7 +459,7 @@ export default function CustomersPage() {
                 maxLength={15}
                 value={form.soDienThoai}
                 onChange={(e) => setForm({ ...form, soDienThoai: e.target.value })}
-                className="evo-input text-sm tabular-nums"
+                className="evo-input text-base sm:text-sm tabular-nums"
                 placeholder="Để trống nếu vãng lai"
               />
             </div>
@@ -472,7 +472,7 @@ export default function CustomersPage() {
                 value={form.loaiKhachHang}
                 disabled={Boolean(editing)}
                 onChange={(e) => setForm({ ...form, loaiKhachHang: e.target.value })}
-                className="evo-input text-sm"
+                className="evo-input text-base sm:text-sm"
               >
                 <option value="Cá nhân">Cá nhân</option>
                 <option value="Doanh nghiệp">Doanh nghiệp</option>
@@ -491,7 +491,7 @@ export default function CustomersPage() {
                 maxLength={30}
                 value={form.maSoThue}
                 onChange={(e) => setForm({ ...form, maSoThue: e.target.value })}
-                className="evo-input text-sm tabular-nums"
+                className="evo-input text-base sm:text-sm tabular-nums"
               />
             </div>
             <div>
@@ -504,7 +504,7 @@ export default function CustomersPage() {
                 maxLength={120}
                 value={form.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
-                className="evo-input text-sm"
+                className="evo-input text-base sm:text-sm"
               />
             </div>
           </div>
@@ -519,7 +519,7 @@ export default function CustomersPage() {
               maxLength={255}
               value={form.diaChi}
               onChange={(e) => setForm({ ...form, diaChi: e.target.value })}
-              className="evo-input text-sm"
+              className="evo-input text-base sm:text-sm"
               placeholder="TP. Huế"
             />
           </div>
@@ -534,7 +534,7 @@ export default function CustomersPage() {
               maxLength={255}
               value={form.ghiChu}
               onChange={(e) => setForm({ ...form, ghiChu: e.target.value })}
-              className="evo-input text-sm"
+              className="evo-input text-base sm:text-sm"
             />
           </div>
 

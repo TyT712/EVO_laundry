@@ -281,10 +281,15 @@ export default function PosOrderModals({
             </label>
             <MoneyInput
               id="pos-inc-amount"
+              aria-describedby="pos-inc-amount-hint"
               value={incForm.mucTienBoiThuong}
               onChange={(v) => setIncForm((f) => ({ ...f, mucTienBoiThuong: v }))}
               placeholder="0"
             />
+            <p id="pos-inc-amount-hint" className="mt-1 text-[11px] text-slate-500">
+              Mức bồi thường tích lũy tối đa bằng 10 lần tổng tiền dịch vụ của đơn
+              {ord ? ` (${formatCurrency(Number(ord.TongTienDichVu || 0) * 10)})` : ''}.
+            </p>
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" disabled={busy} onClick={() => setIncOpen(false)} className="evo-btn-secondary">

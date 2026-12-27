@@ -1,4 +1,4 @@
-﻿import { useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { UserCheck } from 'lucide-react';
 import { api, getErrorMessage } from '../../api/client';
 import { useApiData } from '../../api/useApiData';
@@ -13,6 +13,7 @@ export default function B2BRepresentatives({ contracts }) {
   const [revoke, setRevoke] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [dismissedFetchError, setDismissedFetchError] = useState(false);
   const [revokeError, setRevokeError] = useState('');
   const [success, setSuccess] = useState('');
 
@@ -21,6 +22,12 @@ export default function B2BRepresentatives({ contracts }) {
     ? '/b2b/contracts/' + encodeURIComponent(contract.MaHopDong) + '/representatives'
     : null;
   const { data, error: fetchError, loading } = useApiData(path, revision);
+
+  useEffect(() => {
+    setDismissedFetchError(false);
+  }, [path, revision, fetchError]);
+
+  const activeError = error || (!dismissedFetchError ? fetchError : '');
 
   async function handleGrant(event) {
     event.preventDefault();
@@ -83,7 +90,7 @@ export default function B2BRepresentatives({ contracts }) {
           </label>
           <select
             id="b2b-rep-contract"
-            className="evo-select text-xs"
+            className="evo-select text-base sm:text-xs"
             value={contract.MaHopDong}
             disabled={busy}
             onChange={(event) => {
@@ -101,7 +108,14 @@ export default function B2BRepresentatives({ contracts }) {
         </div>
       </div>
 
-      <StatusBanner type="error" message={fetchError || error} onClose={() => setError('')} />
+      <StatusBanner
+        type="error"
+        message={activeError}
+        onClose={() => {
+          setError('');
+          setDismissedFetchError(true);
+        }}
+      />
       <StatusBanner type="success" message={success} onClose={() => setSuccess('')} />
 
       <form
@@ -115,7 +129,7 @@ export default function B2BRepresentatives({ contracts }) {
           </label>
           <input
             id="b2b-rep-name"
-            className="evo-input bg-white text-sm"
+            className="evo-input bg-white text-base sm:text-sm"
             name="hoTen"
             required
             maxLength={100}
@@ -128,7 +142,7 @@ export default function B2BRepresentatives({ contracts }) {
           </label>
           <input
             id="b2b-rep-phone"
-            className="evo-input bg-white text-sm tabular-nums"
+            className="evo-input bg-white text-base sm:text-sm tabular-nums"
             type="tel"
             name="soDienThoai"
             required

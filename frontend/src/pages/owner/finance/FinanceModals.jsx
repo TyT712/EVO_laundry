@@ -32,7 +32,7 @@ export function CreateExpenseModal({
       maxWidth="max-w-md"
     >
       <form onSubmit={handleCreateExpense} className="space-y-3.5">
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label htmlFor="fin-exp-group" className="mb-1 block text-xs font-bold text-slate-700">
               Nhóm chi phí *
@@ -41,7 +41,7 @@ export function CreateExpenseModal({
               id="fin-exp-group"
               value={expForm.nhomChiPhi}
               onChange={(e) => setExpForm({ ...expForm, nhomChiPhi: e.target.value })}
-              className="evo-input text-sm"
+              className="evo-input text-base sm:text-sm"
             >
               {EXPENSE_GROUPS.map((g) => (
                 <option key={g} value={g}>
@@ -60,7 +60,7 @@ export function CreateExpenseModal({
               required
               value={expForm.ngayChi}
               onChange={(e) => setExpForm({ ...expForm, ngayChi: e.target.value })}
-              className="evo-input text-sm tabular-nums"
+              className="evo-input text-base sm:text-sm tabular-nums"
             />
           </div>
         </div>
@@ -75,10 +75,10 @@ export function CreateExpenseModal({
             maxLength={150}
             value={expForm.tenKhoanChi}
             onChange={(e) => setExpForm({ ...expForm, tenKhoanChi: e.target.value })}
-            className="evo-input text-sm"
+            className="evo-input text-base sm:text-sm"
           />
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label htmlFor="fin-exp-amount" className="mb-1 block text-xs font-bold text-slate-700">
               Số tiền (VNĐ) *
@@ -88,7 +88,7 @@ export function CreateExpenseModal({
               required
               value={expForm.soTien}
               onChange={(val) => setExpForm({ ...expForm, soTien: val })}
-              className="evo-input text-sm tabular-nums font-semibold"
+              className="evo-input text-base sm:text-sm tabular-nums font-semibold"
             />
           </div>
           <div>
@@ -99,25 +99,42 @@ export function CreateExpenseModal({
               id="fin-exp-method"
               value={expForm.phuongThucChi}
               onChange={(e) => setExpForm({ ...expForm, phuongThucChi: e.target.value })}
-              className="evo-input text-sm"
+              className="evo-input text-base sm:text-sm"
             >
               <option value="Chuyển khoản">Chuyển khoản</option>
               <option value="Tiền mặt">Tiền mặt</option>
             </select>
           </div>
         </div>
-        <div>
-          <label htmlFor="fin-exp-note" className="mb-1 block text-xs font-bold text-slate-700">
-            Số chứng từ / Ghi chú
-          </label>
-          <input
-            id="fin-exp-note"
-            type="text"
-            maxLength={255}
-            value={expForm.ghiChu}
-            onChange={(e) => setExpForm({ ...expForm, ghiChu: e.target.value })}
-            className="evo-input text-sm"
-          />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label htmlFor="fin-exp-doc" className="mb-1 block text-xs font-bold text-slate-700">
+              Số chứng từ
+            </label>
+            <input
+              id="fin-exp-doc"
+              type="text"
+              maxLength={50}
+              placeholder="VD: HD-00123"
+              value={expForm.soChungTu}
+              onChange={(e) => setExpForm({ ...expForm, soChungTu: e.target.value })}
+              className="evo-input text-base sm:text-sm font-mono"
+            />
+          </div>
+          <div>
+            <label htmlFor="fin-exp-note" className="mb-1 block text-xs font-bold text-slate-700">
+              Ghi chú
+            </label>
+            <input
+              id="fin-exp-note"
+              type="text"
+              maxLength={255}
+              placeholder="Ghi chú thêm (nếu có)"
+              value={expForm.ghiChu}
+              onChange={(e) => setExpForm({ ...expForm, ghiChu: e.target.value })}
+              className="evo-input text-base sm:text-sm"
+            />
+          </div>
         </div>
         <div className="flex justify-end gap-2 pt-2">
           <button
@@ -179,7 +196,7 @@ export function PaySalaryModal({
             </div>
           </div>
         )}
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label htmlFor="fin-pay-bonus" className="mb-1 block text-xs font-bold text-slate-700">
               Thưởng thêm (VNĐ)
@@ -188,7 +205,7 @@ export function PaySalaryModal({
               id="fin-pay-bonus"
               value={payForm.thuongThem}
               onChange={(val) => setPayForm({ ...payForm, thuongThem: val })}
-              className="evo-input text-sm tabular-nums font-semibold"
+              className="evo-input text-base sm:text-sm tabular-nums font-semibold"
             />
           </div>
           <div>
@@ -199,7 +216,7 @@ export function PaySalaryModal({
               id="fin-pay-fine"
               value={payForm.phatThem}
               onChange={(val) => setPayForm({ ...payForm, phatThem: val })}
-              className="evo-input text-sm tabular-nums font-semibold"
+              className="evo-input text-base sm:text-sm tabular-nums font-semibold"
             />
           </div>
         </div>
@@ -211,7 +228,7 @@ export function PaySalaryModal({
             id="fin-pay-method"
             value={payForm.phuongThucChi}
             onChange={(e) => setPayForm({ ...payForm, phuongThucChi: e.target.value })}
-            className="evo-input text-sm"
+            className="evo-input text-base sm:text-sm"
           >
             <option value="Chuyển khoản">Chuyển khoản</option>
             <option value="Tiền mặt">Tiền mặt</option>
@@ -227,7 +244,7 @@ export function PaySalaryModal({
             maxLength={255}
             value={payForm.ghiChu}
             onChange={(e) => setPayForm({ ...payForm, ghiChu: e.target.value })}
-            className="evo-input text-sm"
+            className="evo-input text-base sm:text-sm"
           />
         </div>
         <div className="flex justify-end gap-2 pt-2">
@@ -269,7 +286,7 @@ export function SalaryConfigModal({
       maxWidth="max-w-md"
     >
       <form onSubmit={handleUpdateSalaryConfig} className="space-y-3.5">
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label htmlFor="fin-cfg-base" className="mb-1 block text-xs font-bold text-slate-700">
               Lương cơ bản (VNĐ)
@@ -278,7 +295,7 @@ export function SalaryConfigModal({
               id="fin-cfg-base"
               value={cfgForm.luongCoBan}
               onChange={(val) => setCfgForm({ ...cfgForm, luongCoBan: val })}
-              className="evo-input text-sm tabular-nums font-semibold"
+              className="evo-input text-base sm:text-sm tabular-nums font-semibold"
             />
           </div>
           <div>
@@ -289,11 +306,11 @@ export function SalaryConfigModal({
               id="fin-cfg-shift"
               value={cfgForm.donGiaMoiCa}
               onChange={(val) => setCfgForm({ ...cfgForm, donGiaMoiCa: val })}
-              className="evo-input text-sm tabular-nums font-semibold"
+              className="evo-input text-base sm:text-sm tabular-nums font-semibold"
             />
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label htmlFor="fin-cfg-pct" className="mb-1 block text-xs font-bold text-slate-700">
               Hoa hồng đơn (%)
@@ -306,7 +323,7 @@ export function SalaryConfigModal({
               max="100"
               value={cfgForm.tyLeHoaHongDon}
               onChange={(e) => setCfgForm({ ...cfgForm, tyLeHoaHongDon: e.target.value })}
-              className="evo-input text-sm tabular-nums"
+              className="evo-input text-base sm:text-sm tabular-nums"
             />
           </div>
           <div>
@@ -317,7 +334,7 @@ export function SalaryConfigModal({
               id="fin-cfg-ship"
               value={cfgForm.hoaHongMoiLuotShip}
               onChange={(val) => setCfgForm({ ...cfgForm, hoaHongMoiLuotShip: val })}
-              className="evo-input text-sm tabular-nums font-semibold"
+              className="evo-input text-base sm:text-sm tabular-nums font-semibold"
             />
           </div>
         </div>

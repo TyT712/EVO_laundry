@@ -428,7 +428,7 @@ export default function ShiftHistoryPanel({ reconcile }) {
             aria-label="Lọc lịch sử ca theo tháng"
             value={month}
             onChange={(e) => setMonth(e.target.value)}
-            className="evo-input w-36 text-xs tabular-nums"
+            className="evo-input w-36 text-base sm:text-xs tabular-nums"
           >
             <option value="">Tất cả tháng</option>
             {availableMonths.map((m) => (
@@ -442,7 +442,7 @@ export default function ShiftHistoryPanel({ reconcile }) {
             aria-label="Lọc lịch sử ca theo nhân viên"
             value={maNhanVien}
             onChange={(e) => setMaNhanVien(e.target.value)}
-            className="evo-input w-44 text-xs"
+            className="evo-input w-44 text-base sm:text-xs"
           >
             <option value="">Tất cả nhân viên</option>
             {staffOptions.map((nv) => (
@@ -636,7 +636,7 @@ export default function ShiftHistoryPanel({ reconcile }) {
               id="drawerAction"
               value={drawerForm.loaiThaoTac}
               onChange={(e) => setDrawerForm((f) => ({ ...f, loaiThaoTac: e.target.value }))}
-              className="evo-input text-sm"
+              className="evo-input text-base sm:text-sm"
             >
               {DRAWER_ACTION_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
@@ -678,7 +678,7 @@ export default function ShiftHistoryPanel({ reconcile }) {
                   ? 'VD: Rút tiền mặt cuối ngày về quỹ chính'
                   : 'VD: Chốt lại số dư két sau kiểm kê'
               }
-              className="evo-input text-sm"
+              className="evo-input text-base sm:text-sm"
             />
           </div>
 
@@ -724,7 +724,7 @@ export default function ShiftHistoryPanel({ reconcile }) {
               autoFocus
               value={reopenReason}
               onChange={(e) => setReopenReason(e.target.value)}
-              className="evo-input text-sm"
+              className="evo-input text-base sm:text-sm"
             />
           </div>
           <div className="flex justify-end gap-2 pt-2">

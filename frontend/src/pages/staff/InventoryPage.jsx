@@ -499,7 +499,7 @@ export default function InventoryPage() {
                   onChange={(e) => setMatSearch(e.target.value)}
                   placeholder="Tìm mã hoặc tên vật tư..."
                   aria-label="Tìm vật tư"
-                  className="evo-input py-1.5 pl-9 text-xs"
+                  className="evo-input py-1.5 pl-9 text-base sm:text-xs"
                 />
               </div>
               <p className="text-xs font-medium text-slate-500">
@@ -605,7 +605,7 @@ export default function InventoryPage() {
                   onChange={(e) => setUsageSearch(e.target.value)}
                   placeholder="Tìm mã lượt, vật tư, nhân viên..."
                   aria-label="Tìm lịch sử xuất dùng"
-                  className="evo-input py-1.5 pl-9 text-xs"
+                  className="evo-input py-1.5 pl-9 text-base sm:text-xs"
                 />
               </div>
 
@@ -613,7 +613,7 @@ export default function InventoryPage() {
                 value={usageMatFilter}
                 onChange={(e) => setUsageMatFilter(e.target.value)}
                 aria-label="Lọc theo vật tư"
-                className="evo-input w-auto min-w-44 py-1.5 text-xs"
+                className="evo-input w-auto min-w-44 py-1.5 text-base sm:text-xs"
               >
                 <option value="ALL">Tất cả vật tư ({usage.length})</option>
                 {materials.map((m) => (
@@ -948,10 +948,10 @@ export default function InventoryPage() {
               maxLength={100}
               value={matForm.tenVatTu}
               onChange={(e) => setMatForm({ ...matForm, tenVatTu: e.target.value })}
-              className="evo-input text-sm"
+              className="evo-input text-base sm:text-sm"
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="inv-mat-unit" className="mb-1 block text-xs font-bold text-slate-700">
                 Đơn vị tính *
@@ -963,7 +963,7 @@ export default function InventoryPage() {
                 maxLength={30}
                 value={matForm.donViTinh}
                 onChange={(e) => setMatForm({ ...matForm, donViTinh: e.target.value })}
-                className="evo-input text-sm"
+                className="evo-input text-base sm:text-sm"
               />
             </div>
             <div>
@@ -978,7 +978,7 @@ export default function InventoryPage() {
                 required
                 value={matForm.mucTonToiThieu}
                 onChange={(e) => setMatForm({ ...matForm, mucTonToiThieu: e.target.value })}
-                className="evo-input text-sm tabular-nums"
+                className="evo-input text-base sm:text-sm tabular-nums"
               />
             </div>
           </div>
@@ -1011,7 +1011,7 @@ export default function InventoryPage() {
               id="inv-use-mat"
               value={useMatId}
               onChange={(e) => setUseMatId(e.target.value)}
-              className="evo-input text-sm"
+              className="evo-input text-base sm:text-sm"
             >
               {materials.map((m) => (
                 <option key={m.MaVatTu} value={m.MaVatTu}>
@@ -1032,7 +1032,7 @@ export default function InventoryPage() {
               required
               value={useQty}
               onChange={(e) => setUseQty(e.target.value)}
-              className="evo-input text-sm tabular-nums"
+              className="evo-input text-base sm:text-sm tabular-nums"
             />
           </div>
           <div className="flex justify-end gap-2 pt-2">
@@ -1067,7 +1067,7 @@ export default function InventoryPage() {
               maxLength={120}
               value={supForm.tenNhaCungCap}
               onChange={(e) => setSupForm({ ...supForm, tenNhaCungCap: e.target.value })}
-              className="evo-input text-sm"
+              className="evo-input text-base sm:text-sm"
             />
           </div>
           <div>
@@ -1081,7 +1081,7 @@ export default function InventoryPage() {
               maxLength={15}
               value={supForm.soDienThoai}
               onChange={(e) => setSupForm({ ...supForm, soDienThoai: e.target.value })}
-              className="evo-input text-sm tabular-nums"
+              className="evo-input text-base sm:text-sm tabular-nums"
             />
           </div>
           <div>
@@ -1094,7 +1094,7 @@ export default function InventoryPage() {
               maxLength={255}
               value={supForm.diaChi}
               onChange={(e) => setSupForm({ ...supForm, diaChi: e.target.value })}
-              className="evo-input text-sm"
+              className="evo-input text-base sm:text-sm"
             />
           </div>
           <div className="flex justify-end gap-2 pt-2">
@@ -1127,7 +1127,7 @@ export default function InventoryPage() {
               required
               value={impSupplier}
               onChange={(e) => setImpSupplier(e.target.value)}
-              className="evo-input text-sm"
+              className="evo-input text-base sm:text-sm"
             >
               {suppliers.map((s) => (
                 <option key={s.MaNhaCungCap} value={s.MaNhaCungCap}>
@@ -1154,7 +1154,10 @@ export default function InventoryPage() {
               </button>
             </div>
             {impItems.map((row, idx) => (
-              <div key={idx} className="grid grid-cols-12 items-center gap-2">
+              <div
+                key={idx}
+                className="grid grid-cols-1 sm:grid-cols-12 items-center gap-2 rounded-xl border border-border-soft bg-surface-subtle/50 p-2.5 sm:border-0 sm:bg-transparent sm:p-0"
+              >
                 <select
                   aria-label={`Vật tư dòng ${idx + 1}`}
                   value={row.maVatTu}
@@ -1163,7 +1166,7 @@ export default function InventoryPage() {
                       prev.map((x, i) => (i === idx ? { ...x, maVatTu: e.target.value } : x))
                     )
                   }
-                  className="evo-input col-span-6 text-sm"
+                  className="evo-input sm:col-span-6 text-base sm:text-sm"
                 >
                   {materials.map((m) => (
                     <option key={m.MaVatTu} value={m.MaVatTu}>
@@ -1184,10 +1187,11 @@ export default function InventoryPage() {
                     )
                   }
                   placeholder="SL"
-                  className="evo-input col-span-2 text-sm tabular-nums"
+                  className="evo-input sm:col-span-2 text-base sm:text-sm tabular-nums"
                 />
-                <div className="col-span-3">
+                <div className="sm:col-span-3">
                   <MoneyInput
+                    aria-label={`Đơn giá nhập dòng ${idx + 1}`}
                     value={row.donGiaNhap}
                     onChange={(val) =>
                       setImpItems((prev) =>
@@ -1195,11 +1199,11 @@ export default function InventoryPage() {
                       )
                     }
                     placeholder="Đơn giá"
-                    className="evo-input text-sm tabular-nums font-semibold"
+                    className="evo-input text-base sm:text-sm tabular-nums font-semibold"
                     required
                   />
                 </div>
-                <div className="col-span-1 text-right">
+                <div className="flex justify-end sm:col-span-1">
                   {impItems.length > 1 && (
                     <button
                       type="button"

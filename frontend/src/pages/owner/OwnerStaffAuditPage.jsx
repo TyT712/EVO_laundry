@@ -259,7 +259,7 @@ export default function OwnerStaffAuditPage() {
                           setStatusError('');
                           setStatusConfirm({ nv, nextStatus });
                         }}
-                        className="evo-input w-36 py-1 text-xs"
+                        className="evo-input w-36 py-1 text-base sm:text-xs"
                       >
                         <option value="Đang làm việc">Đang làm việc</option>
                         <option value="Tạm khóa">Tạm khóa</option>
@@ -294,14 +294,14 @@ export default function OwnerStaffAuditPage() {
                   value={auditSearch}
                   onChange={(e) => setAuditSearch(e.target.value)}
                   placeholder="Tìm nhân viên, đối tượng, chi tiết…"
-                  className="evo-input py-1.5 pl-9 text-xs"
+                  className="evo-input py-1.5 pl-9 text-base sm:text-xs"
                 />
               </div>
               <select
                 aria-label="Lọc theo hành động"
                 value={auditAction}
                 onChange={(e) => setAuditAction(e.target.value)}
-                className="evo-input w-auto min-w-44 py-1.5 text-xs"
+                className="evo-input w-auto min-w-44 py-1.5 text-base sm:text-xs"
               >
                 <option value="ALL">Tất cả hành động ({logs.length})</option>
                 {auditActions.map((act) => (
@@ -440,10 +440,10 @@ export default function OwnerStaffAuditPage() {
               maxLength={100}
               value={form.hoTen}
               onChange={(e) => setForm({ ...form, hoTen: e.target.value })}
-              className="evo-input text-sm"
+              className="evo-input text-base sm:text-sm"
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="stf-phone" className="mb-1 block text-xs font-bold text-slate-700">
                 Số điện thoại *
@@ -455,7 +455,7 @@ export default function OwnerStaffAuditPage() {
                 maxLength={15}
                 value={form.soDienThoai}
                 onChange={(e) => setForm({ ...form, soDienThoai: e.target.value })}
-                className="evo-input text-sm tabular-nums"
+                className="evo-input text-base sm:text-sm tabular-nums"
               />
             </div>
             <div>
@@ -469,11 +469,11 @@ export default function OwnerStaffAuditPage() {
                 maxLength={20}
                 value={form.soCCCD}
                 onChange={(e) => setForm({ ...form, soCCCD: e.target.value })}
-                className="evo-input text-sm tabular-nums"
+                className="evo-input text-base sm:text-sm tabular-nums"
               />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="stf-user" className="mb-1 block text-xs font-bold text-slate-700">
                 Tên đăng nhập *
@@ -485,7 +485,7 @@ export default function OwnerStaffAuditPage() {
                 maxLength={50}
                 value={form.tenDangNhap}
                 onChange={(e) => setForm({ ...form, tenDangNhap: e.target.value })}
-                className="evo-input text-sm font-mono"
+                className="evo-input text-base sm:text-sm font-mono"
               />
             </div>
             <div>
@@ -500,7 +500,7 @@ export default function OwnerStaffAuditPage() {
                 maxLength={100}
                 value={form.matKhau}
                 onChange={(e) => setForm({ ...form, matKhau: e.target.value })}
-                className="evo-input text-sm"
+                className="evo-input text-base sm:text-sm"
               />
             </div>
           </div>
@@ -512,7 +512,7 @@ export default function OwnerStaffAuditPage() {
               id="stf-role"
               value={form.vaiTro}
               onChange={(e) => setForm({ ...form, vaiTro: e.target.value })}
-              className="evo-input text-sm"
+              className="evo-input text-base sm:text-sm"
             >
               <option value="Nhân viên tại quầy">Nhân viên tại quầy</option>
               <option value="Nhân viên giao hàng">Nhân viên giao hàng</option>

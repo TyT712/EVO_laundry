@@ -72,7 +72,7 @@ export default function B2BContractModal({
                   value={customerSearch}
                   onChange={(e) => setCustomerSearch(e.target.value)}
                   placeholder="Lọc theo tên, SĐT hoặc mã KH…"
-                  className="evo-input bg-white py-1.5 pl-8 text-xs"
+                  className="evo-input bg-white py-1.5 pl-8 text-base sm:text-xs"
                 />
               </div>
               <select
@@ -88,7 +88,7 @@ export default function B2BContractModal({
                     soDienThoaiLienHe: contractForm.soDienThoaiLienHe || kh?.SoDienThoai || '',
                   });
                 }}
-                className="evo-input bg-white text-sm"
+                className="evo-input bg-white text-base sm:text-sm"
               >
                 <option value="">Chọn khách hàng</option>
                 {selectedCustomerMissing && (
@@ -116,7 +116,7 @@ export default function B2BContractModal({
                   maxLength={50}
                   value={contractForm.soHopDong}
                   onChange={(e) => setContractForm({ ...contractForm, soHopDong: e.target.value })}
-                  className="evo-input text-sm font-mono"
+                  className="evo-input text-base sm:text-sm font-mono"
                   placeholder="HD-2026-06"
                 />
               </div>
@@ -128,7 +128,7 @@ export default function B2BContractModal({
                   id="b2b-loai"
                   value={contractForm.loaiDoiTac}
                   onChange={(e) => setContractForm({ ...contractForm, loaiDoiTac: e.target.value })}
-                  className="evo-input text-sm"
+                  className="evo-input text-base sm:text-sm"
                 >
                   {PARTNER_TYPES.map((t) => (
                     <option key={t} value={t}>
@@ -151,7 +151,7 @@ export default function B2BContractModal({
                   maxLength={150}
                   value={contractForm.tenDonVi}
                   onChange={(e) => setContractForm({ ...contractForm, tenDonVi: e.target.value })}
-                  className="evo-input text-sm"
+                  className="evo-input text-base sm:text-sm"
                 />
               </div>
               <div>
@@ -164,7 +164,7 @@ export default function B2BContractModal({
                   maxLength={100}
                   value={contractForm.nguoiDaiDien}
                   onChange={(e) => setContractForm({ ...contractForm, nguoiDaiDien: e.target.value })}
-                  className="evo-input text-sm"
+                  className="evo-input text-base sm:text-sm"
                 />
               </div>
             </div>
@@ -181,7 +181,7 @@ export default function B2BContractModal({
                 onChange={(e) =>
                   setContractForm({ ...contractForm, soDienThoaiLienHe: e.target.value })
                 }
-                className="evo-input text-sm tabular-nums"
+                className="evo-input text-base sm:text-sm tabular-nums"
               />
             </div>
           </>
@@ -201,7 +201,7 @@ export default function B2BContractModal({
               required
               value={contractForm.tyLeChietKhau}
               onChange={(e) => setContractForm({ ...contractForm, tyLeChietKhau: e.target.value })}
-              className="evo-input text-sm tabular-nums"
+              className="evo-input text-base sm:text-sm tabular-nums"
             />
           </div>
           <div>
@@ -213,7 +213,7 @@ export default function B2BContractModal({
               required
               value={contractForm.hanMucCongNo}
               onChange={(val) => setContractForm({ ...contractForm, hanMucCongNo: val })}
-              className="evo-input text-sm tabular-nums font-semibold"
+              className="evo-input text-base sm:text-sm tabular-nums font-semibold"
             />
           </div>
           {editingContract ? (
@@ -227,7 +227,7 @@ export default function B2BContractModal({
                 onChange={(e) =>
                   setContractForm({ ...contractForm, trangThaiHopDong: e.target.value })
                 }
-                className="evo-input text-sm"
+                className="evo-input text-base sm:text-sm"
               >
                 <option value="Đang hiệu lực">Đang hiệu lực</option>
                 <option value="Tạm dừng">Tạm dừng</option>
@@ -246,7 +246,7 @@ export default function B2BContractModal({
                 max="28"
                 value={contractForm.ngayChotSo}
                 onChange={(e) => setContractForm({ ...contractForm, ngayChotSo: e.target.value })}
-                className="evo-input text-sm tabular-nums"
+                className="evo-input text-base sm:text-sm tabular-nums"
               />
             </div>
           )}
@@ -264,7 +264,7 @@ export default function B2BContractModal({
                 required
                 value={contractForm.ngayBatDau}
                 onChange={(e) => setContractForm({ ...contractForm, ngayBatDau: e.target.value })}
-                className="evo-input text-sm tabular-nums"
+                className="evo-input text-base sm:text-sm tabular-nums"
               />
             </div>
           )}
@@ -276,9 +276,10 @@ export default function B2BContractModal({
               id="b2b-end"
               type="date"
               required
+              min={!editingContract ? contractForm.ngayBatDau || undefined : undefined}
               value={contractForm.ngayKetThuc}
               onChange={(e) => setContractForm({ ...contractForm, ngayKetThuc: e.target.value })}
-              className="evo-input text-sm tabular-nums"
+              className="evo-input text-base sm:text-sm tabular-nums"
             />
           </div>
         </div>
@@ -300,7 +301,7 @@ export default function B2BContractModal({
                 onChange={(e) =>
                   setContractForm({ ...contractForm, gioLayCoDinh: e.target.value })
                 }
-                className="evo-input text-sm tabular-nums"
+                className="evo-input text-base sm:text-sm tabular-nums"
               />
             </div>
             <div>
@@ -314,7 +315,7 @@ export default function B2BContractModal({
                 onChange={(e) =>
                   setContractForm({ ...contractForm, gioGiaoCoDinh: e.target.value })
                 }
-                className="evo-input text-sm tabular-nums"
+                className="evo-input text-base sm:text-sm tabular-nums"
               />
             </div>
             <div>
@@ -327,7 +328,7 @@ export default function B2BContractModal({
                 onChange={(e) =>
                   setContractForm({ ...contractForm, maShipperMacDinh: e.target.value })
                 }
-                className="evo-input text-sm"
+                className="evo-input text-base sm:text-sm"
               >
                 <option value="">Chưa phân công</option>
                 {contractForm.maShipperMacDinh &&
@@ -360,7 +361,7 @@ export default function B2BContractModal({
             maxLength={500}
             value={contractForm.ghiChu}
             onChange={(e) => setContractForm({ ...contractForm, ghiChu: e.target.value })}
-            className="evo-input text-sm"
+            className="evo-input text-base sm:text-sm"
           />
         </div>
 

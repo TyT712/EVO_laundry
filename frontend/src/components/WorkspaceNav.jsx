@@ -63,6 +63,7 @@ export function NavDrawer({
   subtitle = 'Huế Studio POS',
   homeTo,
   homeLabel = 'Trang chủ',
+  userSummary = null,
   sections = null,
   children,
 }) {
@@ -112,6 +113,7 @@ export function NavDrawer({
               <X size={20} aria-hidden="true" />
             </button>
           </div>
+          {userSummary}
           <nav
             aria-label="Điều hướng di động"
             className="flex-1 space-y-4 overflow-y-auto p-4"
