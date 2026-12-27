@@ -100,7 +100,7 @@ export default function B2BModals({
                       prev.map((x, i) => (i === idx ? { ...x, maDichVu: e.target.value } : x))
                     )
                   }
-                  className="evo-input flex-1 text-sm"
+                  className="evo-input flex-1 text-base sm:text-sm"
                 >
                   {services.map((s) => (
                     <option key={s.MaDichVu} value={s.MaDichVu}>
@@ -119,7 +119,7 @@ export default function B2BModals({
                       prev.map((x, i) => (i === idx ? { ...x, soLuong: e.target.value } : x))
                     )
                   }
-                  className="evo-input w-24 text-sm tabular-nums"
+                  className="evo-input w-24 text-base sm:text-sm tabular-nums"
                 />
                 {orderItems.length > 1 && (
                   <button
@@ -173,7 +173,7 @@ export default function B2BModals({
                 maxLength={500}
                 value={orderNote}
                 onChange={(e) => setOrderNote(e.target.value)}
-                className="evo-input text-sm"
+                className="evo-input text-base sm:text-sm"
               />
             </div>
           </div>
@@ -217,7 +217,7 @@ export default function B2BModals({
         maxWidth="max-w-md"
       >
         <form onSubmit={handleCloseStatement} className="space-y-3.5">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="b2b-stmt-from" className="mb-1 block text-xs font-bold text-slate-700">
                 Từ ngày *
@@ -228,7 +228,7 @@ export default function B2BModals({
                 required
                 value={stmtForm.tuNgay}
                 onChange={(e) => setStmtForm({ ...stmtForm, tuNgay: e.target.value })}
-                className="evo-input text-sm tabular-nums"
+                className="evo-input text-base sm:text-sm tabular-nums"
               />
             </div>
             <div>
@@ -239,9 +239,10 @@ export default function B2BModals({
                 id="b2b-stmt-to"
                 type="date"
                 required
+                min={stmtForm.tuNgay || undefined}
                 value={stmtForm.denNgay}
                 onChange={(e) => setStmtForm({ ...stmtForm, denNgay: e.target.value })}
-                className="evo-input text-sm tabular-nums"
+                className="evo-input text-base sm:text-sm tabular-nums"
               />
             </div>
           </div>
@@ -255,7 +256,7 @@ export default function B2BModals({
               required
               value={stmtForm.hanThanhToan}
               onChange={(e) => setStmtForm({ ...stmtForm, hanThanhToan: e.target.value })}
-              className="evo-input text-sm tabular-nums"
+              className="evo-input text-base sm:text-sm tabular-nums"
             />
           </div>
           <div>
@@ -268,7 +269,7 @@ export default function B2BModals({
               maxLength={255}
               value={stmtForm.ghiChu}
               onChange={(e) => setStmtForm({ ...stmtForm, ghiChu: e.target.value })}
-              className="evo-input text-sm"
+              className="evo-input text-base sm:text-sm"
             />
           </div>
           <div className="flex justify-end gap-2 pt-2">
@@ -338,7 +339,7 @@ export default function B2BModals({
               maxLength={255}
               value={payNote}
               onChange={(e) => setPayNote(e.target.value)}
-              className="evo-input text-sm"
+              className="evo-input text-base sm:text-sm"
             />
           </div>
 

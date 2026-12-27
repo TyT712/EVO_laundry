@@ -307,7 +307,7 @@ export default function ShiftRegisterPanel() {
                     value={mismatchReason}
                     onChange={(e) => setMismatchReason(e.target.value)}
                     placeholder="VD: Thiếu tiền lẻ do ca trước chưa bàn giao…"
-                    className="evo-input text-sm"
+                    className="evo-input text-base sm:text-sm"
                   />
                 </div>
               )}

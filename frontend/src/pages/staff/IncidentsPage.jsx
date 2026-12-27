@@ -1,9 +1,14 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Check, RefreshCw, X } from 'lucide-react';
 import { api, getErrorMessage, peekGetCacheData } from '../../api/client';
 import ConfirmModal from '../../components/ConfirmModal';
 import Modal from '../../components/Modal';
 import MoneyInput from '../../components/MoneyInput';
+import {
+  DEFAULT_PAGE_SIZE,
+  TablePagination,
+  TableSearchBar,
+} from '../../components/TableControls';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import StatusBanner from '../../components/StatusBanner';
@@ -33,6 +38,8 @@ export default function IncidentsPage() {
   const [confirmAction, setConfirmAction] = useState(null); // { sc, status }
   const [confirmError, setConfirmError] = useState('');
   const [busyId, setBusyId] = useState('');
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
 
   const loadIncidents = useCallback(async (force = false) => {
     const cached = !force ? peekGetCacheData('/incidents') : undefined;
@@ -124,7 +131,30 @@ export default function IncidentsPage() {
     }
   };
 
-  const visibleIncidents = incidents.filter((sc) => !pending || sc.TrangThaiXuLy === 'Chờ duyệt');
+  const statusFiltered = useMemo(
+    () => incidents.filter((sc) => !pending || sc.TrangThaiXuLy === 'Chờ duyệt'),
+    [incidents, pending]
+  );
+
+  const visibleIncidents = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return statusFiltered;
+    return statusFiltered.filter((sc) =>
+      [sc.MaSuCo, sc.MaDonGiat, sc.TenKhachHang, sc.HangMucHuHong, sc.MoTaNguyenNhan, sc.TrangThaiXuLy]
+        .some((f) => String(f || '').toLowerCase().includes(q))
+    );
+  }, [statusFiltered, search]);
+
+  const totalPages = Math.max(1, Math.ceil(visibleIncidents.length / DEFAULT_PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedIncidents = useMemo(() => {
+    const start = (safePage - 1) * DEFAULT_PAGE_SIZE;
+    return visibleIncidents.slice(start, start + DEFAULT_PAGE_SIZE);
+  }, [visibleIncidents, safePage]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [search, pending]);
 
   return (
     <div className="space-y-4">
@@ -182,27 +212,37 @@ export default function IncidentsPage() {
         </button>
       </div>
 
-      <div className="evo-card overflow-x-auto">
-        <table className="w-full text-left text-sm">
-          <thead className="border-b border-border-subtle bg-surface-subtle text-xs font-bold uppercase text-slate-500">
-            <tr>
-              <th className="px-3 py-2.5">Mã sự cố</th>
-              <th className="px-3 py-2.5">Đơn / Khách hàng</th>
-              <th className="px-3 py-2.5">Hạng mục & Nguyên nhân</th>
-              <th className="px-3 py-2.5 text-right">Bồi thường</th>
-              <th className="px-3 py-2.5">Trạng thái</th>
-              <th className="px-3 py-2.5 text-right">Thao tác</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border-subtle">
-            {loading && incidents.length === 0 && (
+      <div className="evo-card overflow-hidden">
+        <TableSearchBar
+          value={search}
+          onChange={setSearch}
+          placeholder="Tìm mã sự cố, mã đơn, khách, hạng mục…"
+          ariaLabel="Tìm hồ sơ sự cố"
+          filteredCount={visibleIncidents.length}
+          totalCount={statusFiltered.length}
+          unitLabel="hồ sơ sự cố"
+        />
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-border-subtle bg-surface-subtle text-xs font-bold uppercase text-slate-500">
               <tr>
-                <td colSpan={6} className="px-3 py-8 text-center text-sm text-slate-500">
-                  Đang tải hồ sơ sự cố…
-                </td>
+                <th className="px-3 py-2.5">Mã sự cố</th>
+                <th className="px-3 py-2.5">Đơn / Khách hàng</th>
+                <th className="px-3 py-2.5">Hạng mục & Nguyên nhân</th>
+                <th className="px-3 py-2.5 text-right">Bồi thường</th>
+                <th className="px-3 py-2.5">Trạng thái</th>
+                <th className="px-3 py-2.5 text-right">Thao tác</th>
               </tr>
-            )}
-            {visibleIncidents.map((sc) => (
+            </thead>
+            <tbody className="divide-y divide-border-subtle">
+              {loading && incidents.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="px-3 py-8 text-center text-sm text-slate-500">
+                    Đang tải hồ sơ sự cố…
+                  </td>
+                </tr>
+              )}
+              {pagedIncidents.map((sc) => (
               <tr key={sc.MaSuCo} className="hover:bg-surface-subtle/60">
                 <td className="px-3 py-2.5 whitespace-nowrap">
                   <div className="font-mono text-xs font-bold text-primary">{sc.MaSuCo}</div>
@@ -300,15 +340,27 @@ export default function IncidentsPage() {
                 </td>
               </tr>
             ))}
-            {!loading && visibleIncidents.length === 0 && (
+            {!loading && pagedIncidents.length === 0 && (
               <tr>
                 <td colSpan={6} className="px-3 py-8 text-center text-sm text-slate-500">
-                  {pending ? 'Không có sự cố chờ duyệt.' : 'Chưa có hồ sơ sự cố.'}
+                  {search.trim()
+                    ? 'Không tìm thấy hồ sơ sự cố phù hợp.'
+                    : pending
+                    ? 'Không có sự cố chờ duyệt.'
+                    : 'Chưa có hồ sơ sự cố.'}
                 </td>
               </tr>
             )}
           </tbody>
         </table>
+        </div>
+        <TablePagination
+          page={safePage}
+          totalPages={totalPages}
+          totalItems={visibleIncidents.length}
+          onPageChange={setPage}
+          unitLabel="hồ sơ sự cố"
+        />
       </div>
 
       <ConfirmModal
@@ -348,7 +400,7 @@ export default function IncidentsPage() {
             </label>
             <input
               id="inc-order"
-              className="evo-input text-sm font-mono"
+              className="evo-input text-base sm:text-sm font-mono"
               name="maDonGiat"
               required
               maxLength={20}
@@ -359,13 +411,13 @@ export default function IncidentsPage() {
             <label htmlFor="inc-item" className="mb-1 block text-xs font-bold text-slate-700">
               Hạng mục hư hỏng *
             </label>
-            <input id="inc-item" className="evo-input text-sm" name="hangMucHuHong" required maxLength={100} />
+            <input id="inc-item" className="evo-input text-base sm:text-sm" name="hangMucHuHong" required maxLength={100} />
           </div>
           <div>
             <label htmlFor="inc-reason" className="mb-1 block text-xs font-bold text-slate-700">
               Nguyên nhân *
             </label>
-            <textarea id="inc-reason" rows={2} className="evo-input text-sm" name="moTaNguyenNhan" required maxLength={500} />
+            <textarea id="inc-reason" rows={2} className="evo-input text-base sm:text-sm" name="moTaNguyenNhan" required maxLength={500} />
           </div>
           <div>
             <label htmlFor="inc-amount" className="mb-1 block text-xs font-bold text-slate-700">
@@ -373,10 +425,14 @@ export default function IncidentsPage() {
             </label>
             <MoneyInput
               id="inc-amount"
+              aria-describedby="inc-amount-hint"
               value={createAmount}
               onChange={setCreateAmount}
               placeholder="0"
             />
+            <p id="inc-amount-hint" className="mt-1 text-[11px] text-slate-500">
+              Mức bồi thường tích lũy tối đa bằng 10 lần tổng tiền dịch vụ của đơn.
+            </p>
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <button
@@ -412,7 +468,7 @@ export default function IncidentsPage() {
               id="inc-next-status"
               value={nextStatus}
               onChange={(e) => setNextStatus(e.target.value)}
-              className="evo-input text-sm"
+              className="evo-input text-base sm:text-sm"
             >
               <option value="Đã duyệt">Đã duyệt</option>
               <option value="Đã bồi thường">Đã bồi thường</option>

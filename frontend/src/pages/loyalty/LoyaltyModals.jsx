@@ -25,7 +25,7 @@ export function CreateVoucherModal({
       maxWidth="max-w-lg"
     >
       <form onSubmit={handleCreateVoucher} className="space-y-3.5">
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label htmlFor="vch-code" className="mb-1 block text-xs font-bold text-slate-700">
               Mã code *
@@ -37,7 +37,7 @@ export function CreateVoucherModal({
               maxLength={30}
               value={voucherForm.maCode}
               onChange={(e) => setVoucherForm({ ...voucherForm, maCode: e.target.value })}
-              className="evo-input text-sm font-mono uppercase"
+              className="evo-input text-base sm:text-sm font-mono uppercase"
               placeholder="EVO2026"
             />
           </div>
@@ -49,7 +49,7 @@ export function CreateVoucherModal({
               id="vch-type"
               value={voucherForm.loaiGiam}
               onChange={(e) => setVoucherForm({ ...voucherForm, loaiGiam: e.target.value })}
-              className="evo-input text-sm"
+              className="evo-input text-base sm:text-sm"
             >
               <option value="Phần trăm">Phần trăm (%)</option>
               <option value="Tiền mặt">Tiền mặt (đ)</option>
@@ -68,7 +68,7 @@ export function CreateVoucherModal({
             maxLength={150}
             value={voucherForm.tenChuongTrinh}
             onChange={(e) => setVoucherForm({ ...voucherForm, tenChuongTrinh: e.target.value })}
-            className="evo-input text-sm"
+            className="evo-input text-base sm:text-sm"
           />
         </div>
 
@@ -83,7 +83,7 @@ export function CreateVoucherModal({
                 required
                 value={voucherForm.giaTriGiam}
                 onChange={(val) => setVoucherForm({ ...voucherForm, giaTriGiam: val })}
-                className="evo-input text-sm tabular-nums font-semibold"
+                className="evo-input text-base sm:text-sm tabular-nums font-semibold"
               />
             ) : (
               <input
@@ -94,7 +94,7 @@ export function CreateVoucherModal({
                 required
                 value={voucherForm.giaTriGiam}
                 onChange={(e) => setVoucherForm({ ...voucherForm, giaTriGiam: e.target.value })}
-                className="evo-input text-sm tabular-nums"
+                className="evo-input text-base sm:text-sm tabular-nums"
               />
             )}
           </div>
@@ -106,7 +106,7 @@ export function CreateVoucherModal({
               id="vch-max"
               value={voucherForm.giamToiDa}
               onChange={(val) => setVoucherForm({ ...voucherForm, giamToiDa: val })}
-              className="evo-input text-sm tabular-nums font-semibold"
+              className="evo-input text-base sm:text-sm tabular-nums font-semibold"
             />
           </div>
           <div>
@@ -117,12 +117,12 @@ export function CreateVoucherModal({
               id="vch-min"
               value={voucherForm.donToiThieu}
               onChange={(val) => setVoucherForm({ ...voucherForm, donToiThieu: val })}
-              className="evo-input text-sm tabular-nums font-semibold"
+              className="evo-input text-base sm:text-sm tabular-nums font-semibold"
             />
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label htmlFor="vch-start" className="mb-1 block text-xs font-bold text-slate-700">
               Từ ngày *
@@ -133,7 +133,7 @@ export function CreateVoucherModal({
               required
               value={voucherForm.ngayBatDau}
               onChange={(e) => setVoucherForm({ ...voucherForm, ngayBatDau: e.target.value })}
-              className="evo-input text-sm tabular-nums"
+              className="evo-input text-base sm:text-sm tabular-nums"
             />
           </div>
           <div>
@@ -144,14 +144,15 @@ export function CreateVoucherModal({
               id="vch-end"
               type="date"
               required
+              min={voucherForm.ngayBatDau || undefined}
               value={voucherForm.ngayKetThuc}
               onChange={(e) => setVoucherForm({ ...voucherForm, ngayKetThuc: e.target.value })}
-              className="evo-input text-sm tabular-nums"
+              className="evo-input text-base sm:text-sm tabular-nums"
             />
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
             <label htmlFor="vch-time-start" className="mb-1 block text-xs font-bold text-slate-700">
               Giờ bắt đầu
@@ -161,7 +162,7 @@ export function CreateVoucherModal({
               type="time"
               value={voucherForm.gioBatDauApDung}
               onChange={(e) => setVoucherForm({ ...voucherForm, gioBatDauApDung: e.target.value })}
-              className="evo-input text-sm tabular-nums"
+              className="evo-input text-base sm:text-sm tabular-nums"
             />
           </div>
           <div>
@@ -173,7 +174,7 @@ export function CreateVoucherModal({
               type="time"
               value={voucherForm.gioKetThucApDung}
               onChange={(e) => setVoucherForm({ ...voucherForm, gioKetThucApDung: e.target.value })}
-              className="evo-input text-sm tabular-nums"
+              className="evo-input text-base sm:text-sm tabular-nums"
             />
           </div>
           <div>
@@ -186,7 +187,7 @@ export function CreateVoucherModal({
               min="1"
               value={voucherForm.gioiHanLuot}
               onChange={(e) => setVoucherForm({ ...voucherForm, gioiHanLuot: e.target.value })}
-              className="evo-input text-sm tabular-nums"
+              className="evo-input text-base sm:text-sm tabular-nums"
             />
           </div>
         </div>
@@ -300,7 +301,7 @@ export function ConfirmBookingModal({
                     aria-label={`Dịch vụ dòng ${idx + 1}`}
                     value={row.maDichVu}
                     onChange={(e) => updateBookingItem(idx, { maDichVu: e.target.value })}
-                    className="evo-input min-w-0 flex-1 text-sm"
+                    className="evo-input min-w-0 flex-1 text-base sm:text-sm"
                   >
                     {services.map((s) => (
                       <option key={s.MaDichVu} value={s.MaDichVu}>
@@ -315,7 +316,7 @@ export function ConfirmBookingModal({
                     min={isPiece ? '1' : '0'}
                     value={row.soLuong}
                     onChange={(e) => updateBookingItem(idx, { soLuong: e.target.value })}
-                    className="evo-input w-20 text-sm tabular-nums"
+                    className="evo-input w-20 text-base sm:text-sm tabular-nums"
                   />
                   <span className="w-10 shrink-0 text-[11px] font-semibold text-slate-500">
                     {isPiece ? 'chiếc' : 'kg'}
@@ -358,7 +359,7 @@ export function ConfirmBookingModal({
                 })
               }
               placeholder="Không áp dụng mã"
-              className="evo-input min-w-0 flex-1 font-mono text-sm uppercase"
+              className="evo-input min-w-0 flex-1 font-mono text-base sm:text-sm uppercase"
             />
             {bookingForm.maCodeKhuyenMai && (
               <button
@@ -394,11 +395,11 @@ export function ConfirmBookingModal({
           <label htmlFor="bk-shipper" className="mb-1 block text-xs font-bold text-slate-700">
             Shipper lấy đồ
           </label>
-          <select
+            <select
             id="bk-shipper"
             value={bookingForm.maShipperLayDo}
             onChange={(e) => setBookingForm({ ...bookingForm, maShipperLayDo: e.target.value })}
-            className="evo-input text-sm"
+            className="evo-input text-base sm:text-sm"
           >
             <option value="">Chưa phân công</option>
             {shippers.map((sh) => (
@@ -419,7 +420,7 @@ export function ConfirmBookingModal({
             maxLength={500}
             value={bookingForm.ghiChu}
             onChange={(e) => setBookingForm({ ...bookingForm, ghiChu: e.target.value })}
-            className="evo-input text-sm"
+            className="evo-input text-base sm:text-sm"
           />
         </div>
 

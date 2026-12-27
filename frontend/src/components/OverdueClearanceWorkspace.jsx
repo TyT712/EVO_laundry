@@ -1,11 +1,12 @@
 import ShelfLocationEditor from './ShelfLocationEditor';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Archive, CalendarClock, PhoneCall, RefreshCw } from 'lucide-react';
 import { api, getErrorMessage, peekGetCacheData } from '../api/client';
 import Modal from './Modal';
 import MoneyInput from './MoneyInput';
 import { EmptyState, PageLoader } from './PageState';
 import StatusBanner from './StatusBanner';
+import { DEFAULT_PAGE_SIZE, TablePagination, TableSearchBar } from './TableControls';
 import { formatCurrency, formatDate, formatDateTime, getHueDateString } from '../utils/format';
 
 const tiers = [
@@ -74,6 +75,11 @@ export default function OverdueClearanceWorkspace({ isOwner = false }) {
   const [clearTarget, setClearTarget] = useState(null);
   const [clearForm, setClearForm] = useState(emptyClearance);
   const [busy, setBusy] = useState(false);
+
+  const [overdueSearch, setOverdueSearch] = useState('');
+  const [overduePage, setOverduePage] = useState(1);
+  const [clearanceSearch, setClearanceSearch] = useState('');
+  const [clearancePage, setClearancePage] = useState(1);
 
   const loadStatic = useCallback(async (force = false) => {
     try {
@@ -226,7 +232,46 @@ export default function OverdueClearanceWorkspace({ isOwner = false }) {
     }
   };
 
-  const visibleOverdue = tier === null ? overdue : overdue.filter((row) => tiers[tier][1](row.SoNgayLuuTiem));
+  const visibleOverdue = useMemo(() => {
+    const byTier = tier === null ? overdue : overdue.filter((row) => tiers[tier][1](row.SoNgayLuuTiem));
+    const q = overdueSearch.trim().toLowerCase();
+    if (!q) return byTier;
+    return byTier.filter((row) =>
+      [row.MaDonGiat, row.TenKhachHang, row.SoDienThoai, row.ViTriKe, row.HinhThucXuLy]
+        .some((f) => String(f || '').toLowerCase().includes(q))
+    );
+  }, [overdue, tier, overdueSearch]);
+
+  const overdueTotalPages = Math.max(1, Math.ceil(visibleOverdue.length / DEFAULT_PAGE_SIZE));
+  const safeOverduePage = Math.min(overduePage, overdueTotalPages);
+  const pagedOverdue = useMemo(() => {
+    const start = (safeOverduePage - 1) * DEFAULT_PAGE_SIZE;
+    return visibleOverdue.slice(start, start + DEFAULT_PAGE_SIZE);
+  }, [visibleOverdue, safeOverduePage]);
+
+  const filteredClearances = useMemo(() => {
+    const q = clearanceSearch.trim().toLowerCase();
+    if (!q) return clearances;
+    return clearances.filter((c) =>
+      [c.MaThanhLy, c.MaDonGiat, c.HinhThucXuLy, c.TieuDeCongKhai, c.MoTaDoTon, c.TrangThaiKe2Hand]
+        .some((f) => String(f || '').toLowerCase().includes(q))
+    );
+  }, [clearances, clearanceSearch]);
+
+  const clearanceTotalPages = Math.max(1, Math.ceil(filteredClearances.length / DEFAULT_PAGE_SIZE));
+  const safeClearancePage = Math.min(clearancePage, clearanceTotalPages);
+  const pagedClearances = useMemo(() => {
+    const start = (safeClearancePage - 1) * DEFAULT_PAGE_SIZE;
+    return filteredClearances.slice(start, start + DEFAULT_PAGE_SIZE);
+  }, [filteredClearances, safeClearancePage]);
+
+  useEffect(() => {
+    setOverduePage(1);
+  }, [overdueSearch, tier, filter]);
+
+  useEffect(() => {
+    setClearancePage(1);
+  }, [clearanceSearch]);
 
   async function copyReminder(row) {
     try {
@@ -368,24 +413,34 @@ export default function OverdueClearanceWorkspace({ isOwner = false }) {
       {loading && overdue.length === 0 && tab === 'overdue' ? (
         <PageLoader label="Đang tải danh sách đồ tồn…" />
       ) : tab === 'overdue' ? (
-        <div className="rounded-2xl border border-border-subtle bg-white overflow-x-auto">
+        <div className="rounded-2xl border border-border-subtle bg-white overflow-hidden">
+          <TableSearchBar
+            value={overdueSearch}
+            onChange={setOverdueSearch}
+            placeholder="Tìm mã đơn, khách hàng, SĐT, vị trí kệ…"
+            ariaLabel="Tìm đơn đồ quá hạn"
+            filteredCount={visibleOverdue.length}
+            totalCount={overdue.length}
+            unitLabel="đơn quá hạn"
+          />
           {visibleOverdue.length === 0 ? (
             <EmptyState title="Không có đơn đồ tồn phù hợp" />
           ) : (
-            <table className="min-w-full divide-y divide-border-soft text-sm">
-              <thead className="bg-surface-subtle text-xs font-semibold text-slate-600">
-                <tr>
-                  <th className="px-4 py-3 text-left">Mã đơn</th>
-                  <th className="px-4 py-3 text-left">Khách hàng</th>
-                  <th className="px-4 py-3 text-right">Lưu tiệm</th>
-                  <th className="px-4 py-3 text-right">Phí lưu kho</th>
-                  <th className="px-4 py-3 text-center">Liên hệ</th>
-                  <th className="px-4 py-3 text-left">Gia hạn đến</th>
-                  <th className="px-4 py-3 text-right">Thao tác</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border-soft">
-                {visibleOverdue.map((row) => {
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-border-soft text-sm">
+                <thead className="bg-surface-subtle text-xs font-semibold text-slate-600">
+                  <tr>
+                    <th className="px-4 py-3 text-left">Mã đơn</th>
+                    <th className="px-4 py-3 text-left">Khách hàng</th>
+                    <th className="px-4 py-3 text-right">Lưu tiệm</th>
+                    <th className="px-4 py-3 text-right">Phí lưu kho</th>
+                    <th className="px-4 py-3 text-center">Liên hệ</th>
+                    <th className="px-4 py-3 text-left">Gia hạn đến</th>
+                    <th className="px-4 py-3 text-right">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border-soft">
+                  {pagedOverdue.map((row) => {
                   const contactSteps = Math.min(3, Number(row.SoNgayLienHeKhacNhau || 0));
                   const contactDone = contactSteps >= 3 || Boolean(row.DaXacNhanBoDo);
                   const pct = row.DaXacNhanBoDo ? 100 : Math.round((contactSteps / 3) * 100);
@@ -516,26 +571,46 @@ export default function OverdueClearanceWorkspace({ isOwner = false }) {
                 })}
               </tbody>
             </table>
+            </div>
           )}
+          <TablePagination
+            page={safeOverduePage}
+            totalPages={overdueTotalPages}
+            totalItems={visibleOverdue.length}
+            onPageChange={setOverduePage}
+            unitLabel="đơn quá hạn"
+          />
         </div>
       ) : (
-        <div className="rounded-2xl border border-border-subtle bg-white overflow-x-auto">
-          {clearances.length === 0 ? (
-            <EmptyState title="Chưa có biên bản thanh lý" />
+        <div className="rounded-2xl border border-border-subtle bg-white overflow-hidden">
+          <TableSearchBar
+            value={clearanceSearch}
+            onChange={setClearanceSearch}
+            placeholder="Tìm mã thanh lý, đơn gốc, mô tả, trạng thái…"
+            ariaLabel="Tìm biên bản thanh lý và kệ 2hand"
+            filteredCount={filteredClearances.length}
+            totalCount={clearances.length}
+            unitLabel="lô thanh lý"
+          />
+          {filteredClearances.length === 0 ? (
+            <EmptyState
+              title={clearanceSearch.trim() ? 'Không có lô thanh lý phù hợp' : 'Chưa có biên bản thanh lý'}
+            />
           ) : (
-            <table className="min-w-full divide-y divide-border-soft text-sm">
-              <thead className="bg-surface-subtle text-xs font-semibold text-slate-600">
-                <tr>
-                  <th className="px-4 py-3 text-left">Mã TL</th>
-                  <th className="px-4 py-3 text-left">Đơn gốc</th>
-                  <th className="px-4 py-3 text-left">Hình thức</th>
-                  <th className="px-4 py-3 text-left">Mô tả</th>
-                  <th className="px-4 py-3 text-right">Số tiền thu</th>
-                  <th className="px-4 py-3 text-left">Ngày xử lý & Thao tác</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border-soft">
-                {clearances.map((c) => (
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-border-soft text-sm">
+                <thead className="bg-surface-subtle text-xs font-semibold text-slate-600">
+                  <tr>
+                    <th className="px-4 py-3 text-left">Mã TL</th>
+                    <th className="px-4 py-3 text-left">Đơn gốc</th>
+                    <th className="px-4 py-3 text-left">Hình thức</th>
+                    <th className="px-4 py-3 text-left">Mô tả</th>
+                    <th className="px-4 py-3 text-right">Số tiền thu</th>
+                    <th className="px-4 py-3 text-left">Ngày xử lý & Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border-soft">
+                  {pagedClearances.map((c) => (
                   <tr key={c.MaThanhLy} className="hover:bg-canvas/60">
                     <td className="px-4 py-3 font-mono text-xs font-bold whitespace-nowrap">{c.MaThanhLy}</td>
                     <td className="px-4 py-3 font-mono text-xs whitespace-nowrap">{c.MaDonGiat}</td>
@@ -584,7 +659,15 @@ export default function OverdueClearanceWorkspace({ isOwner = false }) {
                 ))}
               </tbody>
             </table>
+            </div>
           )}
+          <TablePagination
+            page={safeClearancePage}
+            totalPages={clearanceTotalPages}
+            totalItems={filteredClearances.length}
+            onPageChange={setClearancePage}
+            unitLabel="lô thanh lý"
+          />
         </div>
       )}
 
@@ -742,7 +825,7 @@ export default function OverdueClearanceWorkspace({ isOwner = false }) {
         maxWidth="max-w-md"
       >
         <form onSubmit={handleExtend} className="space-y-3">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="ov-ext-from" className="block text-xs font-bold text-slate-700 mb-1">
                 Từ ngày *
@@ -764,6 +847,7 @@ export default function OverdueClearanceWorkspace({ isOwner = false }) {
                 id="ov-ext-to"
                 type="date"
                 required
+                min={extForm.tuNgay || undefined}
                 value={extForm.denNgay}
                 onChange={(e) => setExtForm((f) => ({ ...f, denNgay: e.target.value }))}
                 className="evo-input tabular-nums"
@@ -873,7 +957,7 @@ export default function OverdueClearanceWorkspace({ isOwner = false }) {
                   </label>
                   <input
                     id={`ov-clear-${key}`}
-                    className="evo-input text-sm"
+                    className="evo-input text-base sm:text-sm"
                     required
                     maxLength={max}
                     value={clearForm[key]}

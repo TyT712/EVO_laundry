@@ -139,11 +139,19 @@ export function HeaderPhoneSearch({ canSearchPhone, openOrderRoute, inputRef }) 
             setSearchOpen(false);
           }
         }}
-        placeholder="Tra cứu SĐT khách… (/)"
+        placeholder="Tra cứu SĐT…"
         className={`w-full min-h-[40px] rounded-xl border border-slate-300 bg-surface-subtle pl-8 sm:pl-9 ${
-          phoneQuery ? 'pr-8' : 'pr-3'
-        } py-2 text-sm text-ink placeholder:text-slate-500 focus:border-primary focus:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30`}
+          phoneQuery ? 'pr-8' : 'pr-3 sm:pr-9'
+        } py-2 text-base sm:text-sm text-ink placeholder:text-slate-500 focus:border-primary focus:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30`}
       />
+      {!phoneQuery && (
+        <kbd
+          aria-hidden="true"
+          className="hidden sm:inline-flex pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 items-center rounded border border-slate-300 bg-white px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-500"
+        >
+          /
+        </kbd>
+      )}
       {phoneQuery && (
         <button
           type="button"

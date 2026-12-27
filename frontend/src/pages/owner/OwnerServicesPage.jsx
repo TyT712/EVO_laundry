@@ -294,7 +294,7 @@ export default function OwnerServicesPage() {
               id="svc-create-group"
               value={createForm.nhomDichVu}
               onChange={(e) => setCreateForm({ ...createForm, nhomDichVu: e.target.value })}
-              className="evo-input text-sm"
+              className="evo-input text-base sm:text-sm"
             >
               {(groups.length ? groups : [{ NhomDichVu: 'Áo quần', DonViTinh: 'Kg' }]).map((g) => (
                 <option key={g.NhomDichVu} value={g.NhomDichVu}>
@@ -314,10 +314,10 @@ export default function OwnerServicesPage() {
               maxLength={100}
               value={createForm.tenDichVu}
               onChange={(e) => setCreateForm({ ...createForm, tenDichVu: e.target.value })}
-              className="evo-input text-sm"
+              className="evo-input text-base sm:text-sm"
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="svc-create-price" className="mb-1 block text-xs font-bold text-slate-700">
                 Đơn giá ({selectedCreateGroup?.DonViTinh || 'đ'}) *
@@ -327,7 +327,7 @@ export default function OwnerServicesPage() {
                 required
                 value={createForm.donGiaNiemYet}
                 onChange={(val) => setCreateForm({ ...createForm, donGiaNiemYet: val })}
-                className="evo-input text-sm tabular-nums font-semibold"
+                className="evo-input text-base sm:text-sm tabular-nums font-semibold"
               />
             </div>
             <div>
@@ -337,10 +337,16 @@ export default function OwnerServicesPage() {
               <MoneyInput
                 id="svc-create-min"
                 disabled={selectedCreateGroup?.DonViTinh === 'Chiếc'}
+                aria-describedby={selectedCreateGroup?.DonViTinh === 'Chiếc' ? 'svc-create-min-hint' : undefined}
                 value={selectedCreateGroup?.DonViTinh === 'Chiếc' ? '0' : createForm.mucGiaToiThieu}
                 onChange={(val) => setCreateForm({ ...createForm, mucGiaToiThieu: val })}
-                className="evo-input text-sm tabular-nums font-semibold"
+                className="evo-input text-base sm:text-sm tabular-nums font-semibold"
               />
+              {selectedCreateGroup?.DonViTinh === 'Chiếc' && (
+                <p id="svc-create-min-hint" className="mt-1 text-[11px] text-slate-500">
+                  Chỉ áp dụng cho dịch vụ tính theo Kg.
+                </p>
+              )}
             </div>
           </div>
           <div className="flex justify-end gap-2 pt-2">
@@ -369,7 +375,7 @@ export default function OwnerServicesPage() {
         maxWidth="max-w-md"
       >
         <form onSubmit={handleUpdatePrice} className="space-y-3.5">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="svc-edit-price" className="mb-1 block text-xs font-bold text-slate-700">
                 Đơn giá mới (VNĐ) *
@@ -379,7 +385,7 @@ export default function OwnerServicesPage() {
                 required
                 value={priceForm.donGiaMoi}
                 onChange={(val) => setPriceForm({ ...priceForm, donGiaMoi: val })}
-                className="evo-input text-sm tabular-nums font-semibold"
+                className="evo-input text-base sm:text-sm tabular-nums font-semibold"
               />
             </div>
             <div>
@@ -389,10 +395,16 @@ export default function OwnerServicesPage() {
               <MoneyInput
                 id="svc-edit-min"
                 disabled={priceTarget?.DonViTinh === 'Chiếc'}
+                aria-describedby={priceTarget?.DonViTinh === 'Chiếc' ? 'svc-edit-min-hint' : undefined}
                 value={priceTarget?.DonViTinh === 'Chiếc' ? '0' : priceForm.mucGiaToiThieuMoi}
                 onChange={(val) => setPriceForm({ ...priceForm, mucGiaToiThieuMoi: val })}
-                className="evo-input text-sm tabular-nums font-semibold"
+                className="evo-input text-base sm:text-sm tabular-nums font-semibold"
               />
+              {priceTarget?.DonViTinh === 'Chiếc' && (
+                <p id="svc-edit-min-hint" className="mt-1 text-[11px] text-slate-500">
+                  Chỉ áp dụng cho dịch vụ tính theo Kg.
+                </p>
+              )}
             </div>
           </div>
           <div className="flex justify-end gap-2 pt-2">

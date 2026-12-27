@@ -2,6 +2,7 @@ import { AlertTriangle, Banknote, Printer, Scale, Tag, Truck, X } from 'lucide-r
 import ShelfLocationEditor from '../../components/ShelfLocationEditor';
 import Modal from '../../components/Modal';
 import { PageLoader } from '../../components/PageState';
+import StatusBanner from '../../components/StatusBanner';
 import {
   formatCurrency,
   formatDateTime,
@@ -22,6 +23,8 @@ export default function PosOrderDetailPanel({
   detailLoading,
   detailError = '',
   onClearDetailError,
+  detailNotice = '',
+  onClearNotice,
   reloadDetail,
   setDetail,
   weightMap,
@@ -69,6 +72,14 @@ export default function PosOrderDetailPanel({
         <PageLoader label="Đang tải chi tiết…" />
       ) : (
         <div className="space-y-5">
+          {detailNotice && (
+            <StatusBanner
+              type="success"
+              message={detailNotice}
+              autoScroll={false}
+              onClose={onClearNotice}
+            />
+          )}
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-soft pb-3">
             <div className="flex flex-wrap items-center gap-2">
               <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${getOrderStatusBadge(ord.TrangThaiDon)}`}>
@@ -206,7 +217,7 @@ export default function PosOrderDetailPanel({
                                   handleSaveWeight(it.MaDichVu);
                                 }
                               }}
-                              className="evo-input w-20 py-1 px-2 text-right text-xs tabular-nums"
+                              className="evo-input w-20 py-1 px-2 text-right text-base sm:text-xs tabular-nums"
                             />
                             <button
                               type="button"
@@ -243,7 +254,7 @@ export default function PosOrderDetailPanel({
                   aria-label="Chọn mã giảm giá áp dụng cho đơn"
                   value={voucherCode}
                   onChange={(e) => setVoucherCode(e.target.value)}
-                  className="evo-input py-1.5 text-xs w-44"
+                  className="evo-input py-1.5 text-base sm:text-xs w-44"
                 >
                   <option value="">Chọn mã giảm giá</option>
                   {vouchers.map((v) => (

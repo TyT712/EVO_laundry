@@ -618,7 +618,7 @@ export default function PosDeliveriesPage() {
                 <label htmlFor="del-fail-reason" className="mb-1 block text-xs font-bold text-slate-700">
                   Lý do thất bại *
                 </label>
-                <input id="del-fail-reason" className="evo-input text-sm" name="lyDoThatBai" required maxLength={255} />
+                <input id="del-fail-reason" className="evo-input text-base sm:text-sm" name="lyDoThatBai" required maxLength={255} />
               </div>
               <div>
                 <label htmlFor="del-reschedule" className="mb-1 block text-xs font-bold text-slate-700">
@@ -639,13 +639,13 @@ export default function PosDeliveriesPage() {
                 <label htmlFor="del-bags" className="mb-1 block text-xs font-bold text-slate-700">
                   Số túi nhận *
                 </label>
-                <input id="del-bags" className="evo-input text-sm tabular-nums" name="soTuiNhan" type="number" min="1" required />
+                <input id="del-bags" className="evo-input text-base sm:text-sm tabular-nums" name="soTuiNhan" type="number" min="1" required />
               </div>
               <div>
                 <label htmlFor="del-handover" className="mb-1 block text-xs font-bold text-slate-700">
                   Tình trạng bàn giao
                 </label>
-                <input id="del-handover" className="evo-input text-sm" name="ghiChuBanGiao" maxLength={255} />
+                <input id="del-handover" className="evo-input text-base sm:text-sm" name="ghiChuBanGiao" maxLength={255} />
               </div>
             </>
           )}
@@ -663,7 +663,7 @@ export default function PosDeliveriesPage() {
               id="del-edit-shipper"
               value={editShipper}
               onChange={(e) => setEditShipper(e.target.value)}
-              className="evo-input text-sm"
+              className="evo-input text-base sm:text-sm"
             >
               <option value="">Chưa phân công</option>
               {shippers.map((sh) => (
@@ -682,7 +682,7 @@ export default function PosDeliveriesPage() {
               id="del-edit-status"
               value={editStatus}
               onChange={(e) => setEditStatus(e.target.value)}
-              className="evo-input text-sm"
+              className="evo-input text-base sm:text-sm"
             >
               {DELIVERY_STATUSES.map((st) => (
                 <option key={st} value={st}>
@@ -702,7 +702,7 @@ export default function PosDeliveriesPage() {
               maxLength={255}
               value={editNote}
               onChange={(e) => setEditNote(e.target.value)}
-              className="evo-input text-sm"
+              className="evo-input text-base sm:text-sm"
             />
           </div>
 
