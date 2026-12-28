@@ -1,4 +1,4 @@
-import { parseB2BSchedule } from '../utils/domainTags.js';
+import { parseB2BSchedule, stripBookingMetaTags } from '../utils/domainTags.js';
 import { parseStrictSqlDate, toNullableString } from '../utils/helpers.js';
 
 let dbModulePromise = null;
@@ -106,6 +106,7 @@ function enrichDeliveryItem(item, nowParts = getHueNowParts()) {
 
   return {
     ...item,
+    ...(item.GhiChu !== undefined && { GhiChu: stripBookingMetaTags(item.GhiChu) }),
     LaDonB2B: laDonB2B,
     GioLayCoDinh: schedule.gioLayCoDinh,
     GioGiaoCoDinh: schedule.gioGiaoCoDinh,

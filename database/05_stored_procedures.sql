@@ -2725,7 +2725,8 @@ CREATE OR ALTER PROCEDURE dbo.sp_XacNhanDatLichOnline
     @ChiTietDichVuJson  NVARCHAR(MAX) = NULL,
     @ThoiGianHenTra     DATETIME2(0) = NULL,
     @MaShipperLayDo     VARCHAR(20) = NULL,
-    @GhiChu             NVARCHAR(400) = NULL
+    @GhiChu             NVARCHAR(400) = NULL,
+    @GhiChuSach         NVARCHAR(400) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -2773,6 +2774,24 @@ BEGIN
         DECLARE @HenTra DATETIME2(0) = COALESCE(@ThoiGianHenTra, DATEADD(HOUR, 24, @HenLay));
         IF @HenTra < @Now SET @HenTra = DATEADD(HOUR, 24, @Now);
 
+        DECLARE @KhoangTrang NVARCHAR(7) = N' ' + NCHAR(9) + NCHAR(10) + NCHAR(11)
+            + NCHAR(12) + NCHAR(13) + NCHAR(160);
+        DECLARE @GhiChuDonSach NVARCHAR(400) = NULLIF(TRIM(@KhoangTrang FROM @GhiChuSach), N'');
+        IF @GhiChuDonSach IS NULL
+        BEGIN
+            SET @GhiChuDonSach = TRIM(@KhoangTrang FROM COALESCE(@GhiChu, @GhiChuCu));
+            DECLARE @CuoiTag INT = CHARINDEX(N']', @GhiChuDonSach);
+            WHILE @CuoiTag > 0 AND (
+                LEFT(UPPER(@GhiChuDonSach), 4) IN (N'[DV:', N'[KM:')
+                OR LEFT(UPPER(@GhiChuDonSach), 12) = N'[KM_DATLICH:'
+            )
+            BEGIN
+                SET @GhiChuDonSach = TRIM(@KhoangTrang FROM SUBSTRING(@GhiChuDonSach, @CuoiTag + 1, 400));
+                SET @CuoiTag = CHARINDEX(N']', @GhiChuDonSach);
+            END;
+            SET @GhiChuDonSach = NULLIF(@GhiChuDonSach, N'');
+        END;
+
         DECLARE @YcJson NVARCHAR(MAX) = (
             SELECT
                 N'Lấy đồ tận nơi' AS LoaiLuot,
@@ -2782,7 +2801,7 @@ BEGIN
                 CAST(20000 AS DECIMAL(12, 0)) AS PhiGiaoNhan,
                 @MaShipperLayDo AS MaNhanVienShipper,
                 CAST(0 AS BIT) AS ThuHoTienDon,
-                COALESCE(@GhiChu, @GhiChuCu) AS GhiChu
+                @GhiChuDonSach AS GhiChu
             FOR JSON PATH
         );
 
@@ -2793,7 +2812,7 @@ BEGIN
             @SoDienThoaiKhach = @SDT,
             @DiaChiKhach = @DiaChi,
             @ThoiGianHenTra = @HenTra,
-            @GhiChuDon = @GhiChuCu,
+            @GhiChuDon = @GhiChuDonSach,
             @MaNhanVienLap = @MaNhanVienXuLy,
             @ChiTietDichVuJson = @ChiTietDichVuJson,
             @YeuCauGiaoNhanJson = @YcJson;

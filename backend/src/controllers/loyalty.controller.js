@@ -1,7 +1,7 @@
 import { getPool, sql } from '../config/db.js';
 import { handleControllerError } from '../middlewares/error.middleware.js';
 import { applyBookingVoucher } from '../services/voucher.service.js';
-import { formatBookingMeta, normalizePromoCode, parseBookingMeta, withBookingMeta } from '../utils/domainTags.js';
+import { formatBookingMeta, normalizePromoCode, parseBookingMeta, stripBookingMetaTags, withBookingMeta } from '../utils/domainTags.js';
 import {
   generateCode,
   nowHueSqlDate,
@@ -299,6 +299,7 @@ export async function processOnlineBooking(req, res, next) {
     let chiTietDichVuJson = null;
     let thoiGianHenTra = null;
     let maCodeKhuyenMai = null;
+    let cleanNote = null;
     const pool = await getPool();
     const maShipperLayDo = toNullableString(
       req.body.maShipperLayDo ?? req.body.MaShipperLayDo ?? req.body.maNhanVienShipper
@@ -355,6 +356,7 @@ export async function processOnlineBooking(req, res, next) {
         details.push({ MaDichVu, SoLuong: quantity.value });
       }
       chiTietDichVuJson = JSON.stringify(details);
+      cleanNote = stripBookingMetaTags(ghiChu ?? meta.ghiChuSach)?.slice(0, 400) ?? null;
       ghiChu = formatBookingMeta(meta.dichVuKhachChon, maCodeKhuyenMai, ghiChu ?? meta.ghiChuSach);
       if (ghiChu === null) return invalid('Thông tin dịch vụ và khuyến mãi vượt quá dung lượng ghi chú.');
     }
@@ -369,6 +371,7 @@ export async function processOnlineBooking(req, res, next) {
       .input('ThoiGianHenTra', sql.DateTime2(0), thoiGianHenTra)
       .input('MaShipperLayDo', sql.VarChar(20), maShipperLayDo)
       .input('GhiChu', sql.NVarChar(400), ghiChu)
+      .input('GhiChuSach', sql.NVarChar(400), cleanNote)
       .execute('dbo.sp_XacNhanDatLichOnline');
 
     // sp_TiepNhanDonGiat có thể trả bản ghi đơn trước bản ghi booking.
