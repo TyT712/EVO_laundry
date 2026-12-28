@@ -2,7 +2,7 @@
 export const STORE_TIMEZONE = 'Asia/Ho_Chi_Minh';
 
 export function formatCleanNote(value) {
-  return (value ?? '').replace(/\[(?:DV|KM|KM_DATLICH):[^\]\r\n]*\]/gi, '').trim();
+  return String(value ?? '').replace(/\[(?:DV|KM|KM_DATLICH):[^\]\r\n]*\]/gi, ' ').replace(/\s{2,}/g, ' ').trim();
 }
 
 const pad2 = (n) => String(n).padStart(2, '0');

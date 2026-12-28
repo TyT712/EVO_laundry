@@ -26,7 +26,8 @@ export function maskReviewName(name) {
 }
 
 export function stripBookingMetaTags(ghiChu) {
-  return ghiChu?.replace(/\[(?:DV|KM|KM_DATLICH):[^\]\r\n]*\]/gi, '').trim() || null;
+  if (ghiChu == null) return null;
+  return String(ghiChu).replace(/\[(?:DV|KM|KM_DATLICH):[^\]\r\n]*\]/gi, ' ').replace(/\s{2,}/g, ' ').trim() || null;
 }
 
 export function parseBookingMeta(ghiChu) {

@@ -845,9 +845,15 @@ CREATE OR ALTER VIEW dbo.vw_LuotGiaoNhanChoNhan
 AS
 SELECT yc.MaYeuCauGiaoNhan, yc.MaDonGiat, yc.LoaiLuot, kh.HoTen AS TenKhachHang,
        yc.SoDienThoaiNhan, yc.DiaChiLayGiao,
-       CASE WHEN CHARINDEX(N',', yc.DiaChiLayGiao) > 0
-            THEN LTRIM(RTRIM(SUBSTRING(yc.DiaChiLayGiao, CHARINDEX(N',', yc.DiaChiLayGiao) + 1, 255)))
-            ELSE N'TP. Huế' END AS KhuVuc,
+       COALESCE(
+            NULLIF(
+                CASE WHEN CHARINDEX(N',', yc.DiaChiLayGiao) > 0
+                     THEN LTRIM(RTRIM(SUBSTRING(yc.DiaChiLayGiao, CHARINDEX(N',', yc.DiaChiLayGiao) + 1, 255)))
+                END,
+                N''
+            ),
+            N'TP. Huế'
+       ) AS KhuVuc,
        yc.ThoiGianHen, yc.ThoiDiemCapNhat, yc.TrangThaiGiaoNhan,
        yc.PhiGiaoNhan,
        CASE WHEN dg.TrangThaiThanhToan = N'Đã thanh toán' OR dg.TrangThaiDon = N'Đã hủy'

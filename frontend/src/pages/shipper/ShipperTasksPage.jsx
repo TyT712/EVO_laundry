@@ -23,6 +23,7 @@ import Modal from '../../components/Modal';
 import StatusBanner from '../../components/StatusBanner';
 import { targetPath } from '../../config/appTarget';
 import {
+  formatCleanNote,
   formatCurrency,
   formatDateTime,
   toLocalDateTimeInputValue,
@@ -594,14 +595,17 @@ export default function ShipperTasksPage() {
                   </div>
                 )}
 
-                {item.GhiChu && (
-                  <p
-                    dir="auto"
-                    className="min-w-0 rounded-xl bg-sky-50/75 px-3 py-2 text-xs text-slate-700 break-words [overflow-wrap:anywhere]"
-                  >
-                    {item.GhiChu}
-                  </p>
-                )}
+                {(() => {
+                  const cleanNote = formatCleanNote(item.GhiChu);
+                  return cleanNote ? (
+                    <p
+                      dir="auto"
+                      className="min-w-0 rounded-xl bg-sky-50/75 px-3 py-2 text-xs text-slate-700 break-words [overflow-wrap:anywhere]"
+                    >
+                      {cleanNote}
+                    </p>
+                  ) : null;
+                })()}
               </div>
 
               {/* Actions */}
