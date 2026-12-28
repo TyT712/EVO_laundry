@@ -1,7 +1,7 @@
 import { targetPath } from '../../config/appTarget';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Archive, DollarSign, LayoutDashboard, Package, RefreshCw, ShoppingBag } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useOutletContext } from 'react-router-dom';
 import { api, getErrorMessage, peekGetCache } from '../../api/client';
 import ConfirmModal from '../../components/ConfirmModal';
 import StatusBanner from '../../components/StatusBanner';
@@ -373,16 +373,79 @@ const pendingIncidentsPath = '/app/incidents?tab=incidents&status=pending';
 
 function ApprovalList({ title, empty, children }) {
   return (
-    <div className="flex min-h-0 flex-1 flex-col rounded-xl border border-border-soft">
+    <div className="rounded-xl border border-border-soft">
       <h3 className="rounded-t-xl bg-surface-subtle px-3 py-2 text-xs font-bold text-ink">{title}</h3>
-      <div className="max-h-72 divide-y divide-border-soft overflow-y-auto overscroll-contain px-3 lg:max-h-none">
+      <div className="max-h-60 divide-y divide-border-soft overflow-y-auto overscroll-contain px-3">
         {children.length ? children : <p className="py-3 text-xs text-muted-foreground">{empty}</p>}
       </div>
     </div>
   );
 }
 
+function OperationsSummary({ queueCounts, kpi, latestMonth, emptyMessage }) {
+  const queues = [
+    { label: 'Đặt lịch Online chờ xác nhận', count: queueCounts.bookings ?? 0, path: '/app/orders?tab=bookings' },
+    { label: 'COD shipper chờ thu hồi', count: queueCounts.cod ?? 0, path: '/app/deliveries?tab=pendingCod' },
+    { label: 'Vật tư dưới mức tối thiểu', count: kpi?.SoVatTuCanhBao ?? 0, path: '/app/inventory' },
+    { label: 'Đồ tồn quá hạn cần xử lý', count: kpi?.SoDonQuaHan ?? 0, path: '/app/overdue' },
+  ];
+  const revenue = Number(latestMonth?.TongDoanhThu ?? 0);
+  const profit = Number(latestMonth?.LoiNhuanRong ?? 0);
+  const metrics = [
+    { label: 'Tổng doanh thu', value: formatCurrency(revenue) },
+    { label: 'Tổng chi phí', value: formatCurrency(latestMonth?.TongChiPhi) },
+    { label: 'Lợi nhuận ròng', value: formatCurrency(profit), color: profit >= 0 ? 'text-emerald-ink' : 'text-danger-ink' },
+    { label: 'Biên lợi nhuận', value: revenue > 0 ? Math.round((profit / revenue) * 100) + '%' : '—' },
+  ];
+
+  return (
+    <section className="evo-card min-w-0 flex-1 space-y-4 p-4" aria-labelledby="owner-operations-heading">
+      <h2 id="owner-operations-heading" className="text-sm font-extrabold text-ink">Nhắc việc vận hành &amp; Tóm tắt tháng</h2>
+      <div className="space-y-2">
+        <h3 className="text-xs font-bold text-ink">Hàng đợi vận hành cần chú ý</h3>
+        <ul className="divide-y divide-border-soft rounded-xl border border-border-soft">
+          {queues.map(({ label, count, path }) => (
+            <li key={path}>
+              <Link
+                to={targetPath(path)}
+                className="flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-ink transition-colors hover:bg-surface-subtle hover:text-primary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+              >
+                <span>{label}</span>
+                <span className="shrink-0 rounded-full bg-surface-subtle px-2 py-0.5 font-bold text-primary tabular-nums">{count}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="space-y-2 border-t border-border-soft pt-4">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <h3 className="text-xs font-bold text-ink">Tóm tắt P&amp;L tháng gần nhất</h3>
+          <Link to={targetPath('/app/finance')} className="text-xs font-semibold text-primary hover:underline">
+            Chi tiết tài chính <span aria-hidden="true">→</span>
+          </Link>
+        </div>
+        {latestMonth ? (
+          <>
+            <p className="text-xs text-muted-foreground tabular-nums">
+              Tháng {latestMonth.ThangNam.slice(5)}/{latestMonth.ThangNam.slice(0, 4)}
+            </p>
+            <dl className="grid grid-cols-2 gap-2 text-xs">
+              {metrics.map(({ label, value, color = 'text-ink' }) => (
+                <div key={label} className="min-w-0 rounded-xl border border-border-soft bg-surface-subtle px-3 py-2">
+                  <dt className="font-semibold text-muted-foreground">{label}</dt>
+                  <dd className={`mt-1 font-extrabold break-words tabular-nums ${color}`}>{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </>
+        ) : <p className="text-xs text-muted-foreground">{emptyMessage}</p>}
+      </div>
+    </section>
+  );
+}
+
 export default function OwnerDashboardPage() {
+  const queueCounts = useOutletContext() || {};
   const [initialSnapshot] = useState(() => readDashboardCacheSnapshot(peekGetCache));
 
   const [kpi, setKpi] = useState(initialSnapshot.kpi);
@@ -501,7 +564,8 @@ export default function OwnerDashboardPage() {
   const safePendingIncidents = Array.isArray(pendingIncidents) ? pendingIncidents : null;
 
   const revenue = useMemo(() => groupRevenue(safeDaily, mode), [safeDaily, mode]);
-  const month = safeMonths?.find((item) => item.ThangNam === selectedMonth) ?? safeMonths?.at(-1);
+  const latestMonth = safeMonths?.at(-1);
+  const month = safeMonths?.find((item) => item.ThangNam === selectedMonth) ?? latestMonth;
   const year = getHueDateString().slice(0, 4);
   const b2bByMonth = new Map((safeMonths ?? []).map((item) => [item.ThangNam, Number(item.DoanhThuB2B ?? 0)]));
   const b2bMonths = Array.from({ length: 12 }, (_, index) => {
@@ -617,58 +681,61 @@ export default function OwnerDashboardPage() {
           </section>
         </div>
 
-        <section className="evo-card flex h-full min-w-0 flex-col gap-3 p-4 lg:col-span-5" aria-labelledby="owner-approvals-heading">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 id="owner-approvals-heading" className="flex items-center gap-2 text-sm font-extrabold text-ink">
-              Việc cần duyệt
-              <span className="rounded-full bg-rose-100 px-2 py-0.5 text-xs text-danger-ink tabular-nums">{importCount + incidentCount}</span>
-            </h2>
-            <div className="flex gap-3 text-xs font-semibold text-primary">
-              <Link to={targetPath(pendingImportsPath)} className="hover:underline">Tất cả phiếu nhập</Link>
-              <Link to={targetPath(pendingIncidentsPath)} className="hover:underline">Tất cả sự cố</Link>
+        <div className="flex min-w-0 flex-col gap-4 lg:col-span-5">
+          <section className="evo-card min-w-0 space-y-3 p-4" aria-labelledby="owner-approvals-heading">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 id="owner-approvals-heading" className="flex items-center gap-2 text-sm font-extrabold text-ink">
+                Việc cần duyệt
+                <span className="rounded-full bg-rose-100 px-2 py-0.5 text-xs text-danger-ink tabular-nums">{importCount + incidentCount}</span>
+              </h2>
+              <div className="flex gap-3 text-xs font-semibold text-primary">
+                <Link to={targetPath(pendingImportsPath)} className="hover:underline">Tất cả phiếu nhập</Link>
+                <Link to={targetPath(pendingIncidentsPath)} className="hover:underline">Tất cả sự cố</Link>
+              </div>
             </div>
-          </div>
-          <ApprovalList title="Phiếu nhập kho chờ duyệt"
-            empty={safePendingImports ? 'Không có phiếu chờ duyệt.' : loading ? 'Đang tải…' : 'Không tải được phiếu nhập.'}>
-            {(safePendingImports ?? []).map((item) => (
-              <div key={item.MaPhieuNhap} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-                <div className="min-w-0 flex-1 basis-32 break-words text-xs">
-                  <p className="font-data font-bold text-primary">{item.MaPhieuNhap}</p>
-                  <p className="font-semibold">{item.TenNhaCungCap}</p>
-                  <p className="text-muted-foreground tabular-nums">{formatDateTime(item.ThoiDiemNhap)}</p>
-                  {item.TongTienPhieuNhap != null && (
-                    <p className="text-muted-foreground tabular-nums">Ước tính {formatCurrency(item.TongTienPhieuNhap)}</p>
-                  )}
+            <ApprovalList title="Phiếu nhập kho chờ duyệt"
+              empty={safePendingImports ? 'Không có phiếu chờ duyệt.' : loading ? 'Đang tải…' : 'Không tải được phiếu nhập.'}>
+              {(safePendingImports ?? []).map((item) => (
+                <div key={item.MaPhieuNhap} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                  <div className="min-w-0 flex-1 basis-32 break-words text-xs">
+                    <p className="font-data font-bold text-primary">{item.MaPhieuNhap}</p>
+                    <p className="font-semibold">{item.TenNhaCungCap}</p>
+                    <p className="text-muted-foreground tabular-nums">{formatDateTime(item.ThoiDiemNhap)}</p>
+                    {item.TongTienPhieuNhap != null && (
+                      <p className="text-muted-foreground tabular-nums">Ước tính {formatCurrency(item.TongTienPhieuNhap)}</p>
+                    )}
+                  </div>
+                  <div className="flex shrink-0 gap-1.5">
+                    <button type="button" disabled={busyId === item.MaPhieuNhap || loading} className="evo-btn-primary px-2.5 py-1 text-xs"
+                      onClick={() => requestImportAction(item, 'approve')}>Duyệt</button>
+                    <button type="button" disabled={busyId === item.MaPhieuNhap || loading} className="evo-btn-secondary px-2.5 py-1 text-xs text-danger-ink"
+                      onClick={() => requestImportAction(item, 'cancel')}>Hủy</button>
+                  </div>
                 </div>
-                <div className="flex shrink-0 gap-1.5">
-                  <button type="button" disabled={busyId === item.MaPhieuNhap || loading} className="evo-btn-primary px-2.5 py-1 text-xs"
-                    onClick={() => requestImportAction(item, 'approve')}>Duyệt</button>
-                  <button type="button" disabled={busyId === item.MaPhieuNhap || loading} className="evo-btn-secondary px-2.5 py-1 text-xs text-danger-ink"
-                    onClick={() => requestImportAction(item, 'cancel')}>Hủy</button>
+              ))}
+            </ApprovalList>
+            <ApprovalList title="Sự cố bồi thường chờ duyệt"
+              empty={safePendingIncidents ? 'Không có sự cố chờ duyệt.' : loading ? 'Đang tải…' : 'Không tải được sự cố.'}>
+              {(safePendingIncidents ?? []).map((item) => (
+                <div key={item.MaSuCo} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                  <div className="min-w-0 flex-1 basis-32 break-words text-xs">
+                    <p className="font-data font-bold text-primary">{item.MaSuCo} · {item.MaDonGiat}</p>
+                    <p className="font-semibold">{item.HangMucHuHong}</p>
+                    <p className="text-muted-foreground">{item.TenKhachHang}</p>
+                    <p className="text-muted-foreground tabular-nums">Bồi thường {formatCurrency(item.MucTienBoiThuong)}</p>
+                  </div>
+                  <div className="flex shrink-0 gap-1.5">
+                    <button type="button" disabled={busyId === item.MaSuCo || loading} className="evo-btn-primary px-2.5 py-1 text-xs"
+                      onClick={() => requestIncidentAction(item, 'Đã duyệt')}>Duyệt</button>
+                    <button type="button" disabled={busyId === item.MaSuCo || loading} className="evo-btn-secondary px-2.5 py-1 text-xs text-danger-ink"
+                      onClick={() => requestIncidentAction(item, 'Từ chối')}>Từ chối</button>
+                  </div>
                 </div>
-              </div>
-            ))}
-          </ApprovalList>
-          <ApprovalList title="Sự cố bồi thường chờ duyệt"
-            empty={safePendingIncidents ? 'Không có sự cố chờ duyệt.' : loading ? 'Đang tải…' : 'Không tải được sự cố.'}>
-            {(safePendingIncidents ?? []).map((item) => (
-              <div key={item.MaSuCo} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-                <div className="min-w-0 flex-1 basis-32 break-words text-xs">
-                  <p className="font-data font-bold text-primary">{item.MaSuCo} · {item.MaDonGiat}</p>
-                  <p className="font-semibold">{item.HangMucHuHong}</p>
-                  <p className="text-muted-foreground">{item.TenKhachHang}</p>
-                  <p className="text-muted-foreground tabular-nums">Bồi thường {formatCurrency(item.MucTienBoiThuong)}</p>
-                </div>
-                <div className="flex shrink-0 gap-1.5">
-                  <button type="button" disabled={busyId === item.MaSuCo || loading} className="evo-btn-primary px-2.5 py-1 text-xs"
-                    onClick={() => requestIncidentAction(item, 'Đã duyệt')}>Duyệt</button>
-                  <button type="button" disabled={busyId === item.MaSuCo || loading} className="evo-btn-secondary px-2.5 py-1 text-xs text-danger-ink"
-                    onClick={() => requestIncidentAction(item, 'Từ chối')}>Từ chối</button>
-                </div>
-              </div>
-            ))}
-          </ApprovalList>
-        </section>
+              ))}
+            </ApprovalList>
+          </section>
+          <OperationsSummary queueCounts={queueCounts} kpi={kpi} latestMonth={latestMonth} emptyMessage={emptyMessage} />
+        </div>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-12">
