@@ -188,8 +188,22 @@ export async function fetchDeliveries(query, user, deps = {}) {
           AND (@Den IS NULL OR CAST(ThoiGianHen AS DATE) <= @Den)`);
     const rows = query.codStatus || pendingCod ? [] : result.recordset.map((row) => enrichDeliveryItem(row));
     rows.sort(compareDeliveryPriority);
-    const data = rows.map(({ MaYeuCauGiaoNhan, LoaiLuot, KhuVuc, ThoiGianHen, LaUuTienKhungGioB2B, KhungGioCoDinh }) =>
-      ({ MaYeuCauGiaoNhan, LoaiLuot, KhuVuc, ThoiGianHen, LaUuTienKhungGioB2B, KhungGioCoDinh }));
+    const data = rows.map((row) => ({
+      MaYeuCauGiaoNhan: row.MaYeuCauGiaoNhan,
+      MaDonGiat: row.MaDonGiat,
+      LoaiLuot: row.LoaiLuot,
+      TenKhachHang: row.TenKhachHang,
+      SoDienThoaiNhan: row.SoDienThoaiNhan,
+      DiaChiLayGiao: row.DiaChiLayGiao,
+      KhuVuc: row.KhuVuc,
+      ThoiGianHen: row.ThoiGianHen,
+      PhiGiaoNhan: row.PhiGiaoNhan,
+      SoTienThuHo: row.SoTienThuHo,
+      GhiChu: row.GhiChu,
+      LaDonB2B: row.LaDonB2B,
+      LaUuTienKhungGioB2B: row.LaUuTienKhungGioB2B,
+      KhungGioCoDinh: row.KhungGioCoDinh,
+    }));
     if (query.paged === '1') {
       const page = Math.max(1, parseInt(query.page, 10) || 1);
       const limit = Math.min(100, Math.max(1, parseInt(query.limit, 10) || 25));

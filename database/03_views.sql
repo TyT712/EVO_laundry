@@ -843,12 +843,21 @@ GO
 
 CREATE OR ALTER VIEW dbo.vw_LuotGiaoNhanChoNhan
 AS
-SELECT yc.MaYeuCauGiaoNhan, yc.LoaiLuot, N'TP. Huế' AS KhuVuc,
+SELECT yc.MaYeuCauGiaoNhan, yc.MaDonGiat, yc.LoaiLuot, kh.HoTen AS TenKhachHang,
+       yc.SoDienThoaiNhan, yc.DiaChiLayGiao,
+       CASE WHEN CHARINDEX(N',', yc.DiaChiLayGiao) > 0
+            THEN LTRIM(RTRIM(SUBSTRING(yc.DiaChiLayGiao, CHARINDEX(N',', yc.DiaChiLayGiao) + 1, 255)))
+            ELSE N'TP. Huế' END AS KhuVuc,
        yc.ThoiGianHen, yc.ThoiDiemCapNhat, yc.TrangThaiGiaoNhan,
+       yc.PhiGiaoNhan,
+       CASE WHEN dg.TrangThaiThanhToan = N'Đã thanh toán' OR dg.TrangThaiDon = N'Đã hủy'
+            THEN CAST(0 AS DECIMAL(14, 0)) ELSE yc.SoTienThuHo END AS SoTienThuHo,
+       yc.GhiChu,
        CONVERT(BIT, CASE WHEN b.MaHopDong IS NULL THEN 0 ELSE 1 END) AS LaDonB2B,
        CONVERT(CHAR(5), TRY_CONVERT(TIME(0), SUBSTRING(slot.Tag, NULLIF(pos.SlotPos, 0) + pos.KeyLength, 5)), 108) AS KhungGioCoDinh
 FROM dbo.YEUCAUGIAONHAN yc
 JOIN dbo.DONGIATSAY dg ON dg.MaDonGiat = yc.MaDonGiat
+JOIN dbo.KHACHHANG kh ON kh.MaKhachHang = dg.MaKhachHang
 LEFT JOIN dbo.DONGIATB2B b ON b.MaDonGiat = dg.MaDonGiat
 LEFT JOIN dbo.HOPDONGB2B hd ON hd.MaHopDong = b.MaHopDong
 OUTER APPLY (SELECT NULLIF(CHARINDEX(N'[LICH_B2B:', hd.GhiChu), 0) AS StartPos) tagStart

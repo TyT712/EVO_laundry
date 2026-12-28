@@ -469,6 +469,10 @@ export default function ShipperTasksPage() {
           const stage = item.TrangThaiGiaoNhan;
           const copied = copiedId === item.MaYeuCauGiaoNhan;
           const cleanPhone = sanitizeTelHref(item.SoDienThoaiNhan);
+          const address = item.DiaChiLayGiao || (isPool ? item.KhuVuc || 'TP. Huế' : null);
+          const showFee = isPool && Number(item.PhiGiaoNhan) > 0;
+          const showCod = Number(item.SoTienThuHo) > 0;
+          const showBags = !isPool && item.SoTuiNhan != null;
 
           return (
             <article
@@ -536,89 +540,96 @@ export default function ShipperTasksPage() {
                   </p>
                 )}
 
-                {isPool ? (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span
+                    dir="auto"
+                    className="min-w-0 flex-1 font-bold text-ink break-words [overflow-wrap:anywhere]"
+                  >
+                    {item.TenKhachHang || 'Khách hàng'}
+                  </span>
+                  {cleanPhone && (
+                    <a
+                      href={`tel:${cleanPhone}`}
+                      className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-3.5 py-2 text-xs font-extrabold text-primary hover:bg-sky-100 transition-colors"
+                    >
+                      <Phone aria-hidden="true" className="size-3.5 shrink-0" />
+                      <span className="tabular-nums">{item.SoDienThoaiNhan}</span>
+                    </a>
+                  )}
+                </div>
+
+                {address && (
                   <p className="flex min-w-0 items-start gap-1.5 text-slate-700">
-                    <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
+                    <MapPin
+                      aria-hidden="true"
+                      className={`mt-0.5 size-4 shrink-0 ${isPool ? 'text-primary' : 'text-slate-500'}`}
+                    />
                     <span
                       dir="auto"
                       className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]"
                     >
-                      {item.DiaChiLayGiao || item.KhuVuc || 'Khu vực TP. Huế'}
+                      {address}
                     </span>
                   </p>
-                ) : (
-                  <>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span
-                        dir="auto"
-                        className="min-w-0 flex-1 font-bold text-ink break-words [overflow-wrap:anywhere]"
-                      >
-                        {item.TenKhachHang || 'Khách hàng'}
+                )}
+
+                {(showFee || showCod || showBags) && (
+                  <div className="flex flex-wrap items-center gap-2.5 pt-0.5">
+                    {showFee && (
+                      <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-extrabold text-slate-700 tabular-nums">
+                        Phí giao {formatCurrency(item.PhiGiaoNhan)}
                       </span>
-                      {cleanPhone && (
-                        <a
-                          href={`tel:${cleanPhone}`}
-                          className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-3.5 py-2 text-xs font-extrabold text-primary hover:bg-sky-100 transition-colors"
-                        >
-                          <Phone aria-hidden="true" className="size-3.5 shrink-0" />
-                          <span className="tabular-nums">{item.SoDienThoaiNhan}</span>
-                        </a>
-                      )}
-                    </div>
-
-                    {item.DiaChiLayGiao && (
-                      <p className="flex min-w-0 items-start gap-1.5 text-slate-700">
-                        <MapPin
-                          aria-hidden="true"
-                          className="mt-0.5 size-4 shrink-0 text-slate-500"
-                        />
-                        <span
-                          dir="auto"
-                          className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]"
-                        >
-                          {item.DiaChiLayGiao}
-                        </span>
-                      </p>
                     )}
-
-                    {(item.SoTuiNhan != null || item.SoTienThuHo > 0) && (
-                      <div className="flex flex-wrap items-center gap-2.5 pt-0.5">
-                        {item.SoTienThuHo > 0 && (
-                          <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-extrabold text-emerald-ink tabular-nums">
-                            COD {formatCurrency(item.SoTienThuHo)}
-                          </span>
-                        )}
-                        {item.SoTuiNhan != null && (
-                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 tabular-nums">
-                            <Package aria-hidden="true" className="size-3.5 text-primary" />
-                            {item.SoTuiNhan} túi đồ
-                          </span>
-                        )}
-                      </div>
+                    {showCod && (
+                      <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-extrabold text-emerald-ink tabular-nums">
+                        COD {formatCurrency(item.SoTienThuHo)}
+                      </span>
                     )}
-
-                    {item.GhiChu && (
-                      <p
-                        dir="auto"
-                        className="min-w-0 rounded-xl bg-sky-50/75 px-3 py-2 text-xs text-slate-700 break-words [overflow-wrap:anywhere]"
-                      >
-                        {item.GhiChu}
-                      </p>
+                    {showBags && (
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 tabular-nums">
+                        <Package aria-hidden="true" className="size-3.5 text-primary" />
+                        {item.SoTuiNhan} túi đồ
+                      </span>
                     )}
-                  </>
+                  </div>
+                )}
+
+                {item.GhiChu && (
+                  <p
+                    dir="auto"
+                    className="min-w-0 rounded-xl bg-sky-50/75 px-3 py-2 text-xs text-slate-700 break-words [overflow-wrap:anywhere]"
+                  >
+                    {item.GhiChu}
+                  </p>
                 )}
               </div>
 
               {/* Actions */}
               {isPool ? (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => submitUpdate(item, 'claim')}
-                  className="flex min-h-11 w-full items-center justify-center rounded-2xl bg-gradient-to-r from-[#d97706] to-[#f59e0b] px-4 py-2.5 text-sm font-bold text-white shadow-sm shadow-amber-900/15 hover:brightness-105 disabled:opacity-60 cursor-pointer transition-[filter]"
-                >
-                  {busy ? 'Đang xác nhận…' : 'Nhận lượt'}
-                </button>
+                <div className="flex flex-wrap gap-2">
+                  {item.DiaChiLayGiao && (
+                    <a
+                      target="_blank"
+                      rel="noreferrer"
+                      href={
+                        'https://www.google.com/maps/dir/?api=1&destination=' +
+                        encodeURIComponent(item.DiaChiLayGiao)
+                      }
+                      className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-border-subtle bg-white px-3 py-2 text-sm font-bold text-slate-700 hover:bg-sky-50 hover:text-primary transition-colors"
+                    >
+                      <Navigation aria-hidden="true" className="size-3.5 shrink-0 text-primary" />
+                      Chỉ đường
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => submitUpdate(item, 'claim')}
+                    className="flex min-h-11 flex-1 items-center justify-center rounded-2xl bg-gradient-to-r from-[#d97706] to-[#f59e0b] px-4 py-2.5 text-sm font-bold text-white shadow-sm shadow-amber-900/15 hover:brightness-105 disabled:opacity-60 cursor-pointer transition-[filter]"
+                  >
+                    {busy ? 'Đang xác nhận…' : 'Nhận lượt'}
+                  </button>
+                </div>
               ) : (
                 <>
                   <div className="grid grid-cols-3 gap-2">

@@ -102,12 +102,14 @@ async function run() {
     const staffToken = await login('nvquay01'); // NV002
     const shipperToken = await login('shipper02'); // NV006
 
-    await step('Pool has no PII, public 2hand uses safe fields, and B2B rights are live', async () => {
+    await step('Pool exposes delivery details, public 2hand uses safe fields, and B2B rights are live', async () => {
       const pool = await read('/api/deliveries?scope=pool', shipperToken);
       const trip = pool.find((row) => row.MaYeuCauGiaoNhan === 'GN_POOL_HUE_01');
       assert.ok(trip);
       assert.deepEqual(Object.keys(trip).sort(), [
-        'MaYeuCauGiaoNhan', 'LoaiLuot', 'KhuVuc', 'ThoiGianHen', 'LaUuTienKhungGioB2B', 'KhungGioCoDinh',
+        'MaYeuCauGiaoNhan', 'MaDonGiat', 'LoaiLuot', 'TenKhachHang', 'SoDienThoaiNhan',
+        'DiaChiLayGiao', 'KhuVuc', 'ThoiGianHen', 'PhiGiaoNhan', 'SoTienThuHo', 'GhiChu',
+        'LaDonB2B', 'LaUuTienKhungGioB2B', 'KhungGioCoDinh',
       ].sort());
       assert.equal((await apiRequest('/api/deliveries/GN_POOL_HUE_01/timeline', { token: shipperToken })).status, 404);
       const listings = await read('/api/portal/2hand?status=Đang+bán');
