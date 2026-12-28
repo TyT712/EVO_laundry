@@ -83,6 +83,8 @@ export default function StaffLayout() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const counts = useStaffQueue(owner);
+  const totalMobileBadge = (counts.bookings || 0) + (counts.cod || 0) +
+    (owner ? (counts.imports || 0) + (counts.incidents || 0) : 0);
   const [current, setCurrent] = useState(() => getRealtimeShift());
   const route = useCallback((path) => navigate(targetPath(path)), [navigate]);
 
@@ -238,6 +240,7 @@ export default function StaffLayout() {
               subtitle="Huế Studio POS"
               homeTo={getDefaultRouteByRole(user.VaiTro)}
               homeLabel="Trang chủ"
+              badgeCount={totalMobileBadge}
               userSummary={
                 <div className="flex items-center justify-between gap-2 border-b border-border-soft bg-sky-50/60 px-4 py-2.5">
                   <div className="min-w-0 leading-tight">
@@ -319,19 +322,20 @@ export default function StaffLayout() {
             aria-label="Điều hướng nội bộ"
             className="hidden items-center gap-1 border-t border-border-soft py-2 lg:flex"
           >
-            {groups.map(([label, items]) =>
-              label ? (
+            {groups.map(([label, items]) => {
+              if (!label) return links(items, true);
+              const groupCount = items.reduce((sum, [, , count]) => sum + (Number(count) > 0 ? Number(count) : 0), 0);
+              return (
                 <NavDropdown
                   key={label}
                   label={label}
                   activePaths={items.map(([, path]) => targetPath('/app/' + path))}
+                  badgeCount={groupCount}
                 >
                   {links(items)}
                 </NavDropdown>
-              ) : (
-                links(items, true)
-              )
-            )}
+              );
+            })}
           </nav>
         </div>
       </header>
