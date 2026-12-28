@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { NavLink, useLocation, useSearchParams } from 'react-router-dom';
 import { ChevronDown, Home, Menu, Sparkles, X } from 'lucide-react';
 
@@ -8,7 +8,7 @@ function pathMatches(pathname, target) {
   return pathname.startsWith(`${target}/`);
 }
 
-export function NavDropdown({ label, activePaths = [], children }) {
+export function NavDropdown({ label, activePaths = [], badgeCount = 0, children }) {
   const ref = useRef(null);
   const { pathname, search } = useLocation();
   const isChildActive = activePaths.some((p) => pathMatches(pathname, p));
@@ -49,6 +49,11 @@ export function NavDropdown({ label, activePaths = [], children }) {
         }`}
       >
         {label}
+        {badgeCount > 0 && (
+          <span className="rounded-full bg-rose-600 px-1.5 py-0.5 text-[11px] font-bold leading-none text-white tabular-nums">
+            {badgeCount > 99 ? '99+' : badgeCount}
+          </span>
+        )}
         <ChevronDown className="transition-transform group-open:rotate-180" size={15} aria-hidden="true" />
       </summary>
       <div className="absolute left-0 top-full z-40 mt-1 grid min-w-64 gap-1 rounded-2xl border border-border-subtle bg-white/95 p-2 shadow-lg shadow-sky-900/10 backdrop-blur-md">
@@ -65,9 +70,11 @@ export function NavDrawer({
   homeLabel = 'Trang chủ',
   userSummary = null,
   sections = null,
+  badgeCount = 0,
   children,
 }) {
   const ref = useRef(null);
+  const badgeDescriptionId = useId();
   const { pathname, search } = useLocation();
   useEffect(() => {
     ref.current?.close();
@@ -78,11 +85,18 @@ export function NavDrawer({
       <button
         type="button"
         aria-label="Mở menu"
+        aria-describedby={badgeCount > 0 ? badgeDescriptionId : undefined}
         aria-haspopup="dialog"
-        className="evo-btn-secondary min-h-11 min-w-11 px-2.5 py-2"
+        className="evo-btn-secondary relative min-h-11 min-w-11 px-2.5 py-2"
         onClick={() => ref.current?.showModal()}
       >
         <Menu size={20} aria-hidden="true" />
+        {badgeCount > 0 && (
+          <span className="absolute -right-1 -top-1 rounded-full bg-rose-600 px-1.5 py-0.5 text-[11px] font-bold leading-none text-white tabular-nums ring-2 ring-white">
+            <span aria-hidden="true">{badgeCount > 99 ? '99+' : badgeCount}</span>
+            <span id={badgeDescriptionId} className="sr-only">{badgeCount} thông báo</span>
+          </span>
+        )}
       </button>
       <dialog
         ref={ref}
