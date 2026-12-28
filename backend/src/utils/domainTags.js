@@ -25,6 +25,10 @@ export function maskReviewName(name) {
   return [words[0], ...words.slice(1, -1).map((word) => `${initial(word)}.`), words.at(-1)].join(' ');
 }
 
+export function stripBookingMetaTags(ghiChu) {
+  return ghiChu?.replace(/\[(?:DV|KM|KM_DATLICH):[^\]\r\n]*\]/gi, '').trim() || null;
+}
+
 export function parseBookingMeta(ghiChu) {
   const [, services, promo, note] =
     /^(?:\[DV:([^\]\r\n]+)\][ \t]*)?(?:\[KM:([^\]\r\n]+)\])?([\s\S]*)$/.exec(ghiChu?.trim() ?? '');

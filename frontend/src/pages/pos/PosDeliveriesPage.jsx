@@ -15,6 +15,7 @@ import Modal from '../../components/Modal';
 import StatusBanner from '../../components/StatusBanner';
 import VnDateTimeInput from '../../components/VnDateTimeInput';
 import {
+  formatCleanNote,
   formatCurrency,
   formatDateTime,
   getDeliveryStatusBadge,
@@ -170,7 +171,7 @@ export default function PosDeliveriesPage() {
         (item.LoaiLuot === 'Lấy đồ tận nơi' ? 'Đã lấy đồ' : 'Giao thành công')
     );
     setEditShipper(item.MaNhanVienGiaoHang || '');
-    setEditNote(item.GhiChu || '');
+    setEditNote(formatCleanNote(item.GhiChu));
     setRescheduleTime('');
   };
 

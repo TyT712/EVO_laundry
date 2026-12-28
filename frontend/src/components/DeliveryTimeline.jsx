@@ -2,31 +2,16 @@ import { useState } from 'react';
 import { CalendarClock, Clock, Package, RefreshCw, User } from 'lucide-react';
 import { useApiData } from '../api/useApiData';
 import StatusBanner from './StatusBanner';
-import { formatDateTime } from '../utils/format';
+import { formatCleanNote, formatDateTime } from '../utils/format';
 
-function parseNote(value) {
-  const badges = [];
-  const note = String(value || '')
-    .replace(/\[(DV|KM):([^\]]+)\]/g, (_, type, code) => {
-      const parts = code.split(':').map((part) => part.trim()).filter(Boolean);
-      badges.push({
-        type,
-        label:
-          type === 'DV'
-            ? `Dịch vụ · ${parts[0]?.replace(/_/g, ' ')}${parts.length > 1 ? ` · ${parts.slice(1).join(' · ')}` : ''}`
-            : `Ưu đãi · ${parts.join(' · ')}`,
-      });
-      return ' ';
-    })
+function getNoteParts(value) {
+  const note = formatCleanNote(value)
     .replace(/Lượt chưa gán shipper để demo tự nhận/gi, ' ')
     .replace(/\s*[·|,]\s*(?=[·|,]|$)/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 
-  return {
-    badges,
-    notes: note.split('·').map((part) => part.trim()).filter(Boolean),
-  };
+  return note.split('·').map((part) => part.trim()).filter(Boolean);
 }
 
 function getDotTone(status) {
@@ -117,20 +102,7 @@ export default function DeliveryTimeline({ id }) {
       {Array.isArray(data) && data.length > 0 && (
         <ol className="relative ml-2 space-y-4 border-l-2 border-sky-200/90 pl-5">
           {data.map((entry, idx) => {
-            const parsed = parseNote(entry.GhiChu);
-            const details = [
-              ...parsed.notes.map((text) => ({
-                text,
-                tone: 'border-slate-200 bg-white text-slate-700',
-              })),
-              ...parsed.badges.map((badge) => ({
-                text: badge.label,
-                tone:
-                  badge.type === 'DV'
-                    ? 'border-sky-200 bg-sky-50 text-sky-800'
-                    : 'border-amber-200 bg-amber-50 text-amber-800',
-              })),
-            ];
+            const notes = getNoteParts(entry.GhiChu);
 
             return (
               <li key={entry.MaLichSuGiaoNhan ?? idx} className="relative">
@@ -186,15 +158,15 @@ export default function DeliveryTimeline({ id }) {
                     </div>
                   )}
 
-                  {details.length > 0 && (
+                  {notes.length > 0 && (
                     <div className="flex flex-wrap gap-1.5">
-                      {details.map((detail, detailIndex) => (
+                      {notes.map((note, noteIndex) => (
                         <span
-                          key={`${detail.text}-${detailIndex}`}
+                          key={`${note}-${noteIndex}`}
                           dir="auto"
-                          className={`inline-flex max-w-full rounded-xl border px-2.5 py-1 text-xs font-medium break-words [overflow-wrap:anywhere] ${detail.tone}`}
+                          className="inline-flex max-w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 break-words [overflow-wrap:anywhere]"
                         >
-                          {detail.text}
+                          {note}
                         </span>
                       ))}
                     </div>

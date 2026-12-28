@@ -1,4 +1,5 @@
 import { getPool, sql } from '../config/db.js';
+import { stripBookingMetaTags } from '../utils/domainTags.js';
 import {
   formatSqlWallClockIso,
   generateCode,
@@ -7,6 +8,10 @@ import {
   parseStrictSqlDate,
   toNullableString,
 } from '../utils/helpers.js';
+
+export function cleanOrderNote(row) {
+  return row?.GhiChu === undefined ? row : { ...row, GhiChu: stripBookingMetaTags(row.GhiChu) };
+}
 
 export async function fetchOrders(query) {
   const {
@@ -150,7 +155,7 @@ export async function fetchOrders(query) {
          INNER JOIN dbo.vw_DonGiatSay_TongHop v ON pk.MaDonGiat = v.MaDonGiat
          ${viewOrderBy}`
       );
-      items = itemsRes.recordset ?? [];
+      items = (itemsRes.recordset ?? []).map(cleanOrderNote);
     }
     const c = countRes.recordset?.[0] ?? {};
 
@@ -234,7 +239,7 @@ export async function fetchOrders(query) {
 
   return {
     success: true,
-    data: result.recordset ?? [],
+    data: (result.recordset ?? []).map(cleanOrderNote),
   };
 }
 

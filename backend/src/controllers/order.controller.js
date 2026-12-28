@@ -1,6 +1,7 @@
 import { getPool, queryWithSessionContext, sql } from '../config/db.js';
 import { handleControllerError } from '../middlewares/error.middleware.js';
 import {
+  cleanOrderNote,
   fetchOrders,
   normalizeOrderDeliveries,
   normalizeOrderItems,
@@ -50,7 +51,7 @@ export async function searchOrdersByPhone(req, res, next) {
       .input('SoDienThoai', sql.VarChar(15), sdt)
       .execute('dbo.sp_TraCuuDonTheoSDT');
 
-    const rows = result.recordset ?? [];
+    const rows = (result.recordset ?? []).map(cleanOrderNote);
     if (hasLimit) {
       const getPriority = (row) => {
         if (row.TrangThaiDon === 'Chờ trả hàng') return 0;
@@ -120,9 +121,9 @@ export async function getOrderDetail(req, res, next) {
     return res.json({
       success: true,
       data: {
-        order,
+        order: cleanOrderNote(order),
         items: itemsRes.recordset ?? [],
-        deliveries: deliveriesRes.recordset ?? [],
+        deliveries: (deliveriesRes.recordset ?? []).map(cleanOrderNote),
         incidents: incidentsRes.recordset ?? [],
       },
     });
@@ -255,7 +256,7 @@ export async function updateOrderWeight(req, res, next) {
 
     return res.json({
       success: true,
-      data: order ? { ...detail, ...order } : detail ?? null,
+      data: cleanOrderNote(order ? { ...detail, ...order } : detail ?? null),
     });
   } catch (err) {
     return handleControllerError(err, res, next);

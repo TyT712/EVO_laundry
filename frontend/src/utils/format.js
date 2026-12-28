@@ -1,6 +1,10 @@
 // Quy ước múi giờ duy nhất của cửa hàng EVO Laundry (TP. Huế, UTC+7 - R11)
 export const STORE_TIMEZONE = 'Asia/Ho_Chi_Minh';
 
+export function formatCleanNote(value) {
+  return (value ?? '').replace(/\[(?:DV|KM|KM_DATLICH):[^\]\r\n]*\]/gi, '').trim();
+}
+
 const pad2 = (n) => String(n).padStart(2, '0');
 
 function getHueParts(date) {
