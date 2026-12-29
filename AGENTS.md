@@ -14,7 +14,7 @@ Tài liệu này quy định ngữ cảnh miền nghiệp vụ và các ràng bu
 
 ## 2. Lược Đồ Cơ Sở Dữ Liệu Hiện Hành (29 Bảng · 255 Cột · 42 FK — 100% BCNF)
 
-CSDL `EVO_Laundry` gồm **29 bảng · 255 cột · 42 khóa ngoại · 73 `CHECK` · 8 `UNIQUE` · 8 Filtered Index (30 Non-PK Index) · 7 Functions · 21 Views · 15 Triggers · 59 Stored Procedures · 3 Database Roles**:
+CSDL `EVO_Laundry` gồm **29 bảng · 255 cột · 42 khóa ngoại · 73 `CHECK` · 8 `UNIQUE` · 8 Filtered Index (30 Non-PK Index) · 7 Functions · 21 Views · 15 Triggers · 59 Stored Procedures · 4 Database Roles**:
 
 - **Thứ tự khởi tạo chuẩn (`database/setup_db.ps1`):** `01_create_database_and_tables.sql` → `02_functions.sql` → `03_views.sql` → `04_triggers.sql` → `05_stored_procedures.sql` → `06_security_roles.sql` → `07_seed_data.sql`. Cập nhật đối tượng T-SQL không mất dữ liệu dùng `-ApplyObjectsOnly`.
 - **6 cụm bảng vật lý:**
@@ -29,7 +29,7 @@ CSDL `EVO_Laundry` gồm **29 bảng · 255 cột · 42 khóa ngoại · 73 `CHE
   - `DONGIATB2B` và `CHITIETBANGKEB2B` tách quan hệ hợp đồng/bảng kê B2B khỏi `DONGIATSAY` (đọc ghép qua `vw_DonGiatSay_Nguon`).
   - `CHITIETDONGIAT` lưu snapshot giá lịch sử (`DonGiaApDung`, `MucGiaToiThieuApDung`); thay đổi bảng giá không ảnh hưởng đơn cũ.
   - Mọi chỉ tiêu dẫn xuất (thành tiền, tổng thanh toán, đối soát ca, phút đi trễ, bảng lương tháng, công nợ B2B, đồ tồn 3 lớp, P&L tháng) đọc qua **21 Views** & **7 Functions**, không lưu cột dư thừa trên bảng nguồn.
-- **3 Database Roles (`06_security_roles.sql`):** `Role_ChuTiem`, `Role_NhanVienQuay`, `Role_NhanVienGiaoHang`. Vận hành tuân thủ nguyên tắc *No Direct Table Write* (ghi qua `sp_*`, đọc qua `vw_*`) và cô lập dữ liệu dòng bằng `SESSION_CONTEXT`.
+- **4 Database Roles (`06_security_roles.sql`):** `Role_ChuTiem`, `Role_NhanVienQuay`, `Role_NhanVienGiaoHang`, `Role_KhachHang`. Vận hành tuân thủ nguyên tắc *No Direct Table Write* (ghi qua `sp_*`, đọc qua `vw_*`, cổng khách hàng Zero-PII & chặn toàn bộ bảng gốc) và cô lập dữ liệu dòng bằng `SESSION_CONTEXT`.
 
 ---
 

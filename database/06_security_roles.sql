@@ -1,6 +1,6 @@
 -- ============================================================================
 -- DỰ ÁN: HỆ THỐNG QUẢN LÝ CỬA HÀNG GIẶT SẤY EVO LAUNDRY (TP. HUẾ)
--- FILE 06: PHÂN QUYỀN 3 VAI TRÒ MỨC CƠ SỞ DỮ LIỆU (DATABASE ROLES - RBAC)
+-- FILE 06: PHÂN QUYỀN 4 VAI TRÒ MỨC CƠ SỞ DỮ LIỆU (DATABASE ROLES - RBAC)
 -- ============================================================================
 USE [EVO_Laundry];
 GO
@@ -13,6 +13,8 @@ IF DATABASE_PRINCIPAL_ID(N'Role_NhanVienQuay') IS NULL
     CREATE ROLE [Role_NhanVienQuay];
 IF DATABASE_PRINCIPAL_ID(N'Role_NhanVienGiaoHang') IS NULL
     CREATE ROLE [Role_NhanVienGiaoHang];
+IF DATABASE_PRINCIPAL_ID(N'Role_KhachHang') IS NULL
+    CREATE ROLE [Role_KhachHang];
 GO
 
 -- ============================================================================
@@ -182,9 +184,6 @@ DENY EXECUTE ON dbo.sp_XacNhanThanhToanGiaHanLuuKho TO [Role_NhanVienGiaoHang];
 DENY EXECUTE ON dbo.sp_ChiTraLuongThang TO [Role_NhanVienGiaoHang];
 GO
 
-PRINT N'==> [06] Đã cấu hình phân quyền 3 Database Roles (Chủ tiệm, Nhân viên quầy, Nhân viên giao hàng) cho lược đồ 29 bảng.';
-GO
-
 GRANT SELECT ON dbo.vw_Ke2HandCongKhai TO Role_NhanVienQuay;
 GRANT SELECT ON dbo.vw_LichSuGiaoNhan TO Role_NhanVienQuay, Role_NhanVienGiaoHang;
 GRANT EXECUTE ON dbo.sp_NhanLuotGiaoNhan TO Role_NhanVienGiaoHang;
@@ -199,4 +198,81 @@ GRANT EXECUTE ON dbo.sp_CapNhatViTriKe TO Role_NhanVienQuay;
 GO
 GRANT SELECT ON dbo.vw_LuotGiaoNhanChoNhan TO Role_NhanVienQuay, Role_NhanVienGiaoHang;
 GRANT SELECT ON dbo.vw_DonGiatQuaHan_3Lop TO Role_NhanVienQuay;
+GO
+
+-- ============================================================================
+-- 4. Role_KhachHang: Phân quyền tối thiểu cho Cổng Khách hàng (B2C & Đại diện B2B)
+--    Chỉ đọc View công khai Zero-PII và thực thi các SP tác vụ cổng khách hàng;
+--    Cấm tuyệt đối đọc/ghi trực tiếp mọi bảng gốc và các View/SP nội bộ nhạy cảm.
+-- ============================================================================
+GRANT SELECT ON dbo.vw_DichVu TO [Role_KhachHang];
+GRANT SELECT ON dbo.vw_DanhGiaDichVu TO [Role_KhachHang];
+GRANT SELECT ON dbo.vw_Ke2HandCongKhai TO [Role_KhachHang];
+
+GRANT EXECUTE ON dbo.sp_TraCuuDonTheoMaTraCuu TO [Role_KhachHang];
+GRANT EXECUTE ON dbo.sp_TaoDatLichOnline TO [Role_KhachHang];
+GRANT EXECUTE ON dbo.sp_HuyDatLichOnlineKhachHang TO [Role_KhachHang];
+GRANT EXECUTE ON dbo.sp_GuiDanhGiaDichVu TO [Role_KhachHang];
+GRANT EXECUTE ON dbo.sp_GiaHanLuuKho TO [Role_KhachHang];
+GRANT EXECUTE ON dbo.sp_YeuCauGiaoTraPortal TO [Role_KhachHang];
+GRANT EXECUTE ON dbo.sp_LuuSoDiaChiKhachHang TO [Role_KhachHang];
+
+-- Chặn đọc/ghi trực tiếp toàn bộ 29 bảng gốc (No Direct Table Read/Write)
+DENY SELECT, INSERT, UPDATE, DELETE ON dbo.NHOMDICHVU TO [Role_KhachHang];
+DENY SELECT, INSERT, UPDATE, DELETE ON dbo.DICHVU TO [Role_KhachHang];
+DENY SELECT, INSERT, UPDATE, DELETE ON dbo.KHACHHANG TO [Role_KhachHang];
+DENY SELECT, INSERT, UPDATE, DELETE ON dbo.CA TO [Role_KhachHang];
+DENY SELECT, INSERT, UPDATE, DELETE ON dbo.NHANVIEN TO [Role_KhachHang];
+DENY SELECT, INSERT, UPDATE, DELETE ON dbo.CALAMVIEC TO [Role_KhachHang];
+DENY SELECT, INSERT, UPDATE, DELETE ON dbo.KHUYENMAI TO [Role_KhachHang];
+DENY SELECT, INSERT, UPDATE, DELETE ON dbo.DONGIATSAY TO [Role_KhachHang];
+DENY SELECT, INSERT, UPDATE, DELETE ON dbo.CHITIETDONGIAT TO [Role_KhachHang];
+DENY SELECT, INSERT, UPDATE, DELETE ON dbo.YEUCAUGIAONHAN TO [Role_KhachHang];
+DENY SELECT, INSERT, UPDATE, DELETE ON dbo.LICHSUGIAONHAN TO [Role_KhachHang];
+DENY SELECT, INSERT, UPDATE, DELETE ON dbo.SUCOBOITHUONG TO [Role_KhachHang];
+DENY SELECT, INSERT, UPDATE, DELETE ON dbo.VATTU TO [Role_KhachHang];
+DENY SELECT, INSERT, UPDATE, DELETE ON dbo.NHACUNGCAP TO [Role_KhachHang];
+DENY SELECT, INSERT, UPDATE, DELETE ON dbo.PHIEUNHAPVATTU TO [Role_KhachHang];
+DENY SELECT, INSERT, UPDATE, DELETE ON dbo.CHITIETPHIEUNHAP TO [Role_KhachHang];
+DENY SELECT, INSERT, UPDATE, DELETE ON dbo.SUDUNGVATTU TO [Role_KhachHang];
+DENY SELECT, INSERT, UPDATE, DELETE ON dbo.NHATKYTHAOTAC TO [Role_KhachHang];
+DENY SELECT, INSERT, UPDATE, DELETE ON dbo.GIAHANLUUKHO TO [Role_KhachHang];
+DENY SELECT, INSERT, UPDATE, DELETE ON dbo.THANHLYDOTON TO [Role_KhachHang];
+DENY SELECT, INSERT, UPDATE, DELETE ON dbo.DATLICHONLINE TO [Role_KhachHang];
+DENY SELECT, INSERT, UPDATE, DELETE ON dbo.DANHGIADICHVU TO [Role_KhachHang];
+DENY SELECT, INSERT, UPDATE, DELETE ON dbo.SODIACHIKHACHHANG TO [Role_KhachHang];
+DENY SELECT, INSERT, UPDATE, DELETE ON dbo.HOPDONGB2B TO [Role_KhachHang];
+DENY SELECT, INSERT, UPDATE, DELETE ON dbo.DAIDIENB2B TO [Role_KhachHang];
+DENY SELECT, INSERT, UPDATE, DELETE ON dbo.DONGIATB2B TO [Role_KhachHang];
+DENY SELECT, INSERT, UPDATE, DELETE ON dbo.BANGKECONGNOB2B TO [Role_KhachHang];
+DENY SELECT, INSERT, UPDATE, DELETE ON dbo.CHITIETBANGKEB2B TO [Role_KhachHang];
+DENY SELECT, INSERT, UPDATE, DELETE ON dbo.CHIPHIVANHANH TO [Role_KhachHang];
+
+-- Chặn toàn bộ Views & SPs nội bộ/quản trị đối với Role_KhachHang
+DENY SELECT ON dbo.vw_DonGiatSay_Nguon TO [Role_KhachHang];
+DENY SELECT ON dbo.vw_DonGiatSay_TongHop TO [Role_KhachHang];
+DENY SELECT ON dbo.vw_DoiSoatCaLamViec TO [Role_KhachHang];
+DENY SELECT ON dbo.vw_CanhBaoTonKhoVatTu TO [Role_KhachHang];
+DENY SELECT ON dbo.vw_CanhBaoDoTonQuaHan TO [Role_KhachHang];
+DENY SELECT ON dbo.vw_DonGiatQuaHan_3Lop TO [Role_KhachHang];
+DENY SELECT ON dbo.vw_LichGiaoNhanShipper TO [Role_KhachHang];
+DENY SELECT ON dbo.vw_ChamCongCa TO [Role_KhachHang];
+DENY SELECT ON dbo.vw_BangLuongThang TO [Role_KhachHang];
+DENY SELECT ON dbo.vw_ChiPhiVanHanh TO [Role_KhachHang];
+DENY SELECT ON dbo.vw_BaoCaoTaiChinhTheoNgay TO [Role_KhachHang];
+DENY SELECT ON dbo.vw_BaoCaoPnLThang TO [Role_KhachHang];
+DENY SELECT ON dbo.vw_HopDongB2B_CongNo TO [Role_KhachHang];
+DENY SELECT ON dbo.vw_BangKeCongNoB2B TO [Role_KhachHang];
+
+DENY EXECUTE ON dbo.sp_TiepNhanDonGiat TO [Role_KhachHang];
+DENY EXECUTE ON dbo.sp_ThanhToanDonGiat TO [Role_KhachHang];
+DENY EXECUTE ON dbo.sp_CapNhatBangGiaDichVu TO [Role_KhachHang];
+DENY EXECUTE ON dbo.sp_DuyetPhieuNhapVatTu TO [Role_KhachHang];
+DENY EXECUTE ON dbo.sp_XuLyThanhLyDoTon TO [Role_KhachHang];
+DENY EXECUTE ON dbo.sp_ChotBangKeCongNoB2B TO [Role_KhachHang];
+DENY EXECUTE ON dbo.sp_ChiTraLuongThang TO [Role_KhachHang];
+DENY EXECUTE ON dbo.sp_ThemNhanVien TO [Role_KhachHang];
+GO
+
+PRINT N'==> [06] Đã cấu hình phân quyền 4 Database Roles (Chủ tiệm, Nhân viên quầy, Nhân viên giao hàng, Khách hàng) cho lược đồ 29 bảng.';
 GO
