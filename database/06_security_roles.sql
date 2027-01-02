@@ -299,3 +299,44 @@ GO
 
 PRINT N'==> [06] Đã cấu hình phân quyền 4 Database Roles (Chủ tiệm, Nhân viên quầy, Nhân viên giao hàng, Khách hàng) cho lược đồ 29 bảng.';
 GO
+
+-- Wave 3: Báo cáo và cảnh báo dành riêng cho Chủ tiệm
+DENY SELECT ON dbo.vw_ThongKe_DichVuGiaSan TO [Role_NhanVienQuay], [Role_NhanVienGiaoHang], [Role_KhachHang];
+DENY SELECT ON dbo.vw_ThongKe_HeatmapTiepNhan TO [Role_NhanVienQuay], [Role_NhanVienGiaoHang], [Role_KhachHang];
+DENY SELECT ON dbo.vw_ThongKe_HieuSuatCaKet TO [Role_NhanVienQuay], [Role_NhanVienGiaoHang], [Role_KhachHang];
+DENY SELECT ON dbo.vw_ThongKe_SLAXuLyDon TO [Role_NhanVienQuay], [Role_NhanVienGiaoHang], [Role_KhachHang];
+DENY SELECT ON dbo.vw_ThongKe_DonB2C TO [Role_NhanVienQuay], [Role_NhanVienGiaoHang], [Role_KhachHang];
+DENY SELECT ON dbo.vw_ThongKe_KhachHangRFM TO [Role_NhanVienQuay], [Role_NhanVienGiaoHang], [Role_KhachHang];
+DENY SELECT ON dbo.vw_ThongKe_CohortRetention TO [Role_NhanVienQuay], [Role_NhanVienGiaoHang], [Role_KhachHang];
+DENY SELECT ON dbo.vw_ThongKe_PhanTichRoiBo TO [Role_NhanVienQuay], [Role_NhanVienGiaoHang], [Role_KhachHang];
+DENY SELECT ON dbo.vw_ThongKe_HieuQuaKhuyenMai TO [Role_NhanVienQuay], [Role_NhanVienGiaoHang], [Role_KhachHang];
+DENY SELECT ON dbo.vw_ThongKe_ChatLuongVaSuCo TO [Role_NhanVienQuay], [Role_NhanVienGiaoHang], [Role_KhachHang];
+DENY SELECT ON dbo.vw_ThongKe_KhachVangLai TO [Role_NhanVienQuay], [Role_NhanVienGiaoHang], [Role_KhachHang];
+DENY SELECT ON dbo.vw_ThongKe_PheuDatLich TO [Role_NhanVienQuay], [Role_NhanVienGiaoHang], [Role_KhachHang];
+DENY SELECT ON dbo.vw_ThongKe_HieuSuatShipper TO [Role_NhanVienQuay], [Role_NhanVienGiaoHang], [Role_KhachHang];
+DENY SELECT ON dbo.vw_ThongKe_TuoiNoB2B TO [Role_NhanVienQuay], [Role_NhanVienGiaoHang], [Role_KhachHang];
+DENY SELECT ON dbo.vw_ThongKe_DuBaoCanKho TO [Role_NhanVienQuay], [Role_NhanVienGiaoHang], [Role_KhachHang];
+DENY SELECT ON dbo.vw_ThongKe_ChiPhiVatTuTrenKg TO [Role_NhanVienQuay], [Role_NhanVienGiaoHang], [Role_KhachHang];
+DENY SELECT ON dbo.vw_ThongKe_DoTon6Moc TO [Role_NhanVienQuay], [Role_NhanVienGiaoHang], [Role_KhachHang];
+DENY SELECT ON dbo.vw_ThongKe_ThuHoi2Hand TO [Role_NhanVienQuay], [Role_NhanVienGiaoHang], [Role_KhachHang];
+DENY EXECUTE ON dbo.sp_TrungTamCanhBaoChuTiem TO [Role_NhanVienQuay], [Role_NhanVienGiaoHang], [Role_KhachHang];
+GO
+
+-- Database users dành cho EXECUTE AS USER của API (không có login riêng).
+IF DATABASE_PRINCIPAL_ID(N'App_ChuTiem') IS NULL
+    CREATE USER [App_ChuTiem] WITHOUT LOGIN;
+IF ISNULL(IS_ROLEMEMBER(N'Role_ChuTiem', N'App_ChuTiem'), 0) <> 1
+    ALTER ROLE [Role_ChuTiem] ADD MEMBER [App_ChuTiem];
+IF DATABASE_PRINCIPAL_ID(N'App_NhanVienQuay') IS NULL
+    CREATE USER [App_NhanVienQuay] WITHOUT LOGIN;
+IF ISNULL(IS_ROLEMEMBER(N'Role_NhanVienQuay', N'App_NhanVienQuay'), 0) <> 1
+    ALTER ROLE [Role_NhanVienQuay] ADD MEMBER [App_NhanVienQuay];
+IF DATABASE_PRINCIPAL_ID(N'App_NhanVienGiaoHang') IS NULL
+    CREATE USER [App_NhanVienGiaoHang] WITHOUT LOGIN;
+IF ISNULL(IS_ROLEMEMBER(N'Role_NhanVienGiaoHang', N'App_NhanVienGiaoHang'), 0) <> 1
+    ALTER ROLE [Role_NhanVienGiaoHang] ADD MEMBER [App_NhanVienGiaoHang];
+IF DATABASE_PRINCIPAL_ID(N'App_KhachHang') IS NULL
+    CREATE USER [App_KhachHang] WITHOUT LOGIN;
+IF ISNULL(IS_ROLEMEMBER(N'Role_KhachHang', N'App_KhachHang'), 0) <> 1
+    ALTER ROLE [Role_KhachHang] ADD MEMBER [App_KhachHang];
+GO

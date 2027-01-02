@@ -186,7 +186,7 @@ export default function StaffLayout() {
     ['Khách & B2B', [['Khách hàng & Điểm tích lũy', 'customers'], ['Khuyến mãi & Đánh giá', 'marketing'], ['Hợp đồng & Công nợ B2B', 'b2b']]],
     ['Kho & Ngoại lệ', [['Kho vật tư & NCC', 'inventory', counts.imports], ['Đồ quá hạn & Kệ 2hand', 'overdue'], ['Sự cố & Bồi thường', 'incidents', counts.incidents]]],
     owner
-      ? ['Quản trị & Tài chính', [['Bảng giá dịch vụ', 'services'], ['Tài chính P&L & Lương', 'finance'], ['Nhân sự & Nhật ký', 'staff']]]
+      ? ['Quản trị & Tài chính', [['Bảng giá dịch vụ', 'services'], ['Tài chính P&L & Lương', 'finance'], ['Nhân sự & Nhật ký', 'staff'], ['Phân tích chuyên sâu', 'analytics']]]
       : [null, [['Chấm công & Lương', 'my-attendance']]],
   ];
 

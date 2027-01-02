@@ -86,6 +86,7 @@ const routes = [
       { index: true, element: <StaffHome /> },
       ...[
         ['dashboard', () => import('./pages/owner/OwnerDashboardPage'), owner],
+        ['analytics', () => import('./pages/owner/OwnerAnalyticsPage'), owner],
         ['orders', () => import('./pages/staff/OrdersPage')],
         ['orders/new', () => import('./pages/pos/PosCreateOrderPage')],
         ['deliveries', () => import('./pages/pos/PosDeliveriesPage')],

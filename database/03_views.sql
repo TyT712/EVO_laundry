@@ -923,3 +923,332 @@ JOIN dbo.YEUCAUGIAONHAN yc ON yc.MaYeuCauGiaoNhan = ls.MaYeuCauGiaoNhan
 WHERE IS_ROLEMEMBER(N'Role_NhanVienGiaoHang') <> 1
    OR yc.MaNhanVien = TRY_CONVERT(VARCHAR(20), SESSION_CONTEXT(N'MaNhanVien'));
 GO
+
+-- Wave 3: Phân tích vận hành
+CREATE OR ALTER VIEW dbo.vw_ThongKe_DichVuGiaSan
+AS
+WITH ServiceTotals AS (
+    SELECT v.MaDichVu, v.TenDichVu, v.NhomDichVu, v.DonViTinh,
+        COUNT(d.MaDonGiat) AS SoDon,
+        COALESCE(SUM(ct.SoLuong), 0) AS TongSanLuong,
+        COALESCE(SUM(ct.ThanhTien), 0) AS TongDoanhThu,
+        SUM(CASE WHEN v.DonViTinh = N'Kg' AND ct.SoLuong > 0 THEN 1 ELSE 0 END) AS SoDongKgDaCan,
+        SUM(CASE WHEN v.DonViTinh = N'Kg' AND ct.SoLuong > 0
+            AND ROUND(ct.SoLuong * ct.DonGiaApDung, 0) < ct.MucGiaToiThieuApDung THEN 1 ELSE 0 END) AS SoDongNangGiaSan,
+        SUM(CASE WHEN v.DonViTinh = N'Kg' AND ct.SoLuong > 0
+            AND ROUND(ct.SoLuong * ct.DonGiaApDung, 0) = ct.MucGiaToiThieuApDung THEN 1 ELSE 0 END) AS SoDongBangGiaSan
+    FROM dbo.vw_DichVu v
+    LEFT JOIN (dbo.vw_ChiTietDonGiat_ThanhTien ct JOIN dbo.DONGIATSAY d
+        ON d.MaDonGiat = ct.MaDonGiat AND d.TrangThaiDon <> N'Đã hủy')
+        ON ct.MaDichVu = v.MaDichVu
+    GROUP BY v.MaDichVu, v.TenDichVu, v.NhomDichVu, v.DonViTinh
+)
+SELECT MaDichVu, TenDichVu, NhomDichVu, DonViTinh, SoDon, TongSanLuong, TongDoanhThu,
+    CAST(COALESCE(100.0 * TongDoanhThu / NULLIF(SUM(TongDoanhThu) OVER (), 0), 0) AS DECIMAL(7,2)) AS TyTrongDoanhThuPct,
+    SoDongKgDaCan, SoDongNangGiaSan, SoDongBangGiaSan,
+    CAST(COALESCE(100.0 * (SoDongNangGiaSan + SoDongBangGiaSan) / NULLIF(SoDongKgDaCan, 0), 0) AS DECIMAL(7,2)) AS TyLeChamGiaSanPct
+FROM ServiceTotals;
+GO
+
+CREATE OR ALTER VIEW dbo.vw_ThongKe_HeatmapTiepNhan
+AS
+WITH OrderBuckets AS (
+    SELECT 2 + ((DATEDIFF(DAY, '19000101', d.ThoiDiemTao) % 7 + 7) % 7) AS ThuTrongTuan,
+        CASE WHEN t.Gio >= '07:00' AND t.Gio < '12:00' THEN N'Ca Sáng'
+             WHEN t.Gio >= '12:00' AND t.Gio < '17:00' THEN N'Ca Chiều'
+             WHEN t.Gio >= '17:00' AND t.Gio < '22:00' THEN N'Ca Tối'
+             ELSE N'Ngoài giờ' END AS KhungCa,
+        d.TongTienThanhToan
+    FROM dbo.vw_DonGiatSay_Nguon d
+    CROSS APPLY (VALUES (CAST(d.ThoiDiemTao AS TIME))) t(Gio)
+    WHERE d.TrangThaiDon <> N'Đã hủy'
+), Totals AS (
+    SELECT ThuTrongTuan, KhungCa, COUNT(*) AS SoDonTiepNhan, SUM(TongTienThanhToan) AS TongDoanhThu
+    FROM OrderBuckets
+    GROUP BY ThuTrongTuan, KhungCa
+)
+SELECT n.ThuTrongTuan, n.TenThu, c.KhungCa,
+    COALESCE(t.SoDonTiepNhan, 0) AS SoDonTiepNhan, COALESCE(t.TongDoanhThu, 0) AS TongDoanhThu
+FROM (VALUES (2,N'T2'),(3,N'T3'),(4,N'T4'),(5,N'T5'),(6,N'T6'),(7,N'T7'),(8,N'CN')) n(ThuTrongTuan, TenThu)
+CROSS JOIN (VALUES (N'Ca Sáng'),(N'Ca Chiều'),(N'Ca Tối'),(N'Ngoài giờ')) c(KhungCa)
+LEFT JOIN Totals t ON t.ThuTrongTuan = n.ThuTrongTuan AND t.KhungCa = c.KhungCa;
+GO
+
+CREATE OR ALTER VIEW dbo.vw_ThongKe_HieuSuatCaKet
+AS
+WITH CashTotals AS (
+    SELECT MaCa, COUNT(*) AS SoCaDaChot, SUM(SoTienTheoSo) AS TongTienMatTheoSo,
+        SUM(SoTienThucNhan) AS TongTienThucNhan, SUM(ChenhLechKet) AS TongChenhLechKet,
+        SUM(CASE WHEN ChenhLechKet <> 0 THEN 1 ELSE 0 END) AS SoCaLechKet
+    FROM dbo.vw_DoiSoatCaLamViec
+    WHERE TrangThaiChotCa IN (N'Đã chốt ca', N'Đã đối soát')
+    GROUP BY MaCa
+), AttendanceTotals AS (
+    SELECT MaCa, COUNT(*) AS SoLuotDiTre FROM dbo.vw_ChamCongCa WHERE SoPhutDiTre > 0 GROUP BY MaCa
+)
+SELECT c.MaCa, c.TenCa, COALESCE(k.SoCaDaChot, 0) AS SoCaDaChot,
+    COALESCE(k.TongTienMatTheoSo, 0) AS TongTienMatTheoSo, COALESCE(k.TongTienThucNhan, 0) AS TongTienThucNhan,
+    COALESCE(k.TongChenhLechKet, 0) AS TongChenhLechKet, COALESCE(k.SoCaLechKet, 0) AS SoCaLechKet,
+    COALESCE(a.SoLuotDiTre, 0) AS SoLuotDiTre
+FROM dbo.CA c
+LEFT JOIN CashTotals k ON k.MaCa = c.MaCa
+LEFT JOIN AttendanceTotals a ON a.MaCa = c.MaCa;
+GO
+
+CREATE OR ALTER VIEW dbo.vw_ThongKe_SLAXuLyDon
+AS
+WITH Completed AS (
+    SELECT CASE WHEN ThoiDiemTraDo <= ThoiGianHenTra THEN 1 ELSE 0 END AS DungHen,
+        DATEDIFF_BIG(SECOND, ThoiDiemTao, ThoiDiemTraDo) / 3600.0 AS TATGio
+    FROM dbo.DONGIATSAY
+    WHERE TrangThaiDon = N'Đã trả hàng' AND ThoiDiemTraDo IS NOT NULL
+), WithMedian AS (
+    SELECT *, PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY TATGio) OVER () AS TrungVi
+    FROM Completed
+)
+SELECT CAST(NULL AS CHAR(7)) AS ThangNam, COUNT(*) AS TongDonHoanTat,
+    COALESCE(SUM(DungHen), 0) AS SoDonDungHen,
+    CAST(COALESCE(100.0 * SUM(DungHen) / NULLIF(COUNT(*), 0), 0) AS DECIMAL(7,2)) AS TyLeDungHenPct,
+    CAST(AVG(TATGio) AS DECIMAL(18,2)) AS TATGioTrungBinh,
+    CAST(MAX(TrungVi) AS DECIMAL(18,2)) AS TATGioTrungVi,
+    (SELECT COUNT(*) FROM dbo.DONGIATSAY
+     WHERE TrangThaiDon NOT IN (N'Đã trả hàng', N'Đã hủy') AND ThoiGianHenTra < SYSDATETIME()) AS SoDonMoQuaHen
+FROM WithMedian;
+GO
+
+-- Các báo cáo khách hàng dùng chung định nghĩa đơn B2C hợp lệ.
+CREATE OR ALTER VIEW dbo.vw_ThongKe_DonB2C
+AS
+SELECT d.MaDonGiat, d.MaKhachHang, d.ThoiDiemTao, d.ThoiGianHenTra, d.ThoiDiemTraDo,
+    d.TongTienThanhToan, d.TrangThaiThanhToan
+FROM dbo.vw_DonGiatSay_Nguon d
+WHERE d.MaHopDong IS NULL AND d.TrangThaiDon <> N'Đã hủy';
+GO
+
+CREATE OR ALTER VIEW dbo.vw_ThongKe_KhachHangRFM
+AS
+WITH CustomerTotals AS (
+    SELECT k.MaKhachHang, k.HoTen, k.SoDienThoai, COUNT(*) AS SoDon,
+        DATEDIFF(DAY, MAX(d.ThoiDiemTao), SYSDATETIME()) AS RecencyNgay,
+        SUM(CASE WHEN d.TrangThaiThanhToan = N'Đã thanh toán' THEN d.TongTienThanhToan ELSE 0 END) AS TongChiTieu
+    FROM dbo.vw_ThongKe_DonB2C d
+    JOIN dbo.KHACHHANG k ON k.MaKhachHang = d.MaKhachHang
+    WHERE k.SoDienThoai IS NOT NULL
+    GROUP BY k.MaKhachHang, k.HoTen, k.SoDienThoai
+)
+SELECT MaKhachHang, HoTen, SoDienThoai, RecencyNgay, SoDon, TongChiTieu,
+    CASE WHEN SoDon >= 2 AND RecencyNgay > 60 THEN N'Nguy cơ rời bỏ'
+         WHEN SoDon >= 5 AND TongChiTieu >= 500000 THEN N'VIP'
+         WHEN SoDon >= 2 THEN N'Thân thiết' ELSE N'Mới' END AS PhanKhucRFM,
+    CAST(COALESCE(1.0 * SUM(TongChiTieu) OVER (ORDER BY TongChiTieu DESC, MaKhachHang ROWS UNBOUNDED PRECEDING)
+        / NULLIF(SUM(TongChiTieu) OVER (), 0), 0) AS DECIMAL(9,6)) AS TyLeTichLuyPareto
+FROM CustomerTotals;
+GO
+
+CREATE OR ALTER VIEW dbo.vw_ThongKe_CohortRetention
+AS
+WITH ActiveMonths AS (
+    SELECT DISTINCT d.MaKhachHang, DATEFROMPARTS(YEAR(d.ThoiDiemTao), MONTH(d.ThoiDiemTao), 1) AS ThangHoatDong
+    FROM dbo.vw_ThongKe_DonB2C d
+    JOIN dbo.KHACHHANG k ON k.MaKhachHang = d.MaKhachHang
+    WHERE k.SoDienThoai IS NOT NULL AND d.ThoiDiemTao <= SYSDATETIME()
+), FirstMonths AS (
+    SELECT MaKhachHang, MIN(ThangHoatDong) AS ThangCohort FROM ActiveMonths GROUP BY MaKhachHang
+), CohortTotals AS (
+    SELECT ThangCohort, COUNT(*) AS SoKhachMoi FROM FirstMonths GROUP BY ThangCohort
+), Retained AS (
+    SELECT f.ThangCohort, DATEDIFF(MONTH, f.ThangCohort, a.ThangHoatDong) AS ThangThu,
+        COUNT(*) AS SoKhachQuayLai
+    FROM FirstMonths f
+    JOIN ActiveMonths a ON a.MaKhachHang = f.MaKhachHang
+    WHERE a.ThangHoatDong < DATEADD(MONTH, 4, f.ThangCohort)
+    GROUP BY f.ThangCohort, DATEDIFF(MONTH, f.ThangCohort, a.ThangHoatDong)
+)
+SELECT CONVERT(CHAR(7), c.ThangCohort, 126) AS ThangCohort, c.SoKhachMoi, m.ThangThu,
+    COALESCE(r.SoKhachQuayLai, 0) AS SoKhachQuayLai,
+    CAST(100.0 * COALESCE(r.SoKhachQuayLai, 0) / c.SoKhachMoi AS DECIMAL(7,2)) AS TyLeQuayLaiPct
+FROM CohortTotals c
+CROSS JOIN (VALUES (0),(1),(2),(3)) m(ThangThu)
+LEFT JOIN Retained r ON r.ThangCohort = c.ThangCohort AND r.ThangThu = m.ThangThu
+WHERE DATEADD(MONTH, m.ThangThu, c.ThangCohort) <= (SELECT MAX(ThangHoatDong) FROM ActiveMonths);
+GO
+
+CREATE OR ALTER VIEW dbo.vw_ThongKe_PhanTichRoiBo
+AS
+SELECT r.MaKhachHang, r.HoTen, r.SoDienThoai, r.RecencyNgay,
+    d.MaDonGiat AS MaDonCuoi, d.ThoiDiemTao AS NgayDonCuoi,
+    CAST(CASE WHEN COALESCE(d.ThoiDiemTraDo, SYSDATETIME()) > d.ThoiGianHenTra THEN 1 ELSE 0 END AS BIT) AS CoTreHen,
+    CAST(CASE WHEN EXISTS (SELECT 1 FROM dbo.SUCOBOITHUONG s WHERE s.MaDonGiat = d.MaDonGiat) THEN 1 ELSE 0 END AS BIT) AS CoSuCo,
+    CAST(CASE WHEN EXISTS (SELECT 1 FROM dbo.DANHGIADICHVU a WHERE a.MaDonGiat = d.MaDonGiat AND a.SoSao <= 3) THEN 1 ELSE 0 END AS BIT) AS CoDanhGiaThap,
+    r.TongChiTieu, r.SoDon
+FROM dbo.vw_ThongKe_KhachHangRFM r
+CROSS APPLY (
+    SELECT TOP (1) d.MaDonGiat, d.ThoiDiemTao, d.ThoiDiemTraDo, d.ThoiGianHenTra
+    FROM dbo.vw_ThongKe_DonB2C d WHERE d.MaKhachHang = r.MaKhachHang
+    ORDER BY d.ThoiDiemTao DESC, d.MaDonGiat DESC
+) d
+WHERE r.SoDon >= 2 AND r.RecencyNgay > 60;
+GO
+
+CREATE OR ALTER VIEW dbo.vw_ThongKe_HieuQuaKhuyenMai
+AS
+SELECT k.MaCode, k.TenChuongTrinh, COUNT(d.MaDonGiat) AS SoLuotDung,
+    COALESCE(SUM(d.SoTienGiam), 0) AS TongGiamGia, COALESCE(SUM(d.TongTienThanhToan), 0) AS DoanhThuDonCoMa,
+    CAST(SUM(d.TongTienThanhToan) * 1.0 / NULLIF(SUM(d.SoTienGiam), 0) AS DECIMAL(19,2)) AS BoiSoDoanhThuGiamGia
+FROM dbo.KHUYENMAI k
+LEFT JOIN dbo.vw_DonGiatSay_Nguon d ON d.MaKhuyenMai = k.MaKhuyenMai AND d.TrangThaiDon <> N'Đã hủy'
+GROUP BY k.MaKhuyenMai, k.MaCode, k.TenChuongTrinh;
+GO
+
+CREATE OR ALTER VIEW dbo.vw_ThongKe_ChatLuongVaSuCo
+AS
+WITH Incidents AS (
+    SELECT MaDonGiat, SUM(CASE WHEN TrangThaiXuLy = N'Đã bồi thường' THEN MucTienBoiThuong ELSE 0 END) AS TongTienBoiThuong
+    FROM dbo.SUCOBOITHUONG GROUP BY MaDonGiat
+)
+SELECT CONVERT(CHAR(7), d.ThoiDiemTraDo, 126) AS ThangNam, COUNT(*) AS TongDonHoanTat,
+    COUNT(a.MaDanhGia) AS SoDanhGia,
+    CAST(100.0 * COUNT(a.MaDanhGia) / COUNT(*) AS DECIMAL(7,2)) AS DoPhuDanhGiaPct,
+    CAST(AVG(CAST(a.SoSao AS DECIMAL(5,2))) AS DECIMAL(5,2)) AS DiemSaoTrungBinh,
+    CAST(100.0 * SUM(CASE WHEN a.SoSao >= 4 THEN 1 ELSE 0 END) / NULLIF(COUNT(a.MaDanhGia), 0) AS DECIMAL(7,2)) AS CSATPct,
+    COUNT(s.MaDonGiat) AS SoDonSuCo, COALESCE(SUM(s.TongTienBoiThuong), 0) AS TongTienBoiThuong
+FROM dbo.DONGIATSAY d
+LEFT JOIN dbo.DANHGIADICHVU a ON a.MaDonGiat = d.MaDonGiat
+LEFT JOIN Incidents s ON s.MaDonGiat = d.MaDonGiat
+WHERE d.TrangThaiDon = N'Đã trả hàng' AND d.ThoiDiemTraDo IS NOT NULL
+GROUP BY CONVERT(CHAR(7), d.ThoiDiemTraDo, 126);
+GO
+
+CREATE OR ALTER VIEW dbo.vw_ThongKe_KhachVangLai
+AS
+SELECT COUNT(DISTINCT CASE WHEN k.SoDienThoai IS NULL THEN k.MaKhachHang END) AS SoKhachVangLai,
+    COUNT(CASE WHEN k.SoDienThoai IS NULL THEN 1 END) AS SoDonVangLai,
+    COALESCE(SUM(CASE WHEN k.SoDienThoai IS NULL AND d.TrangThaiThanhToan = N'Đã thanh toán'
+        THEN d.TongTienThanhToan ELSE 0 END), 0) AS TongDoanhThuVangLai,
+    CAST(COALESCE(100.0 * COUNT(CASE WHEN k.SoDienThoai IS NULL THEN 1 END) / NULLIF(COUNT(*), 0), 0)
+        AS DECIMAL(7,2)) AS TyTrongDonVangLaiPct
+FROM dbo.vw_ThongKe_DonB2C d
+JOIN dbo.KHACHHANG k ON k.MaKhachHang = d.MaKhachHang;
+GO
+
+CREATE OR ALTER VIEW dbo.vw_ThongKe_PheuDatLich
+AS
+SELECT COUNT(*) AS SoLuotDatLich,
+    COUNT(CASE WHEN TrangThaiDatLich = N'Chờ xác nhận' THEN 1 END) AS SoChoXacNhan,
+    COUNT(CASE WHEN TrangThaiDatLich = N'Đã xác nhận' THEN 1 END) AS SoDaXacNhan,
+    COUNT(CASE WHEN TrangThaiDatLich = N'Đã hủy' THEN 1 END) AS SoDaHuy,
+    COUNT(MaDonGiat) AS SoDaTaoDon
+FROM dbo.DATLICHONLINE;
+GO
+
+
+-- Wave 3: Giao nhận, công nợ, kho và thu hồi đồ tồn
+CREATE OR ALTER VIEW dbo.vw_ThongKe_HieuSuatShipper
+AS
+WITH Totals AS (
+    SELECT n.MaNhanVien,
+        CASE WHEN GROUPING(n.MaNhanVien) = 1 THEN N'Toàn đội Shipper' ELSE n.HoTen END AS TenShipper,
+        COUNT(CASE WHEN y.LoaiLuot = N'Lấy đồ tận nơi' THEN 1 END) AS SoLuotLayDo,
+        COUNT(CASE WHEN y.LoaiLuot = N'Giao trả tận nơi' THEN 1 END) AS SoLuotGiaoTra,
+        COUNT(CASE WHEN y.TrangThaiGiaoNhan IN (N'Đã lấy đồ', N'Giao thành công') THEN 1 END) AS SoLuotThanhCong,
+        COUNT(CASE WHEN y.TrangThaiGiaoNhan = N'Giao thất bại' THEN 1 END) AS SoLuotThatBai,
+        SUM(CASE WHEN y.TrangThaiGiaoNhan = N'Giao thành công' AND y.MaCaThuHoiCOD IS NULL THEN y.SoTienThuHo ELSE 0 END) AS CODDangGiu,
+        COUNT(CASE WHEN y.TrangThaiGiaoNhan = N'Giao thành công' AND y.MaCaThuHoiCOD IS NULL AND y.SoTienThuHo > 0 THEN 1 END) AS SoLuotCODDangGiu
+    FROM dbo.NHANVIEN n
+    LEFT JOIN dbo.YEUCAUGIAONHAN y ON y.MaNhanVien = n.MaNhanVien AND y.TrangThaiGiaoNhan <> N'Đã hủy'
+    WHERE n.VaiTro = N'Nhân viên giao hàng'
+    GROUP BY ROLLUP ((n.MaNhanVien, n.HoTen))
+)
+SELECT MaNhanVien, TenShipper, SoLuotLayDo, SoLuotGiaoTra, SoLuotThanhCong, SoLuotThatBai,
+    CAST(COALESCE(100.0 * SoLuotThanhCong / NULLIF(SoLuotThanhCong + SoLuotThatBai, 0), 0) AS DECIMAL(7,2)) AS TyLeThanhCongPct,
+    COALESCE(CODDangGiu, 0) AS CODDangGiu, SoLuotCODDangGiu
+FROM Totals;
+GO
+
+CREATE OR ALTER VIEW dbo.vw_ThongKe_TuoiNoB2B
+AS
+WITH Aging AS (
+    SELECT MaHopDong,
+        SUM(CASE WHEN SoNgayQuaHan = 0 THEN ConNo ELSE 0 END) AS TrongHan,
+        SUM(CASE WHEN SoNgayQuaHan BETWEEN 1 AND 15 THEN ConNo ELSE 0 END) AS QuaHan1_15,
+        SUM(CASE WHEN SoNgayQuaHan BETWEEN 16 AND 30 THEN ConNo ELSE 0 END) AS QuaHan16_30,
+        SUM(CASE WHEN SoNgayQuaHan > 30 THEN ConNo ELSE 0 END) AS QuaHanTren30
+    FROM dbo.vw_BangKeCongNoB2B
+    WHERE TrangThaiThanhToan <> N'Đã thanh toán'
+    GROUP BY MaHopDong
+)
+SELECT h.MaHopDong, h.SoHopDong, h.TenDonVi, h.LoaiDoiTac, h.HanMucCongNo, h.TongCongNoHienTai,
+    CAST(COALESCE(100.0 * h.TongCongNoHienTai / NULLIF(h.HanMucCongNo, 0), 0) AS DECIMAL(19,2)) AS TyLeDungHanMucPct,
+    h.CongNoChuaChotKy AS NoChuaLenBangKe, COALESCE(a.TrongHan, 0) AS TrongHan,
+    COALESCE(a.QuaHan1_15, 0) AS QuaHan1_15, COALESCE(a.QuaHan16_30, 0) AS QuaHan16_30,
+    COALESCE(a.QuaHanTren30, 0) AS QuaHanTren30
+FROM dbo.vw_HopDongB2B_CongNo h
+LEFT JOIN Aging a ON a.MaHopDong = h.MaHopDong;
+GO
+
+CREATE OR ALTER VIEW dbo.vw_ThongKe_DuBaoCanKho
+AS
+WITH Usage30 AS (
+    SELECT MaVatTu, SUM(SoLuongXuatDung) AS TongXuat30Ngay
+    FROM dbo.SUDUNGVATTU
+    WHERE ThoiDiemCapNhat >= DATEADD(DAY, -30, SYSDATETIME()) AND ThoiDiemCapNhat <= SYSDATETIME()
+    GROUP BY MaVatTu
+), ApprovedPrices AS (
+    SELECT c.MaVatTu, c.DonGiaNhap,
+        ROW_NUMBER() OVER (PARTITION BY c.MaVatTu ORDER BY p.ThoiDiemNhap DESC, p.MaPhieuNhap DESC) AS ThuTu,
+        SUM(c.SoLuongNhap * c.DonGiaNhap) OVER (PARTITION BY c.MaVatTu) /
+            SUM(c.SoLuongNhap) OVER (PARTITION BY c.MaVatTu) AS DonGiaNhapBinhQuan
+    FROM dbo.CHITIETPHIEUNHAP c
+    JOIN dbo.PHIEUNHAPVATTU p ON p.MaPhieuNhap = c.MaPhieuNhap AND p.TrangThaiDuyet = N'Đã duyệt'
+)
+SELECT v.MaVatTu, v.TenVatTu, v.DonViTinh, v.SoLuongTon, v.MucTonToiThieu,
+    COALESCE(u.TongXuat30Ngay, 0) AS TongXuat30Ngay,
+    CAST(COALESCE(u.TongXuat30Ngay, 0) / 30.0 AS DECIMAL(24,8)) AS BurnRate30Ngay,
+    CAST(FLOOR(v.SoLuongTon * 30.0 / NULLIF(u.TongXuat30Ngay, 0)) AS BIGINT) AS SoNgayConLaiDuKien,
+    p.DonGiaNhap AS DonGiaNhapGanNhat, CAST(p.DonGiaNhapBinhQuan AS DECIMAL(18,2)) AS DonGiaNhapBinhQuan
+FROM dbo.VATTU v
+LEFT JOIN Usage30 u ON u.MaVatTu = v.MaVatTu
+LEFT JOIN ApprovedPrices p ON p.MaVatTu = v.MaVatTu AND p.ThuTu = 1;
+GO
+
+CREATE OR ALTER VIEW dbo.vw_ThongKe_ChiPhiVatTuTrenKg
+AS
+WITH MaterialCost AS (
+    SELECT COALESCE(SUM(TongXuat30Ngay * DonGiaNhapBinhQuan), 0) AS TongChiPhiVatTu,
+        COUNT(CASE WHEN TongXuat30Ngay > 0 AND DonGiaNhapBinhQuan IS NULL THEN 1 END) AS SoVatTuChuaCoGiaNhap
+    FROM dbo.vw_ThongKe_DuBaoCanKho
+), WeighedOrders AS (
+    SELECT COALESCE(SUM(c.SoLuong), 0) AS TongKgDaCan
+    FROM dbo.CHITIETDONGIAT c
+    JOIN dbo.vw_DichVu v ON v.MaDichVu = c.MaDichVu
+    JOIN dbo.DONGIATSAY d ON d.MaDonGiat = c.MaDonGiat
+    WHERE v.DonViTinh = N'Kg' AND c.SoLuong > 0 AND d.TrangThaiDon = N'Đã trả hàng'
+        AND d.ThoiDiemTraDo BETWEEN DATEADD(DAY, -30, SYSDATETIME()) AND SYSDATETIME()
+)
+SELECT m.TongChiPhiVatTu, w.TongKgDaCan,
+    CAST(m.TongChiPhiVatTu / NULLIF(w.TongKgDaCan, 0) AS DECIMAL(19,2)) AS ChiPhiVatTuTrenKg,
+    m.SoVatTuChuaCoGiaNhap
+FROM MaterialCost m CROSS JOIN WeighedOrders w;
+GO
+
+CREATE OR ALTER VIEW dbo.vw_ThongKe_DoTon6Moc
+AS
+WITH Totals AS (
+    SELECT MocCanhBao, COUNT(*) AS SoDon, SUM(TongTienDon) AS TongGiaTriDon
+    FROM dbo.vw_DonGiatQuaHan_3Lop
+    WHERE MaThanhLy IS NULL
+    GROUP BY MocCanhBao
+)
+SELECT m.SoNgay AS SoNgayMoc, m.MocQuaHan, COALESCE(t.SoDon, 0) AS SoDon,
+    COALESCE(t.TongGiaTriDon, 0) AS TongGiaTriDon
+FROM (VALUES (10,N'10 ngày'),(30,N'1 tháng'),(90,N'3 tháng'),(150,N'5 tháng'),(180,N'6 tháng'),(366,N'Quá 1 năm')) m(SoNgay, MocQuaHan)
+LEFT JOIN Totals t ON t.MocCanhBao = dbo.fn_PhanLoaiMocQuaHan(m.SoNgay);
+GO
+
+CREATE OR ALTER VIEW dbo.vw_ThongKe_ThuHoi2Hand
+AS
+SELECT h.HinhThucXuLy, COUNT(t.MaThanhLy) AS SoLuong, COALESCE(SUM(t.GiaThanhLy), 0) AS TongThuHoi
+FROM (VALUES (N'Bán thanh lý'), (N'Từ thiện'), (N'Tiêu hủy')) h(HinhThucXuLy)
+LEFT JOIN dbo.THANHLYDOTON t ON t.HinhThucXuLy = h.HinhThucXuLy
+GROUP BY h.HinhThucXuLy;
+GO

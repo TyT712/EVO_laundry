@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import {
+  checkSecondhandPii,
   clearOverdueOrder,
   sellClearance,
   withdrawClearance,
@@ -23,6 +24,7 @@ router.get('/', listOverdueOrders);
 // Sổ biên bản xử lý đồ tồn quá 1 năm (THANHLYDOTON)
 router.get('/clearances', listClearances);
 router.post('/clearances/:maThanhLy/sell', sellClearance);
+router.post('/2hand/pii-check', authorize('Chủ tiệm'), checkSecondhandPii);
 router.patch('/clearances/:maThanhLy/withdraw', authorize('Chủ tiệm'), withdrawClearance);
 
 // Xác nhận thu tiền phiếu gia hạn lưu kho gửi từ Portal (Chờ thanh toán -> Đã thanh toán)

@@ -5,6 +5,7 @@ import { Link, useOutletContext } from 'react-router-dom';
 import { api, getErrorMessage, peekGetCache } from '../../api/client';
 import ConfirmModal from '../../components/ConfirmModal';
 import StatusBanner from '../../components/StatusBanner';
+import OwnerActionAlertCenter from './OwnerActionAlertCenter';
 import { formatCurrency, formatDateTime, getHueDateString } from '../../utils/format';
 import {
   groupRevenue,
@@ -593,6 +594,8 @@ export default function OwnerDashboardPage() {
 
       <StatusBanner type="error" message={error} onClose={() => setError('')} />
       <StatusBanner type={banner.type} message={banner.message} onClose={() => setBanner({ type: '', message: '' })} />
+
+      <OwnerActionAlertCenter />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="evo-card p-4">

@@ -29,12 +29,14 @@ Dự án áp dụng kiến trúc **T-SQL-First** — không dùng ORM sinh bản
 - **Cơ sở dữ liệu:** Microsoft SQL Server (`.\SQLEXPRESS`)
   - **29 bảng · 255 cột · 42 khóa ngoại (FK)** đạt chuẩn **100% BCNF**.
   - **73 ràng buộc `CHECK` · 8 ràng buộc `UNIQUE` · 8 Filtered Index** (tổng **30 Non-PK Index**).
-  - **7 Functions (`02_functions.sql`):** Tính thành tiền dòng có giá sàn, tổng tiền dịch vụ/giao nhận/thanh toán (`ITVF`), phí lưu kho, phân loại 6 mốc quá hạn.
-  - **21 Views (`02_functions.sql`, `03_views.sql`):** Cung cấp toàn bộ chỉ tiêu dẫn xuất (đối soát ca, chấm công, bảng lương tháng, công nợ B2B, đồ tồn 3 lớp, Kệ 2hand Zero-PII, báo cáo P&L tháng, hàng đợi Shipper).
+  - **8 Functions (`02_functions.sql`)** tính thành tiền dòng có giá sàn, tổng tiền dịch vụ/giao nhận/thanh toán (`ITVF`), phí lưu kho và phân loại 6 mốc quá hạn.
+  - **40 Views (`02_functions.sql`, `03_views.sql`)** cung cấp chỉ tiêu vận hành và 18 khung nhìn phân tích Wave 3 dành cho Chủ tiệm.
   - **15 Triggers (`04_triggers.sql`):** Bảo vệ snapshot giá lịch sử, tự động cập nhật tồn kho vật tư, khóa trần bồi thường 10×, kiểm soát 3 lớp thanh lý đồ tồn, ghi timeline giao nhận và nhật ký thao tác `NHATKYTHAOTAC` qua `SESSION_CONTEXT`.
-  - **59 Stored Procedures (`05_stored_procedures.sql`):** Bọc giao dịch `SET XACT_ABORT ON` + `BEGIN TRAN ... COMMIT/ROLLBACK`, khóa đồng thời `WITH (UPDLOCK, HOLDLOCK)` và chuẩn hóa **121 mã lỗi nghiệp vụ `50xxx`**.
-  - **3 Database Roles (`06_security_roles.sql`):** `Role_ChuTiem`, `Role_NhanVienQuay`, `Role_NhanVienGiaoHang` kết hợp Row-Level Security qua `SESSION_CONTEXT`.
-- **Backend API (`backend/`):** Node.js + Express + `mssql` (14 cụm REST routes), xác thực JWT + OTP, kiểm tra tài khoản trực tiếp, RBAC `authorize(...)`, rate-limit và mapping tập trung mã lỗi SQL `50xxx`.
+  - **66 Stored Procedures (`05_stored_procedures.sql`)** phục vụ báo cáo và giao dịch nghiệp vụ. Các giao dịch ghi dùng `SET XACT_ABORT ON`, `BEGIN TRAN ... COMMIT/ROLLBACK` và khóa đồng thời `WITH (UPDLOCK, HOLDLOCK)` khi cần.
+  - **4 Database Roles (`06_security_roles.sql`)** gồm `Role_ChuTiem`, `Role_NhanVienQuay`, `Role_NhanVienGiaoHang` và `Role_KhachHang`, kết hợp kiểm soát quyền đọc theo dòng qua `SESSION_CONTEXT`.
+  - Các luồng cảnh báo, phân tích và kiểm tra nội dung Kệ 2hand của Chủ tiệm dùng `withDbRoleContext` để thiết lập và dọn ngữ cảnh trên cùng kết nối SQL. Đặt `DB_ENFORCE_SQL_ROLE=true` để chạy callback dưới database user `App_*` tương ứng với vai trò. Tài khoản kết nối của backend cần quyền `IMPERSONATE` trên các user được sử dụng. Script `06_security_roles.sql` tạo các user này và gán vào vai trò tương ứng.
+  - Wave 3 ưu tiên nhóm RFM nguy cơ rời bỏ cho khách có từ hai đơn hợp lệ và trên 60 ngày chưa quay lại. Nhóm VIP cần từ năm đơn và 500.000đ đã thanh toán. Chi phí vật tư/kg là ước tính 30 ngày dựa trên giá nhập bình quân gia quyền của phiếu đã duyệt và khối lượng của các đơn đã trả.
+- **Backend API (`backend/`)** dùng Node.js, Express và `mssql` với 15 cụm REST routes, xác thực JWT và OTP, phân quyền `authorize(...)`, giới hạn tần suất và ánh xạ lỗi SQL `50xxx`.
 - **Frontend Web (`frontend/`):** React 19 + Vite + TailwindCSS v4 tổ chức thành **3 không gian ứng dụng độc lập** (`VITE_APP_TARGET`):
   - `staff` (`/app/*`): Hệ thống nội bộ dùng chung cho `Chủ tiệm` và `Nhân viên tại quầy` với phân quyền 2 cấp (menu & tác vụ).
   - `shipper` (`/shipper/*`): Ứng dụng Mobile-first PWA 4 tab cho `Nhân viên giao hàng` (Lượt giao nhận, Sổ COD, Lịch sử, Chấm công & Phiếu lương).
@@ -104,7 +106,7 @@ EVO_laundry/
 │   ├── test_bcnf.sql                 # Kiểm thử cấu trúc 29 bảng, 255 cột, 42 FK & RBAC
 │   ├── test_verification.sql         # 11 nhóm kiểm thử giao dịch nghiệp vụ E2E
 │   └── setup_db.ps1                  # Script PowerShell khởi tạo / cập nhật đối tượng CSDL
-├── backend/                          # REST API Node.js + Express + mssql (14 cụm routes)
+├── backend/                          # REST API Node.js + Express + mssql (15 cụm routes)
 │   ├── src/
 │   └── tests/                        # bcnf_contract.test.js, bcnf_api.test.js, e2e_flow.test.js
 ├── frontend/                         # React 19 + Vite + TailwindCSS v4 (3 không gian staff/shipper/customer)

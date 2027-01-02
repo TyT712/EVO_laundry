@@ -1,4 +1,4 @@
-import { getPool, sql } from '../config/db.js';
+import { getPool, sql, withDbRoleContext } from '../config/db.js';
 import { handleControllerError } from '../middlewares/error.middleware.js';
 import {
   generateCode,
@@ -7,6 +7,7 @@ import {
   toNullableString,
 } from '../utils/helpers.js';
 import { getOrLoadReadCache, makeReadCacheKey } from '../services/readCache.service.js';
+import { scanPublicSecondhandPii } from '../utils/piiGuard.js';
 
 export async function listOverdueOrders(req, res, next) {
   try {
@@ -288,34 +289,97 @@ export async function payStorageExtension(req, res, next) {
   }
 }
 
+async function getSecondhandOwnerContext(db, maDonGiat, lock = false) {
+  const result = await db.request()
+    .input('MaDonGiat', sql.VarChar(20), maDonGiat)
+    .query(`
+      SELECT k.HoTen, k.SoDienThoai, k.DiaChi, d.MaTraCuu
+      FROM dbo.DONGIATSAY d ${lock ? 'WITH (UPDLOCK, HOLDLOCK)' : ''}
+      JOIN dbo.KHACHHANG k ${lock ? 'WITH (HOLDLOCK)' : ''} ON k.MaKhachHang = d.MaKhachHang
+      WHERE d.MaDonGiat = @MaDonGiat;
+    `);
+  return result.recordset[0];
+}
+
+export async function checkSecondhandPii(req, res, next) {
+  try {
+    const { maDonGiat, tieuDeCongKhai, moTaCongKhai, tinhTrangDo, giaNiemYet } = req.body ?? {};
+    const fields = { tieuDeCongKhai, moTaCongKhai, tinhTrangDo };
+    const orderCode = typeof maDonGiat === 'string' ? maDonGiat.trim() : '';
+    const price = parseStrictNumber(giaNiemYet);
+    if ((maDonGiat != null && (!orderCode || orderCode.length > 20))
+        || Object.values(fields).some((value) => value != null && typeof value !== 'string')
+        || (price.provided && (!Number.isInteger(price.value) || price.value < 0 || price.value > 999999999999))) {
+      return res.status(400).json({ success: false, message: 'Thông tin kiểm tra Kệ 2hand không hợp lệ.' });
+    }
+    const ownerContext = orderCode ? await withDbRoleContext(
+      { role: req.user.VaiTro, maNhanVien: req.user.MaNhanVien },
+      (db) => getSecondhandOwnerContext(db, orderCode),
+    ) : null;
+    if (orderCode && !ownerContext) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy đơn giặt sấy.' });
+    }
+    const data = scanPublicSecondhandPii({ ...fields, ownerContext });
+    data.publicPreview.GiaNiemYet = price.provided ? price.value : null;
+    return res.json({ success: true, data });
+  } catch (err) {
+    return handleControllerError(err, res, next);
+  }
+}
+
 export async function clearOverdueOrder(req, res, next) {
   try {
-    const { hinhThucXuLy, moTaDoTon, giaNiemYet, tieuDeCongKhai, moTaCongKhai, tinhTrangDo, ghiChu } = req.body;
+    const maDonGiat = req.params.maDonGiat.trim();
+    const { hinhThucXuLy, moTaDoTon, giaNiemYet, tieuDeCongKhai, moTaCongKhai, tinhTrangDo, ghiChu } = req.body ?? {};
     const listed = hinhThucXuLy === 'Bán thanh lý';
     const title = toNullableString(tieuDeCongKhai);
     const condition = toNullableString(tinhTrangDo);
     const description = toNullableString(moTaCongKhai);
     const internal = toNullableString(moTaDoTon);
     const price = parseStrictNumber(giaNiemYet);
-    if (!['Bán thanh lý', 'Từ thiện', 'Tiêu hủy'].includes(hinhThucXuLy)
+    if (!maDonGiat || maDonGiat.length > 20 || !['Bán thanh lý', 'Từ thiện', 'Tiêu hủy'].includes(hinhThucXuLy)
         || !internal || internal.length > 200 || (listed && (!title || title.length > 150
         || !condition || condition.length > 100 || description?.length > 255 || !Number.isInteger(price.value) || price.value < 1 || price.value > 999999999999))) {
       return res.status(400).json({ success: false, message: 'Thông tin lô thanh lý không hợp lệ.' });
     }
-    const pool = await getPool();
-    const result = await pool.request()
-      .input('MaThanhLy', sql.VarChar(20), generateCode('TL'))
-      .input('MaDonGiat', sql.VarChar(20), req.params.maDonGiat)
-      .input('HinhThucXuLy', sql.NVarChar(30), hinhThucXuLy)
-      .input('MoTaDoTon', sql.NVarChar(200), internal)
-      .input('GiaNiemYet', sql.Decimal(12, 0), listed ? price.value : null)
-      .input('TieuDeCongKhai', sql.NVarChar(150), listed ? title : null)
-      .input('MoTaCongKhai', sql.NVarChar(255), listed ? description : null)
-      .input('TinhTrangDo', sql.NVarChar(100), listed ? condition : null)
-      .input('MaChuTiem', sql.VarChar(20), req.user.MaNhanVien)
-      .input('GhiChu', sql.NVarChar(300), toNullableString(ghiChu))
-      .execute('dbo.sp_XuLyThanhLyDoTon');
-    return res.status(201).json({ success: true, data: result.recordset[0] });
+    const outcome = await withDbRoleContext(
+      { role: req.user.VaiTro, maNhanVien: req.user.MaNhanVien },
+      async (db) => {
+        if (listed) {
+          const ownerContext = await getSecondhandOwnerContext(db, maDonGiat, true);
+          if (!ownerContext) return { missing: true };
+          const scan = scanPublicSecondhandPii({
+            tieuDeCongKhai: title, moTaCongKhai: description, tinhTrangDo: condition, ownerContext,
+          });
+          if (!scan.safe) return { violations: scan.violations };
+        }
+        const result = await db.request()
+          .input('MaThanhLy', sql.VarChar(20), generateCode('TL'))
+          .input('MaDonGiat', sql.VarChar(20), maDonGiat)
+          .input('HinhThucXuLy', sql.NVarChar(30), hinhThucXuLy)
+          .input('MoTaDoTon', sql.NVarChar(200), internal)
+          .input('GiaNiemYet', sql.Decimal(12, 0), listed ? price.value : null)
+          .input('TieuDeCongKhai', sql.NVarChar(150), listed ? title : null)
+          .input('MoTaCongKhai', sql.NVarChar(255), listed ? description : null)
+          .input('TinhTrangDo', sql.NVarChar(100), listed ? condition : null)
+          .input('MaChuTiem', sql.VarChar(20), req.user.MaNhanVien)
+          .input('GhiChu', sql.NVarChar(300), toNullableString(ghiChu))
+          .execute('dbo.sp_XuLyThanhLyDoTon');
+        return { clearance: result.recordset[0] };
+      },
+    );
+    if (outcome.missing) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy đơn giặt sấy.' });
+    }
+    if (outcome.violations) {
+      return res.status(400).json({
+        success: false,
+        code: 'PII_LEAK_BLOCKED',
+        message: 'Nội dung niêm yết Kệ 2hand chứa thông tin cá nhân (PII). Vui lòng xóa SĐT/email/tên khách trước khi công khai.',
+        data: { violations: outcome.violations },
+      });
+    }
+    return res.status(201).json({ success: true, data: outcome.clearance });
   } catch (err) {
     return handleControllerError(err, res, next);
   }

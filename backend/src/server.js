@@ -9,6 +9,7 @@ import { healthCheck } from './controllers/auth.controller.js';
 import { loadMonthlyPnL } from './controllers/finance.controller.js';
 import { errorHandler } from './middlewares/error.middleware.js';
 import adminRoutes from './routes/admin.routes.js';
+import analyticsRoutes from './routes/analytics.routes.js';
 import authRoutes from './routes/auth.routes.js';
 import b2bRoutes from './routes/b2b.routes.js';
 import customerRoutes from './routes/customer.routes.js';
@@ -149,6 +150,7 @@ app.use('/api/finance', financeRoutes);
 app.use('/api/portal', portalRoutes);
 app.use('/api/customers', customerRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/analytics', analyticsRoutes);
 
 app.use((req, res) => {
   res.status(404).json({

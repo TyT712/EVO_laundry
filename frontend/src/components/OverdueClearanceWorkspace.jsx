@@ -1,6 +1,6 @@
 import ShelfLocationEditor from './ShelfLocationEditor';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Archive, CalendarClock, MessageCircle, PhoneCall, RefreshCw } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AlertTriangle, Archive, CalendarClock, Eye, MessageCircle, PhoneCall, RefreshCw, ShieldCheck } from 'lucide-react';
 import { api, getErrorMessage, peekGetCacheData } from '../api/client';
 import Modal from './Modal';
 import MoneyInput from './MoneyInput';
@@ -78,6 +78,10 @@ export default function OverdueClearanceWorkspace({ isOwner = false }) {
   const [clearTarget, setClearTarget] = useState(null);
   const [clearForm, setClearForm] = useState(emptyClearance);
   const [busy, setBusy] = useState(false);
+  const [piiResult, setPiiResult] = useState(null);
+  const [piiChecking, setPiiChecking] = useState(false);
+  const [piiError, setPiiError] = useState('');
+  const piiSeqRef = useRef(0);
 
   const [overdueSearch, setOverdueSearch] = useState('');
   const [overduePage, setOverduePage] = useState(1);
@@ -208,9 +212,74 @@ export default function OverdueClearanceWorkspace({ isOwner = false }) {
     }
   };
 
+  const runPiiCheck = useCallback(async (form, maDonGiat) => {
+    if (!maDonGiat) return;
+    const seq = ++piiSeqRef.current;
+    setPiiChecking(true);
+    setPiiError('');
+    try {
+      const res = await api.post('/overdue/2hand/pii-check', {
+        maDonGiat,
+        tieuDeCongKhai: String(form.tieuDeCongKhai || '').trim(),
+        moTaCongKhai: String(form.moTaCongKhai || '').trim(),
+        tinhTrangDo: String(form.tinhTrangDo || '').trim(),
+        giaNiemYet: Number(form.giaNiemYet) || 0,
+      });
+      if (seq !== piiSeqRef.current) return;
+      setPiiResult(res && typeof res === 'object' ? res : null);
+    } catch (err) {
+      if (seq !== piiSeqRef.current) return;
+      setPiiResult(null);
+      setPiiError(getErrorMessage(err));
+    } finally {
+      if (seq === piiSeqRef.current) setPiiChecking(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!clearTarget || clearForm.hinhThucXuLy !== 'Bán thanh lý') {
+      piiSeqRef.current += 1;
+      setPiiResult(null);
+      setPiiChecking(false);
+      setPiiError('');
+      return undefined;
+    }
+    const hasText = [clearForm.tieuDeCongKhai, clearForm.moTaCongKhai, clearForm.tinhTrangDo].some(
+      (value) => String(value || '').trim()
+    );
+    if (!hasText) {
+      piiSeqRef.current += 1;
+      setPiiResult(null);
+      setPiiChecking(false);
+      setPiiError('');
+      return undefined;
+    }
+    const timer = window.setTimeout(() => {
+      runPiiCheck(clearForm, clearTarget.MaDonGiat);
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [
+    clearTarget,
+    clearForm.hinhThucXuLy,
+    clearForm.tieuDeCongKhai,
+    clearForm.moTaCongKhai,
+    clearForm.tinhTrangDo,
+    clearForm.giaNiemYet,
+    runPiiCheck,
+  ]);
+
   const handleClear = async (e) => {
     e.preventDefault();
     if (!clearTarget) return;
+    if (
+      clearForm.hinhThucXuLy === 'Bán thanh lý' &&
+      (piiResult?.safe === false || piiChecking)
+    ) {
+      setFormError(
+        'Vui lòng loại bỏ toàn bộ thông tin cá nhân (PII) và chờ kiểm tra hoàn tất trước khi đăng Kệ 2hand.'
+      );
+      return;
+    }
     setFormError('');
     setBusy(true);
     try {
@@ -327,6 +396,29 @@ export default function OverdueClearanceWorkspace({ isOwner = false }) {
       setBusy(false);
     }
   }
+
+  const piiBlocked =
+    clearForm.hinhThucXuLy === 'Bán thanh lý' && (piiResult?.safe === false || piiChecking);
+  const piiViolations = Array.isArray(piiResult?.violations) ? piiResult.violations : [];
+  const piiPreviewSource =
+    piiResult?.publicPreview && typeof piiResult.publicPreview === 'object'
+      ? piiResult.publicPreview
+      : piiResult
+      ? {
+          TieuDeCongKhai: clearForm.tieuDeCongKhai,
+          MoTaCongKhai: clearForm.moTaCongKhai,
+          TinhTrangDo: clearForm.tinhTrangDo,
+          GiaNiemYet: clearForm.giaNiemYet,
+        }
+      : null;
+  const piiPreview = piiPreviewSource
+    ? {
+        title: String(piiPreviewSource.TieuDeCongKhai ?? '').trim(),
+        description: String(piiPreviewSource.MoTaCongKhai ?? '').trim(),
+        condition: String(piiPreviewSource.TinhTrangDo ?? '').trim(),
+        price: Number(piiPreviewSource.GiaNiemYet) || 0,
+      }
+    : null;
 
   return (
     <div className="space-y-4">
@@ -554,6 +646,10 @@ export default function OverdueClearanceWorkspace({ isOwner = false }) {
                                   type="button"
                                   onClick={() => {
                                     setFormError('');
+                                    setPiiResult(null);
+                                    setPiiChecking(false);
+                                    setPiiError('');
+                                    piiSeqRef.current += 1;
                                     setClearForm(emptyClearance);
                                     setClearTarget(row);
                                   }}
@@ -914,7 +1010,7 @@ export default function OverdueClearanceWorkspace({ isOwner = false }) {
         title={`Xử lý đồ tồn ${clearTarget?.MaDonGiat || ''}`}
         error={formError}
         onClearError={() => setFormError('')}
-        maxWidth="max-w-md"
+        maxWidth="max-w-lg"
       >
         <form onSubmit={handleClear} className="space-y-3">
           {clearTarget && (
@@ -991,6 +1087,91 @@ export default function OverdueClearanceWorkspace({ isOwner = false }) {
               </div>
             </fieldset>
           )}
+          {clearForm.hinhThucXuLy === 'Bán thanh lý' && (
+            <div className="space-y-2.5 rounded-xl border border-sky-200 bg-sky-50/40 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-bold text-ink">Kiểm tra Zero-PII &amp; Xem trước Kệ 2hand</p>
+                  <p className="text-[11px] text-muted-foreground">
+                    Tự động quét sau 400ms khi thay đổi nội dung công khai.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => runPiiCheck(clearForm, clearTarget?.MaDonGiat)}
+                  disabled={piiChecking || !clearTarget}
+                  className="evo-btn-secondary px-2.5 py-1 text-xs"
+                >
+                  {piiChecking ? 'Đang kiểm tra…' : 'Kiểm tra ngay'}
+                </button>
+              </div>
+
+              {piiError && (
+                <p
+                  role="alert"
+                  className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-2 text-[11px] font-semibold text-danger-ink"
+                >
+                  {piiError}
+                </p>
+              )}
+
+              {piiResult?.safe === false && (
+                <div role="alert" className="rounded-lg border-2 border-rose-400 bg-rose-50 px-3 py-2.5">
+                  <p className="flex items-center gap-1.5 text-xs font-extrabold text-danger-ink">
+                    <AlertTriangle aria-hidden="true" className="h-4 w-4 shrink-0" />
+                    Phát hiện thông tin cá nhân (PII) — không thể đăng Kệ 2hand!
+                  </p>
+                  <ul className="mt-1.5 list-disc space-y-1 pl-4 text-[11px] font-semibold text-danger-ink">
+                    {piiViolations.map((violation, index) => (
+                      <li key={`${violation?.field ?? 'pii'}-${index}`}>
+                        <span className="font-extrabold uppercase">
+                          {String(violation?.type || violation?.field || 'PII')}
+                        </span>
+                        {violation?.match ? ` · “${violation.match}”` : ''}
+                        {violation?.message ? ` — ${violation.message}` : ''}
+                        {violation?.field ? (
+                          <span className="ml-1 font-normal opacity-80">({violation.field})</span>
+                        ) : null}
+                      </li>
+                    ))}
+                    {piiViolations.length === 0 && (
+                      <li>Nội dung công khai chứa thông tin cá nhân không được phép.</li>
+                    )}
+                  </ul>
+                </div>
+              )}
+
+              {piiResult?.safe === true && (
+                <p className="flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-2 text-[11px] font-bold text-emerald-ink">
+                  <ShieldCheck aria-hidden="true" className="h-4 w-4 shrink-0" />
+                  An toàn Zero-PII — sẵn sàng đăng lên Kệ 2hand công khai.
+                </p>
+              )}
+
+              {piiPreview && (
+                <div className="rounded-xl border border-border-soft bg-white p-3 shadow-xs">
+                  <p className="mb-2 flex items-center gap-1.5 text-[11px] font-bold text-primary">
+                    <Eye aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                    Khách hàng công khai chỉ thấy đúng khối này, 0 thông tin chủ cũ
+                  </p>
+                  <div className="space-y-1.5">
+                    <p className="text-sm font-extrabold text-ink">
+                      {piiPreview.title || '(Chưa có tiêu đề)'}
+                    </p>
+                    <span className="inline-block rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-primary">
+                      Tình trạng: {piiPreview.condition || '—'}
+                    </span>
+                    <p className="whitespace-pre-line text-xs text-slate-600">
+                      {piiPreview.description || '(Chưa có mô tả)'}
+                    </p>
+                    <p className="text-sm font-extrabold text-emerald-ink tabular-nums">
+                      Giá niêm yết: {formatCurrency(piiPreview.price)}
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
           <div>
             <label htmlFor="ov-clear-note" className="mb-1 block text-xs font-bold text-slate-700">
               Ghi chú
@@ -1005,13 +1186,22 @@ export default function OverdueClearanceWorkspace({ isOwner = false }) {
               className="evo-input"
             />
           </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <button type="button" disabled={busy} onClick={() => setClearTarget(null)} className="evo-btn-secondary">
-              Đóng
-            </button>
-            <button type="submit" disabled={busy} className="evo-btn-primary">
-              {busy ? 'Đang xử lý…' : 'Chốt xử lý'}
-            </button>
+          <div className="space-y-1.5 pt-2">
+            {piiBlocked && (
+              <p className="text-right text-[11px] font-semibold text-danger-ink">
+                {piiChecking
+                  ? 'Đang kiểm tra Zero-PII…'
+                  : 'Không thể chốt xử lý khi còn thông tin PII trong nội dung công khai.'}
+              </p>
+            )}
+            <div className="flex justify-end gap-2">
+              <button type="button" disabled={busy} onClick={() => setClearTarget(null)} className="evo-btn-secondary">
+                Đóng
+              </button>
+              <button type="submit" disabled={busy || piiBlocked} className="evo-btn-primary">
+                {busy ? 'Đang xử lý…' : 'Chốt xử lý'}
+              </button>
+            </div>
           </div>
         </form>
       </Modal>

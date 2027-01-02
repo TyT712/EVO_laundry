@@ -4028,3 +4028,54 @@ BEGIN
     COMMIT;
 END;
 GO
+
+-- V3-12. Trung tâm cảnh báo dành cho Chủ tiệm
+CREATE OR ALTER PROCEDURE dbo.sp_TrungTamCanhBaoChuTiem
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    DECLARE @Today DATE = CAST(SYSDATETIME() AS DATE);
+
+    SELECT TOP (15) *
+    FROM dbo.vw_DonGiat_SLAUuTien
+    WHERE IsQuaHan = 1 OR IsSapDenHan2Gio = 1
+    ORDER BY ThoiGianHenTra, MaDonGiat;
+
+    SELECT MaVatTu, TenVatTu, DonViTinh, SoLuongTon, MucTonToiThieu, BurnRate30Ngay, SoNgayConLaiDuKien
+    FROM dbo.vw_ThongKe_DuBaoCanKho
+    WHERE SoLuongTon <= MucTonToiThieu OR (BurnRate30Ngay > 0 AND SoNgayConLaiDuKien <= 14)
+    ORDER BY CASE WHEN SoLuongTon <= MucTonToiThieu THEN 0 ELSE 1 END, SoNgayConLaiDuKien, MaVatTu;
+
+    SELECT h.MaHopDong, h.SoHopDong, h.TenDonVi, h.NgayKetThuc,
+        DATEDIFF(DAY, @Today, h.NgayKetThuc) AS SoNgayConLai,
+        h.HanMucCongNo, h.TongCongNoHienTai, CAST(a.TyLe AS DECIMAL(19,6)) AS TyLeDungHanMuc,
+        CASE WHEN h.NgayKetThuc <= DATEADD(DAY, 30, @Today) AND a.TyLe >= 0.8 THEN N'Sắp hết hạn và gần hạn mức công nợ'
+             WHEN h.NgayKetThuc <= DATEADD(DAY, 30, @Today) THEN N'Sắp hết hạn hợp đồng'
+             ELSE N'Đã sử dụng ít nhất 80% hạn mức công nợ' END AS LyDoCanhBao
+    FROM dbo.vw_HopDongB2B_CongNo h
+    CROSS APPLY (VALUES (h.TongCongNoHienTai * 1.0 / NULLIF(h.HanMucCongNo, 0))) a(TyLe)
+    WHERE h.TrangThaiHopDong = N'Đang hiệu lực'
+        AND (h.NgayKetThuc <= DATEADD(DAY, 30, @Today) OR a.TyLe >= 0.8)
+    ORDER BY h.NgayKetThuc, h.MaHopDong;
+
+    SELECT *
+    FROM dbo.vw_DoiSoatCaLamViec
+    WHERE TrangThaiChotCa IN (N'Đã chốt ca', N'Đã đối soát')
+        AND NgayLamViec BETWEEN DATEADD(DAY, -13, @Today) AND @Today
+        AND ISNULL(ChenhLechKet, 0) <> 0
+    ORDER BY NgayLamViec DESC, MaCaLamViec;
+
+    SELECT p.MaPhieuNhap, p.ThoiDiemNhap, p.TrangThaiDuyet, p.MaNhaCungCap, n.TenNhaCungCap,
+        c.SoDongVatTu, COALESCE(c.TongTienPhieuNhap, 0) AS TongTienPhieuNhap
+    FROM dbo.PHIEUNHAPVATTU p
+    JOIN dbo.NHACUNGCAP n ON n.MaNhaCungCap = p.MaNhaCungCap
+    CROSS APPLY (
+        SELECT COUNT(*) AS SoDongVatTu, SUM(SoLuongNhap * DonGiaNhap) AS TongTienPhieuNhap
+        FROM dbo.CHITIETPHIEUNHAP WHERE MaPhieuNhap = p.MaPhieuNhap
+    ) c
+    WHERE p.TrangThaiDuyet = N'Chờ duyệt'
+    ORDER BY p.ThoiDiemNhap, p.MaPhieuNhap;
+END;
+GO

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   createStaff,
+  getActionAlerts,
   getAuditLogs,
   getDailyReports,
   getDashboard,
@@ -15,6 +16,7 @@ const router = Router();
 router.use(authenticate, authorize('Chủ tiệm'));
 
 router.get('/dashboard', getDashboard);
+router.get('/action-alerts', getActionAlerts);
 router.get('/reports/daily', getDailyReports);
 router.get('/audit-logs', getAuditLogs);
 router.get('/staff', listStaff);

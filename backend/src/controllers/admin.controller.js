@@ -1,9 +1,31 @@
-import { getPool, sql } from '../config/db.js';
+import { getPool, sql, withDbRoleContext } from '../config/db.js';
 import { handleControllerError } from '../middlewares/error.middleware.js';
 import { generateCode, toNullableString } from '../utils/helpers.js';
 import { getOrLoadReadCache, makeReadCacheKey } from '../services/readCache.service.js';
 
 export { invalidateReadCache as invalidateAdminCache } from '../services/readCache.service.js';
+
+export async function getActionAlerts(req, res, next) {
+  try {
+    const { recordsets } = await withDbRoleContext(
+      { role: req.user.VaiTro, maNhanVien: req.user.MaNhanVien },
+      (db) => db.request().execute('dbo.sp_TrungTamCanhBaoChuTiem'),
+    );
+    const [slaUrgent, lowStock, b2bRows, shiftVariance, pendingImports] = recordsets;
+    const b2bAlerts = b2bRows.map((row) => ({
+      ...row,
+      LyDo: row.LyDoCanhBao,
+      NgayHetHan: row.NgayKetThuc,
+      TyLeDungHanMucPct: row.TyLeDungHanMuc === null ? null : row.TyLeDungHanMuc * 100,
+    }));
+    const alerts = { slaUrgent, lowStock, b2bAlerts, shiftVariance, pendingImports };
+    const counts = Object.fromEntries(Object.entries(alerts).map(([key, rows]) => [key, rows.length]));
+    counts.total = Object.values(counts).reduce((total, count) => total + count, 0);
+    return res.json({ success: true, data: { ...alerts, counts } });
+  } catch (err) {
+    return handleControllerError(err, res, next);
+  }
+}
 
 export function getCachedAdminData(key, req, loader) {
   return getOrLoadReadCache(key, req, 300_000, loader);
