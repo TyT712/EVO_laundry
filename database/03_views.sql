@@ -77,6 +77,44 @@ LEFT JOIN dbo.KHUYENMAI km ON dg.MaKhuyenMai = km.MaKhuyenMai
 LEFT JOIN dbo.HOPDONGB2B hd ON dg.MaHopDong = hd.MaHopDong;
 GO
 
+-- V3-01. Bảng ưu tiên tiến độ tại quầy
+CREATE OR ALTER VIEW dbo.vw_DonGiat_SLAUuTien
+AS
+SELECT
+    t.MaDonGiat, t.MaTraCuu, t.MaKhachHang, t.TenKhachHang, t.SoDienThoaiKhach,
+    d.TrangThaiDon, t.TrangThaiThanhToan, t.ThoiDiemTao, d.ThoiGianHenTra,
+    t.ViTriKeLuuKho, t.TongTienThanhToan, t.ConChoCanKg, t.MaHopDong, t.TenDonViB2B,
+    c.SoDongChoCan,
+    sla.SoPhutConLai,
+    sla.IsQuaHan,
+    CAST(CASE WHEN sla.IsQuaHan = 0 AND sla.SoPhutConLai <= 120 THEN 1 ELSE 0 END AS BIT) AS IsSapDenHan2Gio,
+    sla.IsDaGiatChuaCanKg,
+    CASE
+        WHEN sla.IsQuaHan = 1 THEN N'QUA_HAN'
+        WHEN sla.SoPhutConLai <= 120 THEN N'SAP_DEN_HAN'
+        WHEN sla.IsDaGiatChuaCanKg = 1 THEN N'CHUA_CAN_KG'
+        ELSE N'BINH_THUONG'
+    END AS NhomUuTienSLA
+FROM dbo.vw_DonGiatSay_TongHop t
+INNER JOIN dbo.DONGIATSAY d ON d.MaDonGiat = t.MaDonGiat
+CROSS APPLY (
+    SELECT COUNT(*) AS SoDongChoCan
+    FROM dbo.CHITIETDONGIAT ct
+    INNER JOIN dbo.vw_DichVu dv ON dv.MaDichVu = ct.MaDichVu
+    WHERE ct.MaDonGiat = d.MaDonGiat AND ct.SoLuong <= 0 AND dv.DonViTinh = N'Kg'
+) c
+CROSS APPLY (VALUES (SYSDATETIME())) now(ThoiDiemHienTai)
+CROSS APPLY (
+    SELECT
+        DATEDIFF(MINUTE, now.ThoiDiemHienTai, d.ThoiGianHenTra) AS SoPhutConLai,
+        CAST(CASE WHEN d.ThoiGianHenTra < now.ThoiDiemHienTai THEN 1 ELSE 0 END AS BIT) AS IsQuaHan,
+        CAST(CASE WHEN t.ConChoCanKg = 1
+            AND d.TrangThaiDon IN (N'Đang giặt', N'Đang sấy/là', N'Chờ trả hàng')
+            THEN 1 ELSE 0 END AS BIT) AS IsDaGiatChuaCanKg
+) sla
+WHERE d.TrangThaiDon NOT IN (N'Đã trả hàng', N'Đã hủy');
+GO
+
 -- 3. View Cảnh báo tồn kho vật tư tiêu hao
 CREATE OR ALTER VIEW dbo.vw_CanhBaoTonKhoVatTu
 AS

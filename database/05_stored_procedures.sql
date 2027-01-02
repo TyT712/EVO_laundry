@@ -5,6 +5,64 @@
 -- ============================================================================
 USE [EVO_Laundry];
 GO
+
+-- V3-05. Tra cứu nhanh đơn, khách hàng và giao nhận tại quầy
+CREATE OR ALTER PROCEDURE dbo.sp_TimKiemToanCucPOS
+    @TuKhoa NVARCHAR(120),
+    @GioiHan INT = 8
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    DECLARE @Norm NVARCHAR(400) = dbo.fn_ChuanHoaKhongDau(LTRIM(RTRIM(@TuKhoa)));
+    DECLARE @Pattern NVARCHAR(122) = N'%' + @Norm + N'%';
+    SET @GioiHan = CASE WHEN @GioiHan < 1 THEN 1 WHEN @GioiHan > 25 THEN 25 ELSE ISNULL(@GioiHan, 8) END;
+
+    DECLARE @MatchedCust TABLE (MaKhachHang VARCHAR(20) PRIMARY KEY);
+    INSERT INTO @MatchedCust (MaKhachHang)
+    SELECT MaKhachHang
+    FROM dbo.KHACHHANG
+    WHERE MaKhachHang LIKE @Pattern
+       OR ISNULL(SoDienThoai, '') LIKE @Pattern
+       OR dbo.fn_ChuanHoaKhongDau(HoTen) LIKE @Pattern
+       OR dbo.fn_ChuanHoaKhongDau(DiaChi) LIKE @Pattern;
+
+    ;WITH MatchedOrders AS (
+        SELECT TOP (@GioiHan) d.MaDonGiat, d.ThoiDiemTao
+        FROM dbo.DONGIATSAY d
+        WHERE d.MaDonGiat LIKE @Pattern
+           OR d.MaTraCuu LIKE @Pattern
+           OR EXISTS (SELECT 1 FROM @MatchedCust mc WHERE mc.MaKhachHang = d.MaKhachHang)
+           OR (d.GhiChu IS NOT NULL AND dbo.fn_ChuanHoaKhongDau(d.GhiChu) LIKE @Pattern)
+           OR (d.ViTriKeLuuKho IS NOT NULL AND dbo.fn_ChuanHoaKhongDau(d.ViTriKeLuuKho) LIKE @Pattern)
+        ORDER BY d.ThoiDiemTao DESC, d.MaDonGiat DESC
+    )
+    SELECT
+        v.MaDonGiat, v.MaTraCuu, v.TenKhachHang, v.SoDienThoaiKhach, v.TrangThaiDon,
+        v.TrangThaiThanhToan, v.TongTienThanhToan, v.ViTriKeLuuKho, v.ThoiGianHenTra, v.ConChoCanKg
+    FROM MatchedOrders m
+    INNER JOIN dbo.vw_DonGiatSay_TongHop v ON v.MaDonGiat = m.MaDonGiat
+    ORDER BY m.ThoiDiemTao DESC, m.MaDonGiat DESC;
+
+    SELECT TOP (@GioiHan) kh.MaKhachHang, kh.HoTen, kh.SoDienThoai, kh.DiaChi, kh.DiemTichLuy
+    FROM dbo.KHACHHANG kh
+    INNER JOIN @MatchedCust mc ON mc.MaKhachHang = kh.MaKhachHang
+    ORDER BY kh.HoTen ASC, kh.MaKhachHang ASC;
+
+    SELECT TOP (@GioiHan)
+        yc.MaYeuCauGiaoNhan, yc.MaDonGiat, yc.LoaiLuot, yc.TrangThaiGiaoNhan,
+        yc.DiaChiLayGiao, yc.SoDienThoaiNhan, yc.ThoiGianHen, nv.HoTen AS TenShipper
+    FROM dbo.YEUCAUGIAONHAN yc
+    LEFT JOIN dbo.NHANVIEN nv ON nv.MaNhanVien = yc.MaNhanVien
+    WHERE yc.MaYeuCauGiaoNhan LIKE @Pattern
+       OR yc.MaDonGiat LIKE @Pattern
+       OR ISNULL(yc.SoDienThoaiNhan, '') LIKE @Pattern
+       OR (yc.DiaChiLayGiao IS NOT NULL AND dbo.fn_ChuanHoaKhongDau(yc.DiaChiLayGiao) LIKE @Pattern)
+       OR (yc.GhiChu IS NOT NULL AND dbo.fn_ChuanHoaKhongDau(yc.GhiChu) LIKE @Pattern)
+    ORDER BY yc.ThoiGianHen DESC, yc.MaYeuCauGiaoNhan DESC;
+END;
+GO
 SET NOCOUNT ON;
 SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;

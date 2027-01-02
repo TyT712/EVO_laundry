@@ -1,8 +1,11 @@
-import { AlertTriangle, Banknote, Printer, Scale, Tag, Truck, X } from 'lucide-react';
+import { useState } from 'react';
+import { AlertTriangle, Banknote, MessageCircle, Printer, Scale, Tag, Truck, X } from 'lucide-react';
 import ShelfLocationEditor from '../../components/ShelfLocationEditor';
 import Modal from '../../components/Modal';
 import { PageLoader } from '../../components/PageState';
 import StatusBanner from '../../components/StatusBanner';
+import ZaloReminderModal from '../../components/ZaloReminderModal';
+import { normalizeZaloPhone } from '../../utils/zaloReminder';
 import {
   formatCurrency,
   formatDateTime,
@@ -45,6 +48,7 @@ export default function PosOrderDetailPanel({
   setIncOpen,
   busy,
 }) {
+  const [zaloOpen, setZaloOpen] = useState(false);
   const ord = detail?.order;
   const pendingCod = detail?.deliveries?.some(
     (item) =>
@@ -60,9 +64,13 @@ export default function PosOrderDetailPanel({
     !pendingCod;
 
   return (
+    <>
     <Modal
       open={Boolean(detail || detailLoading)}
-      onClose={() => setDetail(null)}
+      onClose={() => {
+        setZaloOpen(false);
+        setDetail(null);
+      }}
       title={ord ? `Đơn ${ord.MaDonGiat}` : 'Chi tiết đơn'}
       error={detailError}
       onClearError={onClearDetailError}
@@ -99,6 +107,16 @@ export default function PosOrderDetailPanel({
                 <Printer aria-hidden="true" className="h-3.5 w-3.5" />
                 In K80
               </button>
+              {ord.TrangThaiDon === 'Chờ trả hàng' && normalizeZaloPhone(ord.SoDienThoaiKhach) && (
+                <button
+                  type="button"
+                  onClick={() => setZaloOpen(true)}
+                  className="evo-btn-secondary py-1.5 px-3 text-xs"
+                >
+                  <MessageCircle aria-hidden="true" className="h-3.5 w-3.5" />
+                  Nhắc Zalo/SMS
+                </button>
+              )}
               {NEXT_STATUS[ord.TrangThaiDon] && (
                 <button
                   type="button"
@@ -399,5 +417,12 @@ export default function PosOrderDetailPanel({
         </div>
       )}
     </Modal>
+    <ZaloReminderModal
+      open={zaloOpen}
+      onClose={() => setZaloOpen(false)}
+      order={ord}
+      isOverdue={false}
+    />
+    </>
   );
 }

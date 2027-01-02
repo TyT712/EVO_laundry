@@ -25,6 +25,8 @@ export async function fetchOrders(query) {
     limit: rawLimit,
   } = query;
   const pool = await getPool();
+  const trimmedSearch = search ? String(search).trim() : '';
+  const normalizedSearch = 'dbo.fn_ChuanHoaKhongDau(@Search)';
 
   if (paged === '1') {
     const page = Math.max(1, parseInt(rawPage, 10) || 1);
@@ -74,12 +76,14 @@ export async function fetchOrders(query) {
     const dateFilter = dateFilters.get(dateRange);
     if (dateFilter) narrowConditions.push(dateFilter);
 
-    const trimmedSearch = search ? String(search).trim() : '';
     const hasSearch = Boolean(trimmedSearch);
     if (hasSearch) {
-      bindings.push(['Search', sql.NVarChar(120), `%${trimmedSearch}%`]);
+      bindings.push(['Search', sql.NVarChar(400), `%${trimmedSearch}%`]);
       narrowConditions.push(
-        '(dg.MaDonGiat LIKE @Search OR dg.MaTraCuu LIKE @Search OR kh.HoTen LIKE @Search OR kh.SoDienThoai LIKE @Search)'
+        `(dg.MaDonGiat LIKE @Search OR dg.MaTraCuu LIKE @Search OR kh.SoDienThoai LIKE @Search
+          OR dbo.fn_ChuanHoaKhongDau(kh.HoTen) LIKE ${normalizedSearch}
+          OR dbo.fn_ChuanHoaKhongDau(dg.GhiChu) LIKE ${normalizedSearch}
+          OR dbo.fn_ChuanHoaKhongDau(dg.ViTriKeLuuKho) LIKE ${normalizedSearch})`
       );
     }
 
@@ -220,10 +224,13 @@ export async function fetchOrders(query) {
   const unpagedDateFilter = unpagedDateFilters.get(dateRange);
   if (unpagedDateFilter) conditions.push(unpagedDateFilter);
 
-  if (search && String(search).trim()) {
-    request.input('Search', sql.NVarChar(120), `%${String(search).trim()}%`);
+  if (trimmedSearch) {
+    request.input('Search', sql.NVarChar(400), `%${trimmedSearch}%`);
     conditions.push(
-      '(MaDonGiat LIKE @Search OR MaTraCuu LIKE @Search OR TenKhachHang LIKE @Search OR SoDienThoaiKhach LIKE @Search)'
+      `(MaDonGiat LIKE @Search OR MaTraCuu LIKE @Search OR SoDienThoaiKhach LIKE @Search
+        OR dbo.fn_ChuanHoaKhongDau(TenKhachHang) LIKE ${normalizedSearch}
+        OR dbo.fn_ChuanHoaKhongDau(GhiChu) LIKE ${normalizedSearch}
+        OR dbo.fn_ChuanHoaKhongDau(ViTriKeLuuKho) LIKE ${normalizedSearch})`
     );
   }
 

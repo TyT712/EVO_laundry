@@ -1,5 +1,9 @@
 import { getPool, queryWithSessionContext, sql } from '../config/db.js';
-import { handleControllerError } from '../middlewares/error.middleware.js';
+import {
+  cleanSqlErrorMessage,
+  extractSqlErrorNumber,
+  handleControllerError,
+} from '../middlewares/error.middleware.js';
 import {
   cleanOrderNote,
   fetchOrders,
@@ -25,6 +29,219 @@ export async function listOrders(req, res, next) {
       fetchOrders(req.query)
     );
     return res.json(payload);
+  } catch (err) {
+    return handleControllerError(err, res, next);
+  }
+}
+
+export async function getSlaBoard(req, res, next) {
+  try {
+    const pool = await getPool();
+    const { recordset } = await pool.request().query(
+      'SELECT * FROM dbo.vw_DonGiat_SLAUuTien ORDER BY ThoiGianHenTra ASC, MaDonGiat ASC'
+    );
+    const overdue = recordset.filter((row) => row.IsQuaHan);
+    const dueSoon2h = recordset.filter((row) => row.IsSapDenHan2Gio);
+    const unweighedDone = recordset.filter((row) => row.IsDaGiatChuaCanKg);
+    const total = new Set([...overdue, ...dueSoon2h, ...unweighedDone].map((row) => row.MaDonGiat)).size;
+
+    return res.json({
+      success: true,
+      data: {
+        overdue, dueSoon2h, unweighedDone,
+        counts: { overdue: overdue.length, dueSoon2h: dueSoon2h.length, unweighedDone: unweighedDone.length, total },
+      },
+    });
+  } catch (err) {
+    return handleControllerError(err, res, next);
+  }
+}
+
+export async function globalOrderSearch(req, res, next) {
+  const query = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+  const rawLimit = req.query.limit ?? '8';
+  const limit = typeof rawLimit === 'string' && /^\d+$/.test(rawLimit) ? Number(rawLimit) : NaN;
+  if (query.length < 2 || query.length > 120 || !Number.isInteger(limit) || limit < 1 || limit > 25) {
+    return res.status(400).json({
+      success: false,
+      code: 'VALIDATION_ERROR',
+      message: 'Từ khóa phải có từ 2 đến 120 ký tự và giới hạn phải là số nguyên từ 1 đến 25.',
+    });
+  }
+
+  try {
+    const pool = await getPool();
+    const { recordsets: [orders, customers, deliveries] } = await pool.request()
+      .input('TuKhoa', sql.NVarChar(120), query)
+      .input('GioiHan', sql.Int, limit)
+      .execute('dbo.sp_TimKiemToanCucPOS');
+    return res.json({
+      success: true,
+      data: { query, orders, customers, deliveries, total: orders.length + customers.length + deliveries.length },
+    });
+  } catch (err) {
+    return handleControllerError(err, res, next);
+  }
+}
+
+function parseBatchOrderIds(ids) {
+  if (!Array.isArray(ids) || ids.length < 1 || ids.length > 30) return null;
+  const trimmedIds = ids.map((id) => typeof id === 'string' ? id.trim() : '');
+  if (trimmedIds.some((id) => !id || id.length > 20)) return null;
+  return new Set(trimmedIds.map((id) => id.toUpperCase())).size === ids.length ? trimmedIds : null;
+}
+
+function invalidBatchOrderIds(res) {
+  return res.status(400).json({
+    success: false,
+    code: 'VALIDATION_ERROR',
+    field: 'maDonGiats',
+    message: 'Vui lòng chọn từ 1 đến 30 mã đơn giặt hợp lệ và không trùng nhau.',
+  });
+}
+
+async function processOrderBatch(maDonGiats, operation) {
+  const succeeded = [];
+  const failed = [];
+  for (const maDonGiat of maDonGiats) {
+    try {
+      const result = await operation(maDonGiat);
+      if (result.message) {
+        failed.push({ maDonGiat, message: result.message });
+      } else {
+        succeeded.push({ maDonGiat, ...result });
+      }
+    } catch (err) {
+      const errNumber = extractSqlErrorNumber(err);
+      const isBusinessError = errNumber >= 50000 || [547, 2601, 2627].includes(errNumber);
+      if (!isBusinessError) console.error('[Order batch]', err);
+      failed.push({
+        maDonGiat,
+        message: isBusinessError
+          ? cleanSqlErrorMessage(err.message, errNumber)
+          : 'Không thể xử lý đơn giặt. Vui lòng thử lại sau.',
+      });
+    }
+  }
+  return {
+    succeeded, failed, totalRequested: maDonGiats.length,
+    totalSucceeded: succeeded.length, totalFailed: failed.length,
+  };
+}
+
+export async function batchOrderStatus(req, res, next) {
+  const maDonGiats = parseBatchOrderIds(req.body?.maDonGiats);
+  if (!maDonGiats) return invalidBatchOrderIds(res);
+  const trangThaiMoi = typeof req.body.trangThaiMoi === 'string' ? req.body.trangThaiMoi.trim() : null;
+  if (!['Đang giặt', 'Đang sấy/là', 'Chờ trả hàng', 'Đã trả hàng'].includes(trangThaiMoi)) {
+    return res.status(400).json({
+      success: false,
+      code: 'VALIDATION_ERROR',
+      field: 'trangThaiMoi',
+      message: 'Trạng thái mới không hợp lệ cho thao tác hàng loạt.',
+    });
+  }
+
+  try {
+    const pool = await getPool();
+    const data = await processOrderBatch(maDonGiats, async (maDonGiat) => {
+      await pool.request()
+        .input('MaDonGiat', sql.VarChar(20), maDonGiat)
+        .input('TrangThaiMoi', sql.NVarChar(30), trangThaiMoi)
+        .input('MaNhanVienThucHien', sql.VarChar(20), req.user.MaNhanVien)
+        .execute('dbo.sp_ChuyenTrangThaiDon');
+      return { trangThaiMoi };
+    });
+    return res.json({ success: true, data });
+  } catch (err) {
+    return handleControllerError(err, res, next);
+  }
+}
+
+export async function batchOrderDelivery(req, res, next) {
+  const maDonGiats = parseBatchOrderIds(req.body?.maDonGiats);
+  if (!maDonGiats) return invalidBatchOrderIds(res);
+
+  const loaiLuot = toNullableString(req.body.loaiLuot) ?? 'Giao trả tận nơi';
+  const parsedHen = parseStrictSqlDate(req.body.thoiGianHen);
+  const parsedCod = parseBoolean(req.body.thuHoTienDon, false);
+  const diaChiLayGiao = toNullableString(req.body.diaChiLayGiao);
+  const soDienThoaiNhan = toNullableString(req.body.soDienThoaiNhan);
+  const maNhanVienShipper = toNullableString(req.body.maNhanVienShipper);
+  const ghiChu = toNullableString(req.body.ghiChu);
+  const textFields = ['loaiLuot', 'diaChiLayGiao', 'soDienThoaiNhan', 'maNhanVienShipper', 'ghiChu'];
+  if (!parsedHen.valid) {
+    return res.status(400).json({
+      success: false,
+      code: 'INVALID_DELIVERY_DATE',
+      field: 'thoiGianHen',
+      message: 'Thời gian hẹn giao nhận không đúng định dạng ngày giờ hợp lệ.',
+    });
+  }
+  if (!parsedCod.valid) {
+    return res.status(400).json({
+      success: false,
+      code: 'INVALID_BOOLEAN',
+      field: 'thuHoTienDon',
+      message: 'Giá trị cờ thu hộ COD không hợp lệ (chỉ chấp nhận true/false).',
+    });
+  }
+  if (textFields.some((field) => req.body[field] != null && typeof req.body[field] !== 'string')
+      || !['Lấy đồ tận nơi', 'Giao trả tận nơi'].includes(loaiLuot)
+      || (parsedCod.value && loaiLuot !== 'Giao trả tận nơi')
+      || diaChiLayGiao?.length > 255 || soDienThoaiNhan?.length > 15
+      || maNhanVienShipper?.length > 20 || ghiChu?.length > 255) {
+    return res.status(400).json({
+      success: false,
+      code: 'VALIDATION_ERROR',
+      message: 'Thông tin giao nhận hàng loạt không hợp lệ.',
+    });
+  }
+  const thoiGianHen = parsedHen.provided ? parsedHen.value : nowHueSqlDate(2 * 60 * 60 * 1000);
+
+  try {
+    const pool = await getPool();
+    const data = await processOrderBatch(maDonGiats, async (maDonGiat) => {
+      const { recordset: [order] } = await pool.request()
+        .input('MaDonGiat', sql.VarChar(20), maDonGiat)
+        .query(`SELECT o.MaHopDong, o.MaBangKe,
+                  COALESCE(NULLIF(TRIM(kh.DiaChi), N''), NULLIF(TRIM(o.DiaChiKhach), N'')) AS DiaChi,
+                  COALESCE(NULLIF(TRIM(h.SoDienThoaiLienHe), ''), NULLIF(TRIM(kh.SoDienThoai), ''),
+                    NULLIF(TRIM(o.SoDienThoaiKhach), '')) AS SoDienThoai
+                FROM dbo.vw_DonGiatSay_TongHop o
+                LEFT JOIN dbo.HOPDONGB2B h ON h.MaHopDong = o.MaHopDong
+                LEFT JOIN dbo.KHACHHANG kh ON kh.MaKhachHang = COALESCE(h.MaKhachHang, o.MaKhachHang)
+                WHERE o.MaDonGiat = @MaDonGiat`);
+      if (!order) return { message: 'Không tìm thấy đơn giặt sấy.' };
+      if (order.MaBangKe) {
+        return { message: 'Đơn đã chốt bảng kê B2B, không thể phát sinh thêm phí giao nhận.' };
+      }
+      if (order.MaHopDong && parsedCod.value) {
+        return { message: 'Đơn hợp đồng B2B thu tiền qua bảng kê, không thu hộ COD riêng.' };
+      }
+      const diaChi = diaChiLayGiao ?? order.DiaChi;
+      const soDienThoai = soDienThoaiNhan ?? order.SoDienThoai;
+      if (!diaChi || !soDienThoai) {
+        return { message: 'Vui lòng cung cấp địa chỉ và số điện thoại nhận.' };
+      }
+
+      const maYeuCauGiaoNhan = generateCode('GN');
+      await pool.request()
+        .input('MaYeuCauGiaoNhan', sql.VarChar(20), maYeuCauGiaoNhan)
+        .input('MaDonGiat', sql.VarChar(20), maDonGiat)
+        .input('LoaiLuot', sql.NVarChar(30), loaiLuot)
+        .input('DiaChiLayGiao', sql.NVarChar(255), diaChi)
+        .input('SoDienThoaiNhan', sql.VarChar(15), soDienThoai)
+        .input('ThoiGianHen', sql.DateTime2(0), thoiGianHen)
+        .input('MaNhanVienShipper', sql.VarChar(20), maNhanVienShipper)
+        .input('ThuHoTienDon', sql.Bit, parsedCod.value)
+        .input('GhiChu', sql.NVarChar(255), ghiChu)
+        .input('MaNhanVienThucHien', sql.VarChar(20), req.user.MaNhanVien)
+        .input('TraKetQua', sql.Bit, false)
+        .execute('dbo.sp_TaoYeuCauGiaoNhan');
+      return { maYeuCauGiaoNhan };
+    });
+    return res.json({ success: true, data });
   } catch (err) {
     return handleControllerError(err, res, next);
   }

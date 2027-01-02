@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Building2,
   Edit3,
@@ -47,8 +48,10 @@ function buildCustomerParams(page, filter, search) {
 }
 
 export default function CustomersPage() {
+  const [searchParams] = useSearchParams();
+  const urlSearch = searchParams.get('search') || '';
   const initialCache = peekGetCacheData('/customers', {
-    params: buildCustomerParams(1, 'ALL', ''),
+    params: buildCustomerParams(1, 'ALL', urlSearch),
   });
 
   const [items, setItems] = useState(() =>
@@ -61,8 +64,16 @@ export default function CustomersPage() {
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(() => Boolean(initialCache?.hasMore));
   const [filter, setFilter] = useState('ALL');
-  const [search, setSearch] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [search, setSearch] = useState(urlSearch);
+  const [debouncedSearch, setDebouncedSearch] = useState(urlSearch);
+
+  useEffect(() => {
+    if (urlSearch && urlSearch !== search) {
+      setSearch(urlSearch);
+      setDebouncedSearch(urlSearch);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [urlSearch]);
   const [loading, setLoading] = useState(() => !Array.isArray(initialCache?.items));
   const [banner, setBanner] = useState({ type: '', message: '' });
 

@@ -1,10 +1,12 @@
 import { targetPath } from '../../config/appTarget';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Plus, RefreshCw, Search } from 'lucide-react';
+import { Plus, RefreshCw, ScanLine, Search } from 'lucide-react';
 import { api, getErrorMessage, peekGetCacheData } from '../../api/client';
 import ConfirmModal from '../../components/ConfirmModal';
+import Modal from '../../components/Modal';
 import { EmptyState, PageLoader } from '../../components/PageState';
+import QuickShelfScanner from '../../components/QuickShelfScanner';
 import StatusBanner from '../../components/StatusBanner';
 import {
   formatCurrency,
@@ -14,6 +16,7 @@ import {
 } from '../../utils/format';
 import PosOrderDetailPanel from './PosOrderDetailPanel';
 import PosOrderModals from './PosOrderModals';
+import PosSlaBoard from './PosSlaBoard';
 import {
   POS_ORDER_TABS,
   applyLocalSearchToParams,
@@ -33,6 +36,13 @@ const DATE_RANGES = [
   { id: 'all', label: 'Tất cả' },
 ];
 const PAGE_SIZE = 15;
+const BATCH_STATUSES = ['Đang giặt', 'Đang sấy/là', 'Chờ trả hàng', 'Đã trả hàng'];
+const EMPTY_BATCH_DELIVERY = {
+  maNhanVienShipper: '',
+  diaChiLayGiao: '',
+  soDienThoaiNhan: '',
+  ghiChu: '',
+};
 
 function buildOrdersUrl(targetPage, targetTab, targetSearch, targetDateRange) {
   const qs = new URLSearchParams({
@@ -77,6 +87,15 @@ export default function PosOrdersPage() {
     return !(cached && typeof cached === 'object' && Array.isArray(cached.items));
   });
   const [banner, setBanner] = useState({ type: 'info', message: '' });
+  const [loadedOrdersUrl, setLoadedOrdersUrl] = useState(() => buildOrdersUrl(1, initialTab, initialSearch, initialDateRange));
+  const [slaRefreshKey, setSlaRefreshKey] = useState(0);
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [selectedOrderIds, setSelectedOrderIds] = useState([]);
+  const [batchStatus, setBatchStatus] = useState('');
+  const [batchResult, setBatchResult] = useState(null);
+  const [batchDeliveryOpen, setBatchDeliveryOpen] = useState(false);
+  const [batchDeliveryError, setBatchDeliveryError] = useState('');
+  const [batchDeliveryForm, setBatchDeliveryForm] = useState(EMPTY_BATCH_DELIVERY);
 
   const [activeShift, setActiveShift] = useState(() => {
     const cached = peekGetCacheData('/shifts/current');
@@ -156,21 +175,32 @@ export default function PosOrdersPage() {
   }, [search, setSearchParams]);
 
   const reqSeqRef = useRef(0);
+  const selectPageRef = useRef(null);
+  const pageOrderIds = data.items.map((row) => row.MaDonGiat);
+  const allPageSelected = pageOrderIds.length > 0 && pageOrderIds.every((id) => selectedOrderIds.includes(id));
+  const selectionDisabled = busy || loading || search.trim() !== debouncedSearch.trim()
+    || loadedOrdersUrl !== buildOrdersUrl(page, tab, debouncedSearch, dateRange);
+
+  useEffect(() => {
+    setSelectedOrderIds([]);
+    setBatchDeliveryOpen(false);
+  }, [tab, search, page, dateRange]);
+
+  useEffect(() => {
+    if (selectPageRef.current) {
+      selectPageRef.current.indeterminate = selectedOrderIds.length > 0 && !allPageSelected;
+    }
+  }, [allPageSelected, selectedOrderIds.length, data.items]);
 
   const loadOrders = useCallback(
-    async (
-      targetPage = page,
-      targetTab = tab,
-      targetSearch = debouncedSearch,
-      targetDateRange = dateRange,
-      signal = undefined,
-      force = false
-    ) => {
+    async ({ signal, force = false } = {}) => {
       const seq = ++reqSeqRef.current;
-      const url = buildOrdersUrl(targetPage, targetTab, targetSearch, targetDateRange);
+      setSlaRefreshKey((key) => key + 1);
+      const url = buildOrdersUrl(page, tab, debouncedSearch, dateRange);
       const cached = !force ? peekGetCacheData(url) : undefined;
       if (cached && typeof cached === 'object' && Array.isArray(cached.items)) {
         setData(cached);
+        setLoadedOrdersUrl(url);
         setLoading(false);
       } else {
         setLoading(true);
@@ -178,11 +208,13 @@ export default function PosOrdersPage() {
       try {
         const res = await api.get(url, { forceRefresh: force, signal });
         if (seq !== reqSeqRef.current) return;
-        setData(
-          res && typeof res === 'object' && Array.isArray(res.items)
-            ? res
-            : { items: [], total: 0, hasMore: false, counts: {} }
-        );
+        const nextData = res && typeof res === 'object' && Array.isArray(res.items)
+          ? res
+          : { items: [], total: 0, hasMore: false, counts: {} };
+        const nextIds = new Set(nextData.items.map((row) => row.MaDonGiat));
+        setData(nextData);
+        setLoadedOrdersUrl(url);
+        setSelectedOrderIds((ids) => ids.filter((id) => nextIds.has(id)));
       } catch (err) {
         if (err?.name === 'AbortError' || seq !== reqSeqRef.current) return;
         setBanner({ type: 'error', message: getErrorMessage(err) });
@@ -192,6 +224,11 @@ export default function PosOrdersPage() {
     },
     [page, tab, debouncedSearch, dateRange]
   );
+
+  const reloadCurrentOrders = useRef(loadOrders);
+  useEffect(() => {
+    reloadCurrentOrders.current = loadOrders;
+  }, [loadOrders]);
 
   const loadCurrentShift = useCallback(async (force = false) => {
     try {
@@ -220,9 +257,9 @@ export default function PosOrdersPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    loadOrders(page, tab, debouncedSearch, dateRange, controller.signal, false);
+    loadOrders({ signal: controller.signal });
     return () => controller.abort();
-  }, [page, tab, debouncedSearch, dateRange, loadOrders]);
+  }, [loadOrders]);
 
   useEffect(() => {
     loadMeta(false);
@@ -317,7 +354,7 @@ export default function PosOrdersPage() {
 
   const refreshAll = async (maDonGiat, { refreshShift = false } = {}) => {
     await Promise.all([
-      loadOrders(page, tab, debouncedSearch, dateRange, undefined, true),
+      loadOrders({ force: true }),
       refreshShift ? loadCurrentShift(true) : Promise.resolve(),
       maDonGiat ? openDetail(maDonGiat, true) : Promise.resolve(),
     ]);
@@ -359,19 +396,54 @@ export default function PosOrdersPage() {
     }
   };
 
-  const handleStatusChange = async (trangThaiMoi) => {
-    if (!detail?.order) return;
+  const changeOrderStatus = async (id, trangThaiMoi, fromDetail = false) => {
+    if (!id || busy) return;
     setBusy(true);
-    setDetailError('');
-    setDetailNotice('');
+    if (fromDetail) {
+      setDetailError('');
+      setDetailNotice('');
+    }
     try {
-      await api.patch(`/api/orders/${detail.order.MaDonGiat}/status`, { trangThaiMoi });
-      await refreshAll(detail.order.MaDonGiat);
+      await api.patch(`/api/orders/${encodeURIComponent(id)}/status`, { trangThaiMoi });
+      await Promise.all([
+        reloadCurrentOrders.current({ force: true }),
+        detailRef.current?.order?.MaDonGiat === id ? openDetail(id, true) : Promise.resolve(),
+      ]);
       const msg = `Đã chuyển sang ${trangThaiMoi}.`;
-      setDetailNotice(msg);
+      if (fromDetail) setDetailNotice(msg);
       setBanner({ type: 'success', message: msg });
     } catch (err) {
-      setDetailError(getErrorMessage(err));
+      const message = getErrorMessage(err);
+      if (fromDetail) setDetailError(message);
+      else setBanner({ type: 'error', message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleStatusChange = (status) => changeOrderStatus(detail?.order?.MaDonGiat, status, true);
+  const handleSlaAdvanceStatus = (id, status) => changeOrderStatus(id, status);
+
+  const toggleOrderSelection = (id) => {
+    setSelectedOrderIds((ids) => ids.includes(id) ? ids.filter((selected) => selected !== id) : [...ids, id]);
+  };
+
+  const runBatch = async (action, payload) => {
+    if (selectionDisabled || selectedOrderIds.length === 0) return;
+    const isDelivery = action === 'batch-delivery';
+    setBusy(true);
+    setBatchResult(null);
+    setBatchDeliveryError('');
+    try {
+      const result = await api.post(`/api/orders/${action}`, { maDonGiats: selectedOrderIds, ...payload });
+      setBatchResult(result);
+      setSelectedOrderIds([]);
+      if (isDelivery) setBatchDeliveryOpen(false);
+      await reloadCurrentOrders.current({ force: true });
+    } catch (err) {
+      const message = getErrorMessage(err);
+      if (isDelivery) setBatchDeliveryError(message);
+      else setBanner({ type: 'error', message });
     } finally {
       setBusy(false);
     }
@@ -541,8 +613,18 @@ export default function PosOrdersPage() {
           </div>
           <button
             type="button"
+            aria-expanded={scannerOpen}
+            aria-controls={scannerOpen ? 'pos-shelf-scanner' : undefined}
+            onClick={() => setScannerOpen((open) => !open)}
+            className="evo-btn-secondary px-3 py-2 text-xs"
+          >
+            <ScanLine aria-hidden="true" className="h-4 w-4" />
+            Quét tem gán kệ
+          </button>
+          <button
+            type="button"
             disabled={loading}
-            onClick={() => loadOrders(page, tab, debouncedSearch, dateRange, undefined, true)}
+            onClick={() => loadOrders({ force: true })}
             className="evo-btn-secondary px-3 py-2 text-xs"
           >
             <RefreshCw aria-hidden="true" className="h-4 w-4" />
@@ -560,6 +642,12 @@ export default function PosOrdersPage() {
         message={banner.message}
         onClose={() => setBanner({ type: 'info', message: '' })}
       />
+
+      {scannerOpen && (
+        <div id="pos-shelf-scanner">
+          <QuickShelfScanner onAssigned={() => reloadCurrentOrders.current({ force: true })} />
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div role="group" aria-label="Lọc trạng thái đơn giặt" className="flex flex-wrap gap-1.5">
@@ -607,16 +695,110 @@ export default function PosOrdersPage() {
         )}
       </div>
 
+      <PosSlaBoard
+        refreshKey={slaRefreshKey}
+        onOpenOrder={(id) => openDetail(id, true)}
+        onAdvanceStatus={handleSlaAdvanceStatus}
+        busy={busy}
+      />
+
+      {batchResult && (
+        <StatusBanner
+          type={batchResult.totalSucceeded < batchResult.totalRequested ? 'error' : 'success'}
+          onClose={() => setBatchResult(null)}
+          message={
+            <span className="block">
+              Đã xử lý thành công {batchResult.totalSucceeded}/{batchResult.totalRequested} đơn.
+              {batchResult.failed?.map(({ maDonGiat, message }) => (
+                <span key={maDonGiat} className="mt-1 block">{maDonGiat}: {message}</span>
+              ))}
+            </span>
+          }
+        />
+      )}
+
+      {selectedOrderIds.length > 0 && (
+        <section aria-label="Thanh thao tác hàng loạt" className="flex flex-wrap items-center gap-2 rounded-2xl border border-border-subtle bg-surface-subtle p-3">
+          <span className="rounded-full bg-primary-soft px-3 py-1 text-xs font-bold text-primary tabular-nums">
+            Đã chọn {selectedOrderIds.length} đơn
+          </span>
+          <button type="button" disabled={busy} onClick={() => setSelectedOrderIds([])} className="evo-btn-secondary px-3 py-1.5 text-xs">
+            Bỏ chọn
+          </button>
+          <select aria-label="Trạng thái mới" className="evo-input w-auto" value={batchStatus} disabled={selectionDisabled} onChange={(e) => setBatchStatus(e.target.value)}>
+            <option value="">Chọn trạng thái</option>
+            {BATCH_STATUSES.map((status) => <option key={status}>{status}</option>)}
+          </select>
+          <button type="button" disabled={selectionDisabled || !batchStatus} onClick={() => runBatch('batch-status', { trangThaiMoi: batchStatus })} className="evo-btn-primary px-3 py-1.5 text-xs">
+            Chuyển trạng thái
+          </button>
+          <button
+            type="button"
+            disabled={selectionDisabled}
+            onClick={() => {
+              setBatchDeliveryForm(EMPTY_BATCH_DELIVERY);
+              setBatchDeliveryError('');
+              setBatchDeliveryOpen(true);
+            }}
+            className="evo-btn-secondary px-3 py-1.5 text-xs"
+          >
+            Gom tạo lượt giao trả
+          </button>
+        </section>
+      )}
+
       <div className="rounded-2xl border border-border-subtle bg-white overflow-hidden">
         {loading && data.items.length === 0 ? (
           <PageLoader label="Đang tải đơn giặt…" />
         ) : data.items.length === 0 ? (
           <EmptyState title="Không có đơn giặt phù hợp" />
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <ul className="divide-y divide-border-soft md:hidden">
+            {data.items.map((row) => (
+              <li key={row.MaDonGiat} className="flex items-start gap-3 p-3">
+                <input
+                  type="checkbox"
+                  aria-label={`Chọn đơn ${row.MaDonGiat}`}
+                  checked={selectedOrderIds.includes(row.MaDonGiat)}
+                  disabled={selectionDisabled}
+                  onChange={() => toggleOrderSelection(row.MaDonGiat)}
+                  className="mt-1 h-4 w-4 shrink-0 accent-primary"
+                />
+                <div className="min-w-0 flex-1 text-xs">
+                  <p className="break-all font-mono font-bold text-ink">{row.MaDonGiat}{row.MaHopDong && ' · B2B'}</p>
+                  <p className="mt-1 break-words font-semibold text-ink">{row.TenKhachHang}</p>
+                  <p className="text-slate-600 tabular-nums">{row.SoDienThoaiKhach || 'Khách vãng lai'}</p>
+                  <time className="text-slate-600 tabular-nums">{formatDateTime(row.ThoiDiemTao)}</time>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    <span className={`rounded-full border px-2 py-0.5 font-semibold ${getOrderStatusBadge(row.TrangThaiDon)}`}>{row.TrangThaiDon}</span>
+                    <span className={`rounded-full border px-2 py-0.5 font-semibold ${getPaymentStatusBadge(row.TrangThaiThanhToan)}`}>{row.TrangThaiThanhToan}</span>
+                    {Boolean(row.ConChoCanKg) && <span className="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 font-semibold text-amber-ink">Chờ cân</span>}
+                  </div>
+                  <p className="mt-2 font-bold text-ink tabular-nums">{formatCurrency(row.TongTienThanhToan)}</p>
+                </div>
+                <button type="button" onClick={() => openDetail(row.MaDonGiat)} className="evo-btn-secondary shrink-0 px-3 py-1.5 text-xs">
+                  Chi tiết
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="hidden overflow-x-auto md:block">
             <table className="min-w-full divide-y divide-border-soft text-sm">
               <thead className="bg-surface-subtle text-xs font-semibold text-slate-600">
                 <tr>
+                  <th className="px-4 py-3 text-left">
+                    <input
+                      ref={selectPageRef}
+                      type="checkbox"
+                      aria-label="Chọn tất cả trang này"
+                      title="Chọn tất cả trang này"
+                      checked={allPageSelected}
+                      disabled={selectionDisabled}
+                      onChange={(e) => setSelectedOrderIds(e.target.checked ? pageOrderIds : [])}
+                      className="h-4 w-4 accent-primary"
+                    />
+                  </th>
                   <th className="px-4 py-3 text-left">Mã đơn</th>
                   <th className="px-4 py-3 text-left">Khách hàng</th>
                   <th className="px-4 py-3 text-left">Tạo lúc</th>
@@ -629,6 +811,16 @@ export default function PosOrdersPage() {
               <tbody className="divide-y divide-border-soft">
                 {data.items.map((row) => (
                   <tr key={row.MaDonGiat} className="hover:bg-canvas/60">
+                    <td className="px-4 py-3">
+                      <input
+                        type="checkbox"
+                        aria-label={`Chọn đơn ${row.MaDonGiat}`}
+                        checked={selectedOrderIds.includes(row.MaDonGiat)}
+                        disabled={selectionDisabled}
+                        onChange={() => toggleOrderSelection(row.MaDonGiat)}
+                        className="h-4 w-4 accent-primary"
+                      />
+                    </td>
                     <td className="px-4 py-3 font-mono text-xs font-bold text-ink whitespace-nowrap">
                       {row.MaDonGiat}
                       {row.MaHopDong && (
@@ -686,6 +878,7 @@ export default function PosOrdersPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
 
         {data.total > PAGE_SIZE && (
@@ -714,6 +907,53 @@ export default function PosOrdersPage() {
           </div>
         )}
       </div>
+
+      <Modal
+        open={batchDeliveryOpen && selectedOrderIds.length > 0}
+        onClose={() => setBatchDeliveryOpen(false)}
+        title="Gom tạo lượt giao trả"
+        subtitle={`Đã chọn ${selectedOrderIds.length} đơn`}
+        maxWidth="max-w-md"
+        closeDisabled={busy}
+        error={batchDeliveryError}
+        onClearError={() => setBatchDeliveryError('')}
+        footer={
+          <div className="flex flex-wrap justify-end gap-2">
+            <button type="button" disabled={busy} onClick={() => setBatchDeliveryOpen(false)} className="evo-btn-secondary">Đóng</button>
+            <button type="submit" form="pos-batch-delivery" disabled={selectionDisabled} className="evo-btn-primary">
+              {busy ? 'Đang tạo…' : 'Tạo lượt giao trả'}
+            </button>
+          </div>
+        }
+      >
+        <form
+          id="pos-batch-delivery"
+          onSubmit={(e) => {
+            e.preventDefault();
+            runBatch('batch-delivery', batchDeliveryForm);
+          }}
+        >
+          <fieldset disabled={busy} className="space-y-3">
+            <label className="block text-xs font-bold text-slate-700">
+              Shipper phụ trách
+              <select className="evo-input mt-1" value={batchDeliveryForm.maNhanVienShipper} onChange={(e) => setBatchDeliveryForm((form) => ({ ...form, maNhanVienShipper: e.target.value }))}>
+                <option value="">Chờ điều phối</option>
+                {shippers.map((shipper) => <option key={shipper.MaNhanVien} value={shipper.MaNhanVien}>{shipper.HoTen}</option>)}
+              </select>
+            </label>
+            {[
+              { field: 'diaChiLayGiao', label: 'Địa chỉ giao', placeholder: 'Để trống để dùng địa chỉ từng đơn/hợp đồng B2B', maxLength: 255 },
+              { field: 'soDienThoaiNhan', label: 'SĐT người nhận', placeholder: 'Để trống để dùng SĐT từng đơn/hợp đồng B2B', maxLength: 15, type: 'tel' },
+              { field: 'ghiChu', label: 'Ghi chú', placeholder: 'Ghi chú chung cho các lượt giao (tùy chọn)', maxLength: 255 },
+            ].map(({ field, label, placeholder, maxLength, type = 'text' }) => (
+              <label key={field} className="block text-xs font-bold text-slate-700">
+                {label}
+                <input type={type} className="evo-input mt-1" placeholder={placeholder} maxLength={maxLength} value={batchDeliveryForm[field]} onChange={(e) => setBatchDeliveryForm((form) => ({ ...form, [field]: e.target.value }))} />
+              </label>
+            ))}
+          </fieldset>
+        </form>
+      </Modal>
 
       <PosOrderDetailPanel
         detail={detail}

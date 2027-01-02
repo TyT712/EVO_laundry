@@ -4,6 +4,30 @@
 -- ============================================================================
 USE [EVO_Laundry];
 GO
+
+CREATE OR ALTER FUNCTION dbo.fn_ChuanHoaKhongDau(@Text NVARCHAR(400))
+RETURNS NVARCHAR(400)
+WITH SCHEMABINDING
+AS
+BEGIN
+    SET @Text = TRANSLATE(
+        ISNULL(@Text, N'') COLLATE Latin1_General_100_BIN2,
+        N'àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđÀÁẢÃẠĂẰẮẲẴẶÂẦẤẨẪẬÈÉẺẼẸÊỀẾỂỄỆÌÍỈĨỊÒÓỎÕỌÔỒỐỔỖỘƠỜỚỞỠỢÙÚỦŨỤƯỪỨỬỮỰỲÝỶỸỴĐ',
+        N'aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyydAAAAAAAAAAAAAAAAAEEEEEEEEEEEIIIIIOOOOOOOOOOOOOOOOOUUUUUUUUUUUYYYYYD'
+    );
+
+    -- Fold decomposed Vietnamese vowels as well as precomposed characters.
+    SET @Text = REPLACE(@Text COLLATE Latin1_General_100_BIN2, NCHAR(768), N''); -- grave
+    SET @Text = REPLACE(@Text COLLATE Latin1_General_100_BIN2, NCHAR(769), N''); -- acute
+    SET @Text = REPLACE(@Text COLLATE Latin1_General_100_BIN2, NCHAR(770), N''); -- circumflex
+    SET @Text = REPLACE(@Text COLLATE Latin1_General_100_BIN2, NCHAR(771), N''); -- tilde
+    SET @Text = REPLACE(@Text COLLATE Latin1_General_100_BIN2, NCHAR(774), N''); -- breve
+    SET @Text = REPLACE(@Text COLLATE Latin1_General_100_BIN2, NCHAR(777), N''); -- hook above
+    SET @Text = REPLACE(@Text COLLATE Latin1_General_100_BIN2, NCHAR(795), N''); -- horn
+    SET @Text = REPLACE(@Text COLLATE Latin1_General_100_BIN2, NCHAR(803), N''); -- dot below
+    RETURN LOWER(@Text COLLATE Latin1_General_100_CI_AS);
+END;
+GO
 SET NOCOUNT ON;
 SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;

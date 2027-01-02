@@ -31,6 +31,42 @@ const addressSelect = `SELECT a.* FROM dbo.SODIACHIKHACHHANG a
   JOIN dbo.KHACHHANG k ON k.MaKhachHang = a.MaKhachHang WHERE ${customerMatch}
   ORDER BY a.LaMacDinh DESC, a.NgayTao DESC, a.MaDiaChi`;
 
+export async function getBookingAssist(req, res, next) {
+  res.set('Cache-Control', 'no-store');
+  try {
+    const result = await (await accountRequest(req)).query(`
+      SELECT TOP (1) a.MaDiaChi, a.MaKhachHang, a.NhanDiaChi, a.DiaChiChiTiet,
+             a.GhiChuDiaChi, a.LaMacDinh, a.NgayTao
+      FROM dbo.SODIACHIKHACHHANG a
+      JOIN dbo.KHACHHANG k ON k.MaKhachHang = a.MaKhachHang
+      WHERE ${customerMatch}
+      ORDER BY a.LaMacDinh DESC, a.NgayTao DESC, a.MaDiaChi;
+
+      SELECT TOP (4) dv.MaDichVu, dv.TenDichVu, dv.NhomDichVu, dv.DonViTinh, COUNT(*) AS SoLanDat
+      FROM dbo.DONGIATSAY o
+      JOIN dbo.KHACHHANG k ON k.MaKhachHang = o.MaKhachHang
+      JOIN dbo.CHITIETDONGIAT c ON c.MaDonGiat = o.MaDonGiat
+      JOIN dbo.vw_DichVu dv ON dv.MaDichVu = c.MaDichVu
+      WHERE ${customerMatch} AND dv.TrangThaiApDung = N'Đang áp dụng'
+      GROUP BY dv.MaDichVu, dv.TenDichVu, dv.NhomDichVu, dv.DonViTinh
+      ORDER BY COUNT(*) DESC, dv.MaDichVu;
+
+      SELECT b.MaDatLich, b.HoTenKhach, b.DiaChiLayDo, b.ThoiGianHenLay,
+             b.NhomDichVuDuKien, b.TrangThaiDatLich, b.ThoiDiemTao
+      FROM dbo.DATLICHONLINE b
+      JOIN dbo.KHACHHANG k ON k.SoDienThoai = b.SoDienThoai
+      WHERE ${customerMatch} AND b.TrangThaiDatLich IN (N'Chờ xác nhận', N'Đã xác nhận')
+      ORDER BY b.ThoiGianHenLay ASC, b.MaDatLich;`);
+    const [[defaultAddress], frequentServices, openBookings] = result.recordsets;
+    return res.json({
+      success: true,
+      data: { defaultAddress: defaultAddress ?? null, frequentServices, openBookings },
+    });
+  } catch (err) {
+    return handleControllerError(err, res, next);
+  }
+}
+
 export async function getCustomerPortalMe(req, res, next) {
   res.set('Cache-Control', 'no-store');
   try {

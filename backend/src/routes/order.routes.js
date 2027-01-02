@@ -1,7 +1,11 @@
 import { Router } from 'express';
 import {
+  batchOrderDelivery,
+  batchOrderStatus,
   createOrder,
   getOrderDetail,
+  getSlaBoard,
+  globalOrderSearch,
   listOrders,
   payOrder,
   searchOrdersByPhone,
@@ -18,6 +22,10 @@ router.use(authenticate, authorize('Chủ tiệm', 'Nhân viên tại quầy'));
 
 router.get('/', listOrders);
 router.get('/search-phone', searchOrdersByPhone);
+router.get('/sla-board', getSlaBoard);
+router.get('/global-search', globalOrderSearch);
+router.post('/batch-status', batchOrderStatus);
+router.post('/batch-delivery', batchOrderDelivery);
 router.get('/:maDonGiat', getOrderDetail);
 router.post('/', createOrder);
 router.patch('/:maDonGiat/weight', updateOrderWeight);

@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Check, CheckCircle2, Copy } from 'lucide-react';
+import { AlertTriangle, Check, CheckCircle2, Copy, Sparkles } from 'lucide-react';
 import { api, getErrorMessage } from '../../api/client';
 import { useApiData } from '../../api/useApiData';
 import { useCustomerAuth } from '../../context/CustomerAuthContext';
@@ -12,6 +12,27 @@ import { getDefaultHueOperatingTime, groupServices } from './portalShared';
 const EMPTY_CATALOG = [];
 const DRAFT_KEY = 'evo_booking_draft_v1';
 const STORE_PHONE = import.meta.env.VITE_STORE_PHONE || '0905123456';
+
+function getFrequentBookingCount(item) {
+  const value = item?.SoLanDat ?? item?.SoLanSuDung ?? item?.SoLan
+    ?? item?.TongSoLan ?? item?.soLanDat ?? item?.soLanSuDung;
+  const count = Number(value);
+  return Number.isFinite(count) ? count : 0;
+}
+
+function formatBookingAssistTime(value) {
+  if (!value) return '—';
+  const raw = String(value).trim();
+  if (!raw) return '—';
+  if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(raw) && !/(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw)) {
+    return formatDateTime(`${raw.replace(' ', 'T')}+07:00`);
+  }
+  return formatDateTime(raw);
+}
+
+function getBookingAssistCode(booking) {
+  return booking?.MaDatLich || booking?.MaPhieuDatLich || booking?.MaDonGiat || booking?.MaDatLichOnline || 'Lịch đang mở';
+}
 
 function getBookingDraft(state, navigationKey) {
   let draft;
@@ -40,7 +61,8 @@ export default function CustomerBookPage() {
 }
 
 function BookingWizard({ navigationState, navigationKey }) {
-  const { meData, refresh } = useCustomerAuth();
+  const { meData, refresh, authOptions, token } = useCustomerAuth();
+  const profile = meData?.profile;
   const [catalogRevision, setCatalogRevision] = useState(0);
   const catalog = useApiData('/portal/services', catalogRevision);
   const offers = useApiData('/portal/promos');
@@ -48,6 +70,7 @@ function BookingWizard({ navigationState, navigationKey }) {
   const promos = offers.data ?? EMPTY_CATALOG;
   const [banner, setBanner] = useState({ type: '', message: '' });
   const [confirmation, setConfirmation] = useState(null);
+  const [assist, setAssist] = useState(null);
   const [busy, setBusy] = useState(false);
   const [promoErrorSignal, setPromoErrorSignal] = useState(0);
   const [initialDraft] = useState(() => getBookingDraft(navigationState, navigationKey));
@@ -69,7 +92,6 @@ function BookingWizard({ navigationState, navigationKey }) {
   const promoCheckSeq = useRef(0);
 
   useEffect(() => {
-    const profile = meData?.profile;
     const address = meData?.addresses?.find((item) => item.LaMacDinh);
     if (!profile) return;
     setBookForm((form) => ({ ...form,
@@ -78,7 +100,45 @@ function BookingWizard({ navigationState, navigationKey }) {
       diaChiLayDo: form.diaChiLayDo || address?.DiaChiChiTiet || profile.DiaChi || '',
       selectedAddressId: form.diaChiLayDo ? form.selectedAddressId : String(address?.MaDiaChi ?? ''),
     }));
-  }, [meData]);
+  }, [meData, profile]);
+
+  useEffect(() => {
+    if (!profile || !token) {
+      setAssist(null);
+      return undefined;
+    }
+    let cancelled = false;
+    api.get('/portal/me/booking-assist', authOptions)
+      .then((data) => {
+        if (!cancelled) setAssist(data || null);
+      })
+      .catch(() => {
+        if (!cancelled) setAssist(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [profile, token, authOptions]);
+
+  useEffect(() => {
+    const defaultAddress = assist?.defaultAddress;
+    const addressText = String(defaultAddress?.DiaChiChiTiet || '').trim();
+    if (!addressText) return;
+    setBookForm((form) => {
+      if (String(form.diaChiLayDo || '').trim()) return form;
+      const next = {
+        ...form,
+        diaChiLayDo: addressText,
+        selectedAddressId: String(defaultAddress.MaDiaChi ?? defaultAddress.MaDiaChiKhachHang ?? '')
+          || form.selectedAddressId,
+      };
+      if (!form.soDienThoai) {
+        const phone = defaultAddress.SoDienThoai || profile?.SoDienThoai;
+        if (phone) next.soDienThoai = normalizePhoneInput(phone);
+      }
+      return next;
+    });
+  }, [assist, profile]);
 
   const { thoiGianHenLay, ghiChu } = bookForm;
   useEffect(() => {
@@ -110,6 +170,40 @@ function BookingWizard({ navigationState, navigationKey }) {
       }, 0),
     [selectedServiceEntries]
   );
+
+  const servicesById = useMemo(
+    () => new Map(services.map((service) => [service.MaDichVu, service])),
+    [services]
+  );
+  const frequentServices = Array.isArray(assist?.frequentServices) ? assist.frequentServices : EMPTY_CATALOG;
+  const sameDayOpenBookings = useMemo(() => {
+    const selectedDate = String(bookForm.thoiGianHenLay || '').slice(0, 10);
+    if (!selectedDate || !Array.isArray(assist?.openBookings)) return EMPTY_CATALOG;
+    return assist.openBookings.filter(
+      (booking) => String(booking?.ThoiGianHenLay || '').slice(0, 10) === selectedDate
+    );
+  }, [assist?.openBookings, bookForm.thoiGianHenLay]);
+
+  const addFrequentService = (item) => {
+    const service = servicesById.get(item?.MaDichVu) || item;
+    if (!service?.MaDichVu) return;
+    setSelectedServices((prev) => ({
+      ...prev,
+      [service.MaDichVu]: service.DonViTinh === 'Chiếc'
+        ? Math.max(1, Number(prev[service.MaDichVu]) || 1)
+        : Number(prev[service.MaDichVu]) || 0,
+    }));
+  };
+
+  const selectFrequentServices = () => {
+    const next = {};
+    for (const item of frequentServices) {
+      const service = servicesById.get(item?.MaDichVu) || item;
+      if (!service?.MaDichVu) continue;
+      next[service.MaDichVu] = service.DonViTinh === 'Chiếc' ? 1 : 0;
+    }
+    if (Object.keys(next).length > 0) setSelectedServices(next);
+  };
 
   const toggleService = (svc) => {
     setSelectedServices((prev) => {
@@ -280,6 +374,64 @@ function BookingWizard({ navigationState, navigationKey }) {
     }} /> : <>
       <StatusBanner type={banner.type} message={banner.message} />
       {offers.error && <StatusBanner type="error" message={offers.error} />}
+      {frequentServices.length > 0 && (
+        <section className="evo-card space-y-3 border-primary/20 bg-primary-soft/60 p-4" aria-labelledby="quick-rebook-heading">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex min-w-0 items-start gap-2.5">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-primary">
+                <Sparkles aria-hidden="true" className="h-5 w-5" />
+              </span>
+              <div className="min-w-0">
+                <h2 id="quick-rebook-heading" className="text-base font-extrabold text-ink">Đặt lại 1 chạm cho khách quen</h2>
+                <p className="text-sm text-slate-700">Chọn nhanh các dịch vụ bạn hay đặt để điền sẵn vào lịch hẹn.</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="evo-btn-primary min-h-10"
+              onClick={selectFrequentServices}
+            >
+              Chọn nhanh dịch vụ hay dùng
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {frequentServices.map((item, index) => {
+              const service = servicesById.get(item?.MaDichVu) || item;
+              const name = service?.TenDichVu || item?.TenDichVu || item?.MaDichVu || 'Dịch vụ';
+              return (
+                <button
+                  key={`${item?.MaDichVu || 'frequent'}-${index}`}
+                  type="button"
+                  onClick={() => addFrequentService(item)}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border-subtle bg-white px-3 text-xs font-bold text-ink shadow-sm transition hover:border-primary hover:bg-primary-soft"
+                >
+                  <span>{name} · Đã đặt {getFrequentBookingCount(item)} lần</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+      {sameDayOpenBookings.length > 0 && (
+        <section role="alert" className="rounded-2xl border-2 border-amber-300 bg-amber-50 p-4 text-amber-950 shadow-sm">
+          <div className="flex items-start gap-3">
+            <AlertTriangle aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
+            <div className="min-w-0 space-y-1.5">
+              <h2 className="font-extrabold">Bạn đã có lịch hẹn lấy đồ trong ngày này</h2>
+              <p className="text-sm">Để tránh tạo lịch trùng, vui lòng kiểm tra các lịch đang mở:</p>
+              <ul className="space-y-1 text-sm">
+                {sameDayOpenBookings.map((booking, index) => (
+                  <li key={`${getBookingAssistCode(booking)}-${index}`} className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                    <span className="font-data font-extrabold tabular-nums">{getBookingAssistCode(booking)}</span>
+                    <span className="text-amber-800">·</span>
+                    <span className="font-data tabular-nums">{formatBookingAssistTime(booking?.ThoiGianHenLay)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </section>
+      )}
       <PortalBookingTab
         bookForm={bookForm}
         setBookForm={setBookForm}

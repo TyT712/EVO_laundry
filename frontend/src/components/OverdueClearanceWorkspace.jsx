@@ -1,13 +1,15 @@
 import ShelfLocationEditor from './ShelfLocationEditor';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Archive, CalendarClock, PhoneCall, RefreshCw } from 'lucide-react';
+import { Archive, CalendarClock, MessageCircle, PhoneCall, RefreshCw } from 'lucide-react';
 import { api, getErrorMessage, peekGetCacheData } from '../api/client';
 import Modal from './Modal';
 import MoneyInput from './MoneyInput';
 import { EmptyState, PageLoader } from './PageState';
 import StatusBanner from './StatusBanner';
 import { DEFAULT_PAGE_SIZE, TablePagination, TableSearchBar } from './TableControls';
+import ZaloReminderModal from './ZaloReminderModal';
 import { formatCurrency, formatDate, formatDateTime, getHueDateString } from '../utils/format';
+import { normalizeZaloPhone } from '../utils/zaloReminder';
 
 const tiers = [
   ['10–30 ngày', (days) => days >= 10 && days <= 30],
@@ -58,6 +60,7 @@ export default function OverdueClearanceWorkspace({ isOwner = false }) {
 
   const [history, setHistory] = useState(null);
   const [contactTarget, setContactTarget] = useState(null);
+  const [zaloTarget, setZaloTarget] = useState(null);
   const [contactForm, setContactForm] = useState({
     kenhLienHe: 'Gọi điện',
     ketQuaLienHe: 'Không nghe máy',
@@ -514,6 +517,16 @@ export default function OverdueClearanceWorkspace({ isOwner = false }) {
                               >
                                 Tin nhắc
                               </button>
+                              {normalizeZaloPhone(row.SoDienThoai) && (
+                                <button
+                                  type="button"
+                                  className="evo-btn-secondary py-1 px-2 text-xs"
+                                  onClick={() => setZaloTarget(row)}
+                                >
+                                  <MessageCircle aria-hidden="true" className="h-3.5 w-3.5" />
+                                  Nhắc Zalo
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => {
@@ -1095,6 +1108,20 @@ export default function OverdueClearanceWorkspace({ isOwner = false }) {
           )}
         </Modal>
       )}
+      <ZaloReminderModal
+        open={Boolean(zaloTarget)}
+        onClose={() => setZaloTarget(null)}
+        order={zaloTarget}
+        isOverdue={true}
+        onRecorded={() => {
+          const maDon = zaloTarget?.MaDonGiat;
+          loadOverdue(true);
+          if (maDon && history?.summary?.MaDonGiat === maDon) {
+            openHistory(maDon, true);
+          }
+          setBanner({ type: 'success', message: 'Đã nhắc Zalo/SMS và tự động ghi nhận lịch sử liên hệ quá hạn.' });
+        }}
+      />
     </div>
   );
 }

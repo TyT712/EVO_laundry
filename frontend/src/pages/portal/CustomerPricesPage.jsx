@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Truck } from 'lucide-react';
 import { useApiData } from '../../api/useApiData';
 import StatusBanner from '../../components/StatusBanner';
+import PriceEstimatorCard from '../../components/PriceEstimatorCard';
 import PortalPricesTab from './PortalPricesTab';
 import { PortalCardSkeletons } from './portalShared';
 
@@ -18,6 +19,10 @@ export default function CustomerPricesPage() {
         <span>Giao nhận tận nơi TP. Huế: <span className="font-data">20.000đ</span>/lượt · Cân chính xác sau khi giặt</span>
       </p>
     </header>
+    <PriceEstimatorCard
+      services={services.data}
+      onBookSelected={(selected) => navigate('/book', { state: { services: selected } })}
+    />
     <StatusBanner type="error" message={services.error} />
     {services.error && (
       <button type="button" className="evo-btn-secondary min-h-11 self-start" onClick={() => setRefreshKey((key) => key + 1)}>Thử lại</button>
