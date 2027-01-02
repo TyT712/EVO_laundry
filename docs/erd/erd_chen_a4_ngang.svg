@@ -1,0 +1,475 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1684 1190" width="297mm" height="210mm" style="background:#FFFFFF;font-family:'Segoe UI',Arial,sans-serif;">
+<rect x="0" y="0" width="1684" height="1190" fill="#FFFFFF"/>
+<g id="attr-links">
+  <line x1="266" y1="196" x2="404" y2="264" stroke="#000000" stroke-width="1.05"/>
+  <line x1="266" y1="260" x2="404" y2="264" stroke="#000000" stroke-width="1.05"/>
+  <line x1="556" y1="278" x2="404" y2="264" stroke="#000000" stroke-width="1.05"/>
+  <line x1="1446" y1="156" x2="1594" y2="184" stroke="#000000" stroke-width="1.05"/>
+  <line x1="1446" y1="216" x2="1594" y2="184" stroke="#000000" stroke-width="1.05"/>
+</g>
+<g id="rel-edges">
+  <path d="M 164 58 L 206 58" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 342 58 L 306 58" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 472 466 L 472 450 L 474 450 L 474 306 L 402 306 L 402 300 L 404 300 L 404 285" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 404 78 L 404 243" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 678 194 L 678 163" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 678 78 L 678 121" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 730.1 234 L 730.1 246 L 732 246 L 732 312 L 618 312 L 618 323" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 515 466 L 515 450 L 516 450 L 516 378 L 618 378 L 618 365" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 102 286 L 102 312 L 244 312 L 244 323" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 386 466 L 386 450 L 384 450 L 384 378 L 244 378 L 244 365" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 938 78 L 938 90 L 936 90 L 936 222 L 912 222 L 912 233" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 912 466 L 912 275" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 1164 486 L 1126 486" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 991 486 L 1042 486" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 1352 466 L 1352 450 L 1350 450 L 1350 288 L 1138 288 L 1138 275" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 1138 78 L 1138 233" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 1180 466 L 1180 450 L 1182 450 L 1182 366 L 864 366 L 864 364 L 849 364" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 558 466 L 558 384 L 750 384 L 750 364 L 763 364" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 833 486 L 745 486" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 574 486 L 659 486" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 558 506 L 558 528 L 792 528 L 792 594 L 794 594 L 794 605" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 1239 754 L 1239 738 L 1242 738 L 1242 672 L 1170 672 L 1170 594 L 858 594 L 858 626 L 844 626" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 1302.9 506 L 1302.9 522 L 1302 522 L 1302 600 L 1296 600 L 1296 615" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 1354 754 L 1354 738 L 1356 738 L 1356 672 L 1296 672 L 1296 657" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 978.4 506 L 978.4 522 L 978 522 L 978 600 L 1106 600 L 1106 615" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 1296.5 754 L 1296.5 738 L 1296 738 L 1296 678 L 1104 678 L 1104 672 L 1106 672 L 1106 657" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 1296.5 794 L 1296.5 810 L 1296 810 L 1296 918 L 1336 918 L 1336 933" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 1399 1098 L 1399 1086 L 1398 1086 L 1398 990 L 1336 990 L 1336 975" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 1327.4 506 L 1327.4 522 L 1326 522 L 1326 600 L 1456 600 L 1456 615" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 1514 1098 L 1514 1086 L 1512 1086 L 1512 672 L 1456 672 L 1456 657" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 1388 58 L 1414 58" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 1532 58 L 1506 58" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 1594 78 L 1594 163" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 1594 284 L 1594 205" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 1594 324 L 1594 375" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 1594 466 L 1594 417" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 1368 486 L 1388 486" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 1532 486 L 1500 486" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 429 466 L 429 450 L 432 450 L 432 420 L 316 420" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 164 420 L 216 420" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 454.8 506 L 454.8 522 L 456 522 L 456 594 L 588 594 L 588 600 L 586 600 L 586 615" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 643.9 754 L 643.9 738 L 642 738 L 642 672 L 586 672 L 586 657" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 889.9 506 L 889.9 522 L 888 522 L 888 660 L 846 660 L 846 675" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 748.1 754 L 748.1 738 L 750 738 L 750 732 L 846 732 L 846 717" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 1180 506 L 1180 522 L 1182 522 L 1182 588 L 1050 588 L 1050 738 L 1062 738 L 1062 846 L 844 846 L 844 857" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 696 794 L 696 876 L 774 876 L 774 878 L 788 878" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 489.2 506 L 489.2 522 L 492 522 L 492 564 L 636 564" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 935.9 754 L 935.9 738 L 756 738 L 756 660 L 684 660 L 684 600 L 682 600 L 682 585" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 934.1 506 L 934.1 522 L 936 522 L 936 600 L 970 600 L 970 615" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 988 754 L 988 738 L 990 738 L 990 672 L 970 672 L 970 657" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 1278.3 506 L 1278.3 522 L 1278 522 L 1278 600 L 1164 600 L 1164 672 L 1152 672 L 1152 689" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 1040.1 754 L 1040.1 738 L 1038 738 L 1038 708 L 1092 708 L 1092 710 L 1106 710" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 523.6 506 L 523.6 522 L 522 522 L 522 600 L 516 600 L 516 894 L 726 894 L 726 933" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 951.9 1098 L 951.9 1086 L 954 1086 L 954 990 L 726 990 L 726 975" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 1253.7 506 L 1253.7 522 L 1254 522 L 1254 594 L 1212 594 L 1212 918 L 1146 918 L 1146 933" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 1056.1 1098 L 1056 990 L 1146 990 L 1146 975" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 386 506 L 386 522 L 384 522 L 384 558 L 324 558 L 324 556 L 312 556" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 164 556 L 220 556" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 625.9 234 L 625.9 246 L 474 246 L 474 228 L 180 228 L 180 642 L 102 642 L 102 655" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 102 784 L 102 697" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 49.9 824 L 49.9 840 L 48 840 L 48 924 L 102 924 L 102 939" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 102 1098 L 102 981" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 420.4 506 L 420.4 522 L 420 522 L 420 594 L 424 594 L 424 605" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 386 730 L 386 714 L 384 714 L 384 660 L 424 660 L 424 647" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 164 804 L 180 804 L 180 774 L 194 774" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 324 750 L 312 750 L 312 774 L 302 774" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 154.1 824 L 154.1 840 L 156 840 L 156 924 L 276 924 L 276 1002 L 274 1002 L 274 1013" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 461.4 1098 L 461.4 1086 L 462 1086 L 462 1032 L 342 1032 L 342 1034 L 330 1034" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 497.8 1098 L 498 966 L 440 966 L 440 951" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 386 770 L 386 786 L 384 786 L 384 894 L 440 894 L 440 909" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 845.6 506 L 845.6 522 L 624 522 L 624 600 L 654 600 L 654 732 L 606 732 L 606 888 L 604 888 L 604 909" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 534.2 1098 L 534.2 1086 L 534 1086 L 534 966 L 604 966 L 604 951" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 1204.6 506 L 1204.6 522 L 1206 522 L 1206 576 L 1044 576 L 1044 732 L 1068 732 L 1068 984 L 918 984 L 918 1008 L 858 1008 L 858 1023" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 581 1118 L 594 1118 L 594 1116 L 804 1116 L 804 1044 L 815 1044" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 1229.1 506 L 1229.1 522 L 1230 522 L 1230 582 L 1032 582 L 1032 732 L 912 732 L 912 918 L 858 918 L 858 933" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 570.6 1098 L 570.6 1086 L 570 1086 L 570 996 L 858 996 L 858 975" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 1352 506 L 1352 522 L 1350 522 L 1350 594 L 1596 594 L 1596 600 L 1594 600 L 1594 615" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <path d="M 1594 754 L 1594 657" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+  <line x1="912" y1="362.6" x2="912" y2="369.4" stroke="#FFFFFF" stroke-width="3.25"/>
+  <line x1="907.6" y1="366" x2="916.4" y2="366" stroke="#000000" stroke-width="1.05"/>
+  <line x1="974.6" y1="594" x2="981.4" y2="594" stroke="#FFFFFF" stroke-width="3.25"/>
+  <line x1="978" y1="589.6" x2="978" y2="598.4" stroke="#000000" stroke-width="1.05"/>
+  <line x1="1242" y1="674.6" x2="1242" y2="681.4" stroke="#FFFFFF" stroke-width="3.25"/>
+  <line x1="1237.6" y1="678" x2="1246.4" y2="678" stroke="#000000" stroke-width="1.05"/>
+  <line x1="384" y1="416.6" x2="384" y2="423.4" stroke="#FFFFFF" stroke-width="3.25"/>
+  <line x1="379.6" y1="420" x2="388.4" y2="420" stroke="#000000" stroke-width="1.05"/>
+  <line x1="884.6" y1="594" x2="891.4" y2="594" stroke="#FFFFFF" stroke-width="3.25"/>
+  <line x1="888" y1="589.6" x2="888" y2="598.4" stroke="#000000" stroke-width="1.05"/>
+  <line x1="1046.6" y1="594" x2="1053.4" y2="594" stroke="#FFFFFF" stroke-width="3.25"/>
+  <line x1="1050" y1="589.6" x2="1050" y2="598.4" stroke="#000000" stroke-width="1.05"/>
+  <line x1="1046.6" y1="600" x2="1053.4" y2="600" stroke="#FFFFFF" stroke-width="3.25"/>
+  <line x1="1050" y1="595.6" x2="1050" y2="604.4" stroke="#000000" stroke-width="1.05"/>
+  <line x1="752.6" y1="732" x2="759.4" y2="732" stroke="#FFFFFF" stroke-width="3.25"/>
+  <line x1="756" y1="727.6" x2="756" y2="736.4" stroke="#000000" stroke-width="1.05"/>
+  <line x1="932.6" y1="594" x2="939.4" y2="594" stroke="#FFFFFF" stroke-width="3.25"/>
+  <line x1="936" y1="589.6" x2="936" y2="598.4" stroke="#000000" stroke-width="1.05"/>
+  <line x1="1170" y1="596.6" x2="1170" y2="603.4" stroke="#FFFFFF" stroke-width="3.25"/>
+  <line x1="1165.6" y1="600" x2="1174.4" y2="600" stroke="#000000" stroke-width="1.05"/>
+  <line x1="1148.6" y1="678" x2="1155.4" y2="678" stroke="#FFFFFF" stroke-width="3.25"/>
+  <line x1="1152" y1="673.6" x2="1152" y2="682.4" stroke="#000000" stroke-width="1.05"/>
+  <line x1="1050" y1="704.6" x2="1050" y2="711.4" stroke="#FFFFFF" stroke-width="3.25"/>
+  <line x1="1045.6" y1="708" x2="1054.4" y2="708" stroke="#000000" stroke-width="1.05"/>
+  <line x1="518.6" y1="594" x2="525.4" y2="594" stroke="#FFFFFF" stroke-width="3.25"/>
+  <line x1="522" y1="589.6" x2="522" y2="598.4" stroke="#000000" stroke-width="1.05"/>
+  <line x1="518.6" y1="564" x2="525.4" y2="564" stroke="#FFFFFF" stroke-width="3.25"/>
+  <line x1="522" y1="559.6" x2="522" y2="568.4" stroke="#000000" stroke-width="1.05"/>
+  <line x1="1208.6" y1="672" x2="1215.4" y2="672" stroke="#FFFFFF" stroke-width="3.25"/>
+  <line x1="1212" y1="667.6" x2="1212" y2="676.4" stroke="#000000" stroke-width="1.05"/>
+  <line x1="1208.6" y1="678" x2="1215.4" y2="678" stroke="#FFFFFF" stroke-width="3.25"/>
+  <line x1="1212" y1="673.6" x2="1212" y2="682.4" stroke="#000000" stroke-width="1.05"/>
+  <line x1="1208.6" y1="600" x2="1215.4" y2="600" stroke="#FFFFFF" stroke-width="3.25"/>
+  <line x1="1212" y1="595.6" x2="1212" y2="604.4" stroke="#000000" stroke-width="1.05"/>
+  <line x1="404" y1="224.6" x2="404" y2="231.4" stroke="#FFFFFF" stroke-width="3.25"/>
+  <line x1="399.6" y1="228" x2="408.4" y2="228" stroke="#000000" stroke-width="1.05"/>
+  <line x1="176.6" y1="312" x2="183.4" y2="312" stroke="#FFFFFF" stroke-width="3.25"/>
+  <line x1="180" y1="307.6" x2="180" y2="316.4" stroke="#000000" stroke-width="1.05"/>
+  <line x1="176.6" y1="420" x2="183.4" y2="420" stroke="#FFFFFF" stroke-width="3.25"/>
+  <line x1="180" y1="415.6" x2="180" y2="424.4" stroke="#000000" stroke-width="1.05"/>
+  <line x1="176.6" y1="556" x2="183.4" y2="556" stroke="#FFFFFF" stroke-width="3.25"/>
+  <line x1="180" y1="551.6" x2="180" y2="560.4" stroke="#000000" stroke-width="1.05"/>
+  <line x1="620.6" y1="528" x2="627.4" y2="528" stroke="#FFFFFF" stroke-width="3.25"/>
+  <line x1="624" y1="523.6" x2="624" y2="532.4" stroke="#000000" stroke-width="1.05"/>
+  <line x1="620.6" y1="564" x2="627.4" y2="564" stroke="#FFFFFF" stroke-width="3.25"/>
+  <line x1="624" y1="559.6" x2="624" y2="568.4" stroke="#000000" stroke-width="1.05"/>
+  <line x1="642" y1="728.6" x2="642" y2="735.4" stroke="#FFFFFF" stroke-width="3.25"/>
+  <line x1="637.6" y1="732" x2="646.4" y2="732" stroke="#000000" stroke-width="1.05"/>
+  <line x1="600.6" y1="894" x2="607.4" y2="894" stroke="#FFFFFF" stroke-width="3.25"/>
+  <line x1="604" y1="889.6" x2="604" y2="898.4" stroke="#000000" stroke-width="1.05"/>
+  <line x1="1182" y1="572.6" x2="1182" y2="579.4" stroke="#FFFFFF" stroke-width="3.25"/>
+  <line x1="1177.6" y1="576" x2="1186.4" y2="576" stroke="#000000" stroke-width="1.05"/>
+  <line x1="1040.6" y1="594" x2="1047.4" y2="594" stroke="#FFFFFF" stroke-width="3.25"/>
+  <line x1="1044" y1="589.6" x2="1044" y2="598.4" stroke="#000000" stroke-width="1.05"/>
+  <line x1="1040.6" y1="600" x2="1047.4" y2="600" stroke="#FFFFFF" stroke-width="3.25"/>
+  <line x1="1044" y1="595.6" x2="1044" y2="604.4" stroke="#000000" stroke-width="1.05"/>
+  <line x1="1040.6" y1="708" x2="1047.4" y2="708" stroke="#FFFFFF" stroke-width="3.25"/>
+  <line x1="1044" y1="703.6" x2="1044" y2="712.4" stroke="#000000" stroke-width="1.05"/>
+  <line x1="1050" y1="728.6" x2="1050" y2="735.4" stroke="#FFFFFF" stroke-width="3.25"/>
+  <line x1="1045.6" y1="732" x2="1054.4" y2="732" stroke="#000000" stroke-width="1.05"/>
+  <line x1="914.6" y1="990" x2="921.4" y2="990" stroke="#FFFFFF" stroke-width="3.25"/>
+  <line x1="918" y1="985.6" x2="918" y2="994.4" stroke="#000000" stroke-width="1.05"/>
+  <line x1="1182" y1="578.6" x2="1182" y2="585.4" stroke="#FFFFFF" stroke-width="3.25"/>
+  <line x1="1177.6" y1="582" x2="1186.4" y2="582" stroke="#000000" stroke-width="1.05"/>
+  <line x1="1044" y1="578.6" x2="1044" y2="585.4" stroke="#FFFFFF" stroke-width="3.25"/>
+  <line x1="1039.6" y1="582" x2="1048.4" y2="582" stroke="#000000" stroke-width="1.05"/>
+  <line x1="1028.6" y1="594" x2="1035.4" y2="594" stroke="#FFFFFF" stroke-width="3.25"/>
+  <line x1="1032" y1="589.6" x2="1032" y2="598.4" stroke="#000000" stroke-width="1.05"/>
+  <line x1="1028.6" y1="600" x2="1035.4" y2="600" stroke="#FFFFFF" stroke-width="3.25"/>
+  <line x1="1032" y1="595.6" x2="1032" y2="604.4" stroke="#000000" stroke-width="1.05"/>
+  <line x1="990" y1="728.6" x2="990" y2="735.4" stroke="#FFFFFF" stroke-width="3.25"/>
+  <line x1="985.6" y1="732" x2="994.4" y2="732" stroke="#000000" stroke-width="1.05"/>
+  <line x1="908.6" y1="846" x2="915.4" y2="846" stroke="#FFFFFF" stroke-width="3.25"/>
+  <line x1="912" y1="841.6" x2="912" y2="850.4" stroke="#000000" stroke-width="1.05"/>
+  <line x1="908.6" y1="738" x2="915.4" y2="738" stroke="#FFFFFF" stroke-width="3.25"/>
+  <line x1="912" y1="733.6" x2="912" y2="742.4" stroke="#000000" stroke-width="1.05"/>
+  <line x1="854.6" y1="990" x2="861.4" y2="990" stroke="#FFFFFF" stroke-width="3.25"/>
+  <line x1="858" y1="985.6" x2="858" y2="994.4" stroke="#000000" stroke-width="1.05"/>
+</g>
+<g id="attr-ovals">
+  <ellipse cx="266" cy="196" rx="40" ry="13" fill="#FFFFFF" stroke="#000000" stroke-width="1.05"/>
+  <text x="266" y="199" text-anchor="middle" font-size="8.6" fill="#000000">SoLuong</text>
+  <ellipse cx="266" cy="260" rx="56" ry="13" fill="#FFFFFF" stroke="#000000" stroke-width="1.05"/>
+  <text x="266" y="263" text-anchor="middle" font-size="8.6" fill="#000000">DonGiaApDung</text>
+  <ellipse cx="556" cy="278" rx="84" ry="13" fill="#FFFFFF" stroke="#000000" stroke-width="1.05"/>
+  <text x="556" y="281" text-anchor="middle" font-size="8.6" fill="#000000">MucGiaToiThieuApDung</text>
+  <ellipse cx="1446" cy="156" rx="53" ry="13" fill="#FFFFFF" stroke="#000000" stroke-width="1.05"/>
+  <text x="1446" y="159" text-anchor="middle" font-size="8.6" fill="#000000">SoLuongNhap</text>
+  <ellipse cx="1446" cy="216" rx="49" ry="13" fill="#FFFFFF" stroke="#000000" stroke-width="1.05"/>
+  <text x="1446" y="219" text-anchor="middle" font-size="8.6" fill="#000000">DonGiaNhap</text>
+</g>
+<g id="diamonds">
+  <polygon points="256,37 306,58 256,79 206,58" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <text x="256" y="61.2" text-anchor="middle" font-size="9" font-weight="600" fill="#000000">Phân loại</text>
+  <polygon points="404,243 460,264 404,285 348,264" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <text x="404" y="267.2" text-anchor="middle" font-size="9" font-weight="600" fill="#000000">Gồm dịch vụ</text>
+  <polygon points="678,121 732,142 678,163 624,142" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <text x="678" y="145.2" text-anchor="middle" font-size="9" font-weight="600" fill="#000000">Có địa chỉ</text>
+  <polygon points="618,323 661,344 618,365 575,344" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <text x="618" y="347.2" text-anchor="middle" font-size="9" font-weight="600" fill="#000000">Đặt đơn</text>
+  <polygon points="244,323 287,344 244,365 201,344" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <text x="244" y="347.2" text-anchor="middle" font-size="9" font-weight="600" fill="#000000">Áp dụng</text>
+  <polygon points="912,233 955,254 912,275 869,254" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <text x="912" y="257.2" text-anchor="middle" font-size="9" font-weight="600" fill="#000000">Phân ca</text>
+  <polygon points="1084,465 1126,486 1084,507 1042,486" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <text x="1084" y="489.2" text-anchor="middle" font-size="9" font-weight="600" fill="#000000">Làm ca</text>
+  <polygon points="1138,233 1194,254 1138,275 1082,254" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <text x="1138" y="257.2" text-anchor="middle" font-size="9" font-weight="600" fill="#000000">Ghi nhật ký</text>
+  <polygon points="806,343 849,364 806,385 763,364" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <text x="806" y="367.2" text-anchor="middle" font-size="9" font-weight="600" fill="#000000">Tạo đơn</text>
+  <polygon points="702,465 745,486 702,507 659,486" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <text x="702" y="489.2" text-anchor="middle" font-size="9" font-weight="600" fill="#000000">Thu đơn</text>
+  <polygon points="794,605 844,626 794,647 744,626" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <text x="794" y="629.2" text-anchor="middle" font-size="9" font-weight="600" fill="#000000">Giao nhận</text>
+  <polygon points="1296,615 1346,636 1296,657 1246,636" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <text x="1296" y="639.2" text-anchor="middle" font-size="9" font-weight="600" fill="#000000">Phụ trách</text>
+  <polygon points="1106,615 1149,636 1106,657 1063,636" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <text x="1106" y="639.2" text-anchor="middle" font-size="9" font-weight="600" fill="#000000">Thu COD</text>
+  <polygon points="1336,933 1392,954 1336,975 1280,954" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <text x="1336" y="957.2" text-anchor="middle" font-size="9" font-weight="600" fill="#000000">Ghi lịch sử</text>
+  <polygon points="1456,615 1506,636 1456,657 1406,636" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <text x="1456" y="639.2" text-anchor="middle" font-size="9" font-weight="600" fill="#000000">Thực hiện</text>
+  <polygon points="1460,37 1506,58 1460,79 1414,58" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <text x="1460" y="61.2" text-anchor="middle" font-size="9" font-weight="600" fill="#000000">Cung cấp</text>
+  <polygon points="1594,163 1650,184 1594,205 1538,184" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <text x="1594" y="187.2" text-anchor="middle" font-size="9" font-weight="600" fill="#000000">Nhập vật tư</text>
+  <polygon points="1594,375 1644,396 1594,417 1544,396" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <text x="1594" y="399.2" text-anchor="middle" font-size="9" font-weight="600" fill="#000000">Xuất dùng</text>
+  <polygon points="1444,465 1500,486 1444,507 1388,486" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <text x="1444" y="489.2" text-anchor="middle" font-size="9" font-weight="600" fill="#000000">Dùng vật tư</text>
+  <polygon points="266,399 316,420 266,441 216,420" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <text x="266" y="423.2" text-anchor="middle" font-size="9" font-weight="600" fill="#000000">Gặp sự cố</text>
+  <polygon points="586,615 642,636 586,657 530,636" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <text x="586" y="639.2" text-anchor="middle" font-size="9" font-weight="600" fill="#000000">Gia hạn kho</text>
+  <polygon points="846,675 902,696 846,717 790,696" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <text x="846" y="699.2" text-anchor="middle" font-size="9" font-weight="600" fill="#000000">Thu lưu kho</text>
+  <polygon points="844,857 900,878 844,899 788,878" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <text x="844" y="881.2" text-anchor="middle" font-size="9" font-weight="600" fill="#000000">Ghi gia hạn</text>
+  <polygon points="682,543 728,564 682,585 636,564" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <text x="682" y="567.2" text-anchor="middle" font-size="9" font-weight="600" fill="#000000">Thanh lý</text>
+  <polygon points="970,615 1020,636 970,657 920,636" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <text x="970" y="639.2" text-anchor="middle" font-size="9" font-weight="600" fill="#000000">Thu 2hand</text>
+  <polygon points="1152,689 1198,710 1152,731 1106,710" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <text x="1152" y="713.2" text-anchor="middle" font-size="9" font-weight="600" fill="#000000">Duyệt TL</text>
+  <polygon points="726,933 782,954 726,975 670,954" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <text x="726" y="957.2" text-anchor="middle" font-size="9" font-weight="600" fill="#000000">Tạo từ lịch</text>
+  <polygon points="1146,933 1200,954 1146,975 1092,954" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <text x="1146" y="957.2" text-anchor="middle" font-size="9" font-weight="600" fill="#000000">Xử lý lịch</text>
+  <polygon points="266,535 312,556 266,577 220,556" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <text x="266" y="559.2" text-anchor="middle" font-size="9" font-weight="600" fill="#000000">Đánh giá</text>
+  <polygon points="102,655 152,676 102,697 52,676" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <text x="102" y="679.2" text-anchor="middle" font-size="9" font-weight="600" fill="#000000">Ký HĐ B2B</text>
+  <polygon points="102,939 158,960 102,981 46,960" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <text x="102" y="963.2" text-anchor="middle" font-size="9" font-weight="600" fill="#000000">Có đại diện</text>
+  <polygon points="424,605 474,626 424,647 374,626" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <polygon points="424,607.8 469.6,626 424,644.2 378.4,626" fill="none" stroke="#000000" stroke-width="0.9"/>
+  <text x="424" y="629.2" text-anchor="middle" font-size="9" font-weight="600" fill="#000000">Thuộc B2B</text>
+  <polygon points="248,753 302,774 248,795 194,774" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <text x="248" y="777.2" text-anchor="middle" font-size="9" font-weight="600" fill="#000000">Ghi nợ đơn</text>
+  <polygon points="274,1013 330,1034 274,1055 218,1034" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <text x="274" y="1037.2" text-anchor="middle" font-size="9" font-weight="600" fill="#000000">Lập bảng kê</text>
+  <polygon points="440,909 496,930 440,951 384,930" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <text x="440" y="933.2" text-anchor="middle" font-size="9" font-weight="600" fill="#000000">Chốt công nợ</text>
+  <polygon points="604,909 647,930 604,951 561,930" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <text x="604" y="933.2" text-anchor="middle" font-size="9" font-weight="600" fill="#000000">Thu B2B</text>
+  <polygon points="858,1023 901,1044 858,1065 815,1044" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <text x="858" y="1047.2" text-anchor="middle" font-size="9" font-weight="600" fill="#000000">Chốt BK</text>
+  <polygon points="858,933 908,954 858,975 808,954" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <text x="858" y="957.2" text-anchor="middle" font-size="9" font-weight="600" fill="#000000">Thu nợ BK</text>
+  <polygon points="1594,615 1650,636 1594,657 1538,636" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>
+  <text x="1594" y="639.2" text-anchor="middle" font-size="9" font-weight="600" fill="#000000">Ghi chi phí</text>
+</g>
+<g id="entities">
+  <g id="ent-BANGKECONGNOB2B">
+    <rect x="451" y="1098" width="130" height="40" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+    <text x="516" y="1115" text-anchor="middle" font-size="10.6" font-weight="700" fill="#000000">BANGKECONGNOB2B</text>
+    <text x="516" y="1129.2" text-anchor="middle" font-size="8.8" text-decoration="underline" fill="#000000">MaBangKe</text>
+  </g>
+  <g id="ent-CA">
+    <rect x="876" y="38" width="124" height="40" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+    <text x="938" y="55" text-anchor="middle" font-size="10.6" font-weight="700" fill="#000000">CA</text>
+    <text x="938" y="69.2" text-anchor="middle" font-size="8.8" text-decoration="underline" fill="#000000">MaCa</text>
+  </g>
+  <g id="ent-CALAMVIEC">
+    <rect x="833" y="466" width="158" height="40" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+    <text x="912" y="483" text-anchor="middle" font-size="10.6" font-weight="700" fill="#000000">CALAMVIEC</text>
+    <text x="912" y="497.2" text-anchor="middle" font-size="8.8" text-decoration="underline" fill="#000000">MaCaLamViec</text>
+  </g>
+  <g id="ent-CHIPHIVANHANH">
+    <rect x="1532" y="754" width="124" height="40" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+    <text x="1594" y="771" text-anchor="middle" font-size="10.6" font-weight="700" fill="#000000">CHIPHIVANHANH</text>
+    <text x="1594" y="785.2" text-anchor="middle" font-size="8.8" text-decoration="underline" fill="#000000">MaChiPhi</text>
+  </g>
+  <g id="ent-DAIDIENB2B">
+    <rect x="40" y="1098" width="124" height="40" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+    <text x="102" y="1115" text-anchor="middle" font-size="10.6" font-weight="700" fill="#000000">DAIDIENB2B</text>
+    <text x="102" y="1129.2" text-anchor="middle" font-size="8.8" text-decoration="underline" fill="#000000">MaDaiDien</text>
+  </g>
+  <g id="ent-DANHGIADICHVU">
+    <rect x="40" y="536" width="124" height="40" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+    <text x="102" y="553" text-anchor="middle" font-size="10.6" font-weight="700" fill="#000000">DANHGIADICHVU</text>
+    <text x="102" y="567.2" text-anchor="middle" font-size="8.8" text-decoration="underline" fill="#000000">MaDanhGia</text>
+  </g>
+  <g id="ent-DATLICHONLINE">
+    <rect x="942" y="1098" width="124" height="40" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+    <text x="1004" y="1115" text-anchor="middle" font-size="10.6" font-weight="700" fill="#000000">DATLICHONLINE</text>
+    <text x="1004" y="1129.2" text-anchor="middle" font-size="8.8" text-decoration="underline" fill="#000000">MaDatLich</text>
+  </g>
+  <g id="ent-DICHVU">
+    <rect x="342" y="38" width="124" height="40" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+    <text x="404" y="55" text-anchor="middle" font-size="10.6" font-weight="700" fill="#000000">DICHVU</text>
+    <text x="404" y="69.2" text-anchor="middle" font-size="8.8" text-decoration="underline" fill="#000000">MaDichVu</text>
+  </g>
+  <g id="ent-DONGIATB2B">
+    <rect x="324" y="730" width="124" height="40" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+    <rect x="327.2" y="733.2" width="117.6" height="33.6" fill="none" stroke="#000000" stroke-width="0.9"/>
+    <text x="386" y="747" text-anchor="middle" font-size="10.6" font-weight="700" fill="#000000">DONGIATB2B</text>
+    <text x="386" y="761.2" text-anchor="middle" font-size="8.8" text-decoration="underline" fill="#000000">MaDonGiat</text>
+  </g>
+  <g id="ent-DONGIATSAY">
+    <rect x="370" y="466" width="204" height="40" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+    <text x="472" y="483" text-anchor="middle" font-size="10.6" font-weight="700" fill="#000000">DONGIATSAY</text>
+    <text x="472" y="497.2" text-anchor="middle" font-size="8.8" text-decoration="underline" fill="#000000">MaDonGiat</text>
+  </g>
+  <g id="ent-GIAHANLUUKHO">
+    <rect x="634" y="754" width="124" height="40" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+    <text x="696" y="771" text-anchor="middle" font-size="10.6" font-weight="700" fill="#000000">GIAHANLUUKHO</text>
+    <text x="696" y="785.2" text-anchor="middle" font-size="8.8" text-decoration="underline" fill="#000000">MaGiaHan</text>
+  </g>
+  <g id="ent-HOPDONGB2B">
+    <rect x="40" y="784" width="124" height="40" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+    <text x="102" y="801" text-anchor="middle" font-size="10.6" font-weight="700" fill="#000000">HOPDONGB2B</text>
+    <text x="102" y="815.2" text-anchor="middle" font-size="8.8" text-decoration="underline" fill="#000000">MaHopDong</text>
+  </g>
+  <g id="ent-KHACHHANG">
+    <rect x="616" y="194" width="124" height="40" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+    <text x="678" y="211" text-anchor="middle" font-size="10.6" font-weight="700" fill="#000000">KHACHHANG</text>
+    <text x="678" y="225.2" text-anchor="middle" font-size="8.8" text-decoration="underline" fill="#000000">MaKhachHang</text>
+  </g>
+  <g id="ent-KHUYENMAI">
+    <rect x="40" y="246" width="124" height="40" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+    <text x="102" y="263" text-anchor="middle" font-size="10.6" font-weight="700" fill="#000000">KHUYENMAI</text>
+    <text x="102" y="277.2" text-anchor="middle" font-size="8.8" text-decoration="underline" fill="#000000">MaKhuyenMai</text>
+  </g>
+  <g id="ent-LICHSUGIAONHAN">
+    <rect x="1388" y="1098" width="137" height="40" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+    <text x="1456" y="1115" text-anchor="middle" font-size="10.6" font-weight="700" fill="#000000">LICHSUGIAONHAN</text>
+    <text x="1456" y="1129.2" text-anchor="middle" font-size="8.8" text-decoration="underline" fill="#000000">MaLichSuGiaoNhan</text>
+  </g>
+  <g id="ent-NHACUNGCAP">
+    <rect x="1264" y="38" width="124" height="40" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+    <text x="1326" y="55" text-anchor="middle" font-size="10.6" font-weight="700" fill="#000000">NHACUNGCAP</text>
+    <text x="1326" y="69.2" text-anchor="middle" font-size="8.8" text-decoration="underline" fill="#000000">MaNhaCungCap</text>
+  </g>
+  <g id="ent-NHANVIEN">
+    <rect x="1164" y="466" width="204" height="40" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+    <text x="1266" y="483" text-anchor="middle" font-size="10.6" font-weight="700" fill="#000000">NHANVIEN</text>
+    <text x="1266" y="497.2" text-anchor="middle" font-size="8.8" text-decoration="underline" fill="#000000">MaNhanVien</text>
+  </g>
+  <g id="ent-NHATKYTHAOTAC">
+    <rect x="1076" y="38" width="124" height="40" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+    <text x="1138" y="55" text-anchor="middle" font-size="10.6" font-weight="700" fill="#000000">NHATKYTHAOTAC</text>
+    <text x="1138" y="69.2" text-anchor="middle" font-size="8.8" text-decoration="underline" fill="#000000">MaNhatKy</text>
+  </g>
+  <g id="ent-NHOMDICHVU">
+    <rect x="40" y="38" width="124" height="40" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+    <text x="102" y="55" text-anchor="middle" font-size="10.6" font-weight="700" fill="#000000">NHOMDICHVU</text>
+    <text x="102" y="69.2" text-anchor="middle" font-size="8.8" text-decoration="underline" fill="#000000">NhomDichVu</text>
+  </g>
+  <g id="ent-PHIEUNHAPVATTU">
+    <rect x="1532" y="38" width="124" height="40" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+    <text x="1594" y="55" text-anchor="middle" font-size="10.6" font-weight="700" fill="#000000">PHIEUNHAPVATTU</text>
+    <text x="1594" y="69.2" text-anchor="middle" font-size="8.8" text-decoration="underline" fill="#000000">MaPhieuNhap</text>
+  </g>
+  <g id="ent-SODIACHIKHACHHANG">
+    <rect x="606" y="38" width="144" height="40" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+    <text x="678" y="55" text-anchor="middle" font-size="10.6" font-weight="700" fill="#000000">SODIACHIKHACHHANG</text>
+    <text x="678" y="69.2" text-anchor="middle" font-size="8.8" text-decoration="underline" fill="#000000">MaDiaChi</text>
+  </g>
+  <g id="ent-SUCOBOITHUONG">
+    <rect x="40" y="400" width="124" height="40" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+    <text x="102" y="417" text-anchor="middle" font-size="10.6" font-weight="700" fill="#000000">SUCOBOITHUONG</text>
+    <text x="102" y="431.2" text-anchor="middle" font-size="8.8" text-decoration="underline" fill="#000000">MaSuCo</text>
+  </g>
+  <g id="ent-SUDUNGVATTU">
+    <rect x="1532" y="466" width="124" height="40" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+    <text x="1594" y="483" text-anchor="middle" font-size="10.6" font-weight="700" fill="#000000">SUDUNGVATTU</text>
+    <text x="1594" y="497.2" text-anchor="middle" font-size="8.8" text-decoration="underline" fill="#000000">MaLanSuDung</text>
+  </g>
+  <g id="ent-THANHLYDOTON">
+    <rect x="926" y="754" width="124" height="40" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+    <text x="988" y="771" text-anchor="middle" font-size="10.6" font-weight="700" fill="#000000">THANHLYDOTON</text>
+    <text x="988" y="785.2" text-anchor="middle" font-size="8.8" text-decoration="underline" fill="#000000">MaThanhLy</text>
+  </g>
+  <g id="ent-VATTU">
+    <rect x="1532" y="284" width="124" height="40" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+    <text x="1594" y="301" text-anchor="middle" font-size="10.6" font-weight="700" fill="#000000">VATTU</text>
+    <text x="1594" y="315.2" text-anchor="middle" font-size="8.8" text-decoration="underline" fill="#000000">MaVatTu</text>
+  </g>
+  <g id="ent-YEUCAUGIAONHAN">
+    <rect x="1228" y="754" width="137" height="40" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>
+    <text x="1296" y="771" text-anchor="middle" font-size="10.6" font-weight="700" fill="#000000">YEUCAUGIAONHAN</text>
+    <text x="1296" y="785.2" text-anchor="middle" font-size="8.8" text-decoration="underline" fill="#000000">MaYeuCauGiaoNhan</text>
+  </g>
+</g>
+<g id="card-labels">
+  <rect x="171.8" y="43.6" width="30.4" height="11.4" fill="#FFFFFF"/><text x="187" y="52.4" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(0,n)</text>
+  <rect x="308.8" y="43.6" width="30.4" height="11.4" fill="#FFFFFF"/><text x="324" y="52.4" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(1,1)</text>
+  <rect x="477.5" y="417.3" width="30.4" height="11.4" fill="#FFFFFF"/><text x="492.7" y="426.1" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(1,n)</text>
+  <rect x="407.5" y="85.3" width="30.4" height="11.4" fill="#FFFFFF"/><text x="422.7" y="94.1" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(0,n)</text>
+  <rect x="681.5" y="175.3" width="30.4" height="11.4" fill="#FFFFFF"/><text x="696.7" y="184.1" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(0,n)</text>
+  <rect x="681.5" y="85.3" width="30.4" height="11.4" fill="#FFFFFF"/><text x="696.7" y="94.1" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(1,1)</text>
+  <rect x="715.9" y="249" width="30.4" height="11.4" fill="#FFFFFF"/><text x="731.1" y="257.8" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(0,n)</text>
+  <rect x="518.5" y="447.3" width="30.4" height="11.4" fill="#FFFFFF"/><text x="533.7" y="456.1" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(1,1)</text>
+  <rect x="105.5" y="293.3" width="30.4" height="11.4" fill="#FFFFFF"/><text x="120.7" y="302.1" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(0,n)</text>
+  <rect x="389.5" y="447.3" width="30.4" height="11.4" fill="#FFFFFF"/><text x="404.7" y="456.1" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(0,1)</text>
+  <rect x="921.8" y="93" width="30.4" height="11.4" fill="#FFFFFF"/><text x="937" y="101.8" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(0,n)</text>
+  <rect x="915.5" y="447.3" width="30.4" height="11.4" fill="#FFFFFF"/><text x="930.7" y="456.1" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(1,1)</text>
+  <rect x="1129.8" y="471.6" width="30.4" height="11.4" fill="#FFFFFF"/><text x="1145" y="480.4" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(0,n)</text>
+  <rect x="1003.8" y="471.6" width="30.4" height="11.4" fill="#FFFFFF"/><text x="1019" y="480.4" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(1,1)</text>
+  <rect x="1355.5" y="447.3" width="30.4" height="11.4" fill="#FFFFFF"/><text x="1370.7" y="456.1" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(0,n)</text>
+  <rect x="1141.5" y="85.3" width="30.4" height="11.4" fill="#FFFFFF"/><text x="1156.7" y="94.1" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(1,1)</text>
+  <rect x="1183.5" y="447.3" width="30.4" height="11.4" fill="#FFFFFF"/><text x="1198.7" y="456.1" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(0,n)</text>
+  <rect x="561.5" y="431.3" width="30.4" height="11.4" fill="#FFFFFF"/><text x="576.7" y="440.1" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(1,1)</text>
+  <rect x="789.8" y="471.6" width="30.4" height="11.4" fill="#FFFFFF"/><text x="805" y="480.4" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(0,n)</text>
+  <rect x="586.8" y="471.6" width="30.4" height="11.4" fill="#FFFFFF"/><text x="602" y="480.4" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(0,1)</text>
+  <rect x="565.8" y="513.6" width="30.4" height="11.4" fill="#FFFFFF"/><text x="581" y="522.4" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(0,n)</text>
+  <rect x="1242.5" y="735.3" width="30.4" height="11.4" fill="#FFFFFF"/><text x="1257.7" y="744.1" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(1,1)</text>
+  <rect x="1286.8" y="544.4" width="30.4" height="11.4" fill="#FFFFFF"/><text x="1302" y="553.2" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(0,n)</text>
+  <rect x="1359.5" y="705.3" width="30.4" height="11.4" fill="#FFFFFF"/><text x="1374.7" y="714.1" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(0,1)</text>
+  <rect x="981.9" y="513.3" width="30.4" height="11.4" fill="#FFFFFF"/><text x="997.1" y="522.1" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(0,n)</text>
+  <rect x="1299.5" y="719.8" width="30.4" height="11.4" fill="#FFFFFF"/><text x="1314.7" y="728.6" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(0,1)</text>
+  <rect x="1300" y="801.3" width="30.4" height="11.4" fill="#FFFFFF"/><text x="1315.2" y="810.1" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(0,n)</text>
+  <rect x="1382.8" y="1071.6" width="30.4" height="11.4" fill="#FFFFFF"/><text x="1398" y="1080.4" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(1,1)</text>
+  <rect x="1312.2" y="513.3" width="30.4" height="11.4" fill="#FFFFFF"/><text x="1327.4" y="522.1" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(0,n)</text>
+  <rect x="1497.8" y="1071.6" width="30.4" height="11.4" fill="#FFFFFF"/><text x="1513" y="1080.4" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(1,1)</text>
+  <rect x="1381.9" y="22.3" width="30.4" height="11.4" fill="#FFFFFF"/><text x="1397.1" y="31.1" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(0,n)</text>
+  <rect x="1507.7" y="22.3" width="30.4" height="11.4" fill="#FFFFFF"/><text x="1522.9" y="31.1" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(1,1)</text>
+  <rect x="1597.5" y="85.3" width="30.4" height="11.4" fill="#FFFFFF"/><text x="1612.7" y="94.1" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(1,n)</text>
+  <rect x="1597.5" y="265.3" width="30.4" height="11.4" fill="#FFFFFF"/><text x="1612.7" y="274.1" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(0,n)</text>
+  <rect x="1597.5" y="331.3" width="30.4" height="11.4" fill="#FFFFFF"/><text x="1612.7" y="340.1" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(0,n)</text>
+  <rect x="1597.5" y="447.3" width="30.4" height="11.4" fill="#FFFFFF"/><text x="1612.7" y="456.1" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(1,1)</text>
+  <rect x="1359.8" y="510.3" width="30.4" height="11.4" fill="#FFFFFF"/><text x="1375" y="519.1" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(0,n)</text>
+  <rect x="1505.6" y="450.3" width="30.4" height="11.4" fill="#FFFFFF"/><text x="1520.8" y="459.1" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(1,1)</text>
+  <rect x="435.5" y="434.3" width="30.4" height="11.4" fill="#FFFFFF"/><text x="450.7" y="443.1" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(0,n)</text>
+  <rect x="182.6" y="405.6" width="30.4" height="11.4" fill="#FFFFFF"/><text x="197.8" y="414.4" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(1,1)</text>
+  <rect x="459.5" y="544.1" width="30.4" height="11.4" fill="#FFFFFF"/><text x="474.7" y="552.9" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(0,n)</text>
+  <rect x="647.4" y="735.3" width="30.4" height="11.4" fill="#FFFFFF"/><text x="662.6" y="744.1" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(1,1)</text>
+  <rect x="891.5" y="527.4" width="30.4" height="11.4" fill="#FFFFFF"/><text x="906.7" y="536.2" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(0,n)</text>
+  <rect x="714.2" y="735.3" width="30.4" height="11.4" fill="#FFFFFF"/><text x="729.4" y="744.1" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(0,1)</text>
+  <rect x="1146.1" y="513.3" width="30.4" height="11.4" fill="#FFFFFF"/><text x="1161.3" y="522.1" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(0,n)</text>
+  <rect x="699.5" y="801.3" width="30.4" height="11.4" fill="#FFFFFF"/><text x="714.7" y="810.1" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(0,1)</text>
+  <rect x="474" y="513.3" width="30.4" height="11.4" fill="#FFFFFF"/><text x="489.2" y="522.1" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(0,1)</text>
+  <rect x="939.4" y="735.3" width="30.4" height="11.4" fill="#FFFFFF"/><text x="954.6" y="744.1" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(1,1)</text>
+  <rect x="939.5" y="543.4" width="30.4" height="11.4" fill="#FFFFFF"/><text x="954.7" y="552.2" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(0,n)</text>
+  <rect x="993.5" y="706.3" width="30.4" height="11.4" fill="#FFFFFF"/><text x="1008.7" y="715.1" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(0,1)</text>
+  <rect x="1262.8" y="529" width="30.4" height="11.4" fill="#FFFFFF"/><text x="1278" y="537.8" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(0,n)</text>
+  <rect x="1006.2" y="735.3" width="30.4" height="11.4" fill="#FFFFFF"/><text x="1021.4" y="744.1" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(1,1)</text>
+  <rect x="525.5" y="527.7" width="30.4" height="11.4" fill="#FFFFFF"/><text x="540.7" y="536.5" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(0,1)</text>
+  <rect x="937.7" y="1071.6" width="30.4" height="11.4" fill="#FFFFFF"/><text x="952.9" y="1080.4" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(0,1)</text>
+  <rect x="1238.5" y="513.3" width="30.4" height="11.4" fill="#FFFFFF"/><text x="1253.7" y="522.1" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(0,n)</text>
+  <rect x="1059.6" y="1079.3" width="30.4" height="11.4" fill="#FFFFFF"/><text x="1074.8" y="1088.1" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(0,1)</text>
+  <rect x="352.1" y="513.3" width="30.4" height="11.4" fill="#FFFFFF"/><text x="367.3" y="522.1" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(0,1)</text>
+  <rect x="185.2" y="541.6" width="30.4" height="11.4" fill="#FFFFFF"/><text x="200.4" y="550.4" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(1,1)</text>
+  <rect x="609.7" y="249" width="30.4" height="11.4" fill="#FFFFFF"/><text x="624.9" y="257.8" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(0,n)</text>
+  <rect x="105.5" y="765.3" width="30.4" height="11.4" fill="#FFFFFF"/><text x="120.7" y="774.1" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(1,1)</text>
+  <rect x="53.4" y="831.3" width="30.4" height="11.4" fill="#FFFFFF"/><text x="68.6" y="840.1" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(0,n)</text>
+  <rect x="105.5" y="1079.3" width="30.4" height="11.4" fill="#FFFFFF"/><text x="120.7" y="1088.1" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(1,1)</text>
+  <rect x="423.5" y="528.9" width="30.4" height="11.4" fill="#FFFFFF"/><text x="438.7" y="537.7" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(0,1)</text>
+  <rect x="389.5" y="711.3" width="30.4" height="11.4" fill="#FFFFFF"/><text x="404.7" y="720.1" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(1,1)</text>
+  <rect x="171.8" y="807.5" width="30.4" height="11.4" fill="#FFFFFF"/><text x="187" y="816.3" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(0,n)</text>
+  <rect x="278.1" y="735.3" width="30.4" height="11.4" fill="#FFFFFF"/><text x="293.3" y="744.1" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(1,1)</text>
+  <rect x="157.6" y="831.3" width="30.4" height="11.4" fill="#FFFFFF"/><text x="172.8" y="840.1" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(0,n)</text>
+  <rect x="465.5" y="1079.9" width="30.4" height="11.4" fill="#FFFFFF"/><text x="480.7" y="1088.7" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(1,1)</text>
+  <rect x="501.3" y="1063.3" width="30.4" height="11.4" fill="#FFFFFF"/><text x="516.5" y="1072.1" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(1,n)</text>
+  <rect x="389.5" y="777.3" width="30.4" height="11.4" fill="#FFFFFF"/><text x="404.7" y="786.1" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(0,1)</text>
+  <rect x="849.1" y="513.3" width="30.4" height="11.4" fill="#FFFFFF"/><text x="864.3" y="522.1" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(0,n)</text>
+  <rect x="537.5" y="1047.5" width="30.4" height="11.4" fill="#FFFFFF"/><text x="552.7" y="1056.3" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(0,1)</text>
+  <rect x="1190.8" y="527.9" width="30.4" height="11.4" fill="#FFFFFF"/><text x="1206" y="536.7" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(0,n)</text>
+  <rect x="591.8" y="1101.6" width="30.4" height="11.4" fill="#FFFFFF"/><text x="607" y="1110.4" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(1,1)</text>
+  <rect x="1214.8" y="544.4" width="30.4" height="11.4" fill="#FFFFFF"/><text x="1230" y="553.2" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(0,n)</text>
+  <rect x="573.5" y="1079.9" width="30.4" height="11.4" fill="#FFFFFF"/><text x="588.7" y="1088.7" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(0,1)</text>
+  <rect x="1353.5" y="527.3" width="30.4" height="11.4" fill="#FFFFFF"/><text x="1368.7" y="536.1" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(0,n)</text>
+  <rect x="1597.5" y="735.3" width="30.4" height="11.4" fill="#FFFFFF"/><text x="1612.7" y="744.1" text-anchor="middle" font-size="8.8" font-weight="600" fill="#000000">(1,1)</text>
+</g>
+</svg>
