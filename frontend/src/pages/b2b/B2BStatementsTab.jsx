@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CreditCard, Printer } from 'lucide-react';
+import { CreditCard, Download, Loader2, Printer } from 'lucide-react';
 import {
   DEFAULT_PAGE_SIZE,
   TablePagination,
   TableSearchBar,
 } from '../../components/TableControls';
+import { downloadCsvEndpoint } from '../../utils/csvDownload';
 import { formatCurrency, formatDate } from '../../utils/format';
 
 export default function B2BStatementsTab({
@@ -15,6 +16,23 @@ export default function B2BStatementsTab({
 }) {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
+  const [csvDownloadingId, setCsvDownloadingId] = useState('');
+  const [csvError, setCsvError] = useState('');
+
+  const handleExportCsv = async (maBangKe) => {
+    setCsvError('');
+    setCsvDownloadingId(maBangKe);
+    try {
+      await downloadCsvEndpoint(
+        `/b2b/statements/${encodeURIComponent(maBangKe)}/export-csv`,
+        `BangKe_${maBangKe}.csv`
+      );
+    } catch (err) {
+      setCsvError(err?.message || 'Không thể xuất CSV bảng kê.');
+    } finally {
+      setCsvDownloadingId('');
+    }
+  };
 
   const filteredStatements = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -47,6 +65,11 @@ export default function B2BStatementsTab({
         totalCount={statements.length}
         unitLabel="bảng kê"
       />
+      {csvError && (
+        <div className="mx-4 mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-danger-ink">
+          {csvError}
+        </div>
+      )}
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-border-subtle bg-surface-subtle text-xs font-bold uppercase text-slate-500">
@@ -102,6 +125,19 @@ export default function B2BStatementsTab({
                 </td>
                 <td className="px-3 py-2.5 text-right">
                   <div className="inline-flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={csvDownloadingId === st.MaBangKe}
+                      onClick={() => handleExportCsv(st.MaBangKe)}
+                      className="evo-btn-secondary px-2.5 py-1 text-xs"
+                    >
+                      {csvDownloadingId === st.MaBangKe ? (
+                        <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Download aria-hidden="true" className="h-3.5 w-3.5" />
+                      )}
+                      CSV
+                    </button>
                     <button
                       type="button"
                       onClick={() => openStatementDetail(st.MaBangKe)}

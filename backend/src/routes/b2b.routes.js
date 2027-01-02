@@ -10,9 +10,11 @@ import {
 import {
   closeB2BStatement,
   createB2BOrder,
+  exportB2BStatementCsv,
   getB2BStatementDetail,
   listB2BStatements,
   payB2BStatement,
+  previewB2BStatement,
 } from '../controllers/b2bBilling.controller.js';
 import { authenticate } from '../middlewares/auth.middleware.js';
 import { authorize } from '../middlewares/rbac.middleware.js';
@@ -33,6 +35,8 @@ router.post('/orders', createB2BOrder);
 // Bảng kê công nợ định kỳ & tất toán 1 lần
 router.get('/statements', listB2BStatements);
 router.get('/statements/:maBangKe', getB2BStatementDetail);
+router.get('/statements/:maBangKe/export-csv', exportB2BStatementCsv);
+router.get('/contracts/:maHopDong/statements/preview', authorize('Chủ tiệm'), previewB2BStatement);
 router.post('/contracts/:maHopDong/statements', authorize('Chủ tiệm'), closeB2BStatement);
 router.post('/statements/:maBangKe/pay', payB2BStatement);
 

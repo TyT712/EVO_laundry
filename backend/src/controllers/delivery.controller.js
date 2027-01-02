@@ -272,7 +272,11 @@ export async function settleDeliveryCodBatch(req, res, next) {
       .input('MaCaLamViec', sql.VarChar(20), ca)
       .input('MaNhanVienThucHien', sql.VarChar(20), req.user.MaNhanVien)
       .execute('dbo.sp_QuyTienThuHoVaoCaTheoLo');
-    return res.json({ success: true, data: result.recordset });
+    return res.json({
+      success: true,
+      data: result.recordset,
+      shiftSummary: result.recordsets?.[1]?.[0] ?? null,
+    });
   } catch (err) {
     return handleControllerError(err, res, next);
   }

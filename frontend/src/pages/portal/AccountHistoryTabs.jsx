@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, FileText, Loader2, RotateCcw } from 'lucide-react';
+import { AlertTriangle, Download, FileText, Loader2, RotateCcw } from 'lucide-react';
 import StatusBanner from '../../components/StatusBanner';
+import { downloadCsvEndpoint } from '../../utils/csvDownload';
 import { formatCurrency, formatDate, getHueDateString, getOrderStatusBadge } from '../../utils/format';
 
 const PAGE_SIZE = 12;
@@ -88,9 +89,31 @@ export function AccountOrdersTab({ orders, trackingPath, completed, setCompleted
 }
 
 export function AccountB2bTab({ b2b, busy, loadingStatementId = '', statementError = '', onStatement }) {
+  const [csvDownloadingId, setCsvDownloadingId] = useState('');
+  const [csvError, setCsvError] = useState('');
   const contracts = b2b.contracts || [];
   const statementsSummary = b2b.statementsSummary || [];
   const todayYmd = getHueDateString();
+
+  const handleExportStatementCsv = async (maBangKe) => {
+    setCsvError('');
+    setCsvDownloadingId(maBangKe);
+    try {
+      const token =
+        typeof localStorage !== 'undefined'
+          ? localStorage.getItem('evo_customer_token') || undefined
+          : undefined;
+      await downloadCsvEndpoint(
+        `/portal/me/b2b/statements/${encodeURIComponent(maBangKe)}/export-csv`,
+        `BangKe_${maBangKe}.csv`,
+        { token }
+      );
+    } catch (err) {
+      setCsvError(err?.message || 'Không thể xuất CSV bảng kê.');
+    } finally {
+      setCsvDownloadingId('');
+    }
+  };
 
   return <section aria-label="Doanh nghiệp B2B" className="space-y-3">
     {!contracts.length && <p className="evo-card p-5 text-sm text-muted-foreground">Chưa có hợp đồng doanh nghiệp nào.</p>}
@@ -114,6 +137,7 @@ export function AccountB2bTab({ b2b, busy, loadingStatementId = '', statementErr
 
     <h2 className="pt-2 text-lg font-extrabold">Bảng kê đối soát</h2>
     <StatusBanner type="error" message={statementError} />
+    <StatusBanner type="error" message={csvError} />
     {!statementsSummary.length && <p className="evo-card p-5 text-sm text-muted-foreground">Chưa có bảng kê.</p>}
     {statementsSummary.map((item) => {
       const badge = getStatementStatusBadge(item, todayYmd);
@@ -137,15 +161,30 @@ export function AccountB2bTab({ b2b, busy, loadingStatementId = '', statementErr
               {' · '}Còn nợ <strong className="font-data text-ink whitespace-nowrap">{formatCurrency(item.ConNo)}</strong>
             </p>
           </div>
-          <button
-            type="button"
-            className="evo-btn-secondary min-h-11 shrink-0"
-            disabled={busy || Boolean(loadingStatementId)}
-            onClick={() => onStatement(item)}
-          >
-            {isOpening ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <FileText size={16} aria-hidden="true" />}
-            {isOpening ? 'Đang mở…' : 'Xem bảng kê'}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              className="evo-btn-secondary min-h-11 shrink-0"
+              disabled={busy || Boolean(loadingStatementId)}
+              onClick={() => onStatement(item)}
+            >
+              {isOpening ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <FileText size={16} aria-hidden="true" />}
+              {isOpening ? 'Đang mở…' : 'Xem bảng kê'}
+            </button>
+            <button
+              type="button"
+              className="evo-btn-secondary min-h-11 shrink-0"
+              disabled={csvDownloadingId === item.MaBangKe}
+              onClick={() => handleExportStatementCsv(item.MaBangKe)}
+            >
+              {csvDownloadingId === item.MaBangKe ? (
+                <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+              ) : (
+                <Download size={16} aria-hidden="true" />
+              )}
+              {csvDownloadingId === item.MaBangKe ? 'Đang xuất…' : 'Xuất CSV'}
+            </button>
+          </div>
         </article>
       );
     })}

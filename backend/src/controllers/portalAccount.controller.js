@@ -2,6 +2,7 @@ import { getPool, sql } from '../config/db.js';
 import { handleControllerError } from '../middlewares/error.middleware.js';
 import { getOrLoadPortalCache } from '../services/portalCache.service.js';
 import { generateCode, nowHueSqlDate, parseStrictSqlDate, toNullableString } from '../utils/helpers.js';
+import { sendB2BStatementCsv } from '../utils/reportExport.js';
 
 const customerMatch = 'k.MaKhachHang = @Khach AND k.SoDienThoai = @Phone';
 const contractAccess = `(
@@ -128,6 +129,25 @@ export async function getPortalB2BStatement(req, res, next) {
     }
     const { OrdersJson, ...statement } = result.recordset[0];
     return res.json({ success: true, data: { statement, orders: JSON.parse(OrdersJson || '[]') } });
+  } catch (err) {
+    return handleControllerError(err, res, next);
+  }
+}
+
+export async function exportPortalB2BStatementCsv(req, res, next) {
+  res.set('Cache-Control', 'no-store');
+  try {
+    const { maBangKe } = req.params;
+    const notFound = () => res.status(404).json({ success: false, message: 'Không tìm thấy bảng kê B2B.' });
+    if (maBangKe.length > 20) return notFound();
+
+    const result = await (await accountRequest(req)).input('BangKe', sql.VarChar(20), maBangKe).query(`
+      IF EXISTS (
+        SELECT 1 FROM dbo.vw_BangKeCongNoB2B b JOIN dbo.HOPDONGB2B h ON h.MaHopDong = b.MaHopDong
+        WHERE b.MaBangKe = @BangKe AND ${contractAccess}
+      ) EXEC dbo.sp_XuatChiTietBangKeB2B @MaBangKe = @BangKe;`);
+    if (!result.recordset) return notFound();
+    return sendB2BStatementCsv(res, result.recordset);
   } catch (err) {
     return handleControllerError(err, res, next);
   }

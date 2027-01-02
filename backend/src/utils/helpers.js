@@ -122,6 +122,14 @@ export function toSqlDate(value) {
   return parseStrictSqlDate(value).value;
 }
 
+export function parseReportDate(value) {
+  if (value === undefined || value === '') return parseStrictSqlDate(value);
+  if (typeof value !== 'string' || value.length !== 10 || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return { valid: false, value: null };
+  }
+  return parseStrictSqlDate(value);
+}
+
 /**
  * Định dạng Date tường-giờ Huế (UTC-encoded) thành chuỗi 'YYYY-MM-DDTHH:mm:ss' cho OPENJSON DATETIME2(0).
  */

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BarChart3, Clock, Plus, Receipt, RefreshCw, Wallet } from 'lucide-react';
+import { BarChart3, Clock, CreditCard, Download, Plus, Receipt, RefreshCw, Wallet } from 'lucide-react';
 import { api, getErrorMessage, peekGetCacheData } from '../../api/client';
 import ConfirmModal from '../../components/ConfirmModal';
 import StatusBanner from '../../components/StatusBanner';
-import { formatCurrency, getHueDateString, getHueMonthString } from '../../utils/format';
+import { downloadCsvEndpoint } from '../../utils/csvDownload';
+import { formatCurrency, formatDate, formatDateTime, getHueDateString, getHueMonthString } from '../../utils/format';
 import { FinancePanels } from './finance/FinancePanels';
 import { CreateExpenseModal, PaySalaryModal, SalaryConfigModal } from './finance/FinanceModals';
 
@@ -20,16 +21,24 @@ const createEmptyExpense = () => ({
 export default function OwnerFinanceHrPage() {
   const initialYear = getHueMonthString().slice(0, 4);
   const initialMonth = getHueMonthString();
+  const initialDateFrom = `${initialMonth}-01`;
+  const initialDateTo = getHueDateString();
 
   const [tab, setTab] = useState('pnl');
   const [year, setYear] = useState(initialYear);
   const [month, setMonth] = useState(initialMonth);
+  const [b2cFrom, setB2cFrom] = useState(initialDateFrom);
+  const [b2cTo, setB2cTo] = useState(initialDateTo);
+  const [b2cDownloading, setB2cDownloading] = useState(false);
 
   const cachedPnl = peekGetCacheData('/finance/pnl', { params: { year: initialYear } });
   const cachedExpenses = peekGetCacheData('/finance/expenses', { params: { month: initialMonth } });
   const cachedAttendance = peekGetCacheData('/finance/attendance', { params: { month: initialMonth } });
   const cachedPayroll = peekGetCacheData('/finance/payroll', { params: { month: initialMonth } });
   const cachedSalaryCfg = peekGetCacheData('/finance/salary-configs');
+  const cachedB2cTransfers = peekGetCacheData('/finance/b2c-transfers', {
+    params: { from: initialDateFrom, to: initialDateTo, format: 'json' },
+  });
 
   const [pnl, setPnl] = useState(() => (Array.isArray(cachedPnl) ? cachedPnl : []));
   const [expenses, setExpenses] = useState(() => (Array.isArray(cachedExpenses) ? cachedExpenses : []));
@@ -37,6 +46,9 @@ export default function OwnerFinanceHrPage() {
   const [payroll, setPayroll] = useState(() => (Array.isArray(cachedPayroll) ? cachedPayroll : []));
   const [salaryConfigs, setSalaryConfigs] = useState(() =>
     Array.isArray(cachedSalaryCfg) ? cachedSalaryCfg.filter((x) => x.VaiTro !== 'Chủ tiệm') : []
+  );
+  const [b2cTransfers, setB2cTransfers] = useState(() =>
+    cachedB2cTransfers && typeof cachedB2cTransfers === 'object' ? cachedB2cTransfers : null
   );
 
   const [loading, setLoading] = useState(() => !Array.isArray(cachedPnl));
@@ -103,6 +115,14 @@ export default function OwnerFinanceHrPage() {
           if (Array.isArray(cp)) setPayroll(cp);
           if (Array.isArray(cc)) setSalaryConfigs(cc.filter((x) => x.VaiTro !== 'Chủ tiệm'));
           if (Array.isArray(cp) && Array.isArray(cc)) hasWarm = true;
+        } else if (tab === 'b2c-transfers') {
+          const c = peekGetCacheData('/finance/b2c-transfers', {
+            params: { from: b2cFrom, to: b2cTo, format: 'json' },
+          });
+          if (c && typeof c === 'object') {
+            setB2cTransfers(c);
+            hasWarm = true;
+          }
         }
       }
       setLoading(!hasWarm);
@@ -128,6 +148,18 @@ export default function OwnerFinanceHrPage() {
           if (seq !== reqSeqRef.current) return;
           setPayroll(Array.isArray(pRes) ? pRes : []);
           setSalaryConfigs((Array.isArray(cRes) ? cRes : []).filter((x) => x.VaiTro !== 'Chủ tiệm'));
+        } else if (tab === 'b2c-transfers') {
+          const res = await api.get('/finance/b2c-transfers', {
+            params: { from: b2cFrom, to: b2cTo, format: 'json' },
+            forceRefresh: force,
+            signal: abortSignal,
+          });
+          if (seq !== reqSeqRef.current) return;
+          setB2cTransfers(
+            res && typeof res === 'object'
+              ? res
+              : { from: b2cFrom, to: b2cTo, count: 0, totalAmount: 0, items: [] }
+          );
         }
       } catch (err) {
         if (err?.name === 'AbortError' || seq !== reqSeqRef.current) return;
@@ -136,7 +168,7 @@ export default function OwnerFinanceHrPage() {
         if (seq === reqSeqRef.current) setLoading(false);
       }
     },
-    [tab, year, month]
+    [tab, year, month, b2cFrom, b2cTo]
   );
 
   const loadDataRef = useRef(loadData);
@@ -267,6 +299,28 @@ export default function OwnerFinanceHrPage() {
     });
   };
 
+  const handleDownloadB2cCsv = async () => {
+    setB2cDownloading(true);
+    try {
+      const qs = new URLSearchParams({ from: b2cFrom, to: b2cTo, format: 'csv' });
+      await downloadCsvEndpoint(
+        `/finance/b2c-transfers?${qs.toString()}`,
+        `DoiSoatCK_B2C_${b2cFrom}_${b2cTo}.csv`
+      );
+    } catch (err) {
+      setBanner({ type: 'error', message: getErrorMessage(err) });
+    } finally {
+      setB2cDownloading(false);
+    }
+  };
+
+  const b2cItems = Array.isArray(b2cTransfers?.items) ? b2cTransfers.items : [];
+  const b2cCount = Number(b2cTransfers?.count ?? b2cItems.length) || 0;
+  const b2cTotal = Number(
+    b2cTransfers?.totalAmount ??
+      b2cItems.reduce((sum, item) => sum + Number(item.TongTienThanhToan || 0), 0)
+  ) || 0;
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -285,7 +339,7 @@ export default function OwnerFinanceHrPage() {
               onChange={(e) => setYear(e.target.value)}
               className="evo-input w-24 text-base sm:text-xs tabular-nums"
             />
-          ) : (
+          ) : tab === 'b2c-transfers' ? null : (
             <input
               type="month"
               aria-label="Chọn tháng xem dữ liệu"
@@ -331,6 +385,7 @@ export default function OwnerFinanceHrPage() {
           { id: 'expenses', label: 'Chi phí vận hành', icon: Receipt },
           { id: 'attendance', label: 'Chấm công 3 ca', icon: Clock },
           { id: 'payroll', label: 'Bảng lương & Cấu hình', icon: Wallet },
+          { id: 'b2c-transfers', label: 'Đối soát CK B2C', icon: CreditCard },
         ].map((t) => {
           const Icon = t.icon;
           return (
@@ -350,24 +405,143 @@ export default function OwnerFinanceHrPage() {
         })}
       </div>
 
-      <FinancePanels
-        tab={tab}
-        year={year}
-        month={month}
-        pnl={pnl}
-        expenses={expenses}
-        attendance={attendance}
-        payroll={payroll}
-        salaryConfigs={salaryConfigs}
-        loading={loading}
-        busyExpenseId={busyExpenseId}
-        onRequestDeleteExpense={(ex) => {
-          setDeleteExpError('');
-          setDeleteExpTarget(ex);
-        }}
-        openPaySalary={openPaySalary}
-        openSalaryConfig={openSalaryConfig}
-      />
+      {tab === 'b2c-transfers' ? (
+        <div className="space-y-3">
+          <div className="evo-card flex flex-wrap items-end justify-between gap-3 p-3.5">
+            <div className="flex flex-wrap items-end gap-2">
+              <label className="block text-xs font-bold text-slate-700">
+                <span>Từ ngày</span>
+                <input
+                  type="date"
+                  value={b2cFrom}
+                  max={b2cTo || undefined}
+                  onChange={(e) => setB2cFrom(e.target.value)}
+                  className="evo-input mt-1 block text-base sm:text-xs tabular-nums"
+                />
+              </label>
+              <label className="block text-xs font-bold text-slate-700">
+                <span>Đến ngày</span>
+                <input
+                  type="date"
+                  value={b2cTo}
+                  min={b2cFrom || undefined}
+                  onChange={(e) => setB2cTo(e.target.value)}
+                  className="evo-input mt-1 block text-base sm:text-xs tabular-nums"
+                />
+              </label>
+            </div>
+            <button
+              type="button"
+              disabled={b2cDownloading}
+              onClick={handleDownloadB2cCsv}
+              className="evo-btn-primary px-3 py-2 text-xs"
+            >
+              <Download aria-hidden="true" className="h-4 w-4" />
+              {b2cDownloading ? 'Đang xuất…' : 'Xuất CSV sao kê'}
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="evo-card p-3.5">
+              <p className="text-xs font-semibold text-slate-500">Tổng tiền chuyển khoản B2C</p>
+              <p className="mt-1 text-2xl font-extrabold text-primary tabular-nums">
+                {loading && !b2cTransfers ? '—' : formatCurrency(b2cTotal)}
+              </p>
+            </div>
+            <div className="evo-card p-3.5">
+              <p className="text-xs font-semibold text-slate-500">Số giao dịch chuyển khoản</p>
+              <p className="mt-1 text-2xl font-extrabold text-ink tabular-nums">
+                {loading && !b2cTransfers ? '—' : b2cCount}
+              </p>
+            </div>
+          </div>
+
+          <div className="evo-card overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-border-subtle bg-surface-subtle text-xs font-bold uppercase text-slate-500">
+                <tr>
+                  <th className="px-3 py-2.5">Mã đơn</th>
+                  <th className="px-3 py-2.5">Ngày giao dịch</th>
+                  <th className="px-3 py-2.5">Khách hàng</th>
+                  <th className="px-3 py-2.5">Ca làm việc</th>
+                  <th className="px-3 py-2.5 text-right">Tổng thanh toán</th>
+                  <th className="px-3 py-2.5">Ghi chú</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border-subtle">
+                {loading && b2cItems.length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="px-3 py-8 text-center text-sm text-slate-500">
+                      Đang tải dữ liệu đối soát chuyển khoản B2C…
+                    </td>
+                  </tr>
+                )}
+                {b2cItems.map((item, idx) => (
+                  <tr key={`${item.MaDonGiat}-${idx}`} className="hover:bg-surface-subtle/60">
+                    <td className="px-3 py-2.5 font-mono text-xs font-bold text-primary whitespace-nowrap">
+                      {item.MaDonGiat}
+                    </td>
+                    <td className="px-3 py-2.5 text-xs tabular-nums text-slate-600 whitespace-nowrap">
+                      <div>{formatDate(item.NgayGiaoDich)}</div>
+                      {item.ThoiDiemTao && (
+                        <div className="text-[11px] text-slate-400">
+                          {formatDateTime(item.ThoiDiemTao)}
+                        </div>
+                      )}
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <div className="font-semibold text-ink">{item.TenKhachHang || 'Khách lẻ'}</div>
+                      {item.SoDienThoaiKhach && (
+                        <div className="text-xs tabular-nums text-slate-500">
+                          {item.SoDienThoaiKhach}
+                        </div>
+                      )}
+                    </td>
+                    <td className="px-3 py-2.5 text-xs text-slate-600">
+                      <div>{item.TenCa || '—'}</div>
+                      {item.MaCaLamViec && (
+                        <div className="font-mono text-[11px] text-slate-400">{item.MaCaLamViec}</div>
+                      )}
+                    </td>
+                    <td className="px-3 py-2.5 text-right font-bold tabular-nums whitespace-nowrap">
+                      {formatCurrency(item.TongTienThanhToan)}
+                    </td>
+                    <td className="px-3 py-2.5 text-xs text-slate-600 max-w-xs break-words">
+                      {item.GhiChu || '—'}
+                    </td>
+                  </tr>
+                ))}
+                {!loading && b2cItems.length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="px-3 py-8 text-center text-sm text-slate-500">
+                      Không có giao dịch chuyển khoản B2C trong khoảng ngày đã chọn.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : (
+        <FinancePanels
+          tab={tab}
+          year={year}
+          month={month}
+          pnl={pnl}
+          expenses={expenses}
+          attendance={attendance}
+          payroll={payroll}
+          salaryConfigs={salaryConfigs}
+          loading={loading}
+          busyExpenseId={busyExpenseId}
+          onRequestDeleteExpense={(ex) => {
+            setDeleteExpError('');
+            setDeleteExpTarget(ex);
+          }}
+          openPaySalary={openPaySalary}
+          openSalaryConfig={openSalaryConfig}
+        />
+      )}
 
       <ConfirmModal
         open={Boolean(deleteExpTarget)}

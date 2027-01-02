@@ -1,7 +1,40 @@
 import { getPool, queryWithSessionContext, sql } from '../config/db.js';
 import { handleControllerError } from '../middlewares/error.middleware.js';
-import { generateCode, parseStrictNumber, toNullableString } from '../utils/helpers.js';
+import { generateCode, nowHueSqlDate, parseReportDate, parseStrictNumber, toNullableString } from '../utils/helpers.js';
 import { getOrLoadReadCache, makeReadCacheKey } from '../services/readCache.service.js';
+import { sendCsv } from '../utils/reportExport.js';
+
+const transferColumns = [
+  'MaDonGiat', 'NgayGiaoDich', 'ThoiDiemTao', 'TenKhachHang', 'SoDienThoaiKhach',
+  'MaCaLamViec', 'TenCa', 'TongTienThanhToan', 'GhiChu',
+];
+
+export async function listB2CTransfers(req, res, next) {
+  try {
+    const today = nowHueSqlDate().toISOString().slice(0, 10);
+    const { to = today, format = 'json' } = req.query;
+    const end = parseReportDate(to).value;
+    const from = req.query.from ?? (end ? to.slice(0, 8) + '01' : null);
+    const start = parseReportDate(from).value;
+    if (!start || !end || start > end || !['json', 'csv'].includes(format)) {
+      return res.status(400).json({
+        success: false, code: 'VALIDATION_ERROR', message: 'Khoảng ngày hoặc định dạng báo cáo không hợp lệ.',
+      });
+    }
+    const pool = await getPool();
+    const { recordset: items } = await pool.request()
+      .input('TuNgay', sql.Date, start)
+      .input('DenNgay', sql.Date, end)
+      .execute('dbo.sp_BangDoChuyenKhoanB2C');
+    if (format === 'csv') {
+      return sendCsv(res, `DoiSoatChuyenKhoanB2C_${from}_${to}.csv`, transferColumns, items, ['NgayGiaoDich']);
+    }
+    const totalAmount = items.reduce((sum, row) => sum + row.TongTienThanhToan, 0);
+    return res.json({ success: true, data: { from, to, count: items.length, totalAmount, items } });
+  } catch (err) {
+    return handleControllerError(err, res, next);
+  }
+}
 
 export async function getMonthlyPnL(req, res, next) {
   try {

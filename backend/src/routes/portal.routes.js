@@ -1,5 +1,5 @@
 import {
-  cancelCustomerBooking, getBookingAssist, getCustomerPortalMe, getPortalB2BStatement, listCustomerAddresses,
+  cancelCustomerBooking, exportPortalB2BStatementCsv, getBookingAssist, getCustomerPortalMe, getPortalB2BStatement, listCustomerAddresses,
   listPublicSecondhand, requestPortalDelivery, requireCustomerProfile, saveCustomerAddress, updateCustomerProfile,
 } from '../controllers/portalAccount.controller.js';
 import { Router } from 'express';
@@ -58,6 +58,7 @@ router.post('/bookings', writeLimiter, createOnlineBooking);
 router.get('/2hand', lookupLimiter, listPublicSecondhand);
 router.post('/track/:maTraCuu/request-delivery', writeLimiter, requestPortalDelivery);
 router.get('/me/b2b/statements/:maBangKe', authenticateCustomer, getPortalB2BStatement);
+router.get('/me/b2b/statements/:maBangKe/export-csv', authenticateCustomer, exportPortalB2BStatementCsv);
 const profile = [authenticateCustomer, requireCustomerProfile];
 router.get('/me/booking-assist', ...profile, getBookingAssist);
 router.patch('/me/profile', ...profile, updateCustomerProfile);

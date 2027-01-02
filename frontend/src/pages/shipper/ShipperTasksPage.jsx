@@ -28,6 +28,7 @@ import {
   formatDateTime,
   toLocalDateTimeInputValue,
 } from '../../utils/format';
+import { groupDeliveriesByRoute } from '../../utils/hueRouteCluster';
 
 const PICKUP = 'Lấy đồ tận nơi';
 const DELIVERY = 'Giao trả tận nơi';
@@ -103,6 +104,7 @@ function getModalTitle(action) {
 
 export default function ShipperTasksPage() {
   const [tab, setTab] = useState('all');
+  const [viewMode, setViewMode] = useState('list');
   const [revision, setRevision] = useState(0);
   const [timeline, setTimeline] = useState(null);
   const [action, setAction] = useState(null);
@@ -250,6 +252,21 @@ export default function ShipperTasksPage() {
     pool: poolCount,
   };
 
+  const routeGroups = useMemo(() => groupDeliveriesByRoute(visibleItems), [visibleItems]);
+  const taskEntries = useMemo(() => {
+    if (viewMode === 'list') {
+      return visibleItems.map((item) => ({ type: 'item', item, conflict: false }));
+    }
+    return routeGroups.flatMap((group) => [
+      { type: 'group', key: `group-${group.key}`, group },
+      ...group.items.map((item) => ({
+        type: 'item',
+        item,
+        conflict: group.conflictIds.includes(item.MaYeuCauGiaoNhan),
+      })),
+    ]);
+  }, [viewMode, visibleItems, routeGroups]);
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
@@ -373,6 +390,38 @@ export default function ShipperTasksPage() {
         })}
       </div>
 
+      {/* View mode segmented toggle */}
+      <div
+        role="group"
+        aria-label="Chế độ xem nhiệm vụ"
+        className="evo-card inline-flex w-full rounded-xl p-1 sm:w-auto"
+      >
+        <button
+          type="button"
+          aria-pressed={viewMode === 'list'}
+          onClick={() => setViewMode('list')}
+          className={`min-h-11 flex-1 rounded-lg px-3 py-2 text-xs font-bold transition-colors cursor-pointer sm:flex-none ${
+            viewMode === 'list'
+              ? 'bg-primary text-white shadow-sm'
+              : 'text-slate-700 hover:bg-sky-50'
+          }`}
+        >
+          Danh sách
+        </button>
+        <button
+          type="button"
+          aria-pressed={viewMode === 'route'}
+          onClick={() => setViewMode('route')}
+          className={`min-h-11 flex-1 rounded-lg px-3 py-2 text-xs font-bold transition-colors cursor-pointer sm:flex-none ${
+            viewMode === 'route'
+              ? 'bg-primary text-white shadow-sm'
+              : 'text-slate-700 hover:bg-sky-50'
+          }`}
+        >
+          Gom tuyến Huế
+        </button>
+      </div>
+
       {/* Feedback & Error banners */}
       {feedback.message && (
         <StatusBanner
@@ -465,7 +514,38 @@ export default function ShipperTasksPage() {
 
       {/* Task cards */}
       <div className="space-y-3">
-        {visibleItems.map((item) => {
+        {taskEntries.map((entry) => {
+          if (entry.type === 'group') {
+            const { group } = entry;
+            return (
+              <div
+                key={entry.key}
+                className="evo-card rounded-2xl border-sky-200/90 bg-sky-50/60 px-3.5 py-3 space-y-2"
+              >
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-white px-2.5 py-1 text-xs font-extrabold text-primary">
+                    <Clock aria-hidden="true" className="size-3.5 shrink-0" />
+                    {group.timeSlot}
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded-full border border-border-subtle bg-white px-2.5 py-1 text-xs font-bold text-slate-700">
+                    <MapPin aria-hidden="true" className="size-3.5 shrink-0" />
+                    <span className="min-w-0 break-words [overflow-wrap:anywhere]">{group.area}</span>
+                  </span>
+                  <span className="rounded-full bg-primary px-2.5 py-1 text-[11px] font-extrabold text-white tabular-nums">
+                    {group.items.length} lượt
+                  </span>
+                  {group.conflictIds.length > 0 && (
+                    <span className="rounded-full border border-amber-300 bg-amber-100 px-2.5 py-1 text-[11px] font-extrabold text-amber-ink tabular-nums">
+                      {group.conflictIds.length} sát giờ hẹn
+                    </span>
+                  )}
+                </div>
+              </div>
+            );
+          }
+
+          const item = entry.item;
+          const isConflict = entry.conflict;
           const pickup = item.LoaiLuot === PICKUP;
           const stage = item.TrangThaiGiaoNhan;
           const copied = copiedId === item.MaYeuCauGiaoNhan;
@@ -478,7 +558,9 @@ export default function ShipperTasksPage() {
           return (
             <article
               key={item.MaYeuCauGiaoNhan}
-              className="evo-card rounded-3xl p-4 space-y-3"
+              className={`evo-card rounded-3xl p-4 space-y-3 ${
+                isConflict ? 'border-amber-300 ring-1 ring-amber-200' : ''
+              }`}
             >
               {/* Header row: max 2 pills + order code */}
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -508,6 +590,12 @@ export default function ShipperTasksPage() {
                   >
                     {isPool ? 'Chờ nhận' : stage}
                   </span>
+                  {isConflict && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-100 px-2.5 py-0.5 text-xs font-extrabold text-amber-ink">
+                      <Clock aria-hidden="true" className="size-3.5 shrink-0" />
+                      Sát giờ hẹn
+                    </span>
+                  )}
                 </div>
                 <span className="font-mono text-xs font-bold text-slate-600 break-all">
                   {item.MaDonGiat || item.MaYeuCauGiaoNhan}

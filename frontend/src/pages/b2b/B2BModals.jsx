@@ -1,4 +1,6 @@
-import { Printer, Trash2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Eye, Loader2, Printer, Trash2 } from 'lucide-react';
+import { api, getErrorMessage } from '../../api/client';
 import Modal from '../../components/Modal';
 import VnDateTimeInput from '../../components/VnDateTimeInput';
 import { formatCurrency, formatDate, formatDateTime } from '../../utils/format';
@@ -42,6 +44,50 @@ export default function B2BModals({
   saving,
   suggestOrderDueFromFixedTime,
 }) {
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewError, setPreviewError] = useState('');
+  const [previewData, setPreviewData] = useState(null);
+
+  useEffect(() => {
+    setPreviewLoading(false);
+    setPreviewError('');
+    setPreviewData(null);
+  }, [closeStmtContract?.MaHopDong, stmtForm?.tuNgay, stmtForm?.denNgay]);
+
+  const handlePreviewStatement = async () => {
+    const maHopDong = closeStmtContract?.MaHopDong;
+    if (!maHopDong) return;
+    if (!stmtForm?.tuNgay || !stmtForm?.denNgay) {
+      setPreviewError('Vui lòng chọn đủ Từ ngày và Đến ngày.');
+      return;
+    }
+    if (stmtForm.denNgay < stmtForm.tuNgay) {
+      setPreviewError('Đến ngày phải sau hoặc bằng Từ ngày.');
+      return;
+    }
+    setPreviewLoading(true);
+    setPreviewError('');
+    try {
+      const data = await api.get(
+        `/b2b/contracts/${encodeURIComponent(maHopDong)}/statements/preview`,
+        {
+          params: { tuNgay: stmtForm.tuNgay, denNgay: stmtForm.denNgay },
+          forceRefresh: true,
+        }
+      );
+      setPreviewData(data || null);
+    } catch (err) {
+      setPreviewData(null);
+      setPreviewError(getErrorMessage(err));
+    } finally {
+      setPreviewLoading(false);
+    }
+  };
+
+  const previewSummary = previewData?.summary || {};
+  const previewEligible = Array.isArray(previewData?.eligible) ? previewData.eligible : [];
+  const previewExcluded = Array.isArray(previewData?.excluded) ? previewData.excluded : [];
+
   return (
     <>
       {/* Modal Lập đơn B2B */}
@@ -214,7 +260,7 @@ export default function B2BModals({
         title={closeStmtContract ? `Chốt bảng kê — ${closeStmtContract.TenDonVi}` : ''}
         error={stmtError}
         onClearError={onClearStmtError}
-        maxWidth="max-w-md"
+        maxWidth="max-w-2xl"
       >
         <form onSubmit={handleCloseStatement} className="space-y-3.5">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -245,6 +291,152 @@ export default function B2BModals({
                 className="evo-input text-base sm:text-sm tabular-nums"
               />
             </div>
+          </div>
+
+          <div className="space-y-2">
+            <button
+              type="button"
+              disabled={previewLoading || saving}
+              onClick={handlePreviewStatement}
+              className="evo-btn-secondary px-3 py-2 text-xs"
+            >
+              {previewLoading ? (
+                <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
+              ) : (
+                <Eye aria-hidden="true" className="h-4 w-4" />
+              )}
+              {previewLoading ? 'Đang xem trước…' : 'Xem trước đơn (Dry-run)'}
+            </button>
+
+            {previewError && (
+              <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-danger-ink">
+                {previewError}
+              </p>
+            )}
+
+            {previewData && (
+              <div className="space-y-3 rounded-xl border border-border-subtle bg-surface-subtle p-3">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  <div className="rounded-lg border border-border-subtle bg-white px-3 py-2">
+                    <p className="text-[11px] font-semibold text-slate-500">Hợp lệ</p>
+                    <p className="text-sm font-extrabold text-emerald-ink tabular-nums">
+                      {previewSummary.eligibleCount ?? previewEligible.length} đơn
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-border-subtle bg-white px-3 py-2">
+                    <p className="text-[11px] font-semibold text-slate-500">Bị loại</p>
+                    <p className="text-sm font-extrabold text-amber-ink tabular-nums">
+                      {previewSummary.excludedCount ?? previewExcluded.length} đơn
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-border-subtle bg-white px-3 py-2">
+                    <p className="text-[11px] font-semibold text-slate-500">
+                      Tổng dự kiến sau chiết khấu
+                    </p>
+                    <p className="text-sm font-extrabold text-primary tabular-nums">
+                      {formatCurrency(previewSummary.tongPhaiThuDuKien ?? 0)}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-3 text-[11px] text-slate-600">
+                  <span>
+                    Trước chiết khấu:{' '}
+                    <strong className="tabular-nums text-ink">
+                      {formatCurrency(previewSummary.tongTruocChietKhau ?? 0)}
+                    </strong>
+                  </span>
+                  <span>
+                    Chiết khấu:{' '}
+                    <strong className="tabular-nums text-ink">
+                      {formatCurrency(previewSummary.soTienChietKhau ?? 0)}
+                    </strong>
+                  </span>
+                </div>
+
+                <div>
+                  <p className="mb-1 text-xs font-bold text-ink">
+                    Đơn hợp lệ ({previewEligible.length})
+                  </p>
+                  <div className="max-h-56 overflow-auto rounded-lg border border-border-subtle bg-white">
+                    <table className="w-full text-left text-[11px]">
+                      <thead className="sticky top-0 border-b border-border-subtle bg-surface-subtle font-bold uppercase text-slate-500">
+                        <tr>
+                          <th className="px-2 py-1.5 whitespace-nowrap">Mã đơn</th>
+                          <th className="px-2 py-1.5 whitespace-nowrap">Thời điểm</th>
+                          <th className="px-2 py-1.5 text-right whitespace-nowrap">Tổng TT</th>
+                          <th className="px-2 py-1.5 text-right whitespace-nowrap">Chiết khấu</th>
+                          <th className="px-2 py-1.5 text-right whitespace-nowrap">Sau CK</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border-subtle">
+                        {previewEligible.map((order) => (
+                          <tr key={order.MaDonGiat}>
+                            <td className="px-2 py-1.5 font-mono font-semibold whitespace-nowrap">
+                              {order.MaDonGiat}
+                            </td>
+                            <td className="px-2 py-1.5 tabular-nums whitespace-nowrap">
+                              {formatDateTime(order.ThoiDiemTao)}
+                            </td>
+                            <td className="px-2 py-1.5 text-right tabular-nums whitespace-nowrap">
+                              {formatCurrency(order.TongTienThanhToan)}
+                            </td>
+                            <td className="px-2 py-1.5 text-right tabular-nums whitespace-nowrap">
+                              {formatCurrency(order.ChietKhauDuKien)}
+                            </td>
+                            <td className="px-2 py-1.5 text-right font-bold tabular-nums whitespace-nowrap">
+                              {formatCurrency(order.ThanhTienSauChietKhau)}
+                            </td>
+                          </tr>
+                        ))}
+                        {previewEligible.length === 0 && (
+                          <tr>
+                            <td colSpan={5} className="px-2 py-4 text-center text-slate-500">
+                              Không có đơn hợp lệ trong kỳ này.
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                {previewExcluded.length > 0 && (
+                  <div>
+                    <p className="mb-1 text-xs font-bold text-amber-ink">
+                      Đơn bị loại ({previewExcluded.length})
+                    </p>
+                    <ul className="max-h-44 space-y-1.5 overflow-auto rounded-lg border border-amber-200 bg-amber-50/80 p-2">
+                      {previewExcluded.map((order, idx) => (
+                        <li
+                          key={`${order.MaDonGiat}-${idx}`}
+                          className="rounded-lg border border-amber-200 bg-white/80 px-2.5 py-1.5 text-[11px]"
+                        >
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-mono font-bold text-ink">{order.MaDonGiat}</span>
+                            <span className="text-slate-600">
+                              {order.TrangThaiDon}
+                              {order.TrangThaiThanhToan ? ` · ${order.TrangThaiThanhToan}` : ''}
+                            </span>
+                            {order.MaBangKeDaThuoc && (
+                              <span className="rounded-full bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-600">
+                                {order.MaBangKeDaThuoc}
+                              </span>
+                            )}
+                            <span className="ml-auto font-bold tabular-nums text-ink">
+                              {formatCurrency(order.TongTienThanhToan)}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 font-semibold text-amber-ink">
+                            Lý do loại: {order.LyDoLoai}
+                          </p>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
           <div>
             <label htmlFor="b2b-stmt-due" className="mb-1 block text-xs font-bold text-slate-700">

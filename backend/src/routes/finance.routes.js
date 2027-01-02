@@ -6,6 +6,7 @@ import {
   deleteOperatingExpense,
   getMonthlyPnL,
   listAttendance,
+  listB2CTransfers,
   listOperatingExpenses,
   listPayroll,
   listSalaryConfigs,
@@ -21,6 +22,7 @@ router.use(authenticate);
 
 // P&L & Chi phí vận hành (Chỉ Chủ tiệm)
 router.get('/pnl', authorize('Chủ tiệm'), getMonthlyPnL);
+router.get('/b2c-transfers', authorize('Chủ tiệm'), listB2CTransfers);
 router.get('/expenses', authorize('Chủ tiệm'), listOperatingExpenses);
 router.post('/expenses', authorize('Chủ tiệm'), createOperatingExpense);
 router.delete('/expenses/:maChiPhi', authorize('Chủ tiệm'), deleteOperatingExpense);

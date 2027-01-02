@@ -1,7 +1,71 @@
 import { getPool, sql } from '../config/db.js';
 import { handleControllerError } from '../middlewares/error.middleware.js';
-import { generateCode, parseStrictNumber, toNullableString } from '../utils/helpers.js';
+import { generateCode, parseReportDate, parseStrictNumber, toNullableString } from '../utils/helpers.js';
 import { getOrLoadReadCache, makeReadCacheKey } from '../services/readCache.service.js';
+import { sendCsv } from '../utils/reportExport.js';
+
+const ledgerColumns = [
+  'MaVatTu', 'TenVatTu', 'DonViTinh', 'SoLuongTon', 'LoaiPhatSinh', 'MaChungTu', 'ThoiDiem',
+  'SoLuongBienDong', 'DonGia', 'ThanhTien', 'DoiTacHoacGhiChu',
+];
+
+export async function listInventoryLedger(req, res, next) {
+  try {
+    const { maVatTu, format = 'json' } = req.query;
+    const from = parseReportDate(req.query.from);
+    const to = parseReportDate(req.query.to);
+    if (!from.valid || !to.valid || (from.value && to.value && from.value > to.value)
+        || (maVatTu !== undefined && (typeof maVatTu !== 'string' || maVatTu.trim().length > 20))
+        || !['json', 'csv'].includes(format)) {
+      return res.status(400).json({
+        success: false, code: 'VALIDATION_ERROR', message: 'Bộ lọc thẻ kho không hợp lệ.',
+      });
+    }
+
+    const pool = await getPool();
+    const { recordset: items } = await pool.request()
+      .input('MaVatTu', sql.VarChar(20), toNullableString(maVatTu))
+      .input('TuNgay', sql.Date, from.value)
+      .input('DenNgay', sql.Date, to.value)
+      .execute('dbo.sp_SoPhatSinhVatTu');
+    if (format === 'csv') return sendCsv(res, 'TheKhoVatTu.csv', ledgerColumns, items);
+
+    const summary = items.reduce((totals, row) => {
+      if (row.LoaiPhatSinh === 'NHAP') {
+        totals.totalIn += Math.round(row.SoLuongBienDong * 100);
+        totals.importCost += row.ThanhTien;
+      } else {
+        totals.totalOut -= Math.round(row.SoLuongBienDong * 100);
+      }
+      return totals;
+    }, { totalIn: 0, totalOut: 0, importCost: 0, count: items.length });
+    summary.totalIn /= 100;
+    summary.totalOut /= 100;
+    return res.json({ success: true, data: { items, summary } });
+  } catch (err) {
+    return handleControllerError(err, res, next);
+  }
+}
+
+export async function listDuplicateImports(req, res, next) {
+  try {
+    const { days: raw = '3' } = req.query;
+    const days = Number(raw);
+    if (typeof raw !== 'string' || !raw || /\D/.test(raw) || days > 2147483647) {
+      return res.status(400).json({
+        success: false, code: 'VALIDATION_ERROR', message: 'Số ngày lân cận phải là số nguyên không âm hợp lệ.',
+      });
+    }
+
+    const pool = await getPool();
+    const { recordset: pairs } = await pool.request()
+      .input('SoNgayLanCan', sql.Int, days)
+      .execute('dbo.sp_RaPhieuNhapNghiTrung');
+    return res.json({ success: true, data: { days, pairs } });
+  } catch (err) {
+    return handleControllerError(err, res, next);
+  }
+}
 
 export async function listMaterials(req, res, next) {
   try {

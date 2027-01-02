@@ -3661,7 +3661,180 @@ BEGIN
 
     SELECT yc.MaYeuCauGiaoNhan, yc.MaDonGiat, yc.SoTienThuHo, yc.MaCaThuHoiCOD, yc.ThoiDiemThuHoiCOD
     FROM @Ids a JOIN dbo.YEUCAUGIAONHAN yc ON yc.MaYeuCauGiaoNhan = a.MaYeuCau;
+    SELECT * FROM dbo.vw_DoiSoatCaLamViec WHERE MaCaLamViec = @MaCaLamViec;
     COMMIT;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.sp_XemTruocChotBangKeB2B
+    @MaHopDong VARCHAR(20), @TuNgay DATE, @DenNgay DATE
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.HOPDONGB2B WHERE MaHopDong = @MaHopDong)
+        THROW 50331, N'Không tìm thấy hợp đồng B2B.', 1;
+
+    SELECT MaHopDong, SoHopDong, TenDonVi, TyLeChietKhau, HanMucCongNo, TrangThaiHopDong
+    FROM dbo.HOPDONGB2B WHERE MaHopDong = @MaHopDong;
+
+    DECLARE @DonTrongKy TABLE (
+        MaDonGiat VARCHAR(20) PRIMARY KEY,
+        ThoiDiemTao DATETIME2(0),
+        TrangThaiDon NVARCHAR(30),
+        TrangThaiThanhToan NVARCHAR(30),
+        MaBangKeDaThuoc VARCHAR(20),
+        TongTienDichVu DECIMAL(14,0),
+        TongPhiGiaoNhan DECIMAL(14,0),
+        TongTienThanhToan DECIMAL(14,0),
+        LyDoLoai NVARCHAR(100)
+    );
+
+    INSERT INTO @DonTrongKy
+    SELECT dg.MaDonGiat, dg.ThoiDiemTao, dg.TrangThaiDon, dg.TrangThaiThanhToan, dg.MaBangKe,
+           dg.TongTienDichVu, dg.TongPhiGiaoNhan, dg.TongTienThanhToan,
+           CASE WHEN dg.MaBangKe IS NOT NULL THEN N'Đã thuộc bảng kê ' + dg.MaBangKe
+                WHEN dg.TrangThaiDon = N'Đã hủy' THEN N'Đơn đã hủy'
+                WHEN dg.TrangThaiThanhToan <> N'Ghi nợ B2B' THEN N'Đơn chưa ở trạng thái Ghi nợ B2B'
+                WHEN dg.ConChoCanKg <> 0 THEN N'Chưa cân đủ khối lượng Kg'
+           END
+    FROM dbo.vw_DonGiatSay_Nguon dg
+    WHERE dg.MaHopDong = @MaHopDong
+      AND CAST(dg.ThoiDiemTao AS DATE) BETWEEN @TuNgay AND @DenNgay;
+
+    -- Đơn giá lúc lập đơn đã gồm chiết khấu. Chốt kỳ cộng tiền dịch vụ và phí giao nhận.
+    SELECT MaDonGiat, ThoiDiemTao, TrangThaiDon, TrangThaiThanhToan,
+           TongTienDichVu, TongPhiGiaoNhan, TongTienThanhToan,
+           CAST(0 AS DECIMAL(14,0)) AS ChietKhauDuKien,
+           CAST(TongTienDichVu + TongPhiGiaoNhan AS DECIMAL(14,0)) AS ThanhTienSauChietKhau
+    FROM @DonTrongKy WHERE LyDoLoai IS NULL
+    ORDER BY ThoiDiemTao, MaDonGiat;
+
+    SELECT MaDonGiat, ThoiDiemTao, TrangThaiDon, TrangThaiThanhToan, MaBangKeDaThuoc,
+           TongTienThanhToan, LyDoLoai
+    FROM @DonTrongKy WHERE LyDoLoai IS NOT NULL
+    ORDER BY ThoiDiemTao, MaDonGiat;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.sp_XuatChiTietBangKeB2B
+    @MaBangKe VARCHAR(20)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.BANGKECONGNOB2B WHERE MaBangKe = @MaBangKe)
+        THROW 50336, N'Không tìm thấy bảng kê công nợ B2B.', 1;
+
+    SELECT b.MaBangKe, h.SoHopDong, h.TenDonVi, b.TuNgay, b.DenNgay, h.TyLeChietKhau,
+           d.MaDonGiat, d.ThoiDiemTao, d.TrangThaiDon, d.TongTienDichVu,
+           d.TongPhiGiaoNhan, d.TongTienThanhToan, d.GhiChu
+    FROM dbo.BANGKECONGNOB2B b
+    JOIN dbo.HOPDONGB2B h ON h.MaHopDong = b.MaHopDong
+    JOIN dbo.CHITIETBANGKEB2B c ON c.MaBangKe = b.MaBangKe
+    JOIN dbo.vw_DonGiatSay_TongHop d ON d.MaDonGiat = c.MaDonGiat AND d.MaHopDong = b.MaHopDong
+    WHERE b.MaBangKe = @MaBangKe
+    ORDER BY d.ThoiDiemTao, d.MaDonGiat;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.sp_BangDoChuyenKhoanB2C
+    @TuNgay DATE, @DenNgay DATE
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    SELECT d.MaDonGiat, t.NgayGiaoDich, d.ThoiDiemTao, d.TenKhachHang, d.SoDienThoaiKhach,
+           d.MaCaLamViec, ca.TenCa, d.TongTienThanhToan, d.GhiChu
+    FROM dbo.vw_DonGiatSay_TongHop d
+    CROSS APPLY (VALUES (CAST(ISNULL(d.ThoiDiemThanhToan, d.ThoiDiemTao) AS DATE))) t(NgayGiaoDich)
+    LEFT JOIN dbo.CALAMVIEC clv ON clv.MaCaLamViec = d.MaCaLamViec
+    LEFT JOIN dbo.CA ca ON ca.MaCa = clv.MaCa
+    WHERE d.TrangThaiThanhToan = N'Đã thanh toán'
+      AND d.PhuongThucThanhToan = N'Chuyển khoản'
+      AND d.TrangThaiDon <> N'Đã hủy'
+      AND NOT EXISTS (SELECT 1 FROM dbo.DONGIATB2B b WHERE b.MaDonGiat = d.MaDonGiat)
+      AND t.NgayGiaoDich BETWEEN @TuNgay AND @DenNgay
+    ORDER BY t.NgayGiaoDich DESC, d.ThoiDiemTao DESC, d.MaDonGiat DESC;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.sp_SoPhatSinhVatTu
+    @MaVatTu VARCHAR(20) = NULL, @TuNgay DATE = NULL, @DenNgay DATE = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    WITH PhatSinh AS (
+        SELECT ct.MaVatTu, N'NHAP' AS LoaiPhatSinh, pn.MaPhieuNhap AS MaChungTu,
+               pn.ThoiDiemNhap AS ThoiDiem, CAST(ct.SoLuongNhap AS DECIMAL(12,2)) AS SoLuongBienDong,
+               ct.DonGiaNhap AS DonGia, ct.SoLuongNhap * ct.DonGiaNhap AS ThanhTien,
+               ncc.TenNhaCungCap AS DoiTacHoacGhiChu
+        FROM dbo.PHIEUNHAPVATTU pn
+        JOIN dbo.CHITIETPHIEUNHAP ct ON ct.MaPhieuNhap = pn.MaPhieuNhap
+        JOIN dbo.NHACUNGCAP ncc ON ncc.MaNhaCungCap = pn.MaNhaCungCap
+        WHERE pn.TrangThaiDuyet = N'Đã duyệt'
+
+        UNION ALL
+
+        SELECT sd.MaVatTu, N'XUAT', sd.MaLanSuDung, sd.ThoiDiemCapNhat,
+               -CAST(sd.SoLuongXuatDung AS DECIMAL(12,2)),
+               CAST(0 AS DECIMAL(14,0)), CAST(0 AS DECIMAL(14,0)), nv.HoTen
+        FROM dbo.SUDUNGVATTU sd
+        JOIN dbo.NHANVIEN nv ON nv.MaNhanVien = sd.MaNhanVien
+    )
+    SELECT vt.MaVatTu, vt.TenVatTu, vt.DonViTinh, vt.SoLuongTon, p.LoaiPhatSinh,
+           p.MaChungTu, p.ThoiDiem, p.SoLuongBienDong, p.DonGia, p.ThanhTien, p.DoiTacHoacGhiChu
+    FROM PhatSinh p
+    JOIN dbo.VATTU vt ON vt.MaVatTu = p.MaVatTu
+    WHERE (@MaVatTu IS NULL OR p.MaVatTu = @MaVatTu)
+      AND (@TuNgay IS NULL OR CAST(p.ThoiDiem AS DATE) >= @TuNgay)
+      AND (@DenNgay IS NULL OR CAST(p.ThoiDiem AS DATE) <= @DenNgay)
+    ORDER BY p.ThoiDiem DESC, p.MaChungTu DESC, vt.MaVatTu;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.sp_RaPhieuNhapNghiTrung
+    @SoNgayLanCan INT = 3
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    IF @SoNgayLanCan IS NULL OR @SoNgayLanCan < 0
+        THROW 50107, N'Số ngày lân cận không hợp lệ.', 1;
+
+    DECLARE @HomNay DATE = CAST(SYSDATETIME() AS DATE);
+
+    WITH ChuKyMatHang AS (
+        SELECT ct.MaPhieuNhap, SUM(ct.SoLuongNhap * ct.DonGiaNhap) AS TongTienPhieu,
+               STRING_AGG(CAST(CONCAT(ct.MaVatTu, ':', CAST(ct.SoLuongNhap AS VARCHAR(30)), ':',
+                   CAST(ct.DonGiaNhap AS VARCHAR(30))) AS VARCHAR(MAX)), '|')
+                   WITHIN GROUP (ORDER BY ct.MaVatTu) AS ChiTietMatHang
+        FROM dbo.CHITIETPHIEUNHAP ct
+        GROUP BY ct.MaPhieuNhap
+    )
+    SELECT pn1.MaPhieuNhap AS MaPhieuNhap1, pn1.TrangThaiDuyet AS TrangThai1, pn1.ThoiDiemNhap AS ThoiDiemNhap1,
+           pn2.MaPhieuNhap AS MaPhieuNhap2, pn2.TrangThaiDuyet AS TrangThai2, pn2.ThoiDiemNhap AS ThoiDiemNhap2,
+           pn1.MaNhaCungCap, ncc.TenNhaCungCap, c1.TongTienPhieu, c1.ChiTietMatHang,
+           ABS(DATEDIFF(DAY, pn1.ThoiDiemNhap, pn2.ThoiDiemNhap)) AS ChenhLechNgay
+    FROM dbo.PHIEUNHAPVATTU pn1
+    JOIN dbo.PHIEUNHAPVATTU pn2 ON pn1.MaPhieuNhap < pn2.MaPhieuNhap
+        AND pn1.MaNhaCungCap = pn2.MaNhaCungCap
+    JOIN ChuKyMatHang c1 ON c1.MaPhieuNhap = pn1.MaPhieuNhap
+    JOIN ChuKyMatHang c2 ON c2.MaPhieuNhap = pn2.MaPhieuNhap AND c2.ChiTietMatHang = c1.ChiTietMatHang
+    JOIN dbo.NHACUNGCAP ncc ON ncc.MaNhaCungCap = pn1.MaNhaCungCap
+    WHERE pn1.TrangThaiDuyet <> N'Đã hủy'
+      AND pn2.TrangThaiDuyet <> N'Đã hủy'
+      AND ABS(DATEDIFF(DAY, pn1.ThoiDiemNhap, pn2.ThoiDiemNhap)) <= @SoNgayLanCan
+      AND (pn1.TrangThaiDuyet = N'Chờ duyệt' OR pn2.TrangThaiDuyet = N'Chờ duyệt'
+           OR (DATEDIFF(DAY, pn1.ThoiDiemNhap, @HomNay) BETWEEN 0 AND @SoNgayLanCan
+               AND DATEDIFF(DAY, pn2.ThoiDiemNhap, @HomNay) BETWEEN 0 AND @SoNgayLanCan))
+    ORDER BY pn1.MaPhieuNhap, pn2.MaPhieuNhap;
 END;
 GO
 

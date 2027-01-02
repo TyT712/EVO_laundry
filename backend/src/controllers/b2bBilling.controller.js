@@ -5,10 +5,60 @@ import {
   generateCode,
   nowHueSqlDate,
   parseBoolean,
+  parseReportDate,
   parseStrictSqlDate,
   toNullableString,
 } from '../utils/helpers.js';
 import { getOrLoadReadCache, makeReadCacheKey } from '../services/readCache.service.js';
+import { sendB2BStatementCsv } from '../utils/reportExport.js';
+
+export async function previewB2BStatement(req, res, next) {
+  try {
+    const { maHopDong } = req.params;
+    const { value: from } = parseReportDate(req.query.tuNgay);
+    const { value: to } = parseReportDate(req.query.denNgay);
+    if (!maHopDong || maHopDong.length > 20 || !from || !to || from > to) {
+      return res.status(400).json({
+        success: false, code: 'VALIDATION_ERROR', message: 'Hợp đồng hoặc kỳ chốt không hợp lệ.',
+      });
+    }
+
+    const pool = await getPool();
+    const { recordsets: [[contract], eligible, excluded] } = await pool.request()
+      .input('MaHopDong', sql.VarChar(20), maHopDong)
+      .input('TuNgay', sql.Date, from)
+      .input('DenNgay', sql.Date, to)
+      .execute('dbo.sp_XemTruocChotBangKeB2B');
+    const summary = eligible.reduce((totals, row) => {
+      totals.tongTruocChietKhau += row.TongTienDichVu + row.TongPhiGiaoNhan;
+      totals.soTienChietKhau += row.ChietKhauDuKien;
+      totals.tongPhaiThuDuKien += row.ThanhTienSauChietKhau;
+      return totals;
+    }, {
+      eligibleCount: eligible.length, excludedCount: excluded.length,
+      tongTruocChietKhau: 0, soTienChietKhau: 0, tongPhaiThuDuKien: 0,
+    });
+    return res.json({ success: true, data: { contract, eligible, excluded, summary } });
+  } catch (err) {
+    return handleControllerError(err, res, next);
+  }
+}
+
+export async function exportB2BStatementCsv(req, res, next) {
+  try {
+    const { maBangKe } = req.params;
+    if (maBangKe.length > 20) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy bảng kê B2B.' });
+    }
+    const pool = await getPool();
+    const { recordset } = await pool.request()
+      .input('MaBangKe', sql.VarChar(20), maBangKe)
+      .execute('dbo.sp_XuatChiTietBangKeB2B');
+    return sendB2BStatementCsv(res, recordset);
+  } catch (err) {
+    return handleControllerError(err, res, next);
+  }
+}
 
 export async function createB2BOrder(req, res, next) {
   try {

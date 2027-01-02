@@ -9,6 +9,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock3,
+  Download,
   FilePlus2,
   History,
   MinusCircle,
@@ -25,7 +26,8 @@ import ConfirmModal from '../../components/ConfirmModal';
 import Modal from '../../components/Modal';
 import MoneyInput from '../../components/MoneyInput';
 import StatusBanner from '../../components/StatusBanner';
-import { formatCurrency, formatDateTime } from '../../utils/format';
+import { downloadCsvEndpoint } from '../../utils/csvDownload';
+import { formatCurrency, formatDateTime, getHueDateString, getHueMonthString } from '../../utils/format';
 
 const USAGE_PAGE_SIZE = 12;
 const IMPORTS_PAGE_SIZE = 30;
@@ -45,7 +47,10 @@ export default function InventoryPage() {
     ['usage', 'Lịch sử xuất dùng'],
     ['imports', 'Phiếu nhập kho'],
   ];
-  if (owner) tabs.push(['suppliers', 'Nhà cung cấp']);
+  if (owner) {
+    tabs.push(['ledger', 'Thẻ kho (Nhập–Xuất)']);
+    tabs.push(['suppliers', 'Nhà cung cấp']);
+  }
   const [tab, select] = useWorkspaceTab(tabs);
 
   const pendingOnly = params.get('status') === 'pending';
@@ -109,6 +114,18 @@ export default function InventoryPage() {
   const [confirmImport, setConfirmImport] = useState(null); // { pn, action: 'approve' | 'cancel' }
   const [confirmImportError, setConfirmImportError] = useState('');
 
+  // Owner-only ledger (Thẻ kho Nhập–Xuất) filters & data
+  const [ledgerMat, setLedgerMat] = useState('ALL');
+  const [ledgerFrom, setLedgerFrom] = useState(() => `${getHueMonthString()}-01`);
+  const [ledgerTo, setLedgerTo] = useState(() => getHueDateString());
+  const [ledgerData, setLedgerData] = useState(null);
+  const [ledgerLoading, setLedgerLoading] = useState(false);
+  const [ledgerDownloading, setLedgerDownloading] = useState(false);
+  const ledgerSeqRef = useRef(0);
+
+  // Owner-only duplicate import warning (Phiếu nhập kho)
+  const [duplicatePairs, setDuplicatePairs] = useState([]);
+
   const loadStatic = useCallback(async (force = false) => {
     try {
       const [mRes, sRes, usageRes] = await Promise.all([
@@ -165,16 +182,112 @@ export default function InventoryPage() {
     [importStatus]
   );
 
+  const loadDuplicates = useCallback(
+    async (force = false) => {
+      if (!owner) return;
+      try {
+        const res = await api.get('/inventory/imports/duplicates', {
+          params: { days: 3 },
+          forceRefresh: force,
+        });
+        setDuplicatePairs(Array.isArray(res?.pairs) ? res.pairs : []);
+      } catch {
+        // Duplicate warning is advisory; keep the import screen usable on failure.
+      }
+    },
+    [owner]
+  );
+
+  const loadLedger = useCallback(
+    async (force = false, signal = undefined) => {
+      if (!owner) return;
+      const seq = ++ledgerSeqRef.current;
+      const reqParams = { from: ledgerFrom, to: ledgerTo, format: 'json' };
+      if (ledgerMat !== 'ALL') reqParams.maVatTu = ledgerMat;
+      const cached = !force ? peekGetCacheData('/inventory/ledger', { params: reqParams }) : undefined;
+      if (cached && typeof cached === 'object') {
+        setLedgerData(cached);
+        setLedgerLoading(false);
+      } else {
+        setLedgerLoading(true);
+      }
+      try {
+        const res = await api.get('/inventory/ledger', {
+          params: reqParams,
+          forceRefresh: force,
+          signal,
+        });
+        if (seq !== ledgerSeqRef.current) return;
+        setLedgerData(
+          res && typeof res === 'object'
+            ? res
+            : { items: [], summary: { totalIn: 0, totalOut: 0, importCost: 0, count: 0 } }
+        );
+      } catch (err) {
+        if (err?.name === 'AbortError' || seq !== ledgerSeqRef.current) return;
+        setBanner({ type: 'error', message: getErrorMessage(err) });
+      } finally {
+        if (seq === ledgerSeqRef.current) setLedgerLoading(false);
+      }
+    },
+    [owner, ledgerFrom, ledgerTo, ledgerMat]
+  );
+
   const loadData = useCallback(
     async (force = false) => {
-      await Promise.all([loadStatic(force), loadImports(1, false, force)]);
+      const tasks = [loadStatic(force), loadImports(1, false, force)];
+      if (owner) tasks.push(loadDuplicates(force));
+      await Promise.all(tasks);
     },
-    [loadStatic, loadImports]
+    [loadStatic, loadImports, loadDuplicates, owner]
   );
 
   useEffect(() => {
     loadStatic(false);
   }, [loadStatic]);
+
+  useEffect(() => {
+    if (owner) {
+      loadDuplicates(false);
+    } else {
+      setDuplicatePairs([]);
+    }
+  }, [owner, loadDuplicates]);
+
+  useEffect(() => {
+    if (!owner || tab !== 'ledger') return undefined;
+    const controller = new AbortController();
+    loadLedger(false, controller.signal);
+    return () => controller.abort();
+  }, [owner, tab, loadLedger]);
+
+  const duplicateIdSet = useMemo(() => {
+    const set = new Set();
+    for (const pair of duplicatePairs) {
+      if (pair?.MaPhieuNhap1) set.add(pair.MaPhieuNhap1);
+      if (pair?.MaPhieuNhap2) set.add(pair.MaPhieuNhap2);
+    }
+    return set;
+  }, [duplicatePairs]);
+
+  const handleDownloadLedgerCsv = async () => {
+    setLedgerDownloading(true);
+    try {
+      const qs = new URLSearchParams({ from: ledgerFrom, to: ledgerTo, format: 'csv' });
+      if (ledgerMat !== 'ALL') qs.set('maVatTu', ledgerMat);
+      await downloadCsvEndpoint(
+        `/inventory/ledger?${qs.toString()}`,
+        `TheKho_${ledgerFrom}_${ledgerTo}.csv`
+      );
+    } catch (err) {
+      setBanner({ type: 'error', message: getErrorMessage(err) });
+    } finally {
+      setLedgerDownloading(false);
+    }
+  };
+
+  const ledgerItems = Array.isArray(ledgerData?.items) ? ledgerData.items : [];
+  const ledgerSummary = ledgerData?.summary || {};
 
   useEffect(() => {
     const controller = new AbortController();
@@ -410,7 +523,26 @@ export default function InventoryPage() {
               Thêm NCC
             </button>
           )}
-          <button type="button" disabled={loading} onClick={() => loadData(true)} className="evo-btn-secondary px-3 py-2 text-xs">
+          {owner && tab === 'ledger' && (
+            <button
+              type="button"
+              disabled={ledgerDownloading}
+              onClick={handleDownloadLedgerCsv}
+              className="evo-btn-primary px-3 py-2 text-xs"
+            >
+              <Download aria-hidden="true" className="h-4 w-4" />
+              {ledgerDownloading ? 'Đang xuất…' : 'Xuất CSV thẻ kho'}
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={loading || (tab === 'ledger' && ledgerLoading)}
+            onClick={() => {
+              loadData(true);
+              if (owner && tab === 'ledger') loadLedger(true);
+            }}
+            className="evo-btn-secondary px-3 py-2 text-xs"
+          >
             <RefreshCw aria-hidden="true" className="h-4 w-4" />
             Làm mới
           </button>
@@ -725,6 +857,213 @@ export default function InventoryPage() {
         </div>
       )}
 
+      {owner && tab === 'ledger' && (
+        <div className="space-y-3">
+          <div className="evo-card flex flex-wrap items-end gap-3 p-3.5">
+            <label className="block min-w-44 text-xs font-bold text-slate-700">
+              <span>Vật tư</span>
+              <select
+                value={ledgerMat}
+                onChange={(e) => setLedgerMat(e.target.value)}
+                className="evo-input mt-1 block w-full text-base sm:text-xs"
+              >
+                <option value="ALL">Tất cả vật tư</option>
+                {materials.map((m) => (
+                  <option key={m.MaVatTu} value={m.MaVatTu}>
+                    {m.TenVatTu} ({m.DonViTinh})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block text-xs font-bold text-slate-700">
+              <span>Từ ngày</span>
+              <input
+                type="date"
+                value={ledgerFrom}
+                max={ledgerTo || undefined}
+                onChange={(e) => setLedgerFrom(e.target.value)}
+                className="evo-input mt-1 block text-base sm:text-xs tabular-nums"
+              />
+            </label>
+            <label className="block text-xs font-bold text-slate-700">
+              <span>Đến ngày</span>
+              <input
+                type="date"
+                value={ledgerTo}
+                min={ledgerFrom || undefined}
+                onChange={(e) => setLedgerTo(e.target.value)}
+                className="evo-input mt-1 block text-base sm:text-xs tabular-nums"
+              />
+            </label>
+            <span className="ml-auto text-xs text-slate-500">
+              <strong className="font-bold text-ink">{ledgerItems.length}</strong> phát sinh
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="evo-card p-3.5">
+              <p className="text-xs font-semibold text-slate-500">Tổng nhập</p>
+              <p className="mt-1 text-2xl font-extrabold text-emerald-ink tabular-nums">
+                {ledgerLoading && !ledgerData ? '—' : `+${formatQty(ledgerSummary.totalIn ?? 0)}`}
+              </p>
+            </div>
+            <div className="evo-card p-3.5">
+              <p className="text-xs font-semibold text-slate-500">Tổng xuất</p>
+              <p className="mt-1 text-2xl font-extrabold text-danger-ink tabular-nums">
+                {ledgerLoading && !ledgerData ? '—' : `-${formatQty(ledgerSummary.totalOut ?? 0)}`}
+              </p>
+            </div>
+            <div className="evo-card p-3.5">
+              <p className="text-xs font-semibold text-slate-500">Chi phí nhập</p>
+              <p className="mt-1 text-2xl font-extrabold text-primary tabular-nums">
+                {ledgerLoading && !ledgerData ? '—' : formatCurrency(ledgerSummary.importCost ?? 0)}
+              </p>
+            </div>
+          </div>
+
+          <div className="evo-card overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-border-subtle bg-surface-subtle text-xs font-bold uppercase text-slate-500">
+                <tr>
+                  <th className="px-3 py-2.5">Loại phát sinh</th>
+                  <th className="px-3 py-2.5">Mã chứng từ</th>
+                  <th className="px-3 py-2.5">Thời điểm</th>
+                  <th className="px-3 py-2.5">Vật tư</th>
+                  <th className="px-3 py-2.5 text-right">Số lượng</th>
+                  <th className="px-3 py-2.5 text-right">Đơn giá</th>
+                  <th className="px-3 py-2.5 text-right">Thành tiền</th>
+                  <th className="px-3 py-2.5 text-right">Tồn sau</th>
+                  <th className="px-3 py-2.5">Đối tác / Ghi chú</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border-subtle">
+                {ledgerLoading && ledgerItems.length === 0 && (
+                  <tr>
+                    <td colSpan={9} className="px-3 py-8 text-center text-sm text-slate-500">
+                      Đang tải thẻ kho vật tư…
+                    </td>
+                  </tr>
+                )}
+                {ledgerItems.map((row, idx) => {
+                  const delta = Number(row.SoLuongBienDong || 0);
+                  const isPositive = delta > 0;
+                  const isNegative = delta < 0;
+                  const deltaClass = isPositive
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-ink'
+                    : isNegative
+                      ? 'border-rose-200 bg-rose-50 text-danger-ink'
+                      : 'border-slate-200 bg-slate-50 text-slate-600';
+                  return (
+                    <tr
+                      key={`${row.MaChungTu}-${row.MaVatTu}-${row.ThoiDiem}-${idx}`}
+                      className="hover:bg-surface-subtle/60"
+                    >
+                      <td className="px-3 py-2.5 whitespace-nowrap">
+                        <span className="inline-block rounded-full border border-border-subtle bg-surface-subtle px-2 py-0.5 text-[11px] font-bold text-slate-700">
+                          {row.LoaiPhatSinh}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2.5 font-mono text-xs font-semibold text-primary whitespace-nowrap">
+                        {row.MaChungTu}
+                      </td>
+                      <td className="px-3 py-2.5 text-xs tabular-nums text-slate-600 whitespace-nowrap">
+                        {formatDateTime(row.ThoiDiem)}
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <div className="font-semibold text-ink">{row.TenVatTu || row.MaVatTu}</div>
+                        <div className="font-mono text-[11px] text-slate-500">
+                          {row.MaVatTu} · {row.DonViTinh}
+                        </div>
+                      </td>
+                      <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                        <span
+                          className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-extrabold tabular-nums ${deltaClass}`}
+                        >
+                          {isPositive ? '+' : ''}
+                          {formatQty(delta)} {row.DonViTinh}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2.5 text-right text-xs tabular-nums text-slate-600 whitespace-nowrap">
+                        {formatCurrency(row.DonGia)}
+                      </td>
+                      <td className="px-3 py-2.5 text-right text-xs font-semibold tabular-nums text-ink whitespace-nowrap">
+                        {formatCurrency(row.ThanhTien)}
+                      </td>
+                      <td className="px-3 py-2.5 text-right text-xs font-bold tabular-nums text-ink whitespace-nowrap">
+                        {formatQty(row.SoLuongTon)}
+                      </td>
+                      <td className="px-3 py-2.5 text-xs text-slate-600 max-w-xs break-words">
+                        {row.DoiTacHoacGhiChu || '—'}
+                      </td>
+                    </tr>
+                  );
+                })}
+                {!ledgerLoading && ledgerItems.length === 0 && (
+                  <tr>
+                    <td colSpan={9} className="px-3 py-8 text-center text-sm text-slate-500">
+                      Không có phát sinh nhập–xuất trong khoảng đã chọn.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {owner && tab === 'imports' && duplicatePairs.length > 0 && (
+        <div
+          role="alert"
+          className="rounded-2xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-ink space-y-2"
+        >
+          <div className="flex items-start gap-2">
+            <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+            <div>
+              <p className="font-extrabold">
+                Cảnh báo nghi trùng phiếu nhập (3 ngày gần nhất)
+              </p>
+              <p className="mt-0.5">
+                Phát hiện {duplicatePairs.length} cặp phiếu có dấu hiệu trùng lặp. Vui lòng kiểm tra kỹ
+                trước khi duyệt.
+              </p>
+            </div>
+          </div>
+          <ul className="space-y-1.5">
+            {duplicatePairs.map((pair, idx) => (
+              <li
+                key={`${pair.MaPhieuNhap1}-${pair.MaPhieuNhap2}-${idx}`}
+                className="rounded-xl border border-amber-200 bg-white/80 px-3 py-2"
+              >
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="font-mono font-bold">{pair.MaPhieuNhap1}</span>
+                  {pair.TrangThai1 && (
+                    <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold">
+                      {pair.TrangThai1}
+                    </span>
+                  )}
+                  <span aria-hidden="true">↔</span>
+                  <span className="font-mono font-bold">{pair.MaPhieuNhap2}</span>
+                  {pair.TrangThai2 && (
+                    <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold">
+                      {pair.TrangThai2}
+                    </span>
+                  )}
+                  {pair.ChenhLechNgay != null && (
+                    <span className="text-[11px] font-semibold">
+                      Lệch {pair.ChenhLechNgay} ngày
+                    </span>
+                  )}
+                </div>
+                <p className="mt-1 break-words text-[11px] text-slate-700">
+                  {pair.TenNhaCungCap || pair.MaNhaCungCap} · {formatCurrency(pair.TongTienPhieu)}
+                  {pair.ChiTietMatHang ? ` · ${pair.ChiTietMatHang}` : ''}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {tab === 'imports' && (
         <div className="space-y-3">
           <div role="group" aria-label="Lọc trạng thái phiếu nhập" className="flex flex-wrap gap-1.5">
@@ -804,6 +1143,15 @@ export default function InventoryPage() {
                     <td className="px-3 py-2.5 text-right whitespace-nowrap">
                       {owner && pn.TrangThaiDuyet === 'Chờ duyệt' ? (
                         <div className="inline-flex items-center gap-1.5">
+                          {duplicateIdSet.has(pn.MaPhieuNhap) && (
+                            <span
+                              title="Phiếu này nằm trong cặp nghi trùng lặp"
+                              className="inline-flex items-center gap-1 rounded-full border border-rose-300 bg-rose-50 px-2 py-0.5 text-[11px] font-extrabold text-danger-ink"
+                            >
+                              <AlertTriangle aria-hidden="true" className="h-3 w-3 shrink-0" />
+                              Nghi trùng
+                            </span>
+                          )}
                           <button
                             type="button"
                             disabled={busyImportId === pn.MaPhieuNhap}

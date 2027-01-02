@@ -281,5 +281,21 @@ DENY EXECUTE ON dbo.sp_ChiTraLuongThang TO [Role_KhachHang];
 DENY EXECUTE ON dbo.sp_ThemNhanVien TO [Role_KhachHang];
 GO
 
+GRANT EXECUTE ON dbo.sp_XuatChiTietBangKeB2B TO [Role_NhanVienQuay];
+DENY EXECUTE ON dbo.sp_XuatChiTietBangKeB2B TO [Role_NhanVienGiaoHang], [Role_KhachHang];
+DENY EXECUTE ON dbo.sp_XemTruocChotBangKeB2B TO [Role_NhanVienQuay], [Role_NhanVienGiaoHang], [Role_KhachHang];
+DENY EXECUTE ON dbo.sp_BangDoChuyenKhoanB2C TO [Role_NhanVienQuay], [Role_NhanVienGiaoHang], [Role_KhachHang];
+DENY EXECUTE ON dbo.sp_SoPhatSinhVatTu TO [Role_NhanVienQuay], [Role_NhanVienGiaoHang], [Role_KhachHang];
+DENY EXECUTE ON dbo.sp_RaPhieuNhapNghiTrung TO [Role_NhanVienQuay], [Role_NhanVienGiaoHang], [Role_KhachHang];
+GO
+
+GRANT EXECUTE ON dbo.sp_XuatChiTietBangKeB2B TO [Role_NhanVienQuay];
+DENY EXECUTE ON dbo.sp_XuatChiTietBangKeB2B TO [Role_NhanVienGiaoHang], [Role_KhachHang];
+DENY EXECUTE ON dbo.sp_XemTruocChotBangKeB2B TO [Role_NhanVienQuay], [Role_NhanVienGiaoHang], [Role_KhachHang];
+DENY EXECUTE ON dbo.sp_BangDoChuyenKhoanB2C TO [Role_NhanVienQuay], [Role_NhanVienGiaoHang], [Role_KhachHang];
+DENY EXECUTE ON dbo.sp_SoPhatSinhVatTu TO [Role_NhanVienQuay], [Role_NhanVienGiaoHang], [Role_KhachHang];
+DENY EXECUTE ON dbo.sp_RaPhieuNhapNghiTrung TO [Role_NhanVienQuay], [Role_NhanVienGiaoHang], [Role_KhachHang];
+GO
+
 PRINT N'==> [06] Đã cấu hình phân quyền 4 Database Roles (Chủ tiệm, Nhân viên quầy, Nhân viên giao hàng, Khách hàng) cho lược đồ 29 bảng.';
 GO
